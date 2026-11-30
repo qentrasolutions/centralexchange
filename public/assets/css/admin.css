@@ -244,3 +244,28 @@ a.topbar__user:hover { color: var(--cx-brand); }
 .form label.radio { flex-direction: row; align-items: center; gap: 0.6rem; font-weight: 400; }
 .form label.radio input { height: auto; }
 .login__hint { color: var(--cx-muted); font-size: 0.85rem; margin: 1rem 0 0; }
+
+/* --- Web-Installer ------------------------------------------------------ */
+.installer__main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.wizard { display: flex; gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 1.25rem; flex-wrap: wrap; }
+.wizard li { display: flex; align-items: center; gap: 0.5rem; color: var(--cx-muted); font-size: 0.9rem; }
+.wizard li + li::before { content: ""; width: 1.5rem; height: 1px; background: var(--cx-border); }
+.wizard__nr {
+    display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 999px;
+    border: 1px solid var(--cx-border); background: var(--cx-surface); font-size: 0.8rem; font-weight: 600;
+}
+.wizard .is-current { color: var(--cx-text); font-weight: 600; }
+.wizard .is-current .wizard__nr { background: var(--cx-brand); border-color: var(--cx-brand); color: #fff; }
+.wizard .is-done .wizard__nr { background: var(--cx-ok-bg); border-color: var(--cx-ok-bg); color: var(--cx-ok); }
+.statuslist--plain li {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    padding: 0.5rem 0; border-bottom: 1px solid var(--cx-bg); font-size: 0.95rem;
+}
+.form select, .form textarea {
+    padding: 0.5rem 0.75rem; border: 1px solid var(--cx-border); border-radius: 6px; font: inherit;
+}
+.form select { height: 2.5rem; }
+.form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.form__actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.form__actions .button { height: 2.5rem; }
+.button[disabled] { opacity: 0.5; cursor: not-allowed; }

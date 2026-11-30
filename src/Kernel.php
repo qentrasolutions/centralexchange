@@ -24,6 +24,10 @@ use CentralExchange\Http\Response;
 use CentralExchange\Http\Router;
 use CentralExchange\Http\SecurityHeaders;
 use CentralExchange\Http\Session;
+use CentralExchange\Installer\InstallerController;
+use CentralExchange\Installer\InstallState;
+use CentralExchange\Installer\SystemCheck;
+use CentralExchange\Asterisk\AsteriskFactory;
 use CentralExchange\Navigation\AdminNavigation;
 use CentralExchange\Pbx\NullEngine;
 use CentralExchange\Pbx\PbxEngine;
@@ -45,6 +49,7 @@ final class Kernel
     private readonly Router $router;
     private readonly AuthService $auth;
     private readonly TwoFactorService $twoFactor;
+    private bool $installerActive = false;
     private readonly Csrf $csrf;
     private readonly View $view;
 
@@ -57,7 +62,10 @@ final class Kernel
         Session $session,
         ?PbxEngine $engine = null,
         ?SystemMetrics $metrics = null,
+        ?InstallState $install = null,
     ) {
+        $engine ??= new NullEngine();
+        $install ??= new InstallState((string) ($config['var_dir'] ?? dirname(__DIR__) . '/var'));
         $audit = new AuditLogger($pdo);
         $events = new EventLog($pdo);
         $this->csrf = new Csrf($session);
@@ -77,9 +85,16 @@ final class Kernel
         $this->view->share('csrfToken', fn (): string => $this->csrf->token());
         $this->view->share('appName', (string) ($config['app_name'] ?? 'CentralExchange'));
         $this->view->share('navigation', AdminNavigation::items());
+        $this->router = new Router();
+
+        if ($install->isPending()) {
+            $this->registerInstaller($install, $pdo, $session, $engine);
+
+            return;
+        }
 
         $dashboard = new DashboardController(
-            new DashboardService($pdo, $metrics ?? new SystemMetrics(), $engine ?? new NullEngine(), $events),
+            new DashboardService($pdo, $metrics ?? new SystemMetrics(), $engine, $events),
             $events,
             $audit,
             $session,
@@ -97,7 +112,6 @@ final class Kernel
         );
         $settings = new SettingsController($this->twoFactor, $audit, $this->view);
 
-        $this->router = new Router();
         $this->router->get('/login', $authController->showLogin(...));
         $this->router->post('/login', $authController->login(...));
         $this->router->get('/login/two-factor', $authController->showSecondFactor(...));
@@ -126,8 +140,38 @@ final class Kernel
         }
     }
 
+    /**
+     * Solange die Ersteinrichtung läuft, gibt es nur den Installer.
+     */
+    private function registerInstaller(InstallState $install, PDO $pdo, Session $session, PbxEngine $engine): void
+    {
+        $installer = new InstallerController(
+            $install,
+            new SystemCheck($this->config, $pdo, $engine),
+            $pdo,
+            $session,
+            $this->csrf,
+            $this->view,
+            AsteriskFactory::configurator($this->config, $pdo, $engine),
+            dirname(__DIR__) . '/database/migrations',
+        );
+
+        $this->router->get('/install', $installer->show(...));
+        $this->router->post('/install/token', $installer->token(...));
+        $this->router->post('/install/check', $installer->check(...));
+        $this->router->post('/install/admin', $installer->admin(...));
+        $this->router->post('/install/telephony', $installer->telephony(...));
+        $this->router->post('/install/trunk', $installer->trunk(...));
+        $this->router->post('/install/finish', $installer->finish(...));
+        $this->installerActive = true;
+    }
+
     public function handle(Request $request): Response
     {
+        if ($this->installerActive && !str_starts_with($request->path, '/install')) {
+            return SecurityHeaders::apply(Response::redirect('/install'), $request->isHttps());
+        }
+
         try {
             $response = $this->router->dispatch($request);
         } catch (Throwable $e) {
