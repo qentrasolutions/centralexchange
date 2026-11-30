@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CentralExchange\Auth;
+
+/**
+ * Rollen laut Lastenheft Abschnitt 3 (F-ADM-03).
+ */
+enum Role: string
+{
+    case SystemAdmin = 'system_admin';
+    case TelephonyAdmin = 'telephony_admin';
+    case Supervisor = 'supervisor';
+    case Reception = 'reception';
+    case User = 'user';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::SystemAdmin => 'Systemadministrator',
+            self::TelephonyAdmin => 'Telefonie-Administrator',
+            self::Supervisor => 'Supervisor / Teamleitung',
+            self::Reception => 'Empfang / Vermittlung',
+            self::User => 'Benutzer',
+        };
+    }
+
+    /** Darf das Admin-Webinterface (Abschnitt 5.11) öffnen. */
+    public function canAccessAdmin(): bool
+    {
+        return match ($this) {
+            self::SystemAdmin, self::TelephonyAdmin, self::Supervisor => true,
+            self::Reception, self::User => false,
+        };
+    }
+}
