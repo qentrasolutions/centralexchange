@@ -12,8 +12,8 @@ CentralExchange ist eine selbst betriebene IP-Telefonanlage, die vollständig im
 | Admin-Login mit CSRF-Schutz, Sperre nach Fehlversuchen, Audit-Protokoll | fertig |
 | Admin-Layout: Navigation (F-UI-01), Kopfleiste (F-UI-02), einklappbar (F-UI-11) | fertig |
 | Dashboard: Systemstatus, Anlagenstatus, Informationen, Schnellzugriff, Ereignisprotokoll (F-UI-03 bis F-UI-09) | fertig, Live-Werte der Engine folgen |
-| Anbindung Asterisk (AMI, PJSIP Realtime) | nächster Schritt |
-| Verwaltung Nebenstellen und Trunks | nächster Schritt |
+| Asterisk-Anbindung: Konfiguration aus der Datenbank, Wählplan mit Berechtigungen und Notruf, Live-Status im Dashboard, CDR in die Datenbank | fertig, mit echtem Asterisk 20 getestet |
+| Verwaltungsseiten für Nebenstellen und Trunks | nächster Schritt |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Englische Oberfläche (F-ADM-08) | geplant |
 
@@ -28,7 +28,8 @@ flowchart LR
     subgraph Server["Linux-Server (Debian/Ubuntu LTS)"]
         AP[Apache 2.4 + PHP 8.2+<br/>CentralExchange]
         DB[(MariaDB<br/>Konfiguration, Benutzer, CDR)]
-        AST[Asterisk 22 LTS<br/>SIP, RTP, Voicemail]
+        AST[Asterisk 20 LTS<br/>SIP, RTP, Voicemail]
+        CFG[/erzeugte Dateien<br/>/etc/asterisk/centralexchange/]
     end
     T[SIP-Provider]
     P[Tischtelefone, Apps]
@@ -36,17 +37,18 @@ flowchart LR
     A -- HTTPS --> AP
     W -- HTTPS / WSS --> AP
     AP -- PDO --> DB
+    AP -- schreibt --> CFG
     AP -- AMI: Status, Reload --> AST
-    AST -- Realtime: liest Konfiguration --> DB
-    AST -- schreibt CDR --> DB
+    CFG -- "#include" --> AST
+    AST -- CDR über ODBC --> DB
     AST -- SIP/RTP --> T
     P -- SIP/RTP --> AST
 ```
 
 Die Aufteilung folgt RB-02 bis RB-04 des Lastenhefts:
 
-- **Das Webinterface schreibt nur in die Datenbank.** Nebenstellen, Trunks und Regeln liegen in MariaDB. Konfigurationsdateien für Asterisk werden im Regelbetrieb nicht von Hand bearbeitet.
-- **Asterisk liest seine Konfiguration aus derselben Datenbank** (PJSIP Realtime über Sorcery). Nach einer Änderung stößt das Webinterface über AMI ein Reload an.
+- **Die Datenbank ist die einzige Quelle der Wahrheit.** Nebenstellen, Trunks und Durchwahlen liegen in MariaDB. Konfigurationsdateien für Asterisk werden im Regelbetrieb nicht von Hand bearbeitet.
+- **Das Webinterface erzeugt daraus die Asterisk-Dateien** (`pjsip.conf`, `extensions.conf`, `voicemail.conf`) in `/etc/asterisk/centralexchange/` und stößt über AMI ein Reload an. Die feste Grundkonfiguration unter `deploy/asterisk/` bindet sie per `#include` ein.
 - **Gespräche laufen nur über Asterisk.** Fällt Apache oder PHP aus, telefoniert die Anlage weiter (NF-VER-03).
 - **Live-Status** (Registrierungen, laufende Gespräche) holt das Webinterface über die Schnittstelle `PbxEngine`. Bis die Asterisk-Anbindung steht, liefert `NullEngine` ehrlich „nicht verbunden“.
 
@@ -54,9 +56,10 @@ Die Aufteilung folgt RB-02 bis RB-04 des Lastenhefts:
 
 | Entscheidung | Begründung |
 | --- | --- |
-| **Asterisk** als SIP-Engine (statt FreeSWITCH) | PJSIP Realtime liest Endpunkte direkt aus MariaDB, das passt genau zu RB-04. AMI/ARI sind gut dokumentiert, `cdr_adaptive_odbc` schreibt Gesprächsdaten in dieselbe Datenbank. Große Community im DACH-Raum, Langzeit-Releases (LTS). |
+| **Asterisk** als SIP-Engine (statt FreeSWITCH) | In Ubuntu 24.04 LTS als Paket enthalten (Asterisk 20 LTS), AMI ist gut dokumentiert, `cdr_adaptive_odbc` schreibt Gesprächsdaten direkt in die Anwendungsdatenbank. Große Community im DACH-Raum. |
+| **Erzeugte Konfigurationsdateien statt PJSIP Realtime** | Ursprünglich waren Realtime-Views geplant. Dateien haben im Test überzeugt: Asterisk telefoniert weiter, auch wenn die Datenbank ausfällt (NF-VER-03), die erzeugte Konfiguration ist mit `bin/cx asterisk:show` lesbar, der Generator ist eine reine Funktion und vollständig unit-getestet, und es braucht kein ODBC für die Konfiguration. Jeder Wert wird vor dem Schreiben geprüft, damit kein Name Optionen einschleusen kann. |
 | **PHP 8.2+ ohne Framework**, Composer für Autoload, Entwicklungswerkzeuge und eine einzige Laufzeitbibliothek (`bacon/bacon-qr-code` für den QR-Code beim zweiten Faktor) | Möglichst wenige Abhängigkeiten, die gepflegt oder sicherheitsgeprüft werden müssen; leicht auf jedem LAMP-Server installierbar. Router, Session, CSRF und Templates sind klein und vollständig getestet. Wächst der Umfang stark, ist ein späterer Umstieg auf Symfony-Komponenten möglich. |
-| **Eigene Tabellen statt Asterisk-Originaltabellen** | Das Schema bildet die Fachsicht ab (Nebenstelle, Trunk, Durchwahl). Die von Asterisk erwarteten `ps_*`-Strukturen werden im nächsten Schritt als Views darauf gelegt, damit es nur eine Quelle der Wahrheit gibt. Ausnahme ist `cdr`, das bewusst dem Asterisk-Standard folgt. |
+| **Eigene Tabellen statt Asterisk-Originaltabellen** | Das Schema bildet die Fachsicht ab (Nebenstelle, Trunk, Durchwahl). Ausnahme ist `cdr`, das bewusst dem Asterisk-Standard folgt. |
 | **Eine Benutzertabelle für Admin und Webclient** | Rollen aus Lastenheft Abschnitt 3 (`system_admin`, `telephony_admin`, `supervisor`, `reception`, `user`). Nur die ersten drei dürfen ins Admin-Webinterface. |
 | **Live-Aktualisierung per Abfrage alle 5 s** | Erfüllt F-UI-08 ohne zusätzlichen Dienst. WebSockets (RB-05) kommen mit dem Benutzer-Webclient, wo Präsenz in unter 2 s nötig ist. |
 | **Sicherheitsgrundlagen ab dem ersten Commit** | Nur vorbereitete SQL-Anweisungen, Ausgabe-Escaping in jedem Template, CSRF-Token für jedes Formular, strikte Content-Security-Policy, Session-Cookie `HttpOnly`/`SameSite=Strict`, Anmeldesperre nach 5 Fehlversuchen je Konto bzw. 20 je IP in 15 Minuten, Revisionsprotokoll (NF-SEC-03, -07, -08). Keine Standardpasswörter: Konten und SIP-Passwörter werden zufällig erzeugt (NF-SEC-02). |
@@ -74,6 +77,26 @@ Unter **Einstellungen → Sicherheit** legt ein Systemadministrator fest, wie de
 
 Verwendet wird TOTP nach RFC 6238 (jede Authenticator-App). Das Geheimnis liegt mit dem `app_key` verschlüsselt in der Datenbank, der QR-Code wird auf dem Server erzeugt. Für den Notfall gibt es zehn Einmal-Wiederherstellungscodes. Abschalten und neue Codes erfordern das Passwort; jede Änderung landet im Revisionsprotokoll.
 
+## Telefonie (Asterisk)
+
+| Funktion | Umsetzung |
+| --- | --- |
+| Interne Gespräche (F-TEL-01) | Kurzwahl der Nebenstelle; jede Nebenstelle darf bis zu drei Geräte gleichzeitig registrieren (Tischtelefon, Browser, App). |
+| Externe Gespräche (F-TEL-02, F-TEL-08) | Amtsholung `0` (Einstellung `outbound_prefix`), danach Einordnung in Inland, Mobil, Ausland, Mehrwert. Jede Nebenstelle hat eine Berechtigungsstufe; neue Nebenstellen dürfen höchstens ins Mobilnetz. Trunks werden nach Priorität gewählt, bei technischem Fehler der nächste (Ausfallroute, S-01). |
+| Notruf (F-TEL-07) | 112, 122, 133, 144 usw. mit und ohne Amtsholung, unabhängig von der Berechtigung, über den als Notruf-Trunk markierten Trunk zuerst. Die Anrufer-ID wird nie unterdrückt. |
+| Durchwahlen (F-TEL-03) | Eingehende Nummer in allen drei üblichen Schreibweisen (`+4312…`, `4312…`, `012…`) auf Nebenstelle oder Mailbox; unbekannte Nummern werden abgewiesen. |
+| Umleitungen, Nicht stören (F-TEL-05) | Sofort, bei besetzt, bei Nichtmelden, bei Nichterreichbarkeit. Umleitungen nach außen wählen mit der Berechtigung des Umleitenden. |
+| Voicemail (F-VM-01) | Mailbox je Nebenstelle mit PIN, eigene Mailbox über `*97`. |
+| Gebührenbetrug (NF-SEC-05) | Obergrenze gleichzeitiger externer Gespräche (`max_concurrent_calls`), Ausland und Mehrwert standardmäßig gesperrt. |
+| Gesprächsdatensätze (F-REP-01) | Asterisk schreibt jede Verbindung über ODBC in die Tabelle `cdr`. |
+
+Geprüft mit SIP-Testclients (SIPp) gegen Asterisk 20.6: Registrierung, interner Anruf mit Voicemail, Mobilfunk über Trunk mit Anrufer-ID, Sperre von Ausland, Mehrwert und Festnetz je Berechtigung, Notruf aus einer Nebenstelle ohne Amtsberechtigung, eingehende Durchwahl in zwei Schreibweisen, unbekannte Durchwahl, CDR-Einträge.
+
+```bash
+bin/cx asterisk:show extensions.conf   # erzeugte Datei ansehen
+bin/cx asterisk:apply                  # schreiben und Asterisk neu laden (nur bei Änderungen)
+```
+
 ## Projektstruktur
 
 ```
@@ -81,6 +104,7 @@ bin/cx                      Kommandozeile: Migration, Konten anlegen
 config/config.example.php   Vorlage für config/config.php (nicht im Repository)
 database/migrations/        SQL-Migrationen, in Dateinamen-Reihenfolge
 deploy/apache/              Apache-vHost mit HTTPS
+deploy/asterisk/            Grundkonfiguration für Asterisk (Transports, AMI, ODBC, Module)
 public/                     DocumentRoot: index.php, CSS, JS
 src/
   Kernel.php                Verdrahtung und Routen
@@ -92,6 +116,7 @@ src/
   Event/                    Ereignisprotokoll fürs Dashboard
   Dashboard/                Systemkennzahlen aus /proc, Dashboard-Daten
   Pbx/                      Schnittstelle zur SIP-Engine
+  Asterisk/                 Konfigurationsgenerator, AMI-Client, Live-Status
   Telephony/                Fachregeln (Kurzwahlen, SIP-Passwörter)
   Controller/, View/, Navigation/
 templates/                  PHP-Templates
@@ -133,6 +158,5 @@ Die GitHub-Action in `.github/workflows/ci.yml` führt beides mit PHP 8.2 und 8.
 
 ## Nächste Schritte
 
-1. Asterisk-Anbindung: `ps_endpoints`/`ps_auths`/`ps_aors` als Views auf `extensions` und `trunks`, `AmiEngine` für Live-Status und Reload, Wählplan für interne Gespräche und Notrufe.
-2. Verwaltungsseiten für Nebenstellen und SIP-Trunks (F-ADM-01) inklusive CSV-Import (F-ADM-02).
-3. Installationsskript und webbasierter Installer (NF-BED-05, NF-BED-03), danach Backup (F-ADM-05).
+1. Verwaltungsseiten für Nebenstellen und SIP-Trunks (F-ADM-01) inklusive CSV-Import (F-ADM-02).
+2. Installationsskript und webbasierter Installer (NF-BED-05, NF-BED-03), danach Backup (F-ADM-05).

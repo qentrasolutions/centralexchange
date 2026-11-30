@@ -1,0 +1,506 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CentralExchange\Asterisk;
+
+use CentralExchange\Telephony\ExtensionNumber;
+
+/**
+ * Erzeugt die Asterisk-Konfiguration aus den Daten der Datenbank (RB-04).
+ *
+ * Reine Funktion: Daten rein, Dateiinhalte raus. Schreiben und Neuladen
+ * übernimmt AsteriskConfigurator. Die Dateien landen in einem eigenen
+ * Verzeichnis, das die Grundkonfiguration per #include einbindet.
+ *
+ * Kontexte im Wählplan:
+ *   cx-internal   Nebenstellen wählen hier (Kurzwahl, Notruf, Amtsholung)
+ *   cx-outbound   ordnet externe Nummern einer Berechtigungsstufe zu
+ *   cx-route      prüft Berechtigung und Limit, wählt über Trunks mit Ausfallroute
+ *   cx-emergency  Notrufe, immer erlaubt, Notruf-Trunk zuerst (F-TEL-07)
+ *   cx-inbound    Anrufe von Trunks, Zuordnung der Durchwahlen (F-TEL-03)
+ *   cx-ext-<nr>   Klingeln, Umleitungen und Voicemail je Nebenstelle (F-TEL-05)
+ */
+final class ConfigGenerator
+{
+    private const HEADER = "; Automatisch erzeugt von CentralExchange. Nicht von Hand ändern:\n"
+        . "; Änderungen gehen beim nächsten Übernehmen verloren.\n";
+
+    /**
+     * @param list<array<string, mixed>> $extensions Zeilen aus `extensions` (nur aktive)
+     * @param list<array<string, mixed>> $trunks     Zeilen aus `trunks` (nur aktive), nach Priorität sortiert
+     * @param list<array<string, mixed>> $dids       Zeilen aus `dids`
+     * @param array<string, string>      $settings
+     * @return array<string, string> Dateiname => Inhalt
+     */
+    public function generate(array $extensions, array $trunks, array $dids, array $settings): array
+    {
+        $byId = [];
+        foreach ($extensions as $ext) {
+            $byId[(int) $ext['id']] = $ext;
+        }
+
+        return [
+            'pjsip.conf' => $this->pjsip($extensions, $trunks),
+            'extensions.conf' => $this->dialplan($extensions, $trunks, $dids, $byId, $settings),
+            'voicemail.conf' => $this->voicemail($extensions),
+        ];
+    }
+
+    public static function endpointName(array $extension): string
+    {
+        return ConfigValue::identifier((string) $extension['sip_username']);
+    }
+
+    public static function trunkName(array $trunk): string
+    {
+        return 'cx-trunk-' . (int) $trunk['id'];
+    }
+
+    // ------------------------------------------------------------------ PJSIP
+
+    /**
+     * @param list<array<string, mixed>> $extensions
+     * @param list<array<string, mixed>> $trunks
+     */
+    private function pjsip(array $extensions, array $trunks): string
+    {
+        $out = self::HEADER;
+
+        foreach ($extensions as $ext) {
+            $name = self::endpointName($ext);
+            $number = ConfigValue::number((string) $ext['number']);
+            $display = ConfigValue::text((string) $ext['display_name']);
+            $permission = NumberClass::tryFrom((string) $ext['outbound_permission']) ?? NumberClass::Internal;
+
+            $endpoint = [
+                'type' => 'endpoint',
+                'transport' => 'cx-udp',
+                'context' => 'cx-internal',
+                'disallow' => 'all',
+                'allow' => 'g722,alaw,ulaw',
+                'auth' => $name . '-auth',
+                'aors' => $name,
+                'callerid' => "\"{$display}\" <{$number}>",
+                'direct_media' => 'no',
+                'rtp_symmetric' => 'yes',
+                'force_rport' => 'yes',
+                'rewrite_contact' => 'yes',
+                'dtmf_mode' => 'rfc4733',
+                'device_state_busy_at' => '1',
+            ];
+            if ($this->hasMailbox($ext)) {
+                $endpoint['mailboxes'] = $number . '@default';
+            }
+            $out .= $this->section($name, $endpoint, [
+                'CX_EXTENSION=' . $number,
+                'CX_PERM=' . $permission->level(),
+                'CX_OUTBOUND_CID=' . $this->optionalNumber($ext['outbound_caller_id'] ?? null),
+                'CX_CLIR=' . ((int) ($ext['caller_id_restricted'] ?? 0) === 1 ? '1' : '0'),
+            ]);
+            $out .= $this->section($name . '-auth', [
+                'type' => 'auth',
+                'auth_type' => 'userpass',
+                'username' => $name,
+                'password' => ConfigValue::secret((string) $ext['sip_secret']),
+            ]);
+            $out .= $this->section($name, [
+                'type' => 'aor',
+                'max_contacts' => (string) max(1, (int) ($ext['max_contacts'] ?? 1)),
+                'remove_existing' => 'yes',
+                'qualify_frequency' => '60',
+            ]);
+        }
+
+        foreach ($trunks as $trunk) {
+            $name = self::trunkName($trunk);
+            $host = ConfigValue::host((string) $trunk['host']);
+            $port = (int) ($trunk['port'] ?? 5060);
+            $transport = in_array($trunk['transport'] ?? 'udp', ['udp', 'tcp', 'tls'], true)
+                ? (string) $trunk['transport']
+                : 'udp';
+            $uri = "sip:{$host}:{$port}" . ($transport === 'udp' ? '' : ";transport={$transport}");
+            $username = (string) ($trunk['username'] ?? '');
+            $hasAuth = $username !== '' && (string) ($trunk['secret'] ?? '') !== '';
+
+            $endpoint = [
+                'type' => 'endpoint',
+                'transport' => 'cx-' . $transport,
+                'context' => 'cx-inbound',
+                'disallow' => 'all',
+                'allow' => ConfigValue::codecs((string) ($trunk['codecs'] ?? 'alaw')) ?: 'alaw',
+                'aors' => $name,
+                'direct_media' => 'no',
+                'rtp_symmetric' => 'yes',
+                'force_rport' => 'yes',
+                'rewrite_contact' => 'yes',
+                'dtmf_mode' => 'rfc4733',
+                'send_pai' => 'yes',
+            ];
+            if ($hasAuth) {
+                $endpoint['outbound_auth'] = $name . '-auth';
+            }
+            if (($trunk['from_user'] ?? '') !== '' && $trunk['from_user'] !== null) {
+                $endpoint['from_user'] = ConfigValue::identifier((string) $trunk['from_user']);
+            }
+            if (($trunk['from_domain'] ?? '') !== '' && $trunk['from_domain'] !== null) {
+                $endpoint['from_domain'] = ConfigValue::host((string) $trunk['from_domain']);
+            }
+            if (($trunk['outbound_proxy'] ?? '') !== '' && $trunk['outbound_proxy'] !== null) {
+                $endpoint['outbound_proxy'] = 'sip:' . ConfigValue::host((string) $trunk['outbound_proxy']) . '\;lr';
+            }
+
+            $out .= "; Trunk: " . ConfigValue::text((string) $trunk['name']) . "\n";
+            $out .= $this->section($name, $endpoint);
+            if ($hasAuth) {
+                $out .= $this->section($name . '-auth', [
+                    'type' => 'auth',
+                    'auth_type' => 'userpass',
+                    'username' => ConfigValue::identifier($username),
+                    'password' => ConfigValue::secret((string) $trunk['secret']),
+                ]);
+            }
+            $out .= $this->section($name, [
+                'type' => 'aor',
+                'contact' => $uri,
+                // Kein qualify: Manche Provider beantworten OPTIONS nicht, und Asterisk würde
+                // den Trunk dann als unerreichbar sperren. Der Status kommt aus der Registrierung.
+                'qualify_frequency' => '0',
+            ]);
+            if (($trunk['auth_mode'] ?? 'register') === 'register' && $hasAuth) {
+                $out .= $this->section($name . '-reg', [
+                    'type' => 'registration',
+                    'transport' => 'cx-' . $transport,
+                    'outbound_auth' => $name . '-auth',
+                    'server_uri' => $uri,
+                    'client_uri' => 'sip:' . ConfigValue::identifier($username) . "@{$host}:{$port}",
+                    'contact_user' => ConfigValue::identifier($username),
+                    'retry_interval' => '60',
+                    'forbidden_retry_interval' => '600',
+                    'expiration' => '300',
+                    'line' => 'yes',
+                    'endpoint' => $name,
+                ]);
+            }
+            $out .= $this->section($name . '-identify', [
+                'type' => 'identify',
+                'endpoint' => $name,
+                'match' => $host,
+            ]);
+        }
+
+        return $out;
+    }
+
+    // --------------------------------------------------------------- Wählplan
+
+    /**
+     * @param list<array<string, mixed>> $extensions
+     * @param list<array<string, mixed>> $trunks
+     * @param list<array<string, mixed>> $dids
+     * @param array<int, array<string, mixed>> $byId
+     * @param array<string, string> $settings
+     */
+    private function dialplan(array $extensions, array $trunks, array $dids, array $byId, array $settings): string
+    {
+        $prefix = preg_match('/^[0-9]$/', $settings['outbound_prefix'] ?? '') ? $settings['outbound_prefix'] : '0';
+        $maxCalls = max(0, (int) ($settings['max_concurrent_calls'] ?? 0));
+        $out = self::HEADER . "\n";
+
+        // --- Interne Wahl
+        $out .= "[cx-internal]\n";
+        foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
+            $out .= "exten => {$emergency},1,Goto(cx-emergency,{$emergency},1)\n";
+            $out .= "exten => {$prefix}{$emergency},1,Goto(cx-emergency,{$emergency},1)\n";
+        }
+        foreach ($extensions as $ext) {
+            $number = ConfigValue::number((string) $ext['number']);
+            $out .= "exten => {$number},1,Gosub(cx-ext-{$number},s,1)\n";
+            $out .= " same => n,Hangup()\n";
+        }
+        $out .= "exten => *97,1,GotoIf(\$[\"\${CX_EXTENSION}\" = \"\"]?nomailbox)\n";
+        $out .= " same => n,VoiceMailMain(\${CX_EXTENSION}@default)\n";
+        $out .= " same => n,Hangup()\n";
+        $out .= " same => n(nomailbox),Congestion(3)\n";
+        $out .= "exten => _{$prefix}X.,1,Goto(cx-outbound,\${EXTEN:1},1)\n";
+        $out .= "exten => i,1,Congestion(3)\n\n";
+
+        // --- Ausgehend: Einordnung
+        $out .= "[cx-outbound]\n";
+        foreach (NumberClass::austrianPatterns() as $pattern => $class) {
+            $out .= "exten => {$pattern},1,Set(CX_NEED={$class->level()}) ; {$class->label()}\n";
+            $out .= " same => n,Goto(cx-route,\${EXTEN},1)\n";
+        }
+        $out .= "\n";
+
+        // --- Ausgehend: Berechtigung, Limit, Trunks
+        $out .= "[cx-route]\n";
+        $out .= "exten => _X.,1,GotoIf(\$[0\${CX_PERM} < \${CX_NEED}]?denied)\n";
+        if ($maxCalls > 0) {
+            // NF-SEC-05: Obergrenze gleichzeitiger externer Gespräche
+            $out .= " same => n,Set(GROUP()=cx-outbound)\n";
+            $out .= " same => n,GotoIf(\$[\${GROUP_COUNT(cx-outbound)} > {$maxCalls}]?limit)\n";
+        }
+        $out .= " same => n,ExecIf(\$[\"\${CX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CX_OUTBOUND_CID}))\n";
+        $out .= " same => n,ExecIf(\$[\"\${CX_CLIR}\" = \"1\"]?Set(CALLERID(pres)=prohib))\n";
+        $out .= $this->dialTrunks($trunks);
+        $out .= " same => n(denied),NoOp(Keine Berechtigung fuer \${EXTEN})\n";
+        $out .= " same => n,Congestion(3)\n";
+        $out .= " same => n(limit),NoOp(Limit gleichzeitiger Gespraeche erreicht)\n";
+        $out .= " same => n,Congestion(3)\n\n";
+
+        // --- Notruf
+        $out .= "[cx-emergency]\n";
+        $out .= "exten => _X.,1,NoOp(NOTRUF \${EXTEN} von \${CALLERID(num)})\n";
+        $out .= " same => n,ExecIf(\$[\"\${CX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CX_OUTBOUND_CID}))\n";
+        $out .= " same => n,Set(CALLERID(pres)=allowed)\n";
+        $out .= $this->dialTrunks($this->emergencyFirst($trunks));
+        $out .= "\n";
+
+        // --- Eingehend
+        $out .= "[cx-inbound]\n";
+        $seen = [];
+        foreach ($dids as $did) {
+            $target = $this->didTarget($did, $byId);
+            foreach ($this->didVariants(ConfigValue::number((string) $did['number'])) as $variant) {
+                if (isset($seen[$variant])) {
+                    continue;
+                }
+                $seen[$variant] = true;
+                $description = ConfigValue::text((string) $did['description']);
+                $out .= "exten => {$variant},1,NoOp(Durchwahl {$description})\n";
+                foreach ($target as $line) {
+                    $out .= " same => n,{$line}\n";
+                }
+            }
+        }
+        $out .= "exten => _X.,1,NoOp(Unbekannte Durchwahl \${EXTEN})\n";
+        $out .= " same => n,Hangup(1)\n";
+        $out .= "exten => _+X.,1,Goto(cx-inbound,\${EXTEN:1},1)\n";
+        $out .= "exten => s,1,NoOp(Anruf ohne Zielnummer)\n";
+        $out .= " same => n,Hangup(1)\n\n";
+
+        // --- Je Nebenstelle
+        foreach ($extensions as $ext) {
+            $out .= $this->extensionContext($ext);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $trunks
+     */
+    private function dialTrunks(array $trunks): string
+    {
+        if ($trunks === []) {
+            return " same => n,NoOp(Kein Trunk eingerichtet)\n same => n,Congestion(3)\n same => n,Hangup()\n";
+        }
+
+        $out = '';
+        $last = count($trunks) - 1;
+        foreach ($trunks as $i => $trunk) {
+            $name = self::trunkName($trunk);
+            $cid = $this->optionalNumber($trunk['caller_id_number'] ?? null);
+            if ($cid !== '') {
+                // Standard-Anrufer-ID des Trunks, wenn die Nebenstelle keine eigene hat (F-TEL-06)
+                $out .= " same => n,ExecIf(\$[\"\${CX_OUTBOUND_CID}\" = \"\"]?Set(CALLERID(num)={$cid}))\n";
+            }
+            $out .= " same => n,Dial(PJSIP/\${EXTEN}@{$name},,T)\n";
+            if ($i < $last) {
+                // Nur bei technischem Fehler auf den nächsten Trunk ausweichen, nicht bei besetzt
+                $out .= ' same => n,GotoIf($["${DIALSTATUS}" != "CHANUNAVAIL"'
+                    . ' & "${DIALSTATUS}" != "CONGESTION"]?done)' . "\n";
+            }
+        }
+        $out .= " same => n(done),Hangup()\n";
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $trunks
+     * @return list<array<string, mixed>>
+     */
+    private function emergencyFirst(array $trunks): array
+    {
+        usort(
+            $trunks,
+            static fn (array $a, array $b): int => (int) $b['is_emergency_trunk'] <=> (int) $a['is_emergency_trunk'],
+        );
+
+        return $trunks;
+    }
+
+    /**
+     * Provider liefern die gewählte Nummer unterschiedlich: +4312345, 4312345 oder 012345.
+     *
+     * @return list<string>
+     */
+    private function didVariants(string $number): array
+    {
+        $variants = [$number];
+        if (str_starts_with($number, '+')) {
+            $plain = substr($number, 1);
+            $variants[] = $plain;
+            if (str_starts_with($plain, '43')) {
+                $variants[] = '0' . substr($plain, 2);
+            }
+        }
+
+        return array_values(array_unique($variants));
+    }
+
+    /**
+     * @param array<string, mixed> $did
+     * @param array<int, array<string, mixed>> $byId
+     * @return list<string>
+     */
+    private function didTarget(array $did, array $byId): array
+    {
+        $target = $byId[(int) ($did['destination_id'] ?? 0)] ?? null;
+        $targetNumber = $target === null ? '' : ConfigValue::number((string) $target['number']);
+        $type = ConfigValue::text((string) $did['destination_type']);
+
+        return match ($did['destination_type']) {
+            'extension' => $target === null
+                ? ['NoOp(Ziel-Nebenstelle fehlt)', 'Hangup(1)']
+                : ["Gosub(cx-ext-{$targetNumber},s,1)", 'Hangup()'],
+            'voicemail' => $target === null || !$this->hasMailbox($target)
+                ? ['NoOp(Ziel-Mailbox fehlt)', 'Hangup(1)']
+                : ['Answer()', "VoiceMail({$targetNumber}@default,u)", 'Hangup()'],
+            'hangup' => ['Hangup(21)'],
+            // Gruppen, Sprachmenüs und Warteschlangen folgen in eigenen Ausbauschritten.
+            default => ["NoOp(Zieltyp {$type} noch nicht verfuegbar)", 'Hangup(1)'],
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $ext
+     */
+    private function extensionContext(array $ext): string
+    {
+        $number = ConfigValue::number((string) $ext['number']);
+        $endpoint = self::endpointName($ext);
+        $timeout = max(5, min(120, (int) ($ext['ring_timeout_seconds'] ?? 20)));
+        $mailbox = $this->hasMailbox($ext);
+        $permission = NumberClass::tryFrom((string) $ext['outbound_permission']) ?? NumberClass::Internal;
+
+        $forward = static function (?string $target, string $label) use ($number): ?string {
+            if ($target === null || $target === '') {
+                return null;
+            }
+            ConfigValue::number($target);
+
+            return "Dial(Local/{$target}@cx-forward-{$number}/n,,T) ; {$label}";
+        };
+        $always = $forward($ext['forward_always'] ?? null, 'Umleitung sofort');
+        $busy = $forward($ext['forward_busy'] ?? null, 'Umleitung bei besetzt');
+        $noAnswer = $forward($ext['forward_no_answer'] ?? null, 'Umleitung bei Nichtmelden');
+        $unavailable = $forward($ext['forward_unavailable'] ?? null, 'Umleitung bei Nichterreichbarkeit');
+
+        $out = "[cx-ext-{$number}] ; " . ConfigValue::text((string) $ext['display_name']) . "\n";
+        $out .= "exten => s,1,NoOp(Nebenstelle {$number})\n";
+        if ((int) ($ext['do_not_disturb'] ?? 0) === 1) {
+            $out .= " same => n,Goto(busy)\n";
+        } elseif ($always !== null) {
+            $out .= " same => n,{$always}\n same => n,Return()\n";
+        }
+        $out .= " same => n,Dial(PJSIP/{$endpoint},{$timeout},t)\n";
+        $out .= " same => n,GotoIf(\$[\"\${DIALSTATUS}\" = \"BUSY\"]?busy)\n";
+        $out .= " same => n,GotoIf(\$[\"\${DIALSTATUS}\" = \"CHANUNAVAIL\"]?unavailable)\n";
+        $out .= " same => n(noanswer),NoOp(Nicht gemeldet)\n";
+        $out .= $this->fallback($noAnswer, $mailbox, $number, 'u');
+        $out .= " same => n(busy),NoOp(Besetzt oder nicht stoeren)\n";
+        $out .= $this->fallback($busy, $mailbox, $number, 'b', busyTone: true);
+        $out .= " same => n(unavailable),NoOp(Nicht erreichbar)\n";
+        $out .= $this->fallback($unavailable, $mailbox, $number, 'u');
+        $out .= "\n";
+
+        // Umleitungen nach außen wählen mit der Berechtigung des Umleitenden.
+        $out .= "[cx-forward-{$number}]\n";
+        $out .= "exten => _X.,1,Set(CX_PERM={$permission->level()})\n";
+        $out .= " same => n,Set(CX_OUTBOUND_CID=" . $this->optionalNumber($ext['outbound_caller_id'] ?? null) . ")\n";
+        $out .= " same => n,Goto(cx-internal,\${EXTEN},1)\n\n";
+
+        return $out;
+    }
+
+    private function fallback(
+        ?string $forward,
+        bool $mailbox,
+        string $number,
+        string $vmFlag,
+        bool $busyTone = false,
+    ): string {
+        if ($forward !== null) {
+            return " same => n,{$forward}\n same => n,Return()\n";
+        }
+        if ($mailbox) {
+            return " same => n,VoiceMail({$number}@default,{$vmFlag})\n same => n,Return()\n";
+        }
+
+        return $busyTone ? " same => n,Busy(10)\n same => n,Return()\n" : " same => n,Return()\n";
+    }
+
+    // -------------------------------------------------------------- Voicemail
+
+    /**
+     * @param list<array<string, mixed>> $extensions
+     */
+    private function voicemail(array $extensions): string
+    {
+        $out = self::HEADER . "\n[default]\n";
+        foreach ($extensions as $ext) {
+            if (!$this->hasMailbox($ext)) {
+                continue;
+            }
+            $email = (string) ($ext['email'] ?? '');
+            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $email = '';
+            }
+            $out .= sprintf(
+                "%s => %s,%s,%s,,attach=yes|delete=no\n",
+                ConfigValue::number((string) $ext['number']),
+                (string) $ext['voicemail_pin'],
+                str_replace(',', ' ', ConfigValue::text((string) $ext['display_name'])),
+                str_replace([',', '|'], '', $email),
+            );
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $ext
+     */
+    private function hasMailbox(array $ext): bool
+    {
+        return (int) ($ext['voicemail_enabled'] ?? 0) === 1
+            && preg_match('/^[0-9]{4,12}$/', (string) ($ext['voicemail_pin'] ?? '')) === 1;
+    }
+
+    private function optionalNumber(mixed $value): string
+    {
+        $value = (string) ($value ?? '');
+
+        return $value === '' ? '' : ConfigValue::number($value);
+    }
+
+    /**
+     * @param array<string, string> $options
+     * @param list<string> $setVars
+     */
+    private function section(string $name, array $options, array $setVars = []): string
+    {
+        $out = '[' . ConfigValue::identifier($name) . "]\n";
+        foreach ($options as $key => $value) {
+            $out .= "{$key}={$value}\n";
+        }
+        foreach ($setVars as $var) {
+            $out .= "set_var={$var}\n";
+        }
+
+        return $out . "\n";
+    }
+}

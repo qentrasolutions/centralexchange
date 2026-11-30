@@ -8,4 +8,8 @@
     <arg name="extensions" value="php"/>
     <arg name="colors"/>
     <rule ref="PSR12"/>
+    <!-- Erwartete Konfigurationsausschnitte in Tests sind als ganze Zeilen lesbarer. -->
+    <rule ref="Generic.Files.LineLength">
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
 </ruleset>

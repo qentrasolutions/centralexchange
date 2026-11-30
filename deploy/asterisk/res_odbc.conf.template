@@ -1,0 +1,9 @@
+; CentralExchange – ODBC-Verbindung für Gesprächsdatensätze (F-REP-01)
+
+[centralexchange]
+enabled=yes
+dsn=centralexchange
+username=@@DB_USER@@
+password=@@DB_PASSWORD@@
+pre-connect=yes
+max_connections=5

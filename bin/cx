@@ -8,11 +8,14 @@ declare(strict_types=1);
  *
  *   bin/cx migrate                      Datenbankschema einspielen bzw. aktualisieren
  *   bin/cx key:generate                 Neuen app_key für config/config.php ausgeben
+ *   bin/cx asterisk:apply [--force]     Asterisk-Konfiguration erzeugen und neu laden
+ *   bin/cx asterisk:show <datei>        Erzeugte Datei anzeigen (pjsip.conf, extensions.conf, voicemail.conf)
  *   bin/cx user:create <name> <email> [rolle]
  *                                       Konto anlegen; Passwort wird zufällig erzeugt
  *                                       und einmalig angezeigt (NF-SEC-02)
  */
 
+use CentralExchange\Asterisk\AsteriskFactory;
 use CentralExchange\Auth\Role;
 use CentralExchange\Auth\UserRepository;
 use CentralExchange\Database\ConnectionFactory;
@@ -58,6 +61,21 @@ switch ($command) {
         }
         exit(0);
 
+    case 'asterisk:apply':
+        $changed = AsteriskFactory::configurator($config, $pdo)->apply(in_array('--force', $argv, true));
+        echo $changed ? "Asterisk-Konfiguration übernommen und neu geladen.\n" : "Keine Änderungen.\n";
+        exit(0);
+
+    case 'asterisk:show':
+        $files = AsteriskFactory::configurator($config, $pdo)->render();
+        $name = $argv[2] ?? '';
+        if (!isset($files[$name])) {
+            fwrite(STDERR, 'Dateien: ' . implode(', ', array_keys($files)) . "\n");
+            exit(1);
+        }
+        echo $files[$name];
+        exit(0);
+
     case 'user:create':
         [$username, $email] = [$argv[2] ?? '', $argv[3] ?? ''];
         $role = Role::tryFrom($argv[4] ?? 'system_admin');
@@ -74,6 +92,7 @@ switch ($command) {
         exit(0);
 
     default:
-        echo "Befehle: migrate, key:generate, user:create <benutzername> <email> [rolle]\n";
+        echo "Befehle: migrate, key:generate, asterisk:apply [--force], asterisk:show <datei>,"
+            . " user:create <benutzername> <email> [rolle]\n";
         exit($command === 'help' ? 0 : 1);
 }

@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CentralExchange\Tests\Unit;
+
+use CentralExchange\Asterisk\ConfigGenerator;
+use CentralExchange\Asterisk\NumberClass;
+use InvalidArgumentException;
+use PHPUnit\Framework\TestCase;
+
+final class ConfigGeneratorTest extends TestCase
+{
+    /**
+     * @param array<string, mixed> $overrides
+     * @return array<string, mixed>
+     */
+    private static function extension(array $overrides = []): array
+    {
+        return $overrides + [
+            'id' => 1,
+            'number' => '100',
+            'display_name' => 'Empfang',
+            'email' => 'empfang@example.at',
+            'sip_username' => 'ext100',
+            'sip_secret' => 'GeheimGeheimGeheim1234',
+            'max_contacts' => 3,
+            'outbound_caller_id' => null,
+            'caller_id_restricted' => 0,
+            'outbound_permission' => 'mobile',
+            'voicemail_enabled' => 1,
+            'voicemail_pin' => '4711',
+            'do_not_disturb' => 0,
+            'forward_always' => null,
+            'forward_busy' => null,
+            'forward_no_answer' => null,
+            'forward_unavailable' => null,
+            'ring_timeout_seconds' => 20,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     * @return array<string, mixed>
+     */
+    private static function trunk(array $overrides = []): array
+    {
+        return $overrides + [
+            'id' => 1,
+            'name' => 'Provider A',
+            'host' => 'sip.provider.at',
+            'port' => 5060,
+            'transport' => 'udp',
+            'auth_mode' => 'register',
+            'username' => '4312345',
+            'secret' => 'trunkpass',
+            'from_user' => null,
+            'from_domain' => null,
+            'outbound_proxy' => null,
+            'caller_id_number' => '+4312345678',
+            'codecs' => 'alaw,g722',
+            'is_emergency_trunk' => 0,
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $extensions
+     * @param list<array<string, mixed>> $trunks
+     * @param list<array<string, mixed>> $dids
+     * @return array<string, string>
+     */
+    private function generate(array $extensions = [], array $trunks = [], array $dids = []): array
+    {
+        return (new ConfigGenerator())->generate(
+            $extensions === [] ? [self::extension()] : $extensions,
+            $trunks,
+            $dids,
+            ['outbound_prefix' => '0', 'max_concurrent_calls' => '15'],
+        );
+    }
+
+    public function testExtensionBecomesEndpointAuthAndAor(): void
+    {
+        $pjsip = $this->generate()['pjsip.conf'];
+
+        self::assertStringContainsString("[ext100]\ntype=endpoint\n", $pjsip);
+        self::assertStringContainsString("[ext100-auth]\ntype=auth\nauth_type=userpass\nusername=ext100\npassword=GeheimGeheimGeheim1234\n", $pjsip);
+        self::assertStringContainsString("[ext100]\ntype=aor\nmax_contacts=3\n", $pjsip);
+        self::assertStringContainsString('callerid="Empfang" <100>', $pjsip);
+        self::assertStringContainsString('set_var=CX_PERM=' . NumberClass::Mobile->level(), $pjsip);
+        self::assertStringContainsString('mailboxes=100@default', $pjsip);
+    }
+
+    public function testDisplayNameCannotInjectConfiguration(): void
+    {
+        $pjsip = $this->generate([self::extension(['display_name' => "Böse\n[evil]\ntype=endpoint;x"])])['pjsip.conf'];
+
+        self::assertStringNotContainsString("\n[evil]", $pjsip);
+        self::assertStringContainsString('callerid="Böse (evil) type=endpoint\;x" <100>', $pjsip);
+    }
+
+    public function testInvalidSecretIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->generate([self::extension(['sip_secret' => "abc\ndef"])]);
+    }
+
+    public function testRegisteringTrunkHasRegistrationAndIdentify(): void
+    {
+        $pjsip = $this->generate(trunks: [self::trunk()])['pjsip.conf'];
+
+        self::assertStringContainsString("[cx-trunk-1-reg]\ntype=registration\n", $pjsip);
+        self::assertStringContainsString('server_uri=sip:sip.provider.at:5060', $pjsip);
+        self::assertStringContainsString('client_uri=sip:4312345@sip.provider.at:5060', $pjsip);
+        self::assertStringContainsString("[cx-trunk-1-identify]\ntype=identify\nendpoint=cx-trunk-1\nmatch=sip.provider.at\n", $pjsip);
+        self::assertStringContainsString('context=cx-inbound', $pjsip);
+    }
+
+    public function testIpTrunkHasNoRegistration(): void
+    {
+        $pjsip = $this->generate(trunks: [self::trunk(['auth_mode' => 'ip', 'username' => null, 'secret' => null])])['pjsip.conf'];
+
+        self::assertStringNotContainsString('type=registration', $pjsip);
+        self::assertStringNotContainsString('outbound_auth', $pjsip);
+    }
+
+    public function testDialplanRoutesInternalEmergencyAndOutbound(): void
+    {
+        $plan = $this->generate(trunks: [
+            self::trunk(['id' => 2, 'is_emergency_trunk' => 0]),
+            self::trunk(['id' => 3, 'is_emergency_trunk' => 1, 'host' => 'notruf.provider.at']),
+        ])['extensions.conf'];
+
+        self::assertStringContainsString("exten => 100,1,Gosub(cx-ext-100,s,1)\n", $plan);
+        self::assertStringContainsString("exten => 112,1,Goto(cx-emergency,112,1)\n", $plan);
+        self::assertStringContainsString("exten => 0112,1,Goto(cx-emergency,112,1)\n", $plan);
+        self::assertStringContainsString('exten => _0X.,1,Goto(cx-outbound,${EXTEN:1},1)', $plan);
+        self::assertStringContainsString('exten => _00X.,1,Set(CX_NEED=3)', $plan);
+        self::assertStringContainsString('exten => _0900X.,1,Set(CX_NEED=4)', $plan);
+        self::assertStringContainsString('GotoIf($[0${CX_PERM} < ${CX_NEED}]?denied)', $plan);
+        self::assertStringContainsString('GotoIf($[${GROUP_COUNT(cx-outbound)} > 15]?limit)', $plan);
+
+        // Normale Gespräche in Prioritätsreihenfolge, Notruf über den Notruf-Trunk zuerst
+        $route = substr($plan, (int) strpos($plan, '[cx-route]'), (int) strpos($plan, '[cx-emergency]') - (int) strpos($plan, '[cx-route]'));
+        self::assertLessThan(strpos($route, 'cx-trunk-3'), strpos($route, 'cx-trunk-2'));
+        $emergency = substr($plan, (int) strpos($plan, '[cx-emergency]'), (int) strpos($plan, '[cx-inbound]') - (int) strpos($plan, '[cx-emergency]'));
+        self::assertLessThan(strpos($emergency, 'cx-trunk-2'), strpos($emergency, 'cx-trunk-3'));
+    }
+
+    public function testWithoutTrunksOutboundCallsAreRejectedCleanly(): void
+    {
+        $plan = $this->generate()['extensions.conf'];
+
+        self::assertStringContainsString('NoOp(Kein Trunk eingerichtet)', $plan);
+    }
+
+    public function testDidVariantsAndTargets(): void
+    {
+        $plan = $this->generate(
+            [self::extension(), self::extension(['id' => 2, 'number' => '101', 'sip_username' => 'ext101'])],
+            [self::trunk()],
+            [
+                ['number' => '+4312345678', 'description' => 'Zentrale', 'destination_type' => 'extension', 'destination_id' => 1],
+                ['number' => '+4312345679', 'description' => 'Mailbox', 'destination_type' => 'voicemail', 'destination_id' => 2],
+            ],
+        )['extensions.conf'];
+
+        foreach (['+4312345678', '4312345678', '012345678'] as $variant) {
+            self::assertStringContainsString("exten => {$variant},1,NoOp(Durchwahl Zentrale)\n same => n,Gosub(cx-ext-100,s,1)", $plan);
+        }
+        self::assertStringContainsString("exten => 012345679,1,NoOp(Durchwahl Mailbox)\n same => n,Answer()\n same => n,VoiceMail(101@default,u)", $plan);
+    }
+
+    public function testForwardingAndDoNotDisturb(): void
+    {
+        $plan = $this->generate([
+            self::extension(['forward_busy' => '101', 'forward_no_answer' => '00664123456']),
+            self::extension(['id' => 2, 'number' => '101', 'sip_username' => 'ext101', 'do_not_disturb' => 1, 'voicemail_enabled' => 0]),
+        ])['extensions.conf'];
+
+        self::assertStringContainsString('Dial(Local/101@cx-forward-100/n,,T) ; Umleitung bei besetzt', $plan);
+        self::assertStringContainsString('Dial(Local/00664123456@cx-forward-100/n,,T) ; Umleitung bei Nichtmelden', $plan);
+        self::assertStringContainsString("[cx-forward-100]\nexten => _X.,1,Set(CX_PERM=2)", $plan);
+        // Nicht stören ohne Mailbox: besetzt
+        $ext101 = substr($plan, (int) strpos($plan, '[cx-ext-101]'));
+        self::assertStringContainsString(" same => n,Goto(busy)\n", $ext101);
+        self::assertStringContainsString(' same => n,Busy(10)', $ext101);
+    }
+
+    public function testVoicemailOnlyWithValidPin(): void
+    {
+        $files = $this->generate([
+            self::extension(),
+            self::extension(['id' => 2, 'number' => '101', 'sip_username' => 'ext101', 'voicemail_pin' => null]),
+        ]);
+
+        self::assertStringContainsString("100 => 4711,Empfang,empfang@example.at,,attach=yes|delete=no\n", $files['voicemail.conf']);
+        self::assertStringNotContainsString('101 =>', $files['voicemail.conf']);
+        self::assertStringNotContainsString('mailboxes=101@default', $files['pjsip.conf']);
+    }
+
+    public function testOutputIsDeterministic(): void
+    {
+        self::assertSame($this->generate(trunks: [self::trunk()]), $this->generate(trunks: [self::trunk()]));
+    }
+}
