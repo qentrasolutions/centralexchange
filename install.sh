@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# CentralExchange – Installation auf einem frischen Ubuntu 24.04 LTS (oder Debian 13)
+#
+# Installiert Apache, PHP, MariaDB und Asterisk, richtet Datenbank, Zugänge
+# und Asterisk-Grundkonfiguration ein und gibt am Ende den Link zum
+# Web-Installer aus. Alle Passwörter werden zufällig erzeugt.
+#
+# Aufruf aus einem ausgecheckten Repository:
+#   sudo ./install.sh
+#
+# Optionen über Umgebungsvariablen:
+#   CX_DIR=/opt/centralexchange   Zielverzeichnis
+#   CX_SKIP_APT=1                 Pakete nicht installieren (schon vorhanden)
+
+set -Eeuo pipefail
+
+CX_DIR="${CX_DIR:-/opt/centralexchange}"
+SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DB_NAME="centralexchange"
+DB_USER="centralexchange"
+WEB_USER="www-data"
+ASTERISK_DIR="/etc/asterisk"
+LOG="/var/log/centralexchange-install.log"
+
+say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[1;33m!!  %s\033[0m\n' "$*" >&2; }
+die()  { printf '\033[1;31mFehler: %s\033[0m\n' "$*" >&2; exit 1; }
+trap 'die "Abbruch in Zeile $LINENO. Details: $LOG"' ERR
+
+shopt -u patsub_replacement 2>/dev/null || true   # "&" in Ersetzungen wörtlich nehmen
+
+random() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
+
+# Dienste starten: systemd auf echten Servern, init-Skripte in Containern
+svc() {
+    local action="$1" name="$2"
+    if [ -d /run/systemd/system ]; then
+        systemctl "$action" "$name" >>"$LOG" 2>&1
+    else
+        service "$name" "$action" >>"$LOG" 2>&1
+    fi
+}
+
+# Platzhalter @@NAME@@ in einer Vorlage ersetzen (Werte ohne sed-Sonderzeichen-Probleme)
+render() {
+    local template="$1" target="$2"; shift 2
+    local content
+    content="$(cat "$template")"
+    while [ "$#" -gt 1 ]; do
+        content="${content//@@$1@@/$2}"
+        shift 2
+    done
+    printf '%s\n' "$content" > "$target"
+}
+
+[ "$(id -u)" -eq 0 ] || die "Bitte als root ausführen (sudo ./install.sh)."
+[ -f "$SRC_DIR/composer.json" ] || die "install.sh muss im CentralExchange-Verzeichnis liegen."
+. /etc/os-release
+case "${ID}:${VERSION_ID}" in
+    ubuntu:24.04|debian:13) ;;
+    *) warn "Getestet ist Ubuntu 24.04 LTS. ${PRETTY_NAME} kann funktionieren, ist aber nicht geprüft." ;;
+esac
+: > "$LOG"
+
+# ---------------------------------------------------------------------------
+say "Pakete installieren (Apache, PHP, MariaDB, Asterisk) – das dauert ein paar Minuten"
+if [ "${CX_SKIP_APT:-0}" != "1" ]; then
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -q >>"$LOG" 2>&1
+    # Erst in eine Variable: grep -q würde apt-cache per SIGPIPE beenden (pipefail)
+    candidate="$(apt-cache policy asterisk 2>/dev/null | awk '/Candidate:/ {print $2}')"
+    [ -n "$candidate" ] && [ "$candidate" != "(none)" ] \
+        || die "Asterisk ist in den Paketquellen nicht verfügbar. Bei Ubuntu bitte 'universe' aktivieren."
+    apt-get install -y -q --no-install-recommends \
+        apache2 libapache2-mod-php php-cli php-mysql php-mbstring php-xml php-curl \
+        mariadb-server \
+        asterisk asterisk-modules asterisk-core-sounds-en-gsm \
+        unixodbc odbc-mariadb \
+        composer git unzip openssl ssl-cert ca-certificates curl >>"$LOG" 2>&1
+    # Deutsche Ansagen, falls im Paketarchiv vorhanden
+    apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "Deutsche Ansagen nicht verfügbar, Asterisk spricht Englisch."
+fi
+
+# ---------------------------------------------------------------------------
+say "Anwendung nach $CX_DIR kopieren"
+mkdir -p "$CX_DIR"
+if [ "$SRC_DIR" != "$CX_DIR" ]; then
+    # config/ und var/ einer bestehenden Installation bleiben erhalten
+    tar -C "$SRC_DIR" --exclude=./vendor --exclude=./config/config.php --exclude=./var --exclude=./.git -cf - . \
+        | tar -C "$CX_DIR" -xf -
+fi
+cd "$CX_DIR"
+COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --optimize-autoloader >>"$LOG" 2>&1
+mkdir -p var
+chown -R root:root "$CX_DIR"
+chown -R "$WEB_USER":"$WEB_USER" var
+chmod 0750 var
+
+# ---------------------------------------------------------------------------
+say "MariaDB einrichten"
+svc enable mariadb || true
+svc start mariadb
+CONFIG="$CX_DIR/config/config.php"
+if [ -f "$CONFIG" ]; then
+    warn "config/config.php existiert bereits – Zugangsdaten werden übernommen."
+    DB_PASS="$(php -r '$c = require $argv[1]; echo $c["database"]["password"];' "$CONFIG")"
+    AMI_SECRET="$(php -r '$c = require $argv[1]; echo $c["asterisk"]["ami"]["secret"] ?? "";' "$CONFIG")"
+    APP_KEY="$(php -r '$c = require $argv[1]; echo $c["app_key"] ?? "";' "$CONFIG")"
+else
+    DB_PASS="$(random 32)"
+    AMI_SECRET="$(random 32)"
+    APP_KEY="$(php "$CX_DIR/bin/cx" key:generate)"
+fi
+[ -n "$AMI_SECRET" ] || AMI_SECRET="$(random 32)"
+[ -n "$APP_KEY" ] || APP_KEY="$(php "$CX_DIR/bin/cx" key:generate)"
+
+mysql --protocol=socket -uroot <<SQL >>"$LOG" 2>&1
+CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
+CREATE USER IF NOT EXISTS '$DB_USER'@'127.0.0.1' IDENTIFIED BY '$DB_PASS';
+ALTER USER '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
+ALTER USER '$DB_USER'@'127.0.0.1' IDENTIFIED BY '$DB_PASS';
+GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'localhost';
+GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'127.0.0.1';
+FLUSH PRIVILEGES;
+SQL
+
+# ---------------------------------------------------------------------------
+say "Konfiguration schreiben"
+cat > "$CONFIG" <<PHP
+<?php
+
+// Erzeugt von install.sh am $(date -u +%Y-%m-%dT%H:%M:%SZ). Enthält Zugangsdaten: nicht weitergeben.
+return [
+    'app_name' => 'CentralExchange',
+    'debug' => false,
+    'force_secure_cookie' => true,
+    'app_key' => '$APP_KEY',
+    'var_dir' => '$CX_DIR/var',
+    'asterisk' => [
+        'ami' => [
+            'host' => '127.0.0.1',
+            'port' => 5038,
+            'username' => 'centralexchange',
+            'secret' => '$AMI_SECRET',
+        ],
+        'config_dir' => '$ASTERISK_DIR/centralexchange',
+    ],
+    'database' => [
+        'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=$DB_NAME;charset=utf8mb4',
+        'user' => '$DB_USER',
+        'password' => '$DB_PASS',
+    ],
+];
+PHP
+chown root:"$WEB_USER" "$CONFIG"
+chmod 0640 "$CONFIG"
+
+# ---------------------------------------------------------------------------
+say "Asterisk einrichten"
+if [ ! -d "$ASTERISK_DIR.dist" ]; then
+    cp -a "$ASTERISK_DIR" "$ASTERISK_DIR.dist"   # Original der Distribution aufheben
+fi
+for f in pjsip.conf extensions.conf voicemail.conf cdr.conf cdr_adaptive_odbc.conf modules.conf; do
+    install -m 0640 -o asterisk -g asterisk "deploy/asterisk/$f" "$ASTERISK_DIR/$f"
+done
+render deploy/asterisk/manager.conf.template "$ASTERISK_DIR/manager.conf" AMI_SECRET "$AMI_SECRET"
+render deploy/asterisk/res_odbc.conf.template "$ASTERISK_DIR/res_odbc.conf" DB_USER "$DB_USER" DB_PASSWORD "$DB_PASS"
+chown asterisk:asterisk "$ASTERISK_DIR/manager.conf" "$ASTERISK_DIR/res_odbc.conf"
+chmod 0640 "$ASTERISK_DIR/manager.conf" "$ASTERISK_DIR/res_odbc.conf"
+render deploy/asterisk/odbc.ini.template /etc/odbc.ini DB_HOST 127.0.0.1 DB_PORT 3306 DB_NAME "$DB_NAME"
+
+# Hier schreibt das Webinterface; Asterisk liest über die Gruppe.
+install -d -m 2770 -o "$WEB_USER" -g asterisk "$ASTERISK_DIR/centralexchange"
+for f in pjsip.conf extensions.conf voicemail.conf; do
+    [ -f "$ASTERISK_DIR/centralexchange/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk /dev/null "$ASTERISK_DIR/centralexchange/$f"
+done
+
+svc enable asterisk || true
+svc restart asterisk || svc start asterisk
+for _ in $(seq 1 20); do
+    asterisk -rx 'core show version' >/dev/null 2>&1 && break
+    sleep 1
+done
+asterisk -rx 'core show version' >/dev/null 2>&1 || warn "Asterisk antwortet noch nicht. Der Installer prüft das noch einmal."
+
+# ---------------------------------------------------------------------------
+say "Apache mit HTTPS einrichten"
+[ -f /etc/ssl/certs/ssl-cert-snakeoil.pem ] || make-ssl-cert generate-default-snakeoil --force-overwrite >>"$LOG" 2>&1
+render deploy/apache/centralexchange.conf.template /etc/apache2/sites-available/centralexchange.conf \
+    APP_DIR "$CX_DIR" \
+    CERT /etc/ssl/certs/ssl-cert-snakeoil.pem \
+    KEY /etc/ssl/private/ssl-cert-snakeoil.key
+a2enmod -q ssl rewrite headers >>"$LOG" 2>&1
+a2dissite -q 000-default >>"$LOG" 2>&1 || true
+a2ensite -q centralexchange >>"$LOG" 2>&1
+apache2ctl configtest >>"$LOG" 2>&1 || die "Apache-Konfiguration fehlerhaft, siehe $LOG"
+svc enable apache2 || true
+svc restart apache2 || svc start apache2
+
+# ---------------------------------------------------------------------------
+say "Web-Installer freischalten"
+TOKEN="$(runuser -u "$WEB_USER" -- php -r '
+    require $argv[1] . "/vendor/autoload.php";
+    if (is_file($argv[1] . "/var/installed.lock")) { exit(3); }
+    echo (new CentralExchange\Installer\InstallState($argv[1] . "/var"))->createToken();
+' "$CX_DIR")" || {
+    say "CentralExchange ist bereits eingerichtet – Update abgeschlossen."
+    runuser -u "$WEB_USER" -- php "$CX_DIR/bin/cx" migrate
+    exit 0
+}
+
+IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+cat <<DONE
+
+$(printf '\033[1;32m')CentralExchange ist installiert.$(printf '\033[0m')
+
+Jetzt im Browser öffnen und die Einrichtung abschließen:
+
+    https://${IP:-<server-ip>}/install?token=$TOKEN
+
+Der Browser warnt beim ersten Aufruf vor dem selbst signierten Zertifikat.
+Ein echtes Zertifikat (Let's Encrypt) lässt sich danach mit certbot einrichten.
+
+Ports in der Firewall freigeben:
+    443/tcp            Webinterface
+    5060/udp, 5060/tcp SIP (Telefone, Provider)
+    10000-20000/udp    Sprache (RTP)
+
+Protokoll dieser Installation: $LOG
+DONE

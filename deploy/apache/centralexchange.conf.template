@@ -1,0 +1,30 @@
+# CentralExchange – Apache 2.4 (RB-02, NF-SEC-01)
+# Vorlage für install.sh. Platzhalter: @@APP_DIR@@, @@CERT@@, @@KEY@@
+# Für ein echtes Zertifikat danach z. B.: certbot --apache -d pbx.firma.at
+
+<VirtualHost *:80>
+    # Alles auf HTTPS umleiten
+    RewriteEngine On
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</VirtualHost>
+
+<VirtualHost *:443>
+    DocumentRoot @@APP_DIR@@/public
+
+    SSLEngine on
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    SSLCertificateFile    @@CERT@@
+    SSLCertificateKeyFile @@KEY@@
+
+    <Directory @@APP_DIR@@/public>
+        AllowOverride None
+        Require all granted
+        Options -Indexes
+        # Alles, was keine echte Datei ist, geht an den Front-Controller.
+        FallbackResource /index.php
+    </Directory>
+
+    # Nur public/ ist erreichbar; config/, src/, var/, vendor/ liegen außerhalb des DocumentRoot.
+    ErrorLog ${APACHE_LOG_DIR}/centralexchange-error.log
+    CustomLog ${APACHE_LOG_DIR}/centralexchange-access.log combined
+</VirtualHost>

@@ -15,6 +15,7 @@ CentralExchange ist eine selbst betriebene IP-Telefonanlage, die vollständig im
 | Asterisk-Anbindung: Konfiguration aus der Datenbank, Wählplan mit Berechtigungen und Notruf, Live-Status im Dashboard, CDR in die Datenbank | fertig, mit echtem Asterisk 20 getestet |
 | Verwaltungsseiten für Nebenstellen und Trunks | nächster Schritt |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
+| Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Englische Oberfläche (F-ADM-08) | geplant |
 
 ## Architektur
@@ -103,7 +104,8 @@ bin/cx asterisk:apply                  # schreiben und Asterisk neu laden (nur b
 bin/cx                      Kommandozeile: Migration, Konten anlegen
 config/config.example.php   Vorlage für config/config.php (nicht im Repository)
 database/migrations/        SQL-Migrationen, in Dateinamen-Reihenfolge
-deploy/apache/              Apache-vHost mit HTTPS
+install.sh                  Installation auf frischem Ubuntu 24.04
+deploy/apache/              Apache-vHost mit HTTPS (Vorlage für install.sh)
 deploy/asterisk/            Grundkonfiguration für Asterisk (Transports, AMI, ODBC, Module)
 public/                     DocumentRoot: index.php, CSS, JS
 src/
@@ -117,32 +119,57 @@ src/
   Dashboard/                Systemkennzahlen aus /proc, Dashboard-Daten
   Pbx/                      Schnittstelle zur SIP-Engine
   Asterisk/                 Konfigurationsgenerator, AMI-Client, Live-Status
-  Telephony/                Fachregeln (Kurzwahlen, SIP-Passwörter)
+  Telephony/                Fachregeln und Anlegen von Nebenstellen und Trunks
+  Installer/                Web-Installer, Systemprüfung, Einrichtungs-Token
   Controller/, View/, Navigation/
 templates/                  PHP-Templates
 tests/Unit, tests/Integration
 ```
 
-## Installation (Entwicklung)
+## Installation
 
-Voraussetzungen: PHP 8.2+ mit `pdo_mysql` und `mbstring`, Composer, MariaDB 10.6+ oder MySQL 8.
+CentralExchange wird mit einem Befehl auf einem frischen **Ubuntu 24.04 LTS** installiert (Server oder VM, mindestens 2 vCPU, 4 GB RAM). Asterisk muss nicht separat installiert werden.
+
+```bash
+git clone https://github.com/qentrasolutions/centralexchange.git
+cd centralexchange
+sudo ./install.sh
+```
+
+Das Skript installiert Apache, PHP, MariaDB und Asterisk aus den Paketquellen, legt Datenbank, AMI-Zugang und Anwendungsschlüssel mit Zufallspasswörtern an, richtet Asterisk mit der Grundkonfiguration aus `deploy/asterisk/` und Apache mit HTTPS ein. Am Ende gibt es einen Link mit Einrichtungs-Token aus:
+
+```
+https://<server-ip>/install?token=…
+```
+
+Dort führt der **Web-Installer** durch den Rest:
+
+1. Systemprüfung (PHP, Datenbank, Asterisk, Schreibrechte) und Einspielen des Datenbankschemas
+2. Admin-Konto und Einstellung für den zweiten Faktor
+3. Hostname, Kurzwahllänge, erste Nebenstellen (Zugangsdaten werden erzeugt und einmal angezeigt)
+4. Erster SIP-Trunk mit Rufnummern (optional)
+5. Abschluss: Konfiguration nach Asterisk übernehmen
+
+![Web-Installer](docs/installer.png)
+
+Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Das Installationsprotokoll liegt unter `/var/log/centralexchange-install.log`.
+
+Freizugebende Ports: 443/tcp (Webinterface), 5060/udp+tcp (SIP), 10000–20000/udp (Sprache).
+
+Getestet in einem frischen `ubuntu:24.04`-Container: `install.sh`, alle Schritte des Web-Installers, Anmeldung mit Einrichtung des zweiten Faktors, Registrierung eines Telefons mit den erzeugten Zugangsdaten und ein zweiter Lauf von `install.sh` als Update.
+
+### Entwicklung
+
+Voraussetzungen: PHP 8.2+ mit `pdo_mysql`, `mbstring` und `sodium`, Composer, MariaDB 10.6+ oder MySQL 8. Asterisk ist optional; ohne Asterisk zeigt das Dashboard „nicht verbunden“.
 
 ```bash
 composer install
 cp config/config.example.php config/config.php     # Datenbankzugang eintragen
 bin/cx key:generate                                  # Ausgabe als app_key in config/config.php eintragen
-
-mysql -u root -e "CREATE DATABASE centralexchange CHARACTER SET utf8mb4;
-  CREATE USER 'centralexchange'@'localhost' IDENTIFIED BY '…';
-  GRANT ALL ON centralexchange.* TO 'centralexchange'@'localhost';"
-
 bin/cx migrate
 bin/cx user:create admin admin@example.at system_admin   # zeigt das Passwort einmalig an
-
 php -S 127.0.0.1:8080 -t public public/index.php           # nur Entwicklung
 ```
-
-Für den Betrieb liegt unter `deploy/apache/` ein vHost mit HTTPS-Zwang. Ein Installationsskript für ein frisches Debian/Ubuntu (NF-BED-05) folgt zusammen mit der Asterisk-Anbindung.
 
 ## Tests und Codierrichtlinie
 
@@ -159,4 +186,4 @@ Die GitHub-Action in `.github/workflows/ci.yml` führt beides mit PHP 8.2 und 8.
 ## Nächste Schritte
 
 1. Verwaltungsseiten für Nebenstellen und SIP-Trunks (F-ADM-01) inklusive CSV-Import (F-ADM-02).
-2. Installationsskript und webbasierter Installer (NF-BED-05, NF-BED-03), danach Backup (F-ADM-05).
+2. Backup und Wiederherstellung (F-ADM-05), Let's-Encrypt-Zertifikat aus dem Webinterface.
