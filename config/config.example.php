@@ -15,6 +15,11 @@ return [
     // TLS-terminierenden Proxy läuft (NF-SEC-01).
     'force_secure_cookie' => true,
 
+    // Schlüssel für verschlüsselte Geheimnisse (z. B. zweiter Faktor). Erzeugen mit:
+    //   bin/cx key:generate
+    // Nach dem ersten Einsatz nicht mehr ändern, sonst sind eingerichtete zweite Faktoren ungültig.
+    'app_key' => '',
+
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=centralexchange;charset=utf8mb4',
         'user' => 'centralexchange',

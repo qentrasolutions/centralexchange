@@ -9,8 +9,11 @@ use CentralExchange\Auth\AuthService;
 use CentralExchange\Auth\LoginResult;
 use CentralExchange\Auth\LoginThrottle;
 use CentralExchange\Auth\Role;
+use CentralExchange\Auth\TwoFactorService;
 use CentralExchange\Auth\UserRepository;
 use CentralExchange\Http\ArraySession;
+use CentralExchange\Security\SecretBox;
+use CentralExchange\Settings\SettingsRepository;
 
 final class AuthServiceTest extends DatabaseTestCase
 {
@@ -28,8 +31,18 @@ final class AuthServiceTest extends DatabaseTestCase
             new LoginThrottle($this->pdo()),
             new AuditLogger($this->pdo()),
             $this->session,
+            $this->twoFactor(),
         );
         $this->users->create('admin', 'admin@example.at', 'Admin', 'richtig-geheim', Role::SystemAdmin);
+    }
+
+    private function twoFactor(): TwoFactorService
+    {
+        return new TwoFactorService(
+            $this->pdo(),
+            new SecretBox(self::APP_KEY),
+            new SettingsRepository($this->pdo()),
+        );
     }
 
     public function testSuccessfulLoginByUsernameAndEmail(): void
@@ -80,6 +93,7 @@ final class AuthServiceTest extends DatabaseTestCase
             new LoginThrottle($this->pdo()),
             new AuditLogger($this->pdo()),
             $this->session,
+            $this->twoFactor(),
         );
         self::assertNull($fresh->user());
     }

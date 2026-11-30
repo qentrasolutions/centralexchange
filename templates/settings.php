@@ -1,0 +1,40 @@
+<?php
+/**
+ * @var \CentralExchange\Auth\TwoFactorMode $mode
+ * @var list<\CentralExchange\Auth\TwoFactorMode> $modes
+ * @var bool $canEdit
+ * @var string|null $notice
+ * @var callable(): string $csrfToken
+ */
+?>
+<h1 class="page-title">Einstellungen</h1>
+
+<?php if ($notice !== null) : ?>
+    <p class="alert alert--ok" role="status"><?= e($notice) ?></p>
+<?php endif; ?>
+
+<section class="card">
+    <h2>Sicherheit</h2>
+    <form method="post" action="/settings/security" class="form form--narrow">
+        <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+        <fieldset class="radios" <?= $canEdit ? '' : 'disabled' ?>>
+            <legend>Zwei-Faktor-Anmeldung</legend>
+            <?php foreach ($modes as $option) : ?>
+                <label class="radio">
+                    <input type="radio" name="two_factor_mode" value="<?= e($option->value) ?>"
+                        <?= $option === $mode ? 'checked' : '' ?>>
+                    <span><?= e($option->label()) ?></span>
+                </label>
+            <?php endforeach; ?>
+        </fieldset>
+        <p class="muted">
+            Das Lastenheft (NF-SEC-04) sieht den zweiten Faktor für Administratoren als Pflicht vor.
+            Ausschalten nur, wenn das Webinterface ausschließlich im internen Netz erreichbar ist.
+        </p>
+        <?php if ($canEdit) : ?>
+            <button type="submit" class="button button--primary">Speichern</button>
+        <?php else : ?>
+            <p class="muted">Nur Systemadministratoren können das ändern.</p>
+        <?php endif; ?>
+    </form>
+</section>

@@ -49,7 +49,7 @@
        rel="noopener" target="_blank">
         <?= $view->partial('partials/icon', ['name' => 'help']) ?>
     </a>
-    <span class="topbar__user" title="<?= e($currentUser->role->label()) ?>"><?= e($currentUser->name()) ?></span>
+    <a class="topbar__user" href="/account" title="Mein Konto · <?= e($currentUser->role->label()) ?>"><?= e($currentUser->name()) ?></a>
     <form method="post" action="/logout" class="topbar__logout">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
         <button type="submit" class="topbar__item" title="Abmelden">
