@@ -31,7 +31,7 @@ final class AdminNavigation
             ['path' => '/backup', 'label' => 'Backup und Wiederherstellung', 'icon' => 'backup', 'ready' => false],
             ['path' => '/call-log', 'label' => 'Anrufliste', 'icon' => 'calllog', 'ready' => false],
             ['path' => '/reports', 'label' => 'Berichte', 'icon' => 'reports', 'ready' => false],
-            ['path' => '/settings', 'label' => 'Einstellungen', 'icon' => 'settings', 'ready' => false],
+            ['path' => '/settings', 'label' => 'Einstellungen', 'icon' => 'settings', 'ready' => true],
         ];
     }
 }

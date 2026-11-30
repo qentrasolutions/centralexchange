@@ -29,7 +29,14 @@ final class AdminWebTest extends DatabaseTestCase
         (new UserRepository($this->pdo()))
             ->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
         $this->session = new ArraySession();
-        $this->kernel = new Kernel([], $this->pdo(), $this->session, metrics: new SystemMetrics());
+        // Grundtests ohne zweiten Faktor; der hat eigene Tests in TwoFactorWebTest.
+        $this->pdo()->exec("UPDATE settings SET value = 'optional' WHERE name = 'two_factor_mode'");
+        $this->kernel = new Kernel(
+            ['app_key' => self::APP_KEY],
+            $this->pdo(),
+            $this->session,
+            metrics: new SystemMetrics(),
+        );
     }
 
     public function testDashboardRequiresLogin(): void

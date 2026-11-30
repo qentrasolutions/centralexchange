@@ -46,7 +46,10 @@ abstract class DatabaseTestCase extends TestCase
         foreach ($tables as $table) {
             self::$pdo->exec("DELETE FROM {$table}");
         }
+        self::$pdo->exec("UPDATE settings SET value = 'required_admins' WHERE name = 'two_factor_mode'");
     }
+
+    public const APP_KEY = 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=';
 
     protected function pdo(): PDO
     {

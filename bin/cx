@@ -7,6 +7,7 @@ declare(strict_types=1);
  * Kommandozeile für Einrichtung und Wartung.
  *
  *   bin/cx migrate                      Datenbankschema einspielen bzw. aktualisieren
+ *   bin/cx key:generate                 Neuen app_key für config/config.php ausgeben
  *   bin/cx user:create <name> <email> [rolle]
  *                                       Konto anlegen; Passwort wird zufällig erzeugt
  *                                       und einmalig angezeigt (NF-SEC-02)
@@ -18,12 +19,19 @@ use CentralExchange\Database\ConnectionFactory;
 use CentralExchange\Database\Migrator;
 use CentralExchange\Event\EventLog;
 use CentralExchange\Event\Severity;
+use CentralExchange\Security\SecretBox;
 
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
+}
+
+// Braucht weder Konfiguration noch Datenbank.
+if (($argv[1] ?? '') === 'key:generate') {
+    echo SecretBox::generateKey() . "\n";
+    exit(0);
 }
 
 $configFile = getenv('CX_CONFIG') ?: $root . '/config/config.php';
@@ -66,6 +74,6 @@ switch ($command) {
         exit(0);
 
     default:
-        echo "Befehle: migrate, user:create <benutzername> <email> [rolle]\n";
+        echo "Befehle: migrate, key:generate, user:create <benutzername> <email> [rolle]\n";
         exit($command === 'help' ? 0 : 1);
 }

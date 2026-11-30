@@ -44,11 +44,45 @@ final class AuthController
 
             return Response::redirect('/');
         }
+        if ($result === LoginResult::TwoFactorRequired) {
+            return Response::redirect('/login/two-factor');
+        }
 
         return new Response($this->view->render('login', [
             'error' => $result->message(),
             'login' => $request->input('login'),
         ]), $result === LoginResult::Locked ? 429 : 401);
+    }
+
+    public function showSecondFactor(Request $request): Response
+    {
+        if (!$this->auth->hasPendingSecondFactor()) {
+            return Response::redirect('/login');
+        }
+
+        return new Response($this->view->render('login-two-factor', ['error' => null]));
+    }
+
+    public function secondFactor(Request $request): Response
+    {
+        if (!$this->csrf->isValid($request->input('_csrf'))) {
+            return Response::redirect('/login');
+        }
+
+        $result = $this->auth->attemptSecondFactor($request->input('code'), $request->clientIp());
+        if ($result === LoginResult::Success) {
+            $this->csrf->rotate();
+
+            return Response::redirect('/');
+        }
+        if ($result === LoginResult::Expired || $result === LoginResult::Locked) {
+            return new Response($this->view->render('login', [
+                'error' => $result->message(),
+                'login' => '',
+            ]), $result === LoginResult::Locked ? 429 : 401);
+        }
+
+        return new Response($this->view->render('login-two-factor', ['error' => $result->message()]), 401);
     }
 
     public function logout(Request $request): Response
