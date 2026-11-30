@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cx_test
+          MARIADB_USER: cx
+          MARIADB_PASSWORD: cxtest
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    strategy:
+      matrix:
+        php: ["8.2", "8.3"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - name: Codierrichtlinie PSR-12 (NF-BED-04)
+        run: vendor/bin/phpcs
+      - name: Tests (Unit + Integration gegen MariaDB)
+        run: vendor/bin/phpunit
+        env:
+          CX_TEST_DSN: "mysql:host=127.0.0.1;port=3306;dbname=cx_test"
+          CX_TEST_USER: cx
+          CX_TEST_PASSWORD: cxtest

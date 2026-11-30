@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CentralExchange\Tests\Integration;
+
+use CentralExchange\Database\ConnectionFactory;
+use CentralExchange\Database\Migrator;
+use PDO;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Basis für Tests gegen eine echte MariaDB/MySQL. Läuft nur, wenn
+ * CX_TEST_DSN gesetzt ist; die Datenbank wird dabei komplett geleert.
+ *
+ *   CX_TEST_DSN="mysql:host=127.0.0.1;dbname=cx_test" CX_TEST_USER=cx CX_TEST_PASSWORD=… vendor/bin/phpunit
+ */
+abstract class DatabaseTestCase extends TestCase
+{
+    protected static ?PDO $pdo = null;
+
+    public static function setUpBeforeClass(): void
+    {
+        $dsn = getenv('CX_TEST_DSN');
+        if ($dsn === false || $dsn === '') {
+            return;
+        }
+
+        self::$pdo = ConnectionFactory::create([
+            'dsn' => $dsn,
+            'user' => getenv('CX_TEST_USER') ?: 'root',
+            'password' => getenv('CX_TEST_PASSWORD') ?: '',
+        ]);
+        self::resetSchema(self::$pdo);
+        (new Migrator(self::$pdo, dirname(__DIR__, 2) . '/database/migrations'))->migrate();
+    }
+
+    protected function setUp(): void
+    {
+        if (self::$pdo === null) {
+            self::markTestSkipped('CX_TEST_DSN ist nicht gesetzt.');
+        }
+        $tables = [
+            'login_attempts', 'audit_log', 'event_log', 'dids', 'extensions', 'trunks', 'cdr', 'blocked_ips', 'users',
+        ];
+        foreach ($tables as $table) {
+            self::$pdo->exec("DELETE FROM {$table}");
+        }
+    }
+
+    protected function pdo(): PDO
+    {
+        assert(self::$pdo !== null);
+
+        return self::$pdo;
+    }
+
+    private static function resetSchema(PDO $pdo): void
+    {
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+        foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $table) {
+            $pdo->exec('DROP TABLE `' . str_replace('`', '``', (string) $table) . '`');
+        }
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+    }
+}

@@ -1,0 +1,71 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Kommandozeile für Einrichtung und Wartung.
+ *
+ *   bin/cx migrate                      Datenbankschema einspielen bzw. aktualisieren
+ *   bin/cx user:create <name> <email> [rolle]
+ *                                       Konto anlegen; Passwort wird zufällig erzeugt
+ *                                       und einmalig angezeigt (NF-SEC-02)
+ */
+
+use CentralExchange\Auth\Role;
+use CentralExchange\Auth\UserRepository;
+use CentralExchange\Database\ConnectionFactory;
+use CentralExchange\Database\Migrator;
+use CentralExchange\Event\EventLog;
+use CentralExchange\Event\Severity;
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+$configFile = getenv('CX_CONFIG') ?: $root . '/config/config.php';
+if (!is_file($configFile)) {
+    fwrite(STDERR, "Konfiguration fehlt: {$configFile}\n");
+    exit(1);
+}
+$config = require $configFile;
+$pdo = ConnectionFactory::create($config['database']);
+
+$command = $argv[1] ?? 'help';
+
+switch ($command) {
+    case 'migrate':
+        $ran = (new Migrator($pdo, $root . '/database/migrations'))->migrate();
+        echo $ran === [] ? "Schema ist aktuell.\n" : 'Eingespielt: ' . implode(', ', $ran) . "\n";
+        if ($ran !== []) {
+            (new EventLog($pdo))->record(
+                Severity::Info,
+                'System',
+                'CX-0001',
+                'Datenbankschema aktualisiert: ' . implode(', ', $ran),
+            );
+        }
+        exit(0);
+
+    case 'user:create':
+        [$username, $email] = [$argv[2] ?? '', $argv[3] ?? ''];
+        $role = Role::tryFrom($argv[4] ?? 'system_admin');
+        if ($username === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $role === null) {
+            fwrite(STDERR, "Aufruf: bin/cx user:create <benutzername> <email> [rolle]\n");
+            fwrite(STDERR, 'Rollen: ' . implode(', ', array_map(fn (Role $r) => $r->value, Role::cases())) . "\n");
+            exit(1);
+        }
+        $password = rtrim(strtr(base64_encode(random_bytes(15)), '+/', '-_'), '=');
+        $id = (new UserRepository($pdo))->create($username, $email, $username, $password, $role);
+        echo "Konto {$username} (ID {$id}, {$role->label()}) angelegt.\n";
+        echo "Passwort: {$password}\n";
+        echo "Das Passwort wird nicht noch einmal angezeigt.\n";
+        exit(0);
+
+    default:
+        echo "Befehle: migrate, user:create <benutzername> <email> [rolle]\n";
+        exit($command === 'help' ? 0 : 1);
+}
