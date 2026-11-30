@@ -1,0 +1,7 @@
+/vendor/
+/config/config.php
+/var/
+.phpunit.cache/
+.phpunit.result.cache
+.idea/
+.vscode/
