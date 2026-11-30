@@ -20,6 +20,18 @@ return [
     // Nach dem ersten Einsatz nicht mehr ändern, sonst sind eingerichtete zweite Faktoren ungültig.
     'app_key' => '',
 
+    // Asterisk-Anbindung. Ohne diesen Abschnitt zeigt das Dashboard „nicht verbunden“.
+    'asterisk' => [
+        'ami' => [
+            'host' => '127.0.0.1',
+            'port' => 5038,
+            'username' => 'centralexchange',
+            'secret' => '',
+        ],
+        // Hierhin schreibt das Webinterface die erzeugten Dateien (www-data braucht Schreibrecht).
+        'config_dir' => '/etc/asterisk/centralexchange',
+    ],
+
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=centralexchange;charset=utf8mb4',
         'user' => 'centralexchange',

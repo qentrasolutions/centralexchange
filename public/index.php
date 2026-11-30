@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use CentralExchange\Asterisk\AsteriskFactory;
 use CentralExchange\Database\ConnectionFactory;
 use CentralExchange\Http\NativeSession;
 use CentralExchange\Http\Request;
@@ -31,5 +32,6 @@ $kernel = new Kernel(
     $config,
     ConnectionFactory::create($config['database']),
     new NativeSession($request->isHttps() || !empty($config['force_secure_cookie'])),
+    AsteriskFactory::engine($config),
 );
 $kernel->handle($request)->send();

@@ -1,0 +1,8 @@
+[centralexchange]
+Description=CentralExchange
+Driver=MariaDB Unicode
+Server=@@DB_HOST@@
+Port=@@DB_PORT@@
+Database=@@DB_NAME@@
+Option=3
+Charset=utf8mb4
