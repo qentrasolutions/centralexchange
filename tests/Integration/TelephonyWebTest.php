@@ -67,7 +67,7 @@ final class TelephonyWebTest extends DatabaseTestCase
     {
         $this->login();
         $paths = array_column(AdminNavigation::items(), 'path');
-        $paths = array_merge($paths, ['/schedules', '/blocked-numbers', '/prompts']);
+        $paths = array_merge($paths, ['/schedules', '/blocked-numbers', '/prompts', '/call-restrictions']);
 
         foreach ($paths as $path) {
             $response = $this->get($path);
