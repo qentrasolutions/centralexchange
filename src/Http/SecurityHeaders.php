@@ -11,7 +11,9 @@ final class SecurityHeaders
         $response = $response
             ->withHeader(
                 'Content-Security-Policy',
-                "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+                // blob: für die Vorschau von Aufnahmen im Browser (Ansagen) und gewählten Profilbildern
+                "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+                . "style-src 'self'; script-src 'self'; "
                 . "frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
             )
             ->withHeader('X-Content-Type-Options', 'nosniff')

@@ -19,6 +19,8 @@ declare(strict_types=1);
  *   bin/cenx backup:restore <archiv>      Sicherung einspielen (Passphrase: Umgebungsvariable
  *                                       CENX_BACKUP_PASSPHRASE oder Abfrage)
  *   bin/cenx backup:list                  Sicherungen auf diesem Server anzeigen
+ *   bin/cenx prompts:import               Per Telefon (*77) aufgenommene Ansagen übernehmen und
+ *                                       Asterisk neu laden (minütlich per Cron)
  *   bin/cenx recordings:cleanup           Aufzeichnungen nach Ablauf der Aufbewahrungsfrist löschen
  *                                       (täglich per Cron, NF-DS-04)
  */
@@ -84,6 +86,24 @@ switch ($command) {
         );
         echo "Gelöscht: {$deleted} Aufzeichnung(en).\n";
         exit(0);
+
+    case 'prompts:import':
+        $configurator = AsteriskFactory::configurator($config, $pdo);
+        $result = (new \Cenx\Telephony\PromptInbox($pdo, $configurator->promptInboxDirectory()))->import();
+        foreach ($result['errors'] as $error) {
+            fwrite(STDERR, "Fehler: {$error}\n");
+        }
+        if ($result['imported'] !== []) {
+            (new EventLog($pdo))->record(
+                Severity::Info,
+                'Telefonie',
+                'CENX-4010',
+                'Ansage per Telefon aufgenommen: ' . implode(', ', $result['imported']),
+            );
+            $configurator->apply();
+            echo 'Übernommen: ' . implode(', ', $result['imported']) . "\n";
+        }
+        exit($result['errors'] === [] ? 0 : 1);
 
     case 'asterisk:show':
         $files = AsteriskFactory::configurator($config, $pdo)->render();

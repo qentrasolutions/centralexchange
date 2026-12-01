@@ -86,6 +86,7 @@ final class ModuleController
             return self::forbidden();
         }
         $before = $id === null ? null : $module->find($id);
+        $module->actingAs($user);
 
         try {
             $savedId = $module->save($request, $id);
@@ -120,6 +121,7 @@ final class ModuleController
         if ($row === null) {
             return Response::redirect($module->path());
         }
+        $module->actingAs($user);
         try {
             $module->delete((int) $id);
         } catch (InvalidArgumentException $e) {

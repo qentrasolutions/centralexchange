@@ -289,6 +289,41 @@ final class TelephonyController
         ]);
     }
 
+    /**
+     * Per Telefon (*77) aufgenommene Ansagen sofort übernehmen, statt auf den
+     * minütlichen Cron-Lauf zu warten.
+     */
+    public function importPhonePrompts(Request $request, User $user): Response
+    {
+        if (!$this->prompts->canEdit($user)) {
+            return ModuleController::forbidden();
+        }
+        $result = $this->prompts->inbox()->import();
+        foreach ($result['imported'] as $name) {
+            $this->audit->log(
+                $user->id,
+                $user->username,
+                'prompt.phone_import',
+                'prompt',
+                null,
+                ['name' => $name],
+                $request->clientIp(),
+            );
+        }
+        if ($result['imported'] === []) {
+            $this->modules->setFlash(null, $result['errors'] === []
+                ? t('Keine neuen Aufnahmen.')
+                : implode(' ', $result['errors']));
+
+            return Response::redirect('/prompts');
+        }
+        $this->modules->apply($this->prompts, t('Übernommen: {list}', [
+            'list' => implode(', ', $result['imported']),
+        ]));
+
+        return Response::redirect('/prompts');
+    }
+
     // ------------------------------------------------------ Tag/Nacht
 
     public function scheduleMode(Request $request, User $user): Response

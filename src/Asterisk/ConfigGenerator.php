@@ -114,6 +114,7 @@ final class ConfigGenerator
             $endpoint += $this->features->pickupOptions((int) ($ext['id'] ?? 0));
             $out .= $this->section($name, $endpoint, [
                 'CENX_RECORD=' . ((int) ($ext['recording_enabled'] ?? 0) === 1 ? '1' : '0'),
+                'CENX_PROMPTREC=' . ((int) ($ext['may_record_prompts'] ?? 0) === 1 ? '1' : '0'),
                 'CENX_EXTENSION=' . $number,
                 'CENX_PERM=' . $permission->level(),
                 'CENX_OUTBOUND_CID=' . $this->optionalNumber($ext['outbound_caller_id'] ?? null),

@@ -53,6 +53,7 @@ final class AsteriskFactory
             (string) ($config['tls_dir'] ?? self::DEFAULT_TLS_DIR),
             (string) ($config['asterisk']['sounds_dir'] ?? FeatureGenerator::DEFAULT_SOUNDS_DIR),
             (string) ($config['asterisk']['recordings_dir'] ?? FeatureGenerator::DEFAULT_RECORDINGS_DIR),
+            (string) ($config['asterisk']['prompt_inbox_dir'] ?? FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR),
         );
     }
 }

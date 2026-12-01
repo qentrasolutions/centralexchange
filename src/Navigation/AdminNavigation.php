@@ -21,6 +21,7 @@ final class AdminNavigation
             ['path' => '/', 'label' => 'Dashboard', 'icon' => 'dashboard'],
             ['path' => '/phones', 'label' => 'Telefone', 'icon' => 'phone'],
             ['path' => '/extensions', 'label' => 'Nebenstellen', 'icon' => 'extension'],
+            ['path' => '/users', 'label' => 'Benutzerkonten', 'icon' => 'user'],
             ['path' => '/groups', 'label' => 'Gruppen', 'icon' => 'groups'],
             ['path' => '/contacts', 'label' => 'Kontakte', 'icon' => 'contacts'],
             ['path' => '/trunks', 'label' => 'SIP-Trunks', 'icon' => 'trunk'],

@@ -22,6 +22,8 @@ final class Destination
     public const QUEUE = 'queue';
     public const IVR = 'ivr';
     public const EXTERNAL = 'external';
+    /** Ansage abspielen, dann auflegen (z. B. Öffnungszeiten) */
+    public const PROMPT = 'prompt';
 
     /** Typ => Tabelle für Typen, die auf einen Datensatz zeigen */
     public const TABLES = [
@@ -30,6 +32,7 @@ final class Destination
         self::RING_GROUP => 'ring_groups',
         self::QUEUE => 'queues',
         self::IVR => 'ivrs',
+        self::PROMPT => 'prompts',
     ];
 
     public function __construct(
@@ -52,6 +55,7 @@ final class Destination
             self::QUEUE => t('Warteschlange'),
             self::IVR => t('Sprachmenü'),
             self::EXTERNAL => t('Externe Rufnummer'),
+            self::PROMPT => t('Ansage, dann auflegen'),
         ];
     }
 
@@ -147,6 +151,8 @@ final class Destination
             self::RING_GROUP => $this->jump('cenx-rg-', $exists),
             self::QUEUE => $this->jump('cenx-queue-', $exists),
             self::IVR => $this->jump('cenx-ivr-', $exists),
+            // Den Pfad zur Ansage kennt nur der Generator (FeatureGenerator::destination)
+            self::PROMPT => ['NoOp(Ansage fehlt)', 'Hangup()'],
             // Weiterleitung nach außen mit fester Stufe Ausland, nie Mehrwertnummern (NF-SEC-05)
             self::EXTERNAL => $this->number === null ? ['Hangup(1)'] : [
                 'Set(CENX_PERM=3)',
@@ -208,6 +214,9 @@ final class Destination
             foreach ($pdo->query("SELECT id, name, number FROM {$table} ORDER BY name")->fetchAll() as $row) {
                 $options[$labels[$type]][$type . ':' . $row['id']] = trim(($row['number'] ?? '') . ' ' . $row['name']);
             }
+        }
+        foreach ($pdo->query("SELECT id, name FROM prompts WHERE kind = 'prompt' ORDER BY name")->fetchAll() as $row) {
+            $options[$labels[self::PROMPT]][self::PROMPT . ':' . $row['id']] = (string) $row['name'];
         }
 
         return $options;

@@ -271,3 +271,179 @@
         }
     }, POLL_MS);
 }());
+
+/*
+ * Ansagen im Browser aufnehmen (Sprachmenü > Ansagen und Wartemusik).
+ * Das Mikrofon wird als PCM mitgeschnitten, auf 8 kHz mono heruntergerechnet
+ * und als WAV (16 bit) in das Dateifeld gelegt. So braucht der Server kein
+ * sox und Asterisk spielt die Datei direkt ab.
+ */
+(function () {
+    'use strict';
+
+    var box = document.querySelector('[data-recorder]');
+    var t = window.cenxT || function (text) { return text; };
+    if (!box) {
+        return;
+    }
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.DataTransfer) {
+        return; // Browser kann nicht aufnehmen: nur Hochladen anbieten
+    }
+    box.hidden = false;
+    var form = box.closest('form');
+    var fileInput = form.querySelector('[data-recorder-file]');
+    var source = form.querySelector('[data-recorder-source]');
+    var start = box.querySelector('[data-recorder-start]');
+    var stop = box.querySelector('[data-recorder-stop]');
+    var status = box.querySelector('[data-recorder-status]');
+    var preview = box.querySelector('[data-recorder-preview]');
+    var TARGET_RATE = 8000;
+    var MAX_SECONDS = 300;
+    var state = null;
+
+    function setStatus(text) {
+        status.textContent = text;
+    }
+
+    function downsample(chunks, rate) {
+        var length = 0;
+        chunks.forEach(function (c) { length += c.length; });
+        var input = new Float32Array(length);
+        var offset = 0;
+        chunks.forEach(function (c) { input.set(c, offset); offset += c.length; });
+        var ratio = rate / TARGET_RATE;
+        var out = new Int16Array(Math.floor(length / ratio));
+        for (var i = 0; i < out.length; i++) {
+            // Mittelwert über das Fenster wirkt als einfacher Tiefpass
+            var from = Math.floor(i * ratio);
+            var to = Math.min(length, Math.floor((i + 1) * ratio));
+            var sum = 0;
+            for (var j = from; j < to; j++) {
+                sum += input[j];
+            }
+            var v = Math.max(-1, Math.min(1, sum / Math.max(1, to - from)));
+            out[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
+        }
+        return out;
+    }
+
+    function wav(samples) {
+        var buffer = new ArrayBuffer(44 + samples.length * 2);
+        var view = new DataView(buffer);
+        var text = function (pos, s) {
+            for (var i = 0; i < s.length; i++) {
+                view.setUint8(pos + i, s.charCodeAt(i));
+            }
+        };
+        text(0, 'RIFF');
+        view.setUint32(4, 36 + samples.length * 2, true);
+        text(8, 'WAVE');
+        text(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);              // PCM
+        view.setUint16(22, 1, true);              // mono
+        view.setUint32(24, TARGET_RATE, true);
+        view.setUint32(28, TARGET_RATE * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        text(36, 'data');
+        view.setUint32(40, samples.length * 2, true);
+        for (var i = 0; i < samples.length; i++) {
+            view.setInt16(44 + i * 2, samples[i], true);
+        }
+        return new Blob([view], { type: 'audio/wav' });
+    }
+
+    function finish() {
+        if (!state) {
+            return;
+        }
+        var s = state;
+        state = null;
+        window.clearInterval(s.timer);
+        s.processor.disconnect();
+        s.input.disconnect();
+        s.stream.getTracks().forEach(function (track) { track.stop(); });
+        s.context.close();
+        start.disabled = false;
+        stop.disabled = true;
+        var samples = downsample(s.chunks, s.context.sampleRate);
+        if (samples.length < TARGET_RATE / 2) {
+            setStatus(t('Die Aufnahme ist zu kurz.'));
+            return;
+        }
+        var blob = wav(samples);
+        var file = new File([blob], 'aufnahme.wav', { type: 'audio/wav' });
+        var transfer = new DataTransfer();
+        transfer.items.add(file);
+        fileInput.files = transfer.files;
+        fileInput.required = false;
+        source.value = 'browser';
+        if (preview.src) {
+            URL.revokeObjectURL(preview.src);
+        }
+        preview.src = URL.createObjectURL(blob);
+        preview.hidden = false;
+        setStatus(t('Aufgenommen: {seconds} s. Zum Übernehmen „Speichern“ wählen.', {
+            seconds: Math.round(samples.length / TARGET_RATE)
+        }));
+    }
+
+    start.addEventListener('click', function () {
+        setStatus(t('Mikrofon wird geöffnet …'));
+        navigator.mediaDevices.getUserMedia({
+            audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+        }).then(function (stream) {
+            var context = new AudioCtx();
+            var input = context.createMediaStreamSource(stream);
+            var processor = context.createScriptProcessor(4096, 1, 1);
+            var began = Date.now();
+            state = { stream: stream, context: context, input: input, processor: processor, chunks: [] };
+            processor.onaudioprocess = function (event) {
+                if (state) {
+                    state.chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+                }
+            };
+            input.connect(processor);
+            processor.connect(context.destination);
+            state.timer = window.setInterval(function () {
+                var seconds = Math.round((Date.now() - began) / 1000);
+                setStatus(t('Aufnahme läuft: {seconds} s', { seconds: seconds }));
+                if (seconds >= MAX_SECONDS) {
+                    finish();
+                }
+            }, 500);
+            start.disabled = true;
+            stop.disabled = false;
+            setStatus(t('Aufnahme läuft: {seconds} s', { seconds: 0 }));
+        }).catch(function () {
+            setStatus(t('Kein Zugriff auf das Mikrofon. Bitte im Browser erlauben (nur über HTTPS möglich).'));
+        });
+    });
+    stop.addEventListener('click', finish);
+    fileInput.addEventListener('change', function () {
+        if (source.value === 'browser' && fileInput.files.length && fileInput.files[0].name !== 'aufnahme.wav') {
+            source.value = '';
+            preview.hidden = true;
+        }
+    });
+}());
+
+// Vorschau eines gewählten Profilbilds (Benutzer)
+(function () {
+    'use strict';
+
+    var input = document.querySelector('[data-avatar-input]');
+    var preview = document.querySelector('[data-avatar-preview]');
+    if (!input || !preview || !window.URL) {
+        return;
+    }
+    input.addEventListener('change', function () {
+        if (!input.files.length) {
+            return;
+        }
+        preview.src = URL.createObjectURL(input.files[0]);
+        preview.hidden = false;
+    });
+}());
