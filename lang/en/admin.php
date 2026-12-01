@@ -338,8 +338,8 @@ return [
     'besetzt' => 'busy',
     'überlastet' => 'congested',
     'Tag/Nacht-Umschaltung' => 'Day/night switch',
-    'Gilt sofort, ohne die Bürozeiten zu ändern. Am Telefon: *28 und die Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.'
-        => 'Takes effect immediately without changing the business hours. On a phone: *28 and the schedule number switches night mode on or off.',
+    'Gilt sofort, ohne die Bürozeiten zu ändern. Am Telefon: {code} und die Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.'
+        => 'Takes effect immediately without changing the business hours. On the phone: {code} followed by the schedule number switches night mode on or off.',
     'Asterisk nicht verbunden' => 'Asterisk not connected',
     'Diese Daten in Tischtelefon, Softphone oder App eintragen. Bis zu drei Geräte können sich gleichzeitig anmelden.'
         => 'Enter these details in a desk phone, softphone or app. Up to three devices can register at the same time.',

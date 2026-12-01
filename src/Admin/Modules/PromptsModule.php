@@ -9,8 +9,10 @@ use Cenx\Admin\Module;
 use Cenx\Auth\User;
 use Cenx\Http\Request;
 use Cenx\Asterisk\FeatureGenerator;
+use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\AudioFile;
 use Cenx\Telephony\Destination;
+use Cenx\Telephony\FeatureCodes;
 use Cenx\Telephony\PromptInbox;
 use InvalidArgumentException;
 use PDO;
@@ -154,7 +156,8 @@ final class PromptsModule extends Module
         );
 
         return ['prompts/help', [
-            'code' => FeatureGenerator::PROMPT_RECORD_CODE,
+            'code' => FeatureCodes::fromSettings((new SettingsRepository($this->pdo))->all())
+                ->get(FeatureCodes::PROMPT_RECORD),
             'pending' => count($this->inbox->pending()),
             'recorders' => $stmt->fetchAll(),
         ]];

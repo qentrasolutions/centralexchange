@@ -17,6 +17,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Anrufliste, Berichte, Aufzeichnungen (Rechte, Aufbewahrungsfrist, Revisionsprotokoll) | fertig |
 | Eigenes Logo, auch als Browser-Icon (Einstellungen > Allgemein) | fertig |
 | Ansagen-Bibliothek: Hochladen, Aufnahme im Browser und per Telefon (`*77`), Einsatz in Sprachmenüs, eingehenden Regeln (Begrüßung, Tag/Nacht), Klingelgruppen, Warteschlangen und als Ziel | fertig |
+| Funktionscodes (Kennziffern wie `*97`, `*77`, Heranholen, Nicht stören, Rufumleitung) systemweit einstellbar (Einstellungen > Funktionscodes) | fertig |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
@@ -92,12 +93,29 @@ Verwendet wird TOTP nach RFC 6238 (jede Authenticator-App). Das Geheimnis liegt 
 | Externe Gespräche (F-TEL-02, F-TEL-08) | Amtsholung `0` (Einstellung `outbound_prefix`), danach Einordnung in Inland, Mobil, Ausland, Mehrwert. Jede Nebenstelle hat eine Berechtigungsstufe; neue Nebenstellen dürfen höchstens ins Mobilnetz. Trunks werden nach Priorität gewählt, bei technischem Fehler der nächste (Ausfallroute, S-01). |
 | Notruf (F-TEL-07) | 112, 122, 133, 144 usw. mit und ohne Amtsholung, unabhängig von der Berechtigung, über den als Notruf-Trunk markierten Trunk zuerst. Die Anrufer-ID wird nie unterdrückt. |
 | Durchwahlen (F-TEL-03) | Eingehende Nummer in allen drei üblichen Schreibweisen (`+4312…`, `4312…`, `012…`) auf Nebenstelle oder Mailbox; unbekannte Nummern werden abgewiesen. |
-| Umleitungen, Nicht stören (F-TEL-05) | Sofort, bei besetzt, bei Nichtmelden, bei Nichterreichbarkeit. Umleitungen nach außen wählen mit der Berechtigung des Umleitenden. |
-| Voicemail (F-VM-01) | Mailbox je Nebenstelle mit PIN, eigene Mailbox über `*97`. |
+| Umleitungen, Nicht stören (F-TEL-05) | Sofort, bei besetzt, bei Nichtmelden, bei Nichterreichbarkeit. Umleitungen nach außen wählen mit der Berechtigung des Umleitenden. Zusätzlich am Telefon per Funktionscode ein- und ausschaltbar. |
+| Voicemail (F-VM-01) | Mailbox je Nebenstelle mit PIN, eigene Mailbox über `*97` (Funktionscode, einstellbar). |
 | Gebührenbetrug (NF-SEC-05) | Obergrenze gleichzeitiger externer Gespräche (`max_concurrent_calls`), Ausland und Mehrwert standardmäßig gesperrt. |
 | Gesprächsdatensätze (F-REP-01) | Asterisk schreibt jede Verbindung über ODBC in die Tabelle `cdr`. |
 
 Geprüft mit SIP-Testclients (SIPp) gegen Asterisk 20.6: Registrierung, interner Anruf mit Voicemail, Mobilfunk über Trunk mit Anrufer-ID, Sperre von Ausland, Mehrwert und Festnetz je Berechtigung, Notruf aus einer Nebenstelle ohne Amtsberechtigung, eingehende Durchwahl in zwei Schreibweisen, unbekannte Durchwahl, CDR-Einträge.
+
+### Funktionscodes
+
+Unter **Einstellungen → Funktionscodes** stehen alle Kennziffern mit Standardwert und Kurzanleitung. Systemadministratoren können sie ändern; beim Speichern wird der Wählplan neu erzeugt, und auch die Provisionierung der Telefone (Mailbox-Taste) und die Hinweise im Webinterface verwenden ab dann die neuen Codes. Ein Code beginnt mit `*` oder `#`, hat 2 bis 6 Zeichen und darf nicht der Anfang eines anderen Codes sein.
+
+| Funktion | Standard |
+| --- | --- |
+| Eigene Mailbox abhören | `*97` |
+| Heranholen (Gruppe) | `*8` |
+| Heranholen von Nebenstelle | `**` + Nebenstelle |
+| Nicht stören ein / aus | `*78` / `*79` |
+| Rufumleitung sofort ein / aus | `*72` + Ziel / `*73` |
+| Ansage aufnehmen | `*77`, `*77` + Nr. |
+| Warteschlange anmelden / abmelden | `*45` / `*46` + Nummer der Warteschlange |
+| Tag/Nacht umschalten | `*28` + Nummer des Zeitplans |
+
+„Nicht stören“ und „Rufumleitung“ per Code liegen in der Asterisk-Datenbank und wirken zusätzlich zu den Einstellungen der Nebenstelle im Webinterface.
 
 ```bash
 bin/cenx asterisk:show extensions.conf   # erzeugte Datei ansehen
@@ -112,7 +130,7 @@ Alle Ansagen liegen in einer Bibliothek unter **Sprachmenü (IVR) → Ansagen un
 | --- | --- |
 | Datei hochladen | „Neu anlegen“, Namen vergeben, WAV, MP3, OGG oder FLAC wählen (höchstens 15 MB). sox wandelt in 8 kHz, 16 bit, mono um. |
 | Im Browser aufnehmen | „Neu anlegen“, „Aufnahme starten“, sprechen, „Aufnahme beenden“, anhören, „Speichern“. Braucht Mikrofon und HTTPS; der Browser liefert schon das Telefonformat. |
-| Per Telefon | Zuerst unter **Nebenstellen → bearbeiten → „Ansagen per Telefon aufnehmen“** freischalten. Dann `*77` wählen, nach dem Piepton sprechen, mit `#` beenden. Die Aufnahme wird vorgespielt: `1` oder Auflegen speichert, `2` nimmt neu auf. `*77` + Nr. (z. B. `*775`) ersetzt die Ansage Nr. 5. Neue Aufnahmen übernimmt CENX jede Minute per Cron (`bin/cenx prompts:import`) oder sofort über „Jetzt übernehmen“. |
+| Per Telefon | Zuerst unter **Nebenstellen → bearbeiten → „Ansagen per Telefon aufnehmen“** freischalten. Dann `*77` wählen (Funktionscode, einstellbar), nach dem Piepton sprechen, mit `#` beenden. Die Aufnahme wird vorgespielt: `1` oder Auflegen speichert, `2` nimmt neu auf. `*77` + Nr. (z. B. `*775`) ersetzt die Ansage Nr. 5. Neue Aufnahmen übernimmt CENX jede Minute per Cron (`bin/cenx prompts:import`) oder sofort über „Jetzt übernehmen“. |
 
 Verwendung:
 

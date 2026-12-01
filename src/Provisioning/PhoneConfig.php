@@ -6,7 +6,7 @@ namespace Cenx\Provisioning;
 
 /**
  * Konfigurationsdateien je Hersteller (F-END-01, F-END-02): ein Konto,
- * Mailbox *97, Zeitzone Wien, Telefonbuch der Anlage und Funktionstasten
+ * Mailbox (Funktionscode, Standard *97), Zeitzone Wien, Telefonbuch der Anlage und Funktionstasten
  * als Besetztlampenfeld.
  */
 final class PhoneConfig
@@ -25,6 +25,7 @@ final class PhoneConfig
         public readonly array $keys,
         public readonly string $phonebookBase,
         public readonly string $provisioningHost,
+        public readonly string $voicemailCode = '*97',
     ) {
     }
 
@@ -53,7 +54,7 @@ final class PhoneConfig
                 default => '0',
             },
             'account.1.subscribe_mwi_to_vm = 1',
-            'voice_mail.number.1 = *97',
+            'voice_mail.number.1 = ' . $this->voicemailCode,
             'local_time.time_zone = +1',
             'local_time.time_zone_name = Austria(Vienna)',
             'local_time.ntp_server1 = pool.ntp.org',
@@ -90,7 +91,7 @@ final class PhoneConfig
             ['user_pname', 1, $this->username],
             ['user_pass', 1, $this->secret],
             ['user_host', 1, $host],
-            ['user_mailbox', 1, '*97'],
+            ['user_mailbox', 1, $this->voicemailCode],
             ['language', null, 'Deutsch'],
             ['web_language', null, 'Deutsch'],
             ['tone_scheme', null, 'AUT'],
@@ -121,7 +122,7 @@ final class PhoneConfig
             'P36' => $this->username,
             'P34' => $this->secret,
             'P3' => $this->displayName,
-            'P33' => '*97',
+            'P33' => $this->voicemailCode,
             'P130' => match ($this->transport) {
                 'tcp' => '1',
                 'tls' => '2',

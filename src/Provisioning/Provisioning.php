@@ -10,6 +10,7 @@ use Cenx\Event\Severity;
 use Cenx\Http\Request;
 use Cenx\Http\Response;
 use Cenx\Settings\SettingsRepository;
+use Cenx\Telephony\FeatureCodes;
 use Cenx\Telephony\SecretGenerator;
 use PDO;
 
@@ -168,6 +169,7 @@ final class Provisioning
             phonebookBase: 'https://' . rawurlencode($access['username']) . ':' . rawurlencode($access['password'])
                 . '@' . $host . '/provision/',
             provisioningHost: $host,
+            voicemailCode: FeatureCodes::fromSettings($this->settings->all())->get(FeatureCodes::VOICEMAIL),
         );
 
         return match ($vendor) {

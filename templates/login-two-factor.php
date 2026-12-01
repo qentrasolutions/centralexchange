@@ -38,5 +38,6 @@
     <p class="login__hint"><?= e(t('Kein Zugriff auf das Handy? Einen der Wiederherstellungscodes eingeben (Format abcd-efgh).')) ?></p>
     <p class="login__hint"><a href="/login"><?= e(t('Zurück zur Anmeldung')) ?></a></p>
 </main>
+<?= $view->partial('partials/footer') ?>
 </body>
 </html>

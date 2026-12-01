@@ -6,6 +6,7 @@ namespace Cenx\Asterisk;
 
 use Cenx\Network\Cidr;
 use Cenx\Telephony\ExtensionNumber;
+use Cenx\Telephony\FeatureCodes;
 use InvalidArgumentException;
 
 /**
@@ -340,7 +341,8 @@ final class ConfigGenerator
             $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n";
             $out .= " same => n,Hangup()\n";
         }
-        $out .= "exten => *97,1,GotoIf(\$[\"\${CENX_EXTENSION}\" = \"\"]?nomailbox)\n";
+        $voicemail = $this->features->code(FeatureCodes::VOICEMAIL);
+        $out .= "exten => {$voicemail},1,GotoIf(\$[\"\${CENX_EXTENSION}\" = \"\"]?nomailbox)\n";
         $out .= " same => n,VoiceMailMain(\${CENX_EXTENSION}@default)\n";
         $out .= " same => n,Hangup()\n";
         $out .= " same => n(nomailbox),Congestion(3)\n";
@@ -567,7 +569,11 @@ final class ConfigGenerator
         $out .= "exten => s,1,NoOp(Nebenstelle {$number})\n";
         if ((int) ($ext['do_not_disturb'] ?? 0) === 1) {
             $out .= " same => n,Goto(busy)\n";
-        } elseif ($always !== null) {
+        }
+        // Per Funktionscode am Telefon gesetzt: Nicht stören, Rufumleitung
+        $out .= " same => n,GotoIf(\$[\${DB_EXISTS(cenx/dnd/{$number})}]?busy)\n";
+        $out .= " same => n,GotoIf(\$[\${DB_EXISTS(cenx/cf/{$number})}]?phonefwd)\n";
+        if ($always !== null) {
             $out .= " same => n,{$always}\n same => n,Return()\n";
         }
         if ((int) ($ext['recording_enabled'] ?? 0) === 1) {
@@ -582,6 +588,9 @@ final class ConfigGenerator
         $out .= $this->fallback($busy, $mailbox, $number, 'b', busyTone: true);
         $out .= " same => n(unavailable),NoOp(Nicht erreichbar)\n";
         $out .= $this->fallback($unavailable, $mailbox, $number, 'u');
+        $out .= " same => n(phonefwd),NoOp(Umleitung per Telefon)\n";
+        $out .= " same => n,Dial(Local/\${FILTER(0123456789,\${DB_RESULT})}@cenx-forward-{$number}/n,,T)\n";
+        $out .= " same => n,Return()\n";
         $out .= "\n";
 
         // Umleitungen nach außen wählen mit der Berechtigung des Umleitenden.
