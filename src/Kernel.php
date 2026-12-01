@@ -12,6 +12,8 @@ use Cenx\Auth\User;
 use Cenx\Auth\UserRepository;
 use Cenx\Controller\AccountController;
 use Cenx\Controller\AuthController;
+use Cenx\Controller\BackupController;
+use Cenx\Backup\BackupFactory;
 use Cenx\Controller\DashboardController;
 use Cenx\Controller\PlaceholderController;
 use Cenx\Controller\SettingsController;
@@ -130,6 +132,9 @@ final class Kernel
             static fn (Request $r, User $u): Response => $settings->show($r, $u),
         ));
         $this->router->post('/settings/security', $this->admin($settings->saveSecurity(...)));
+        $this->registerBackup(
+            new BackupController(new BackupFactory($config, $pdo, dirname(__DIR__)), $audit, $this->view),
+        );
 
         foreach (AdminNavigation::items() as $item) {
             if (!$item['ready']) {
@@ -138,6 +143,30 @@ final class Kernel
                 ));
             }
         }
+    }
+
+    private function registerBackup(BackupController $backup): void
+    {
+        $this->router->get('/backup', $this->admin(
+            static fn (Request $r, User $u): Response => $backup->show($r, $u),
+        ));
+        $this->router->get('/backup/status', $this->admin($backup->status(...)));
+        $this->router->post('/backup/run', $this->admin($backup->run(...)));
+        $this->router->get('/backup/download', $this->admin($backup->download(...)));
+        $this->router->post('/backup/delete', $this->admin($backup->delete(...)));
+        $this->router->get('/backup/restore', $this->admin(
+            static fn (Request $r, User $u): Response => $backup->confirmRestore($r, $u),
+        ));
+        $this->router->post('/backup/restore', $this->admin($backup->restore(...)));
+        $this->router->post('/backup/upload', $this->admin($backup->upload(...)));
+        $this->router->post('/backup/schedule', $this->admin($backup->saveSchedule(...)));
+        $this->router->post('/backup/passphrase', $this->admin($backup->savePassphrase(...)));
+        $this->router->get('/backup/targets/edit', $this->admin(
+            static fn (Request $r, User $u): Response => $backup->editTarget($r, $u),
+        ));
+        $this->router->post('/backup/targets/save', $this->admin($backup->saveTarget(...)));
+        $this->router->post('/backup/targets/delete', $this->admin($backup->deleteTarget(...)));
+        $this->router->post('/backup/targets/test', $this->admin($backup->testTarget(...)));
     }
 
     /**

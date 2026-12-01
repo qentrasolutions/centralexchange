@@ -76,6 +76,7 @@ if [ "${CX_SKIP_APT:-0}" != "1" ]; then
         mariadb-server \
         asterisk asterisk-modules asterisk-core-sounds-en-gsm \
         unixodbc odbc-mariadb \
+        cron smbclient \
         composer git unzip openssl ssl-cert ca-certificates curl >>"$LOG" 2>&1
     # Deutsche Ansagen, falls im Paketarchiv vorhanden
     apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "Deutsche Ansagen nicht verfügbar, Asterisk spricht Englisch."
@@ -197,6 +198,29 @@ a2ensite -q cenx >>"$LOG" 2>&1
 apache2ctl configtest >>"$LOG" 2>&1 || die "Apache-Konfiguration fehlerhaft, siehe $LOG"
 svc enable apache2 || true
 svc restart apache2 || svc start apache2
+
+# ---------------------------------------------------------------------------
+say "Backup-Dienst einrichten"
+# Sicherungen liegen in var/backups; Apache darf lesen (Herunterladen) und schreiben (Hochladen).
+install -d -m 0770 -o root -g "$WEB_USER" "$CX_DIR/var/backups"
+render deploy/cron/cenx-backup.template /etc/cron.d/cenx-backup APP_DIR "$CX_DIR"
+chmod 0644 /etc/cron.d/cenx-backup
+touch /var/log/cenx-backup.log && chmod 0640 /var/log/cenx-backup.log
+cat > /etc/logrotate.d/cenx-backup <<'ROTATE'
+/var/log/cenx-backup.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+}
+ROTATE
+for dir in /etc/php/*/apache2/conf.d; do
+    [ -d "$dir" ] && install -m 0644 deploy/php/cenx.ini "$dir/90-cenx.ini"
+done
+svc enable cron || true
+svc start cron || true
+svc reload apache2 || true
 
 # ---------------------------------------------------------------------------
 say "Web-Installer freischalten"

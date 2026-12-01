@@ -6,6 +6,9 @@ namespace Cenx\Http;
 
 final class Response
 {
+    /** Datei, die statt $body gestreamt wird (große Downloads, z. B. Sicherungen). */
+    private ?string $file = null;
+
     /**
      * @param array<string, string> $headers
      */
@@ -34,6 +37,25 @@ final class Response
         );
     }
 
+    public static function download(string $path, string $filename): self
+    {
+        $response = new self('', 200, [
+            'Content-Type' => 'application/octet-stream',
+            'Content-Disposition' => 'attachment; filename="'
+                . str_replace(['"', '\\', "\r", "\n"], '', $filename) . '"',
+            'Content-Length' => (string) filesize($path),
+            'Cache-Control' => 'no-store',
+        ]);
+        $response->file = $path;
+
+        return $response;
+    }
+
+    public function file(): ?string
+    {
+        return $this->file;
+    }
+
     public function header(string $name): ?string
     {
         return $this->headers[$name] ?? null;
@@ -60,6 +82,14 @@ final class Response
         http_response_code($this->status);
         foreach ($this->headers as $name => $value) {
             header($name . ': ' . $value);
+        }
+        if ($this->file !== null) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            readfile($this->file);
+
+            return;
         }
         echo $this->body;
     }

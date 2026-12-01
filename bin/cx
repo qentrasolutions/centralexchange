@@ -13,9 +13,16 @@ declare(strict_types=1);
  *   bin/cx user:create <name> <email> [rolle]
  *                                       Konto anlegen; Passwort wird zufällig erzeugt
  *                                       und einmalig angezeigt (NF-SEC-02)
+ *   bin/cx backup:worker                Backup-Dienst: geplante Sicherungen und Aufträge
+ *                                       aus dem Webinterface (minütlich per Cron als root)
+ *   bin/cx backup:create [--no-upload]  Sicherung sofort erstellen und an die Ziele übertragen
+ *   bin/cx backup:restore <archiv>      Sicherung einspielen (Passphrase: Umgebungsvariable
+ *                                       CX_BACKUP_PASSPHRASE oder Abfrage)
+ *   bin/cx backup:list                  Sicherungen auf diesem Server anzeigen
  */
 
 use Cenx\Asterisk\AsteriskFactory;
+use Cenx\Backup\BackupFactory;
 use Cenx\Auth\Role;
 use Cenx\Auth\UserRepository;
 use Cenx\Database\ConnectionFactory;
@@ -91,8 +98,90 @@ switch ($command) {
         echo "Das Passwort wird nicht noch einmal angezeigt.\n";
         exit(0);
 
+    case 'backup:worker':
+        try {
+            $pdo->query('SELECT 1 FROM backup_jobs LIMIT 1');
+        } catch (PDOException) {
+            exit(0); // Ersteinrichtung noch nicht abgeschlossen: Schema fehlt.
+        }
+        (new BackupFactory($config, $pdo, $root))->worker(static function (string $line): void { (new BackupFactory($config, $pdo, $root))->worker(static function (string $line): void {
+            echo gmdate('Y-m-d H:i:s') . ' ' . $line . "\n";
+        })->run();
+        exit(0);
+
+    case 'backup:create':
+        $job = (new BackupFactory($config, $pdo, $root))->worker()
+            ->backupNow('cli', 'Kommandozeile', !in_array('--no-upload', $argv, true));
+        echo $job['message'] . "\n";
+        exit($job['status'] === 'done' ? 0 : 1);
+
+    case 'backup:list':
+        $backup = new BackupFactory($config, $pdo, $root);
+        foreach ($backup->service(false)->localArchives() as $archive) {
+            printf("%s  %10s  %s\n", date('Y-m-d H:i', $archive['modified']), format_bytes($archive['size']), $archive['name']);
+        }
+        echo 'Verzeichnis: ' . $backup->paths->archiveDir . "\n";
+        exit(0);
+
+    case 'backup:restore':
+        $file = $argv[2] ?? '';
+        if ($file === '' || !is_file($file)) {
+            fwrite(STDERR, "Aufruf: bin/cx backup:restore <archiv>\n");
+            exit(1);
+        }
+        // Auf einem frisch installierten Server fehlt das Schema noch.
+        (new Migrator($pdo, $root . '/database/migrations'))->migrate();
+        $backup = new BackupFactory($config, $pdo, $root);
+        $service = $backup->service();
+        $service->ensureDirectories();
+        $encrypted = Cenx\Backup\ArchiveCipher::isEncrypted($file);
+        $passphrase = '';
+        if ($encrypted) {
+            $passphrase = (string) getenv('CX_BACKUP_PASSPHRASE');
+            if ($passphrase === '' && function_exists('posix_isatty') && posix_isatty(STDIN)) {
+                echo 'Passphrase: ';
+                shell_exec('stty -echo');
+                $passphrase = rtrim((string) fgets(STDIN), "\r\n");
+                shell_exec('stty echo');
+                echo "\n";
+            }
+            if ($passphrase === '') {
+                fwrite(STDERR, "Das Archiv ist verschlüsselt: Passphrase über CX_BACKUP_PASSPHRASE angeben.\n");
+                exit(1);
+            }
+        }
+        echo "Achtung: Datenbank, Voicemails und Aufzeichnungen werden durch den Stand der Sicherung ersetzt.\n"
+            . "Vorher wird automatisch eine Sicherheitskopie erstellt.\n";
+        if (!in_array('--yes', $argv, true) && function_exists('posix_isatty') && posix_isatty(STDIN)) {
+            echo 'Fortfahren? [j/N] ';
+            if (!in_array(strtolower(trim((string) fgets(STDIN))), ['j', 'ja', 'y', 'yes'], true)) {
+                exit(1);
+            }
+        }
+        $name = basename($file);
+        if (realpath(dirname($file)) !== realpath($backup->paths->archiveDir) || !Cenx\Backup\ArchiveName::isValid($name)) {
+            $name = $service->uploadName($encrypted);
+            if (!copy($file, $backup->paths->archive($name))) {
+                fwrite(STDERR, "Archiv konnte nicht nach {$backup->paths->archiveDir} kopiert werden.\n");
+                exit(1);
+            }
+        }
+        $id = $backup->jobs->enqueue(
+            'restore',
+            'cli',
+            'Kommandozeile',
+            false,
+            $name,
+            $passphrase === '' ? null : $backup->secrets->seal($passphrase),
+        );
+        $job = $backup->worker(static function (string $line): void {
+            echo $line . "\n";
+        })->process((array) $backup->jobs->find($id));
+        exit($job['status'] === 'done' ? 0 : 1);
+
     default:
         echo "Befehle: migrate, key:generate, asterisk:apply [--force], asterisk:show <datei>,"
-            . " user:create <benutzername> <email> [rolle]\n";
+            . " user:create <benutzername> <email> [rolle], backup:worker, backup:create [--no-upload],"
+            . " backup:restore <archiv> [--yes], backup:list\n";
         exit($command === 'help' ? 0 : 1);
 }

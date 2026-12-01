@@ -1,0 +1,18 @@
+/* Backup und Wiederherstellung (F-ADM-05) – ergänzt admin.css */
+.table-wrap { overflow-x: auto; }
+.prewrap { white-space: pre-line; max-width: 36rem; }
+.row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+.row-actions form { margin: 0; }
+.form select {
+    height: 2.5rem; padding: 0 0.5rem; border: 1px solid var(--cx-border); border-radius: 6px;
+    font: inherit; background: var(--cx-surface);
+}
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; }
+.checks { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.checks legend { font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem; }
+label.check, .form label.check {
+    display: flex; flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; font-size: 0.9rem;
+}
+label.check input, .form label.check input { height: auto; }
+.form-spaced { margin-top: 1rem; }
+code { overflow-wrap: anywhere; }
