@@ -233,6 +233,7 @@ final class WebclientController
                 'avatar_url' => $profile?->avatarUrl('/app/avatar'),
                 'department' => $profile?->fields['department'] ?? '',
                 'can_admin' => $user->role->canAccessAdmin(),
+                'can_edit_phonebook' => $this->contacts->canEditCompany($user),
             ],
             'presence' => [
                 'status' => $presence['status']->value,
@@ -390,9 +391,20 @@ final class WebclientController
         $book = $request->query('book');
         $book = in_array($book, ['all', 'company', 'personal'], true) ? $book : 'all';
 
-        return self::json(['contacts' => $this->contacts->search($user->id, $request->query('q'), $book)]);
+        return self::json([
+            'contacts' => $this->contacts->search(
+                $user->id,
+                $request->query('q'),
+                $book,
+                companyEditable: $this->contacts->canEditCompany($user),
+            ),
+        ]);
     }
 
+    /**
+     * Speichert einen persönlichen Kontakt oder, mit book=company bzw. beim
+     * Ändern eines Firmeneintrags, einen Eintrag im Firmentelefonbuch.
+     */
     public function contactSave(Request $request, User $user): Response
     {
         $input = [];
@@ -400,24 +412,63 @@ final class WebclientController
             $input[$field] = $request->input($field);
         }
         $id = $request->input('id') === '' ? null : (int) $request->input('id');
+        $company = $id === null ? $request->input('book') === 'company' : $this->contacts->isCompany($id);
+        if ($company && !$this->contacts->canEditCompany($user)) {
+            return self::error(t('Keine Berechtigung, das Firmentelefonbuch zu ändern.'), 403);
+        }
         try {
-            $id = $this->contacts->save($user->id, $id, $input);
+            $id = $this->contacts->save($user->id, $id, $input, $company);
         } catch (InvalidArgumentException $e) {
             return self::error($e->getMessage());
         }
+        if (!$company) {
+            return self::json(['id' => $id]);
+        }
 
-        return self::json(['id' => $id]);
+        return self::json(['id' => $id, 'warning' => $this->companyChanged($user, 'save', $id, $input, $request)]);
     }
 
     public function contactDelete(Request $request, User $user): Response
     {
+        $id = (int) $request->input('id');
         try {
-            $this->contacts->delete($user->id, (int) $request->input('id'));
+            $company = $this->contacts->delete($user->id, $id, $this->contacts->canEditCompany($user));
         } catch (InvalidArgumentException $e) {
             return self::error($e->getMessage(), 403);
         }
+        if (!$company) {
+            return self::json(['ok' => true]);
+        }
 
-        return self::json(['ok' => true]);
+        return self::json(['ok' => true, 'warning' => $this->companyChanged($user, 'delete', $id, [], $request)]);
+    }
+
+    /**
+     * Änderung am Firmentelefonbuch protokollieren und die Namensanzeige in
+     * Asterisk neu erzeugen. Gibt eine Warnung zurück, falls das nicht ging.
+     *
+     * @param array<string, string> $values
+     */
+    private function companyChanged(User $user, string $action, int $id, array $values, Request $request): ?string
+    {
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'webclient.phonebook.' . $action,
+            'contact',
+            (string) $id,
+            $values,
+            $request->clientIp(),
+        );
+        try {
+            $this->configurator->apply();
+        } catch (Throwable $e) {
+            error_log('[CENX] Firmentelefonbuch übernehmen: ' . $e->getMessage());
+
+            return t('Gespeichert, aber Asterisk konnte nicht neu geladen werden.');
+        }
+
+        return null;
     }
 
     // -------------------------------------------------------- JSON: Voicemail

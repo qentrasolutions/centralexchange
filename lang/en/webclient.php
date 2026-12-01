@@ -164,4 +164,10 @@ return [
     'Fortsetzen' => 'Resume',
     'Halten' => 'Hold',
     'Tastatur' => 'Keypad',
+    'Telefonbuch' => 'Phone book',
+    'Persönliches Telefonbuch' => 'Personal phone book',
+    'Firmentelefonbuch (für alle sichtbar)' => 'Company phone book (visible to everyone)',
+    '{name} aus dem Firmentelefonbuch löschen? Das betrifft alle Benutzer.'
+        => 'Delete {name} from the company phone book? This affects all users.',
+    'Keine Berechtigung, das Firmentelefonbuch zu ändern.' => 'You may not change the company phone book.',
 ];

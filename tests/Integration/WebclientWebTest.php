@@ -223,7 +223,7 @@ final class WebclientWebTest extends DatabaseTestCase
         self::assertSame(0, $this->json($this->get('/app/api/team'))['counters']['missed']);
     }
 
-    public function testPersonalContactsAreOwnedAndCompanyContactsReadOnly(): void
+    public function testPersonalContactsAreOwnedAndCompanyContactsReadOnlyWithoutPermission(): void
     {
         $this->pdo()->exec(
             "INSERT INTO contacts (first_name, last_name, company, phone_business) VALUES ('Max', 'Muster', 'Muster GmbH', '+4312345')",
@@ -247,7 +247,7 @@ final class WebclientWebTest extends DatabaseTestCase
         self::assertSame(422, $this->post('/app/api/contacts/save', ['first_name' => 'X', 'phone_mobile' => 'abc'])->status);
         // Firmenkontakte und fremde Kontakte lassen sich nicht ändern
         self::assertSame(403, $this->post('/app/api/contacts/delete', ['id' => (string) $companyId])->status);
-        self::assertSame(422, $this->post('/app/api/contacts/save', [
+        self::assertSame(403, $this->post('/app/api/contacts/save', [
             'id' => (string) $companyId, 'first_name' => 'Gehackt', 'phone_business' => '123',
         ])->status);
 
@@ -257,6 +257,60 @@ final class WebclientWebTest extends DatabaseTestCase
         $this->login('ben', 'geheim-456');
         self::assertSame(['Max Muster'], array_column($this->json($this->get('/app/api/contacts'))['contacts'], 'name'));
         self::assertSame(403, $this->post('/app/api/contacts/delete', ['id' => (string) $id])->status);
+    }
+
+    public function testCompanyPhonebookEditableOnlyWithPermission(): void
+    {
+        $this->pdo()->exec(
+            "INSERT INTO contacts (first_name, last_name, phone_business) VALUES ('Max', 'Muster', '+4312345')",
+        );
+        $companyId = (int) $this->pdo()->lastInsertId();
+
+        // Ohne Recht: Firmeneinträge nur lesen
+        $this->login('ben', 'geheim-456');
+        self::assertFalse($this->json($this->get('/app/api/bootstrap'))['user']['can_edit_phonebook']);
+        self::assertFalse($this->json($this->get('/app/api/contacts'))['contacts'][0]['editable']);
+        self::assertSame(403, $this->post('/app/api/contacts/save', [
+            'book' => 'company', 'first_name' => 'Neu', 'phone_business' => '123',
+        ])->status);
+        self::assertSame(403, $this->post('/app/api/contacts/save', [
+            'id' => (string) $companyId, 'first_name' => 'Gehackt', 'phone_business' => '123',
+        ])->status);
+        self::assertSame(403, $this->post('/app/api/contacts/delete', ['id' => (string) $companyId])->status);
+
+        // Recht erteilt (Benutzerkonten > Firmentelefonbuch bearbeiten)
+        $this->pdo()->exec("UPDATE users SET can_edit_phonebook = 1 WHERE id = {$this->annaId}");
+        $this->session = new ArraySession();
+        $this->kernel = $this->kernel();
+        $this->login('anna', 'geheim-123');
+        self::assertTrue($this->json($this->get('/app/api/bootstrap'))['user']['can_edit_phonebook']);
+        self::assertTrue($this->json($this->get('/app/api/contacts'))['contacts'][0]['editable']);
+
+        $created = $this->json($this->post('/app/api/contacts/save', [
+            'book' => 'company', 'company' => 'Lieferant AG', 'phone_business' => '01 234 56',
+        ]));
+        $this->json($this->post('/app/api/contacts/save', [
+            'id' => (string) $companyId, 'first_name' => 'Maximilian', 'last_name' => 'Muster',
+            'phone_business' => '+4312345',
+        ]));
+        $company = $this->json($this->get('/app/api/contacts?book=company'))['contacts'];
+        self::assertSame(['Lieferant AG', 'Maximilian Muster'], array_column($company, 'name'));
+        self::assertNull($this->pdo()->query("SELECT owner_user_id FROM contacts WHERE id = {$created['id']}")->fetchColumn());
+
+        $this->json($this->post('/app/api/contacts/delete', ['id' => (string) $created['id']]));
+        self::assertSame(['Maximilian Muster'], array_column($this->json($this->get('/app/api/contacts?book=company'))['contacts'], 'name'));
+        self::assertSame(
+            ['webclient.phonebook.delete', 'webclient.phonebook.save', 'webclient.phonebook.save'],
+            $this->pdo()->query(
+                "SELECT action FROM audit_log WHERE action LIKE 'webclient.phonebook.%' ORDER BY id DESC",
+            )->fetchAll(\PDO::FETCH_COLUMN),
+        );
+        // Persönliche Kontakte anderer bleiben auch mit Recht tabu
+        $this->pdo()->exec(
+            "INSERT INTO contacts (owner_user_id, first_name, phone_mobile) VALUES ({$this->benId}, 'Privat', '0664')",
+        );
+        $bens = (int) $this->pdo()->lastInsertId();
+        self::assertSame(403, $this->post('/app/api/contacts/delete', ['id' => (string) $bens])->status);
     }
 
     public function testVoicemailListPlaybackAndDelete(): void
