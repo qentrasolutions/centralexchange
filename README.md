@@ -15,6 +15,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Asterisk-Anbindung: Konfiguration aus der Datenbank, Wählplan mit Berechtigungen und Notruf, Live-Status im Dashboard, CDR in die Datenbank | fertig, mit echtem Asterisk 20 getestet |
 | Verwaltung der Telefonanlage: Telefone (Provisionierung Yealink/Snom/Grandstream), Nebenstellen, Gruppen, Kontakte, SIP-Trunks, eingehende Regeln mit Zeitplänen und Sperrliste, ausgehende Regeln, Sprachmenüs mit Ansagen, Klingelgruppen, Warteschlangen, Standortverbindungen | fertig, Asterisk-Konfiguration wird bei jedem Speichern erzeugt |
 | Anrufliste, Berichte, Aufzeichnungen (Rechte, Aufbewahrungsfrist, Revisionsprotokoll) | fertig |
+| Zentrale Anrufbeschränkungen (Ausgehende Regeln > Beschränkungen): Vorlagen für Mehrwertnummern, Satellitennetze, Betrugsziele, Länderauswahl, eigene Präfixe, Ausnahmen je Nebenstelle oder Gruppe; Sperrliste einzelner Nummern ein- und/oder ausgehend mit Import (CSV oder Liste) und Export | fertig, mit echtem Asterisk 20 getestet |
 | Eigenes Logo, auch als Browser-Icon (Einstellungen > Allgemein) | fertig |
 | Ansagen-Bibliothek: Hochladen, Aufnahme im Browser und per Telefon (`*77`), Einsatz in Sprachmenüs, eingehenden Regeln (Begrüßung, Tag/Nacht), Klingelgruppen, Warteschlangen und als Ziel | fertig |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
@@ -117,7 +118,7 @@ Verwendet wird TOTP nach RFC 6238 (jede Authenticator-App). Das Geheimnis liegt 
 | Durchwahlen (F-TEL-03) | Eingehende Nummer in allen drei üblichen Schreibweisen (`+4312…`, `4312…`, `012…`) auf Nebenstelle oder Mailbox; unbekannte Nummern werden abgewiesen. |
 | Umleitungen, Nicht stören (F-TEL-05) | Sofort, bei besetzt, bei Nichtmelden, bei Nichterreichbarkeit. Umleitungen nach außen wählen mit der Berechtigung des Umleitenden. |
 | Voicemail (F-VM-01) | Mailbox je Nebenstelle mit PIN, eigene Mailbox über `*97`. |
-| Gebührenbetrug (NF-SEC-05) | Obergrenze gleichzeitiger externer Gespräche (`max_concurrent_calls`), Ausland und Mehrwert standardmäßig gesperrt. |
+| Gebührenbetrug (NF-SEC-05) | Obergrenze gleichzeitiger externer Gespräche (`max_concurrent_calls`), Ausland und Mehrwert standardmäßig gesperrt, zentrale Anrufbeschränkungen (Länder, Mehrwert, Satellit, eigene Präfixe) mit Ausnahmen je Nebenstelle oder Gruppe. |
 | Gesprächsdatensätze (F-REP-01) | Asterisk schreibt jede Verbindung über ODBC in die Tabelle `cdr`. |
 
 Geprüft mit SIP-Testclients (SIPp) gegen Asterisk 20.6: Registrierung, interner Anruf mit Voicemail, Mobilfunk über Trunk mit Anrufer-ID, Sperre von Ausland, Mehrwert und Festnetz je Berechtigung, Notruf aus einer Nebenstelle ohne Amtsberechtigung, eingehende Durchwahl in zwei Schreibweisen, unbekannte Durchwahl, CDR-Einträge.

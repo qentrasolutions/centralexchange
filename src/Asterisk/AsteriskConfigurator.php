@@ -74,6 +74,28 @@ final class AsteriskConfigurator
             $ivr['options'] = $options[(int) $ivr['id']] ?? [];
         }
         unset($ivr);
+        $restrictions = $withMembers(
+            $this->pdo->query('SELECT * FROM call_restrictions WHERE enabled = 1 ORDER BY id')->fetchAll(),
+            $members('call_restriction_extensions', 'restriction_id'),
+        );
+        $exemptGroups = [];
+        $groupRows = $this->pdo->query('SELECT restriction_id, group_id FROM call_restriction_groups')->fetchAll();
+        foreach ($groupRows as $row) {
+            $exemptGroups[(int) $row['restriction_id']][] = (int) $row['group_id'];
+        }
+        foreach ($restrictions as &$restriction) {
+            $restriction['exempt_extensions'] = $restriction['members'];
+            $restriction['exempt_groups'] = $exemptGroups[(int) $restriction['id']] ?? [];
+        }
+        unset($restriction);
+        $blocked = function (string $direction): array {
+            $stmt = $this->pdo->prepare(
+                'SELECT number FROM blocked_numbers WHERE direction IN (?, \'both\') ORDER BY number',
+            );
+            $stmt->execute([$direction]);
+
+            return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        };
         $prompts = [];
         foreach ($this->pdo->query('SELECT id, kind, sample_rate FROM prompts')->fetchAll() as $row) {
             $prompts[(int) $row['id']] = ['kind' => (string) $row['kind'], 'rate' => (int) $row['sample_rate']];
@@ -99,9 +121,10 @@ final class AsteriskConfigurator
             )->fetchAll(),
             siteLinks: $this->pdo->query('SELECT * FROM site_links WHERE enabled = 1 ORDER BY id')->fetchAll(),
             contacts: $this->pdo->query('SELECT * FROM contacts WHERE owner_user_id IS NULL ORDER BY id')->fetchAll(),
-            blockedNumbers: array_map('strval', $this->pdo->query('SELECT number FROM blocked_numbers ORDER BY number')
-                ->fetchAll(PDO::FETCH_COLUMN)),
+            blockedNumbers: $blocked('inbound'),
             prompts: $prompts,
+            blockedOutbound: $blocked('outbound'),
+            restrictions: $restrictions,
             year: (int) gmdate('Y'),
         );
     }

@@ -18,7 +18,7 @@ use InvalidArgumentException;
  * Kontexte im Wählplan:
  *   cenx-internal   Nebenstellen wählen hier (Kurzwahl, Notruf, Amtsholung)
  *   cenx-outbound   ordnet externe Nummern einer Berechtigungsstufe zu
- *   cenx-route      prüft Berechtigung und Limit, wählt über Trunks mit Ausfallroute
+ *   cenx-route      prüft Berechtigung, Sperren und Limit, wählt über Trunks mit Ausfallroute
  *   cenx-emergency  Notrufe, immer erlaubt, Notruf-Trunk zuerst (F-TEL-07)
  *   cenx-inbound    Anrufe von Trunks, Zuordnung der Durchwahlen (F-TEL-03)
  *   cenx-ext-<nr>   Klingeln, Umleitungen und Voicemail je Nebenstelle (F-TEL-05)
@@ -29,6 +29,8 @@ final class ConfigGenerator
 
     /** @var list<array<string, mixed>> */
     private array $rules = [];
+
+    private CallRestrictions $restrictions;
 
     private const HEADER = "; Automatisch erzeugt von CENX. Nicht von Hand ändern:\n"
         . "; Änderungen gehen beim nächsten Übernehmen verloren.\n";
@@ -53,6 +55,11 @@ final class ConfigGenerator
         }
         $this->features = new FeatureGenerator($data ?? new PbxData(), $byId, $settings);
         $this->rules = $data?->outboundRules ?? [];
+        $this->restrictions = new CallRestrictions(
+            $data?->restrictions ?? [],
+            $data?->groups ?? [],
+            $data?->blockedOutbound ?? [],
+        );
 
         return [
             'pjsip.conf' => $this->pjsip($extensions, $trunks),
@@ -138,6 +145,11 @@ final class ConfigGenerator
                 'CENX_OUTBOUND_CID=' . $this->optionalNumber($ext['outbound_caller_id'] ?? null),
                 'CENX_CLIR=' . ((int) ($ext['caller_id_restricted'] ?? 0) === 1 ? '1' : '0'),
             ];
+            $exempt = $this->restrictions->exemptVar((int) ($ext['id'] ?? 0));
+            if ($exempt !== '') {
+                // Ausnahmen von zentralen Anrufbeschränkungen
+                $setVars[] = 'CENX_EXEMPT=' . $exempt;
+            }
             $out .= $this->section($name, $endpoint, $setVars);
             $out .= $this->section($name . '-auth', [
                 'type' => 'auth',
@@ -431,6 +443,7 @@ final class ConfigGenerator
         // --- Ausgehend: Berechtigung, Limit, Trunks
         $out .= "[cenx-route]\n";
         $out .= "exten => _X.,1,GotoIf(\$[0\${CENX_PERM} < \${CENX_NEED}]?denied)\n";
+        $out .= $this->restrictions->routeLines();
         if ($maxCalls > 0) {
             // NF-SEC-05: Obergrenze gleichzeitiger externer Gespräche
             $out .= " same => n,Set(GROUP()=cenx-outbound)\n";
@@ -445,7 +458,12 @@ final class ConfigGenerator
         $out .= " same => n(denied),NoOp(Keine Berechtigung fuer \${EXTEN})\n";
         $out .= " same => n,Congestion(3)\n";
         $out .= " same => n(limit),NoOp(Limit gleichzeitiger Gespraeche erreicht)\n";
-        $out .= " same => n,Congestion(3)\n\n";
+        $out .= " same => n,Congestion(3)\n";
+        if ($this->restrictions->hasOutbound()) {
+            $out .= $this->restrictions->restrictedLines();
+        }
+        $out .= "\n";
+        $out .= $this->restrictions->blockedOutContext();
 
         // --- Notruf
         $out .= "[cenx-emergency]\n";
@@ -671,6 +689,9 @@ final class ConfigGenerator
         $out .= "[cenx-forward-{$number}]\n";
         $out .= "exten => _X.,1,Set(CENX_PERM={$permission->level()})\n";
         $out .= " same => n,Set(CENX_OUTBOUND_CID=" . $this->optionalNumber($ext['outbound_caller_id'] ?? null) . ")\n";
+        if ($this->restrictions->hasOutbound()) {
+            $out .= " same => n,Set(CENX_EXEMPT=" . $this->restrictions->exemptVar((int) ($ext['id'] ?? 0)) . ")\n";
+        }
         $out .= " same => n,Goto(cenx-internal,\${EXTEN},1)\n\n";
 
         return $out;

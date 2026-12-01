@@ -6,11 +6,14 @@ namespace Cenx\Admin\Modules;
 
 use Cenx\Admin\Field;
 use Cenx\Admin\Module;
+use Cenx\Auth\User;
 use Cenx\Http\Request;
 use InvalidArgumentException;
 
 /**
- * Sperrliste für eingehende Anrufe (F-TEL-14).
+ * Sperrliste einzelner Rufnummern (F-TEL-14), eingehend, ausgehend oder in
+ * beide Richtungen, mit Import und Export. Ganze Nummernbereiche sperrt man
+ * unter Ausgehende Regeln > Beschränkungen.
  */
 final class BlockedNumbersModule extends Module
 {
@@ -42,14 +45,24 @@ final class BlockedNumbersModule extends Module
     public function description(): string
     {
         return t(
-            'Anrufe von diesen Nummern werden abgewiesen, egal welche Rufnummer sie wählen. Mit „anonym“ werden '
-                . 'Anrufe mit unterdrückter Nummer abgewiesen.',
+            'Eingehend gesperrte Nummern werden abgewiesen, egal welche Rufnummer sie wählen; ausgehend gesperrte '
+                . 'kann keine Nebenstelle anrufen. Mit „anonym“ werden Anrufe mit unterdrückter Nummer abgewiesen.',
         );
     }
 
     public function tabs(): array
     {
         return InboundRulesModule::sectionTabs();
+    }
+
+    public function headerLinks(User $user): array
+    {
+        $links = [t('Export') => '/blocked-numbers/export'];
+        if ($this->canEdit($user)) {
+            $links[t('Import')] = '/blocked-numbers/import';
+        }
+
+        return $links;
     }
 
     protected function searchColumns(): array
@@ -62,33 +75,77 @@ final class BlockedNumbersModule extends Module
         return 'number';
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public static function directionLabels(): array
+    {
+        return [
+            'both' => t('ein- und ausgehend'),
+            'inbound' => t('nur eingehend'),
+            'outbound' => t('nur ausgehend'),
+        ];
+    }
+
     public function fields(): array
     {
         return [
             new Field('number', t('Rufnummer'), required: true, max: 32, placeholder: '+43 664 1234567'),
+            new Field('direction', t('Sperren'), 'select', options: self::directionLabels(), default: 'both'),
             new Field('description', t('Grund'), max: 128),
         ];
     }
 
     public function columns(): array
     {
-        return ['number' => t('Rufnummer'), 'description' => t('Grund'), 'created_at' => t('Seit')];
+        return [
+            'number' => t('Rufnummer'),
+            'direction' => t('Sperren'),
+            'description' => t('Grund'),
+            'created_at' => t('Seit'),
+        ];
     }
 
     protected function check(array $values, Request $request, ?array $existing): array
     {
-        $number = strtolower(trim((string) $values['number']));
-        if ($number === 'anonym' || $number === 'anonymous') {
-            $values['number'] = 'anonymous';
-
-            return $values;
+        $values['number'] = self::normalizeNumber((string) $values['number']);
+        if ($values['number'] === 'anonymous') {
+            // Unterdrückte Nummern gibt es nur bei eingehenden Anrufen
+            $values['direction'] = 'inbound';
         }
-        $number = (string) preg_replace('/[\s\/()-]/', '', $number);
+
+        return $values;
+    }
+
+    /**
+     * Rufnummer wie gespeichert: ohne Leerzeichen und Trennzeichen, „anonym“ als anonymous.
+     *
+     * @throws InvalidArgumentException bei ungültigen Nummern
+     */
+    public static function normalizeNumber(string $number): string
+    {
+        $number = strtolower(trim($number));
+        if (in_array($number, ['anonym', 'anonymous', 'unbekannt', 'unknown'], true)) {
+            return 'anonymous';
+        }
+        $number = (string) preg_replace('/[\s\/().-]/', '', $number);
         if (!preg_match('/^\+?[0-9]{3,32}$/', $number)) {
             throw new InvalidArgumentException(t('Ungültige Rufnummer: {number}', ['number' => $number]));
         }
-        $values['number'] = $number;
 
-        return $values;
+        return $number;
+    }
+
+    /**
+     * Richtung aus Import oder Formular (auch deutsch), sonst null.
+     */
+    public static function direction(string $value): ?string
+    {
+        return match (strtolower(trim($value))) {
+            'both', 'beide', 'ein- und ausgehend', 'in/out' => 'both',
+            'inbound', 'in', 'eingehend', 'nur eingehend' => 'inbound',
+            'outbound', 'out', 'ausgehend', 'nur ausgehend' => 'outbound',
+            default => null,
+        };
     }
 }

@@ -491,7 +491,9 @@ final class FeatureGenerator
 
     public function screens(): bool
     {
-        return $this->data->blockedNumbers !== [] || $this->data->contacts !== [];
+        return $this->data->blockedNumbers !== []
+            || $this->data->contacts !== []
+            || (new CallRestrictions($this->data->restrictions))->hasInbound();
     }
 
     private function screenContext(): string
@@ -504,6 +506,7 @@ final class FeatureGenerator
         }
         $out .= " same => n,GotoIf(\$[\"\${CALLERID(num)}\" = \"\"]?done)\n";
         $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(cenx-blocked,\${CALLERID(num)},1)}]?block)\n";
+        $out .= (new CallRestrictions($this->data->restrictions))->screenLines();
         $out .= " same => n,ExecIf(\$[\${DIALPLAN_EXISTS(cenx-cidname,\${CALLERID(num)},1)}]"
             . "?Gosub(cenx-cidname,\${CALLERID(num)},1))\n";
         $out .= " same => n(done),Return()\n";

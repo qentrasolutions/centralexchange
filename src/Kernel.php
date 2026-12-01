@@ -14,6 +14,7 @@ use Cenx\Auth\UserRepository;
 use Cenx\Controller\AccountController;
 use Cenx\Controller\AuthController;
 use Cenx\Controller\BackupController;
+use Cenx\Controller\CallRestrictionsController;
 use Cenx\Backup\BackupFactory;
 use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
@@ -37,6 +38,7 @@ use Cenx\Installer\InstallerController;
 use Cenx\Installer\InstallState;
 use Cenx\Installer\SystemCheck;
 use Cenx\Admin\Modules\BlockedNumbersModule;
+use Cenx\Admin\Modules\CallRestrictionsModule;
 use Cenx\Admin\Modules\ContactsModule;
 use Cenx\Admin\Modules\ExtensionsModule;
 use Cenx\Admin\Modules\GroupsModule;
@@ -358,6 +360,22 @@ final class Kernel
             static fn (Request $r, User $u): Response => self::avatar($pdo, (int) $r->query('id')),
         ));
         $this->router->post('/schedules/mode', $this->admin($telephony->scheduleMode(...)));
+
+        $blocked = new BlockedNumbersModule($pdo);
+        $restrictions = new CallRestrictionsModule($pdo);
+        $restrictionPages = new CallRestrictionsController(
+            $pdo,
+            $restrictions,
+            $blocked,
+            $modules,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/call-restrictions/presets', $this->admin($restrictionPages->presets(...)));
+        $this->router->post('/call-restrictions/presets', $this->admin($restrictionPages->addPresets(...)));
+        $this->router->get('/blocked-numbers/export', $this->admin($restrictionPages->exportBlocked(...)));
+        $this->router->get('/blocked-numbers/import', $this->admin($restrictionPages->importBlockedForm(...)));
+        $this->router->post('/blocked-numbers/import', $this->admin($restrictionPages->importBlocked(...)));
         // Tischtelefone holen ihre Konfiguration mit eigenem Zugang (HTTP Basic)
         $this->router->prefix('/provision/', $telephony->provision(...));
 
@@ -371,8 +389,9 @@ final class Kernel
             new TrunksModule($pdo, $engine),
             new InboundRulesModule($pdo),
             $schedules,
-            new BlockedNumbersModule($pdo),
+            $blocked,
             new OutboundRulesModule($pdo),
+            $restrictions,
             new IvrModule($pdo),
             $prompts,
             new RingGroupsModule($pdo),
