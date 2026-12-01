@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cenx\Network;
+
+use Cenx\Asterisk\ConfigValue;
+use InvalidArgumentException;
+
+/**
+ * NAT-, RTP- und Firewall-Einstellungen (S-03, NF-SEC-05).
+ *
+ * Wird sowohl vom Webinterface (als www-data) als auch vom privilegierten
+ * Helfer bin/cx-system (als root) gelesen. Deshalb validiert fromSettings()
+ * jeden Wert erneut: Was in der Datenbank steht, gilt als nicht vertrauenswürdig.
+ */
+final class NetworkSettings
+{
+    public const RTP_MIN = 1024;
+    public const RTP_MAX = 65535;
+    /** Ports, die CENX selbst belegt und die nicht im RTP-Bereich liegen dürfen. */
+    private const RESERVED_PORTS = [5060, 5061, 5038, 8088];
+
+    /**
+     * @param list<Cidr> $localNets   Netze, die Asterisk nicht als NAT behandelt
+     * @param list<Cidr> $adminNets   Webinterface nur von hier (leer = überall)
+     * @param list<Cidr> $sipNets     SIP nur von hier (leer = überall)
+     * @param list<Cidr> $ignoreNets  fail2ban sperrt diese Netze nie
+     */
+    public function __construct(
+        public readonly string $externalAddress = '',
+        public readonly array $localNets = [],
+        public readonly int $rtpStart = 10000,
+        public readonly int $rtpEnd = 20000,
+        public readonly bool $firewallEnabled = false,
+        public readonly int $sshPort = 22,
+        public readonly array $adminNets = [],
+        public readonly array $sipNets = [],
+        public readonly bool $fail2banEnabled = false,
+        public readonly int $maxRetry = 5,
+        public readonly int $banMinutes = 60,
+        public readonly array $ignoreNets = [],
+    ) {
+        if ($externalAddress !== '') {
+            ConfigValue::host($externalAddress);
+        }
+        self::port($rtpStart, 'RTP-Start');
+        self::port($rtpEnd, 'RTP-Ende');
+        if ($rtpStart >= $rtpEnd || $rtpEnd - $rtpStart < 100) {
+            throw new InvalidArgumentException('Der RTP-Bereich muss mindestens 100 Ports umfassen.');
+        }
+        if ($rtpStart < self::RTP_MIN) {
+            throw new InvalidArgumentException('Der RTP-Bereich muss oberhalb von 1023 liegen.');
+        }
+        foreach (self::RESERVED_PORTS as $reserved) {
+            if ($reserved >= $rtpStart && $reserved <= $rtpEnd) {
+                throw new InvalidArgumentException(
+                    "Port {$reserved} wird schon verwendet und darf nicht im RTP-Bereich liegen.",
+                );
+            }
+        }
+        self::port($sshPort, 'SSH-Port');
+        if ($sshPort >= $rtpStart && $sshPort <= $rtpEnd) {
+            throw new InvalidArgumentException('Der SSH-Port liegt im RTP-Bereich.');
+        }
+        if ($maxRetry < 1 || $maxRetry > 100) {
+            throw new InvalidArgumentException('Fehlversuche: 1 bis 100.');
+        }
+        if ($banMinutes < 1 || $banMinutes > 525600) {
+            throw new InvalidArgumentException('Sperrdauer: 1 Minute bis 1 Jahr.');
+        }
+        foreach ([$localNets, $adminNets, $sipNets, $ignoreNets] as $list) {
+            foreach ($list as $cidr) {
+                if (!$cidr instanceof Cidr) {
+                    throw new InvalidArgumentException('Netzliste enthält ungültige Einträge.');
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<string, string> $s Inhalt der Tabelle settings
+     */
+    public static function fromSettings(array $s): self
+    {
+        return new self(
+            externalAddress: trim($s['public_ip'] ?? ''),
+            localNets: Cidr::parseList($s['nat_local_nets'] ?? ''),
+            rtpStart: (int) ($s['rtp_port_start'] ?? 10000),
+            rtpEnd: (int) ($s['rtp_port_end'] ?? 20000),
+            firewallEnabled: ($s['firewall_enabled'] ?? '0') === '1',
+            sshPort: (int) ($s['firewall_ssh_port'] ?? 22),
+            adminNets: Cidr::parseList($s['firewall_admin_nets'] ?? ''),
+            sipNets: Cidr::parseList($s['firewall_sip_nets'] ?? ''),
+            fail2banEnabled: ($s['fail2ban_enabled'] ?? '0') === '1',
+            maxRetry: (int) ($s['fail2ban_max_retry'] ?? 5),
+            banMinutes: (int) ($s['fail2ban_ban_minutes'] ?? 60),
+            ignoreNets: Cidr::parseList($s['fail2ban_ignore_nets'] ?? ''),
+        );
+    }
+
+    /**
+     * Formulardaten prüfen. Fehlermeldungen sind für Menschen gedacht.
+     *
+     * @param array<string, string> $in
+     * @throws InvalidArgumentException
+     */
+    public static function fromInput(array $in): self
+    {
+        $nets = static function (string $key, string $label) use ($in): array {
+            try {
+                return Cidr::parseList($in[$key] ?? '');
+            } catch (InvalidArgumentException $e) {
+                throw new InvalidArgumentException("{$label}: {$e->getMessage()}", 0, $e);
+            }
+        };
+        $int = static function (string $key, string $label) use ($in): int {
+            $value = trim($in[$key] ?? '');
+            if (!preg_match('/^[0-9]{1,6}$/', $value)) {
+                throw new InvalidArgumentException("{$label}: bitte eine Zahl eingeben.");
+            }
+
+            return (int) $value;
+        };
+
+        $external = trim($in['external_address'] ?? '');
+        if ($external !== '') {
+            try {
+                ConfigValue::host($external);
+            } catch (InvalidArgumentException) {
+                throw new InvalidArgumentException('Öffentliche Adresse: bitte IP-Adresse oder Hostname eingeben.');
+            }
+        }
+
+        return new self(
+            externalAddress: $external,
+            localNets: $nets('local_nets', 'Lokale Netze'),
+            rtpStart: $int('rtp_start', 'RTP-Start'),
+            rtpEnd: $int('rtp_end', 'RTP-Ende'),
+            firewallEnabled: ($in['firewall_enabled'] ?? '') === '1',
+            sshPort: $int('ssh_port', 'SSH-Port'),
+            adminNets: $nets('admin_nets', 'Webinterface erreichbar aus'),
+            sipNets: $nets('sip_nets', 'SIP erreichbar aus'),
+            fail2banEnabled: ($in['fail2ban_enabled'] ?? '') === '1',
+            maxRetry: $int('max_retry', 'Fehlversuche'),
+            banMinutes: $int('ban_minutes', 'Sperrdauer'),
+            ignoreNets: $nets('ignore_nets', 'Nie sperren'),
+        );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function toSettings(): array
+    {
+        return [
+            'public_ip' => $this->externalAddress,
+            'nat_local_nets' => Cidr::joinList($this->localNets),
+            'rtp_port_start' => (string) $this->rtpStart,
+            'rtp_port_end' => (string) $this->rtpEnd,
+            'firewall_enabled' => $this->firewallEnabled ? '1' : '0',
+            'firewall_ssh_port' => (string) $this->sshPort,
+            'firewall_admin_nets' => Cidr::joinList($this->adminNets),
+            'firewall_sip_nets' => Cidr::joinList($this->sipNets),
+            'fail2ban_enabled' => $this->fail2banEnabled ? '1' : '0',
+            'fail2ban_max_retry' => (string) $this->maxRetry,
+            'fail2ban_ban_minutes' => (string) $this->banMinutes,
+            'fail2ban_ignore_nets' => Cidr::joinList($this->ignoreNets),
+        ];
+    }
+
+    /** Darf diese Adresse das Webinterface nach dem Anwenden noch erreichen? */
+    public function adminReachableFrom(string $ip): bool
+    {
+        if (!$this->firewallEnabled || $this->adminNets === []) {
+            return true;
+        }
+        foreach ($this->adminNets as $net) {
+            if ($net->contains($ip)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function port(int $port, string $label): void
+    {
+        if ($port < 1 || $port > self::RTP_MAX) {
+            throw new InvalidArgumentException("{$label}: Port zwischen 1 und 65535 erwartet.");
+        }
+    }
+}

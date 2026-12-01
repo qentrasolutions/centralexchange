@@ -5,9 +5,11 @@
  * @var bool $canEdit
  * @var string|null $notice
  * @var callable(): string $csrfToken
+ * @var \Cenx\View\View $view
  */
 ?>
 <h1 class="page-title">Einstellungen</h1>
+<?= $view->partial('partials/settings-tabs', ['active' => '/settings']) ?>
 
 <?php if ($notice !== null) : ?>
     <p class="alert alert--ok" role="status"><?= e($notice) ?></p>

@@ -10,6 +10,9 @@ namespace Cenx\Backup;
  */
 final class BackupPaths
 {
+    /**
+     * @param list<string> $extraDirs
+     */
     public function __construct(
         public readonly string $archiveDir,
         public readonly string $asteriskEtc = '/etc/asterisk',
@@ -18,6 +21,8 @@ final class BackupPaths
         public readonly string $webGroup = 'www-data',
         public readonly string $asteriskUser = 'asterisk',
         public readonly string $varDir = '',
+        /** Weitere Verzeichnisse, die nur zur Ansicht gesichert werden (Zertifikate, Systemhelfer). */
+        public readonly array $extraDirs = ['/etc/cenx'],
     ) {
     }
 
@@ -37,6 +42,7 @@ final class BackupPaths
             (string) ($backup['web_group'] ?? 'www-data'),
             (string) ($backup['asterisk_user'] ?? 'asterisk'),
             $varDir,
+            array_values(array_map('strval', (array) ($backup['extra_dirs'] ?? ['/etc/cenx']))),
         );
     }
 

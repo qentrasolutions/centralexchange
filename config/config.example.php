@@ -32,6 +32,11 @@ return [
         'config_dir' => '/etc/asterisk/cenx',
     ],
 
+    // Zertifikat für Apache und Asterisk (Einstellungen > Zertifikat) und der privilegierte Helfer,
+    // den das Webinterface über sudo aufruft. Die Vorgaben passen zu install.sh.
+    // 'tls_dir' => '/etc/cenx/tls',
+    // 'system_helper' => '/usr/local/sbin/cenx-system',
+
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=cenx;charset=utf8mb4',
         'user' => 'cenx',

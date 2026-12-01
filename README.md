@@ -16,6 +16,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Verwaltungsseiten für Nebenstellen und Trunks | nächster Schritt |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
+| Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
 | Englische Oberfläche (F-ADM-08) | geplant |
 
@@ -107,7 +108,7 @@ Unter **Backup und Wiederherstellung** (nur Systemadministratoren) wird die ganz
 | --- | --- |
 | Datenbank: Benutzer, Nebenstellen, Trunks, Durchwahlen, Einstellungen, Revisions- und Ereignisprotokoll, Anrufliste (abwählbar) | ersetzt; danach Schema-Update, falls die Sicherung älter ist |
 | Voicemails und Mailbox-Ansagen, Gesprächsaufzeichnungen (je abwählbar) | ersetzt |
-| `/etc/asterisk` (Grund- und erzeugte Konfiguration) | nicht zurückgespielt: die Grundkonfiguration enthält die Zugangsdaten dieses Servers, die erzeugten Dateien entstehen neu aus der Datenbank |
+| `/etc/asterisk` (Grund- und erzeugte Konfiguration), `/etc/cenx` (Zertifikat) | nicht zurückgespielt: die Grundkonfiguration enthält die Zugangsdaten dieses Servers, die erzeugten Dateien entstehen neu aus der Datenbank |
 | `app_key` | zweite Faktoren und gespeicherte Passwörter werden auf den Schlüssel dieses Servers umgeschlüsselt; Wiederherstellungscodes müssen neu erzeugt werden |
 
 - **Zeitplan:** täglich oder wöchentlich zu einer Uhrzeit (Zeitzone des Servers). War der Server zur geplanten Zeit aus, wird die Sicherung einmal nachgeholt. Auf dem Server bleiben die neuesten *n* Sicherungen (Standard 7).
@@ -125,15 +126,42 @@ sudo /opt/cenx/bin/cx backup:restore /pfad/cenx-backup-20261201-023000.tar.gz.en
 
 Weitere Befehle: `sudo bin/cx backup:create [--no-upload]` (sofort sichern), `bin/cx backup:list`.
 
+## Zertifikat, NAT und Firewall
+
+Unter **Einstellungen > Zertifikat** und **Einstellungen > Netzwerk und Firewall**.
+
+![Netzwerk und Firewall](docs/netzwerk.png)
+
+| Funktion | Umsetzung |
+| --- | --- |
+| Zertifikat | Domain (eine Subdomain wie `tel.firma.at` genügt) eintragen, „Zertifikat anfordern“. certbot holt es per HTTP-Prüfung (Port 80), CENX setzt es für Apache, SIP über TLS (Port 5061) und WebRTC ein. Die Seite zeigt Aussteller, Ablaufdatum und ob der DNS-Eintrag zur öffentlichen Adresse passt. |
+| Erneuerung | `certbot.timer` prüft zweimal täglich; der Deploy-Hook setzt ein erneuertes Zertifikat automatisch ein und startet Asterisk neu, sobald kein Gespräch läuft. |
+| NAT | Öffentliche IP oder Hostname und lokale Netze; daraus werden `external_media_address`, `external_signaling_address` und `local_net` der Transports. RTP-Portbereich frei wählbar. |
+| WebRTC | Apache nimmt `wss://<domain>/ws` an und reicht an den nur lokal erreichbaren HTTP-Server von Asterisk weiter. |
+| Firewall | Auf Wunsch verwaltet CENX ufw komplett: nur SSH, 80, 443, SIP und RTP offen, Webinterface und SIP optional nur aus bestimmten Netzen. CENX verhindert, dass man die eigene Adresse aussperrt. |
+| fail2ban | Sperrt Adressen nach fehlgeschlagenen SIP-Anmeldungen (Fehlversuche, Sperrdauer, Ausnahmen einstellbar). SSH schützt die von Ubuntu eingeschaltete Jail `sshd`. |
+
+Das Webinterface läuft als `www-data` und darf nichts als root. Für Zertifikat und Firewall gibt es den Helfer `bin/cx-system` (installiert als `/usr/local/sbin/cenx-system`), den `www-data` über sudo nur mit drei festen Befehlen ohne Argumente aufrufen darf (`/etc/sudoers.d/cenx`). Alle Werte liest der Helfer selbst aus der Datenbank und prüft sie erneut.
+
+```bash
+sudo cenx-system status              # Firewall, fail2ban, Erneuerungs-Timer als JSON
+sudo cenx-system network-apply       # Firewall und fail2ban nach den Einstellungen
+sudo cenx-system certificate-issue   # Zertifikat für die eingetragene Domain holen
+```
+
+Geprüft auf Ubuntu 24.04 mit Asterisk 20.6: `install.sh`, NAT-Angaben und RTP-Bereich landen nach dem Speichern ohne Neustart in Asterisk, TLS auf 5061 und WebSocket über Apache (`/ws`, Antwort 101) funktionieren, ufw-Regeln und fail2ban-Jail werden angelegt, der fail2ban-Filter erkennt fehlgeschlagene SIP-Registrierungen, der Deploy-Hook tauscht das Zertifikat in Apache und Asterisk. Die Ausstellung bei Let's Encrypt selbst braucht eine echte Domain und ist daher nur bis zum Aufruf von certbot getestet.
+
 ## Projektstruktur
 
 ```
 bin/cx                      Kommandozeile: Migration, Konten anlegen
+bin/cx-system               Privilegierter Helfer (root, über sudo): Zertifikat, Firewall, fail2ban
 config/config.example.php   Vorlage für config/config.php (nicht im Repository)
 database/migrations/        SQL-Migrationen, in Dateinamen-Reihenfolge
 install.sh                  Installation auf frischem Ubuntu 24.04
 deploy/apache/              Apache-vHost mit HTTPS (Vorlage für install.sh)
-deploy/asterisk/            Grundkonfiguration für Asterisk (Transports, AMI, ODBC, Module)
+deploy/asterisk/            Grundkonfiguration für Asterisk (AMI, ODBC, Module, RTP, HTTP, Logs)
+deploy/system/              sudoers-Regel und Wrapper für den Helfer
 deploy/cron/, deploy/php/   Backup-Dienst (Cron) und Upload-Limits für PHP
 public/                     DocumentRoot: index.php, CSS, JS
 src/
@@ -151,6 +179,9 @@ src/
   Installer/                Web-Installer, Systemprüfung, Einrichtungs-Token
   Backup/                   Sicherung, Wiederherstellung, Verschlüsselung, Zeitplan, Backup-Dienst
   Backup/Target/            Speicherziele: S3, WebDAV, SFTP, SMB, Verzeichnis
+  Network/                  NAT-, RTP- und Firewall-Einstellungen, Netze (CIDR)
+  Certificate/              Zertifikat lesen, Domain prüfen
+  System/                   Aufruf des Helfers, ufw-Regeln, fail2ban-Jail
   Controller/, View/, Navigation/
 templates/                  PHP-Templates
 tests/Unit, tests/Integration
@@ -184,7 +215,7 @@ Dort führt der **Web-Installer** durch den Rest:
 
 Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Das Installationsprotokoll liegt unter `/var/log/cenx-install.log`.
 
-Freizugebende Ports: 443/tcp (Webinterface), 5060/udp+tcp (SIP), 10000–20000/udp (Sprache).
+Freizugebende bzw. im Router weiterzuleitende Ports: 80/tcp (Let's Encrypt), 443/tcp (Webinterface, WebRTC), 5060/udp+tcp (SIP), 5061/tcp (SIP über TLS), 10000–20000/udp (Sprache).
 
 Getestet in einem frischen `ubuntu:24.04`-Container: `install.sh`, alle Schritte des Web-Installers, Anmeldung mit Einrichtung des zweiten Faktors, Registrierung eines Telefons mit den erzeugten Zugangsdaten und ein zweiter Lauf von `install.sh` als Update.
 
@@ -216,4 +247,3 @@ Die GitHub-Action in `.github/workflows/ci.yml` führt beides mit PHP 8.2 und 8.
 ## Nächste Schritte
 
 1. Verwaltungsseiten für Nebenstellen und SIP-Trunks (F-ADM-01) inklusive CSV-Import (F-ADM-02).
-2. Let's-Encrypt-Zertifikat aus dem Webinterface.

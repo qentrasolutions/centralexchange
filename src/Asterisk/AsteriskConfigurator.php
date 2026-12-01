@@ -24,6 +24,7 @@ final class AsteriskConfigurator
         private readonly SettingsRepository $settings,
         private readonly EventLog $events,
         private readonly string $directory,
+        private readonly string $tlsDirectory = AsteriskFactory::DEFAULT_TLS_DIR,
     ) {
     }
 
@@ -36,7 +37,16 @@ final class AsteriskConfigurator
         $trunks = $this->pdo->query('SELECT * FROM trunks WHERE enabled = 1 ORDER BY priority, id')->fetchAll();
         $dids = $this->pdo->query('SELECT * FROM dids ORDER BY number')->fetchAll();
 
-        return $this->generator->generate($extensions, $trunks, $dids, $this->settings->all());
+        $settings = $this->settings->all();
+        // SIP über TLS nur, wenn ein Zertifikat eingesetzt ist (install.sh legt anfangs ein selbst signiertes ab).
+        $cert = $this->tlsDirectory . '/fullchain.pem';
+        $key = $this->tlsDirectory . '/privkey.pem';
+        if (is_file($cert) && file_exists($key)) {
+            $settings['tls_cert_file'] = $cert;
+            $settings['tls_key_file'] = $key;
+        }
+
+        return $this->generator->generate($extensions, $trunks, $dids, $settings);
     }
 
     /**

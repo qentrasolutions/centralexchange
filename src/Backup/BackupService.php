@@ -22,6 +22,7 @@ use Throwable;
  *   database.sql    alle Tabellen (Benutzer, Nebenstellen, Trunks, Einstellungen, CDR …)
  *   secrets.json    app_key, damit zweite Faktoren auf einem neuen Server gültig bleiben
  *   asterisk/       /etc/asterisk zur Ansicht (wird nicht zurückgespielt, siehe restore())
+ *   cenx/           /etc/cenx (Zertifikat, Systemhelfer) zur Ansicht
  *   voicemail/      Voicemails und Ansagen der Mailboxen
  *   monitor/, recording/  Gesprächsaufzeichnungen
  */
@@ -75,6 +76,12 @@ final class BackupService
                 $members['config'] = basename($this->paths->asteriskEtc);
                 $sources[] = [dirname($this->paths->asteriskEtc), $members['config']];
             }
+            foreach ($this->paths->extraDirs as $dir) {
+                if (is_dir($dir) && $dir !== $this->paths->asteriskEtc) {
+                    $members['system'][] = basename($dir);
+                    $sources[] = [dirname($dir), basename($dir)];
+                }
+            }
             if ($this->settings->includeVoicemail() && is_dir($this->paths->spool . '/voicemail')) {
                 $members['voicemail'] = 'voicemail';
                 $sources[] = [$this->paths->spool, 'voicemail'];
@@ -109,7 +116,9 @@ final class BackupService
             $name = $this->freeName($now, $passphrase !== '');
             $tarball = $staging . '/archive.tar.gz';
             $command = [
-                'tar', '--create', '--gzip', '--file', $tarball, '--warning=no-file-changed',
+                // --dereference: Verknüpfungen (z. B. Zertifikate) als Dateien sichern; das Einspielen
+                // lehnt Archive mit Verknüpfungen ab.
+                'tar', '--create', '--gzip', '--dereference', '--file', $tarball, '--warning=no-file-changed',
                 '-C', $staging, 'manifest.json', 'secrets.json', 'database.sql',
             ];
             foreach ($sources as [$dir, $member]) {
@@ -313,6 +322,9 @@ final class BackupService
         $allowedTop = ['manifest.json', 'secrets.json', 'database.sql', 'voicemail', ...self::RECORDING_DIRS];
         $allowedTop[] = basename($this->paths->asteriskEtc);
         $allowedTop[] = 'asterisk';
+        foreach ($this->paths->extraDirs as $dir) {
+            $allowedTop[] = basename($dir);
+        }
         $names = Process::mustRun(['tar', '--list', '--gzip', '--file', $tarball]);
         foreach (explode("\n", trim($names)) as $name) {
             if ($name === '') {
