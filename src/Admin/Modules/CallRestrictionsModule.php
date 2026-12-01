@@ -191,7 +191,10 @@ final class CallRestrictionsModule extends Module
         $values['prefixes'] = implode(',', $prefixes);
         if (strlen($values['prefixes']) > 2048) {
             throw new InvalidArgumentException(
-                t('„{field}“ ist zu lang (höchstens {max} Zeichen).', ['field' => t('Gesperrte Präfixe'), 'max' => 2048]),
+                t('„{field}“ ist zu lang (höchstens {max} Zeichen).', [
+                    'field' => t('Gesperrte Präfixe'),
+                    'max' => 2048,
+                ]),
             );
         }
 
