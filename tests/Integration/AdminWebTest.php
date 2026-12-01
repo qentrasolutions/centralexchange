@@ -78,6 +78,31 @@ final class AdminWebTest extends DatabaseTestCase
         self::assertStringContainsString("default-src 'self'", (string) $response->header('Content-Security-Policy'));
     }
 
+    public function testInterfaceSwitchesToEnglish(): void
+    {
+        $this->login();
+
+        $dashboard = $this->get('/', [], ['lang' => 'en']);
+        self::assertStringStartsWith('cenx_lang=en;', (string) $dashboard->header('Set-Cookie'));
+        self::assertStringContainsString('<html lang="en">', $dashboard->body);
+        self::assertStringContainsString('System status', $dashboard->body);
+        self::assertStringContainsString('>Extensions<', $dashboard->body);
+        self::assertStringContainsString('id="cenx-i18n"', $dashboard->body);
+        self::assertStringNotContainsString('>Systemstatus<', $dashboard->body);
+
+        // Die Wahl bleibt in der Sitzung
+        foreach (['/settings' => 'Security', '/account' => 'Recovery codes', '/backup' => 'Storage targets'] as $path => $text) {
+            $page = $this->get($path);
+            self::assertSame(200, $page->status, $path);
+            self::assertStringContainsString($text, $page->body, $path);
+        }
+        $api = json_decode($this->get('/api/dashboard', ['HTTP_ACCEPT' => 'application/json'])->body, true);
+        self::assertIsArray($api);
+
+        // Zurück auf Deutsch
+        self::assertStringContainsString('Systemstatus', $this->get('/', [], ['lang' => 'de'])->body);
+    }
+
     public function testDashboardApiReturnsLiveValues(): void
     {
         $this->pdo()->exec("INSERT INTO trunks (name, host) VALUES ('Provider A', 'sip.example.at')");

@@ -33,7 +33,7 @@ final class DirectoryTarget implements BackupTarget
     public static function assertAllowed(string $directory, array $allowedRoots = self::ALLOWED_ROOTS): void
     {
         if (preg_match('#^/[A-Za-z0-9._/ -]*$#', $directory) !== 1 || str_contains($directory, '..')) {
-            throw new RuntimeException('Absoluten Pfad angeben, nur Buchstaben, Ziffern, Leerzeichen und . _ - /.');
+            throw new RuntimeException(t('Absoluten Pfad angeben, nur Buchstaben, Ziffern, Leerzeichen und . _ - /.'));
         }
         $normalized = rtrim($directory, '/') . '/';
         foreach ($allowedRoots as $root) {
@@ -41,16 +41,20 @@ final class DirectoryTarget implements BackupTarget
                 return;
             }
         }
-        throw new RuntimeException('Erlaubt sind Verzeichnisse unter ' . implode(', ', $allowedRoots) . '.');
+        throw new RuntimeException(
+            t('Erlaubt sind Verzeichnisse unter {dirs}.', ['dirs' => implode(', ', $allowedRoots)]),
+        );
     }
 
     public function test(): void
     {
         if (!is_dir($this->directory)) {
-            throw new RuntimeException("Verzeichnis {$this->directory} existiert nicht (Netzlaufwerk eingehängt?).");
+            throw new RuntimeException(
+                t('Verzeichnis {dir} existiert nicht (Netzlaufwerk eingehängt?).', ['dir' => $this->directory]),
+            );
         }
         if (function_exists('posix_geteuid') && posix_geteuid() === 0 && !is_writable($this->directory)) {
-            throw new RuntimeException("Verzeichnis {$this->directory} ist nicht beschreibbar.");
+            throw new RuntimeException(t('Verzeichnis {dir} ist nicht beschreibbar.', ['dir' => $this->directory]));
         }
     }
 
@@ -61,7 +65,9 @@ final class DirectoryTarget implements BackupTarget
         $partial = $target . '.part';
         if (!@copy($localFile, $partial) || !@rename($partial, $target)) {
             @unlink($partial);
-            throw new RuntimeException("Kopieren nach {$this->directory} fehlgeschlagen (Platz oder Rechte prüfen).");
+            throw new RuntimeException(
+                t('Kopieren nach {dir} fehlgeschlagen (Platz oder Rechte prüfen).', ['dir' => $this->directory]),
+            );
         }
     }
 
@@ -76,7 +82,7 @@ final class DirectoryTarget implements BackupTarget
     public function delete(string $name): void
     {
         if (!ArchiveName::isBackup($name)) {
-            throw new RuntimeException('Nur Sicherungen von CENX werden gelöscht.');
+            throw new RuntimeException(t('Nur Sicherungen von CENX werden gelöscht.'));
         }
         $path = $this->directory . '/' . $name;
         if (is_file($path) && !@unlink($path)) {

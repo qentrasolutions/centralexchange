@@ -15,6 +15,10 @@ namespace Cenx\I18n;
  *
  * Eine neue Sprache hinzufügen: lang/en.php nach lang/<code>.php kopieren,
  * '@name' anpassen und die Werte übersetzen. Mehr braucht es nicht.
+ *
+ * Große Kataloge dürfen aufgeteilt werden: Alle Dateien in lang/<code>/*.php
+ * werden zusätzlich geladen (z. B. lang/en/backup.php), damit parallele
+ * Arbeiten nicht dieselbe Datei ändern.
  */
 final class Translator
 {
@@ -165,11 +169,17 @@ final class Translator
             return [];
         }
         if (!isset($this->catalogs[$locale])) {
-            $file = $this->langDir . '/' . $locale . '.php';
-            $data = is_file($file) ? require $file : [];
-            $this->catalogs[$locale] = is_array($data)
-                ? array_map('strval', array_filter($data, 'is_scalar'))
-                : [];
+            $files = [$this->langDir . '/' . $locale . '.php'];
+            $parts = glob($this->langDir . '/' . $locale . '/*.php') ?: [];
+            sort($parts);
+            $messages = [];
+            foreach (array_merge($files, $parts) as $file) {
+                $data = is_file($file) ? require $file : [];
+                if (is_array($data)) {
+                    $messages += array_map('strval', array_filter($data, 'is_scalar'));
+                }
+            }
+            $this->catalogs[$locale] = $messages;
         }
 
         return $this->catalogs[$locale];

@@ -24,7 +24,7 @@ final class Cidr
         $value = trim($value);
         $parts = explode('/', $value);
         if (count($parts) > 2 || filter_var($parts[0], FILTER_VALIDATE_IP) === false) {
-            throw new InvalidArgumentException("Ungültiges Netz: {$value}");
+            throw new InvalidArgumentException(t('Ungültiges Netz: {value}', ['value' => $value]));
         }
 
         $binary = (string) inet_pton($parts[0]);
@@ -32,7 +32,7 @@ final class Cidr
         $max = $ipv6 ? 128 : 32;
         if (isset($parts[1])) {
             if (!preg_match('/^[0-9]{1,3}$/', $parts[1]) || (int) $parts[1] > $max) {
-                throw new InvalidArgumentException("Ungültiges Präfix in {$value}");
+                throw new InvalidArgumentException(t('Ungültiges Präfix in {value}', ['value' => $value]));
             }
             $prefix = (int) $parts[1];
         } else {

@@ -62,7 +62,7 @@ class HttpClient
         }
         if ($response === false) {
             $error = curl_error($curl);
-            throw new RuntimeException('Verbindung fehlgeschlagen: ' . $error);
+            throw new RuntimeException(t('Verbindung fehlgeschlagen: {error}', ['error' => $error]));
         }
 
         return ['status' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'body' => (string) $response];
@@ -71,7 +71,7 @@ class HttpClient
     protected function init(string $url, bool $verifyTls): CurlHandle
     {
         if (!preg_match('#^https?://#i', $url)) {
-            throw new RuntimeException('Nur http:// und https:// werden unterstützt.');
+            throw new RuntimeException(t('Nur http:// und https:// werden unterstützt.'));
         }
         $curl = curl_init($url);
         curl_setopt_array($curl, [

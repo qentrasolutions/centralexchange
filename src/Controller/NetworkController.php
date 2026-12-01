@@ -56,12 +56,12 @@ final class NetworkController
         }
 
         return new Response($this->view->render('settings/network', [
-            'title' => 'Netzwerk und Firewall',
+            'title' => t('Netzwerk und Firewall'),
             'input' => $input ?? self::formValues($current),
             'canEdit' => $user->role === Role::SystemAdmin,
             'error' => $error,
             'output' => $output,
-            'notice' => $request->query('saved') === '1' ? 'Gespeichert und angewendet.' : null,
+            'notice' => $request->query('saved') === '1' ? t('Gespeichert und angewendet.') : null,
             'status' => $this->status(),
             'clientIp' => $request->clientIp(),
         ], 'layout'), $status);
@@ -70,7 +70,7 @@ final class NetworkController
     public function save(Request $request, User $user): Response
     {
         if ($user->role !== Role::SystemAdmin) {
-            return new Response('Nur Systemadministratoren dürfen das ändern.', 403, [
+            return new Response(t('Nur Systemadministratoren dürfen das ändern.'), 403, [
                 'Content-Type' => 'text/plain; charset=utf-8',
             ]);
         }
@@ -87,10 +87,10 @@ final class NetworkController
 
         $ip = $request->clientIp();
         if (!self::isLoopback($ip) && !$network->adminReachableFrom($ip)) {
-            return $this->show($request, $user, sprintf(
-                'Deine Adresse %s ist in „Webinterface erreichbar aus“ nicht enthalten. '
+            return $this->show($request, $user, t(
+                'Deine Adresse {ip} ist in „Webinterface erreichbar aus“ nicht enthalten. '
                 . 'Du würdest dich aussperren. Bitte das eigene Netz ergänzen.',
-                $ip,
+                ['ip' => $ip],
             ), $input, status: 422);
         }
 
@@ -114,14 +114,14 @@ final class NetworkController
         }
         $result = $this->system->run(SystemCommand::NetworkApply);
         if (!$result->ok()) {
-            $problems[] = 'Firewall und fail2ban konnten nicht angewendet werden.';
+            $problems[] = t('Firewall und fail2ban konnten nicht angewendet werden.');
         }
 
         if ($problems !== []) {
             return $this->show(
                 $request,
                 $user,
-                'Gespeichert, aber: ' . implode(' ', $problems),
+                t('Gespeichert, aber: {problems}', ['problems' => implode(' ', $problems)]),
                 output: $result->ok() ? null : $result->tail(),
                 status: 500,
             );

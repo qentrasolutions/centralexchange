@@ -30,7 +30,7 @@ final class DashboardController
     public function show(Request $request, User $user): Response
     {
         return new Response($this->view->render('dashboard', [
-            'title' => 'Dashboard',
+            'title' => t('Dashboard'),
             'snapshot' => $this->snapshot(),
             'events' => $this->events->latest(50),
         ], 'layout'));

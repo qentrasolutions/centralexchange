@@ -28,25 +28,25 @@ final class SettingsController
     public function show(Request $request, User $user, ?string $notice = null): Response
     {
         return new Response($this->view->render('settings', [
-            'title' => 'Einstellungen',
+            'title' => t('Einstellungen'),
             'mode' => $this->twoFactor->mode(),
             'modes' => TwoFactorMode::cases(),
             'canEdit' => $user->role === Role::SystemAdmin,
-            'notice' => $notice ?? ($request->query('saved') === '1' ? 'Gespeichert.' : null),
+            'notice' => $notice ?? ($request->query('saved') === '1' ? t('Gespeichert.') : null),
         ], 'layout'));
     }
 
     public function saveSecurity(Request $request, User $user): Response
     {
         if ($user->role !== Role::SystemAdmin) {
-            return new Response('Nur Systemadministratoren dürfen das ändern.', 403, [
+            return new Response(t('Nur Systemadministratoren dürfen das ändern.'), 403, [
                 'Content-Type' => 'text/plain; charset=utf-8',
             ]);
         }
 
         $mode = TwoFactorMode::tryFrom($request->input('two_factor_mode'));
         if ($mode === null) {
-            return $this->show($request, $user, 'Ungültige Auswahl.');
+            return $this->show($request, $user, t('Ungültige Auswahl.'));
         }
 
         $old = $this->twoFactor->mode();

@@ -103,27 +103,30 @@ final class DashboardService
 
         if ($last === false) {
             return $schedule === Schedule::OFF
-                ? ['value' => 'nicht eingerichtet', 'state' => 'warning']
-                : ['value' => 'noch keine Sicherung', 'state' => 'unknown'];
+                ? ['value' => t('nicht eingerichtet'), 'state' => 'warning']
+                : ['value' => t('noch keine Sicherung'), 'state' => 'unknown'];
         }
 
         $finished = new \DateTimeImmutable((string) $last['finished_at'], new \DateTimeZone('UTC'));
-        $when = $finished->setTimezone(Schedule::serverTimezone())->format('d.m. H:i');
+        $when = $finished->setTimezone(Schedule::serverTimezone())->format(t('d.m. H:i'));
         if ($last['status'] === 'failed') {
-            return ['value' => "fehlgeschlagen ({$when})", 'state' => 'error'];
+            return ['value' => t('fehlgeschlagen ({when})', ['when' => $when]), 'state' => 'error'];
         }
         if ($failedTargets > 0) {
-            return ['value' => "Übertragung fehlgeschlagen ({$when})", 'state' => 'warning'];
+            return [
+                'value' => t('Übertragung fehlgeschlagen ({when})', ['when' => $when]),
+                'state' => 'warning',
+            ];
         }
         if ($schedule === Schedule::OFF) {
-            return ['value' => "nur manuell, zuletzt {$when}", 'state' => 'warning'];
+            return ['value' => t('nur manuell, zuletzt {when}', ['when' => $when]), 'state' => 'warning'];
         }
         $maxAge = $schedule === Schedule::WEEKLY ? 8 * 86400 : 2 * 86400;
         if (time() - $finished->getTimestamp() > $maxAge) {
-            return ['value' => "überfällig, zuletzt {$when}", 'state' => 'warning'];
+            return ['value' => t('überfällig, zuletzt {when}', ['when' => $when]), 'state' => 'warning'];
         }
 
-        return ['value' => "zuletzt {$when}", 'state' => 'ok'];
+        return ['value' => t('zuletzt {when}', ['when' => $when]), 'state' => 'ok'];
     }
 
     /**

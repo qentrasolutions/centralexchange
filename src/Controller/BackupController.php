@@ -52,7 +52,7 @@ final class BackupController
         $targets = $this->backup->targets->all();
 
         return new Response($this->view->render('backup', [
-            'title' => 'Backup und Wiederherstellung',
+            'title' => t('Backup und Wiederherstellung'),
             'canEdit' => $user->role === Role::SystemAdmin,
             'notice' => $notice ?? $this->noticeFromQuery($request),
             'error' => $error,
@@ -105,7 +105,7 @@ final class BackupController
         $name = $request->query('name');
         $path = $this->service->localPath($name);
         if ($path === null || !is_readable($path)) {
-            return new Response('Sicherung nicht gefunden', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+            return new Response(t('Sicherung nicht gefunden'), 404, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
         $this->audit->log($user->id, $user->username, 'backup.download', 'backup', $name, [], $request->clientIp());
 
@@ -119,7 +119,7 @@ final class BackupController
         }
         $name = $request->input('name');
         if (!$this->service->deleteLocal($name)) {
-            return $this->show($request, $user, error: 'Sicherung konnte nicht gelöscht werden.');
+            return $this->show($request, $user, error: t('Sicherung konnte nicht gelöscht werden.'));
         }
         $this->audit->log($user->id, $user->username, 'backup.delete', 'backup', $name, [], $request->clientIp());
 
@@ -137,7 +137,7 @@ final class BackupController
         }
 
         return new Response($this->view->render('backup-restore', [
-            'title' => 'Sicherung einspielen',
+            'title' => t('Sicherung einspielen'),
             'name' => $name,
             'encrypted' => ArchiveName::isEncrypted($name),
             'error' => $error,
@@ -154,11 +154,11 @@ final class BackupController
             return Response::redirect('/backup');
         }
         if ($request->input('confirm') !== '1') {
-            return $this->confirmRestore($request, $user, 'Bitte bestätigen, dass der aktuelle Stand ersetzt wird.');
+            return $this->confirmRestore($request, $user, t('Bitte bestätigen, dass der aktuelle Stand ersetzt wird.'));
         }
         $passphrase = $request->input('passphrase');
         if (ArchiveName::isEncrypted($name) && $passphrase === '') {
-            return $this->confirmRestore($request, $user, 'Die Sicherung ist verschlüsselt: Passphrase angeben.');
+            return $this->confirmRestore($request, $user, t('Die Sicherung ist verschlüsselt: Passphrase angeben.'));
         }
 
         $this->queueRestore($name, $passphrase, $user, $request);
@@ -173,27 +173,30 @@ final class BackupController
         }
         $file = $request->file('archive');
         if ($file === null || $file['error'] === UPLOAD_ERR_NO_FILE) {
-            return $this->show($request, $user, error: 'Bitte eine Sicherungsdatei auswählen.');
+            return $this->show($request, $user, error: t('Bitte eine Sicherungsdatei auswählen.'));
         }
         if ($file['error'] !== UPLOAD_ERR_OK) {
             $message = in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-                ? 'Die Datei ist größer als erlaubt (' . $this->uploadLimit() . '). Große Sicherungen mit '
-                    . 'bin/cenx backup:restore auf dem Server einspielen.'
-                : 'Hochladen fehlgeschlagen (Fehler ' . $file['error'] . ').';
+                ? t(
+                    'Die Datei ist größer als erlaubt ({limit}). Große Sicherungen mit '
+                    . 'bin/cenx backup:restore auf dem Server einspielen.',
+                    ['limit' => $this->uploadLimit()],
+                )
+                : t('Hochladen fehlgeschlagen (Fehler {code}).', ['code' => $file['error']]);
 
             return $this->show($request, $user, error: $message);
         }
         if ($request->input('confirm') !== '1') {
-            return $this->show($request, $user, error: 'Bitte bestätigen, dass der aktuelle Stand ersetzt wird.');
+            return $this->show($request, $user, error: t('Bitte bestätigen, dass der aktuelle Stand ersetzt wird.'));
         }
 
         $encrypted = ArchiveCipher::isEncrypted($file['tmp_name']);
         if (!$encrypted && !self::isGzip($file['tmp_name'])) {
-            return $this->show($request, $user, error: 'Die Datei ist keine CENX-Sicherung (.tar.gz, .tar.gz.enc).');
+            return $this->show($request, $user, error: t('Die Datei ist keine CENX-Sicherung (.tar.gz, .tar.gz.enc).'));
         }
         $passphrase = $request->input('passphrase');
         if ($encrypted && $passphrase === '') {
-            return $this->show($request, $user, error: 'Die Sicherung ist verschlüsselt: Passphrase angeben.');
+            return $this->show($request, $user, error: t('Die Sicherung ist verschlüsselt: Passphrase angeben.'));
         }
 
         try {
@@ -201,7 +204,7 @@ final class BackupController
             $name = $this->service->uploadName($encrypted);
             $target = $this->backup->paths->archive($name);
             if (!$this->moveUpload($file['tmp_name'], $target)) {
-                throw new RuntimeException('Datei konnte nicht gespeichert werden.');
+                throw new RuntimeException(t('Datei konnte nicht gespeichert werden.'));
             }
             @chmod($target, 0640);
         } catch (RuntimeException $e) {
@@ -220,7 +223,7 @@ final class BackupController
         }
         $keep = $request->input('keep_local');
         if (!ctype_digit($keep) || (int) $keep < 1 || (int) $keep > 365) {
-            return $this->show($request, $user, error: 'Aufbewahrung auf dem Server: 1 bis 365 Sicherungen.');
+            return $this->show($request, $user, error: t('Aufbewahrung auf dem Server: 1 bis 365 Sicherungen.'));
         }
         try {
             $schedule = new Schedule(
@@ -261,7 +264,7 @@ final class BackupController
                 return $this->show(
                     $request,
                     $user,
-                    error: 'Solange Speicherziele eingerichtet sind, bleibt die Verschlüsselung Pflicht.',
+                    error: t('Solange Speicherziele eingerichtet sind, bleibt die Verschlüsselung Pflicht.'),
                 );
             }
             $this->backup->settings->setPassphrase('');
@@ -272,10 +275,10 @@ final class BackupController
 
         $passphrase = $request->input('passphrase');
         if (mb_strlen($passphrase) < 12) {
-            return $this->show($request, $user, error: 'Die Passphrase muss mindestens 12 Zeichen lang sein.');
+            return $this->show($request, $user, error: t('Die Passphrase muss mindestens 12 Zeichen lang sein.'));
         }
         if (!hash_equals($passphrase, $request->input('passphrase_repeat'))) {
-            return $this->show($request, $user, error: 'Die beiden Eingaben der Passphrase stimmen nicht überein.');
+            return $this->show($request, $user, error: t('Die beiden Eingaben der Passphrase stimmen nicht überein.'));
         }
         $this->backup->settings->setPassphrase($passphrase);
         $this->audit->log($user->id, $user->username, 'backup.encryption_on', ip: $request->clientIp());
@@ -296,7 +299,7 @@ final class BackupController
         }
 
         return new Response($this->view->render('backup-target', [
-            'title' => $target === null ? 'Speicherziel hinzufügen' : 'Speicherziel bearbeiten',
+            'title' => $target === null ? t('Speicherziel hinzufügen') : t('Speicherziel bearbeiten'),
             'target' => $target,
             'type' => $type,
             'spec' => TargetTypes::all()[$type],
@@ -320,10 +323,10 @@ final class BackupController
 
         try {
             if (!$this->backup->settings->hasPassphrase()) {
-                throw new InvalidArgumentException(
+                throw new InvalidArgumentException(t(
                     'Bitte zuerst unter „Verschlüsselung“ eine Passphrase festlegen: Sicherungen enthalten alle '
                     . 'Zugangsdaten der Anlage und verlassen den Server nur verschlüsselt.',
-                );
+                ));
             }
             $data = $this->backup->targets->validate($input, $existing);
             $id = $this->backup->targets->save($data, $existing === null ? null : $id);
@@ -369,14 +372,20 @@ final class BackupController
             $connection = $this->backup->targets->connect($target);
             $connection->test();
             $count = count($connection->list());
-            $message = "Verbindung zu „{$target['name']}“ funktioniert. Dort liegen {$count} Sicherung(en).";
+            $message = t(
+                'Verbindung zu „{name}“ funktioniert. Dort liegen {count} Sicherung(en).',
+                ['name' => $target['name'], 'count' => $count],
+            );
             if ($target['type'] === 'directory') {
-                $message .= ' Geschrieben wird vom Backup-Dienst als root.';
+                $message .= ' ' . t('Geschrieben wird vom Backup-Dienst als root.');
             }
 
             return $this->show($request, $user, $message);
         } catch (RuntimeException $e) {
-            $message = "Test von „{$target['name']}“ fehlgeschlagen: " . $e->getMessage();
+            $message = t(
+                'Test von „{name}“ fehlgeschlagen: {error}',
+                ['name' => $target['name'], 'error' => $e->getMessage()],
+            );
 
             return $this->show($request, $user, error: $message);
         }
@@ -409,7 +418,7 @@ final class BackupController
             return null;
         }
 
-        return new Response('Nur Systemadministratoren dürfen Sicherungen verwalten.', 403, [
+        return new Response(t('Nur Systemadministratoren dürfen Sicherungen verwalten.'), 403, [
             'Content-Type' => 'text/plain; charset=utf-8',
         ]);
     }
@@ -417,15 +426,19 @@ final class BackupController
     private function noticeFromQuery(Request $request): ?string
     {
         return match ($request->query('notice')) {
-            'queued' => 'Sicherung beauftragt. Der Backup-Dienst beginnt innerhalb einer Minute.',
-            'restore' => 'Wiederherstellung beauftragt. Der Backup-Dienst erstellt zuerst eine Sicherheitskopie und '
+            'queued' => t('Sicherung beauftragt. Der Backup-Dienst beginnt innerhalb einer Minute.'),
+            'restore' => t(
+                'Wiederherstellung beauftragt. Der Backup-Dienst erstellt zuerst eine Sicherheitskopie und '
                 . 'spielt dann die Sicherung ein. Danach ist eine neue Anmeldung nötig.',
-            'deleted' => 'Sicherung gelöscht.',
-            'saved' => 'Gespeichert.',
-            'passphrase' => 'Passphrase gespeichert. Neue Sicherungen werden verschlüsselt. Bitte die Passphrase '
+            ),
+            'deleted' => t('Sicherung gelöscht.'),
+            'saved' => t('Gespeichert.'),
+            'passphrase' => t(
+                'Passphrase gespeichert. Neue Sicherungen werden verschlüsselt. Bitte die Passphrase '
                 . 'getrennt vom Server aufbewahren: ohne sie lässt sich eine Sicherung nicht einspielen.',
-            'target' => 'Speicherziel gespeichert. Mit „Testen“ die Verbindung prüfen.',
-            'target_deleted' => 'Speicherziel entfernt. Bereits übertragene Sicherungen bleiben dort liegen.',
+            ),
+            'target' => t('Speicherziel gespeichert. Mit „Testen“ die Verbindung prüfen.'),
+            'target_deleted' => t('Speicherziel entfernt. Bereits übertragene Sicherungen bleiben dort liegen.'),
             default => null,
         };
     }

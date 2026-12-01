@@ -72,7 +72,7 @@ final class CertificateController
         $state = $this->status();
 
         return new Response($this->view->render('settings/certificate', [
-            'title' => 'Zertifikat',
+            'title' => t('Zertifikat'),
             'domain' => $domain,
             'email' => $input['email'] ?? $this->settings->get('acme_email'),
             'certificate' => CertificateInfo::fromFile($this->certificateFile),
@@ -83,15 +83,15 @@ final class CertificateController
             'error' => $error,
             'output' => $output,
             'notice' => $request->query('issued') === '1'
-                ? 'Zertifikat ausgestellt und eingesetzt. SIP über TLS nutzt es nach dem Neustart von Asterisk.'
-                : ($request->query('saved') === '1' ? 'Gespeichert.' : null),
+                ? t('Zertifikat ausgestellt und eingesetzt. SIP über TLS nutzt es nach dem Neustart von Asterisk.')
+                : ($request->query('saved') === '1' ? t('Gespeichert.') : null),
         ], 'layout'), $status);
     }
 
     public function save(Request $request, User $user): Response
     {
         if ($user->role !== Role::SystemAdmin) {
-            return new Response('Nur Systemadministratoren dürfen das ändern.', 403, [
+            return new Response(t('Nur Systemadministratoren dürfen das ändern.'), 403, [
                 'Content-Type' => 'text/plain; charset=utf-8',
             ]);
         }
@@ -127,8 +127,11 @@ final class CertificateController
             return $this->show(
                 $request,
                 $user,
-                'Let\'s Encrypt hat kein Zertifikat ausgestellt. Häufigste Ursachen: Der DNS-Eintrag zeigt nicht '
-                . 'auf diesen Server, oder Port 80 ist von außen nicht erreichbar (Router-Weiterleitung, Firewall).',
+                t(
+                    'Let\'s Encrypt hat kein Zertifikat ausgestellt. Häufigste Ursachen: '
+                    . 'Der DNS-Eintrag zeigt nicht auf diesen Server, oder Port 80 ist von außen '
+                    . 'nicht erreichbar (Router-Weiterleitung, Firewall).',
+                ),
                 output: $result->tail(20),
                 status: 502,
             );

@@ -27,13 +27,13 @@ final class SftpTarget implements BackupTarget
         private readonly string $tempDir = '',
     ) {
         if (preg_match('/^[a-zA-Z0-9.-]+$|^\[[0-9a-fA-F:]+\]$/', $host) !== 1) {
-            throw new RuntimeException('Ungültiger Hostname.');
+            throw new RuntimeException(t('Ungültiger Hostname.'));
         }
         if ($port < 1 || $port > 65535) {
-            throw new RuntimeException('Ungültiger Port.');
+            throw new RuntimeException(t('Ungültiger Port.'));
         }
         if ($username === '') {
-            throw new RuntimeException('Benutzername fehlt.');
+            throw new RuntimeException(t('Benutzername fehlt.'));
         }
         self::assertPath($path);
         $this->path = '/' . trim($path, '/') . (trim($path, '/') === '' ? '' : '/');
@@ -44,7 +44,7 @@ final class SftpTarget implements BackupTarget
     public static function assertPath(string $path): void
     {
         if (preg_match('#^[A-Za-z0-9._/ ~-]*$#', $path) !== 1 || str_contains($path, '..')) {
-            throw new RuntimeException('Pfad darf nur Buchstaben, Ziffern, Leerzeichen und . _ - / ~ enthalten.');
+            throw new RuntimeException(t('Pfad darf nur Buchstaben, Ziffern, Leerzeichen und . _ - / ~ enthalten.'));
         }
     }
 
@@ -66,7 +66,9 @@ final class SftpTarget implements BackupTarget
             static fn (string $line): bool => $line !== '' && $line[0] !== '#',
         ));
         if ($lines === []) {
-            throw new RuntimeException("Server {$host}:{$port} nicht erreichbar oder kein SSH-Dienst.");
+            throw new RuntimeException(
+                t('Server {host}:{port} nicht erreichbar oder kein SSH-Dienst.', ['host' => $host, 'port' => $port]),
+            );
         }
         $fingerprint = trim($fingerprint);
         if ($fingerprint === '') {
@@ -90,7 +92,7 @@ final class SftpTarget implements BackupTarget
         } finally {
             @unlink($file);
         }
-        throw new RuntimeException('Kein Host-Schlüssel des Servers passt zum angegebenen Fingerabdruck.');
+        throw new RuntimeException(t('Kein Host-Schlüssel des Servers passt zum angegebenen Fingerabdruck.'));
     }
 
     public static function isSupported(): bool
@@ -134,7 +136,7 @@ final class SftpTarget implements BackupTarget
     public function delete(string $name): void
     {
         if (!ArchiveName::isBackup($name)) {
-            throw new RuntimeException('Nur Sicherungen von CENX werden gelöscht.');
+            throw new RuntimeException(t('Nur Sicherungen von CENX werden gelöscht.'));
         }
         $this->exec($this->baseUrl, [
             CURLOPT_NOBODY => true,
@@ -162,7 +164,7 @@ final class SftpTarget implements BackupTarget
         ] + $options);
         // Host-Schlüssel immer prüfen: gespeicherte Zeilen im known_hosts-Format (siehe scanHostKeys()).
         if (trim($this->knownHosts) === '') {
-            throw new RuntimeException('Host-Schlüssel des Servers unbekannt. Ziel bitte erneut speichern.');
+            throw new RuntimeException(t('Host-Schlüssel des Servers unbekannt. Ziel bitte erneut speichern.'));
         }
         $knownHostsFile = tempnam($this->tempDir !== '' ? $this->tempDir : sys_get_temp_dir(), 'knownhosts');
         if ($knownHostsFile === false) {
@@ -175,9 +177,9 @@ final class SftpTarget implements BackupTarget
         if ($result === false) {
             $hint = match (curl_errno($curl)) {
                 // libcurl-Fehlercodes; nicht alle sind in PHP als Konstanten definiert
-                67 => ' (Benutzername oder Passwort falsch)',
-                78 => ' (Verzeichnis nicht gefunden)',
-                60 => ' (Host-Schlüssel des Servers hat sich geändert oder passt nicht zum Fingerabdruck)',
+                67 => t(' (Benutzername oder Passwort falsch)'),
+                78 => t(' (Verzeichnis nicht gefunden)'),
+                60 => t(' (Host-Schlüssel des Servers hat sich geändert oder passt nicht zum Fingerabdruck)'),
                 default => '',
             };
             throw new RuntimeException(trim("{$action} fehlgeschlagen: " . curl_error($curl)) . $hint);

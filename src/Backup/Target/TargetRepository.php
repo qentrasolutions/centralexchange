@@ -75,15 +75,15 @@ final class TargetRepository
     {
         $type = $existing['type'] ?? ($input['type'] ?? '');
         if (!TargetTypes::exists($type)) {
-            throw new InvalidArgumentException('Bitte einen Zieltyp wählen.');
+            throw new InvalidArgumentException(t('Bitte einen Zieltyp wählen.'));
         }
         $name = trim($input['name'] ?? '');
         if ($name === '' || mb_strlen($name) > 64) {
-            throw new InvalidArgumentException('Bitte einen Namen mit höchstens 64 Zeichen angeben.');
+            throw new InvalidArgumentException(t('Bitte einen Namen mit höchstens 64 Zeichen angeben.'));
         }
         $keep = (int) ($input['keep_count'] ?? 14);
         if ($keep < 1 || $keep > 1000) {
-            throw new InvalidArgumentException('Aufbewahrung: zwischen 1 und 1000 Sicherungen.');
+            throw new InvalidArgumentException(t('Aufbewahrung: zwischen 1 und 1000 Sicherungen.'));
         }
 
         $config = [];
@@ -104,10 +104,12 @@ final class TargetRepository
                 $value = $spec['default'];
             }
             if (($spec['required'] ?? false) && $value === '') {
-                throw new InvalidArgumentException("Feld „{$spec['label']}“ fehlt.");
+                throw new InvalidArgumentException(t('Feld „{label}“ fehlt.', ['label' => $spec['label']]));
             }
             if ($spec['kind'] === 'number' && $value !== '' && !ctype_digit($value)) {
-                throw new InvalidArgumentException("Feld „{$spec['label']}“ muss eine Zahl sein.");
+                throw new InvalidArgumentException(
+                    t('Feld „{label}“ muss eine Zahl sein.', ['label' => $spec['label']]),
+                );
             }
             $config[$field] = $value;
         }
@@ -167,7 +169,7 @@ final class TargetRepository
             )->execute([$data['name'], (int) $data['enabled'], $json, $data['keep_count'], $id]);
         } catch (\PDOException $e) {
             if ($e->getCode() === '23000') {
-                throw new InvalidArgumentException('Ein Ziel mit diesem Namen gibt es schon.');
+                throw new InvalidArgumentException(t('Ein Ziel mit diesem Namen gibt es schon.'));
             }
             throw $e;
         }
@@ -235,7 +237,7 @@ final class TargetRepository
                 $this->tempDir,
             ),
             'directory' => new DirectoryTarget($c['path'] ?? '', $this->directoryRoots),
-            default => throw new RuntimeException('Unbekannter Zieltyp.'),
+            default => throw new RuntimeException(t('Unbekannter Zieltyp.')),
         };
     }
 

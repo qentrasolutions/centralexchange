@@ -21,7 +21,7 @@ final class Domain
             || filter_var($value, FILTER_VALIDATE_IP) !== false
         ) {
             throw new InvalidArgumentException(
-                'Bitte einen vollständigen Domainnamen eingeben, z. B. tel.firma.at (keine IP-Adresse).',
+                t('Bitte einen vollständigen Domainnamen eingeben, z. B. tel.firma.at (keine IP-Adresse).'),
             );
         }
 
@@ -32,7 +32,7 @@ final class Domain
     {
         $value = trim($value);
         if ($value !== '' && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
-            throw new InvalidArgumentException('Die E-Mail-Adresse ist ungültig.');
+            throw new InvalidArgumentException(t('Die E-Mail-Adresse ist ungültig.'));
         }
 
         return $value;
