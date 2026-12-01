@@ -6,6 +6,7 @@ namespace Cenx\Asterisk;
 
 use Cenx\Network\Cidr;
 use Cenx\Telephony\ExtensionNumber;
+use Cenx\Telephony\FeatureCodes;
 use InvalidArgumentException;
 
 /**
@@ -423,7 +424,8 @@ final class ConfigGenerator
             $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n";
             $out .= " same => n,Hangup()\n";
         }
-        $out .= "exten => *97,1,GotoIf(\$[\"\${CENX_EXTENSION}\" = \"\"]?nomailbox)\n";
+        $voicemail = $this->features->code(FeatureCodes::VOICEMAIL);
+        $out .= "exten => {$voicemail},1,GotoIf(\$[\"\${CENX_EXTENSION}\" = \"\"]?nomailbox)\n";
         $out .= " same => n,VoiceMailMain(\${CENX_EXTENSION}@default)\n";
         $out .= " same => n,Hangup()\n";
         $out .= " same => n(nomailbox),Congestion(3)\n";
@@ -660,6 +662,9 @@ final class ConfigGenerator
             // „Nicht stören“ wie besetzt, Abwesend/Mittag/Dienstreise zum eigenen Ziel, falls gesetzt.
             $out .= " same => n,Set(CENX_STATUS=\${DB(cenx-status/{$number})})\n";
             $out .= " same => n,GotoIf(\$[\"\${CENX_STATUS}\" = \"dnd\"]?busy)\n";
+            // Per Funktionscode am Telefon gesetzt: Nicht stören, Rufumleitung
+            $out .= " same => n,GotoIf(\$[\${DB_EXISTS(cenx/dnd/{$number})}]?busy)\n";
+            $out .= " same => n,GotoIf(\$[\${DB_EXISTS(cenx/cf/{$number})}]?phonefwd)\n";
             $out .= " same => n,Set(CENX_AWAY=\${DB(cenx-away/{$number})})\n";
             $out .= " same => n,GotoIf(\$[\"\${CENX_STATUS}\" != \"\" & \"\${CENX_AWAY}\" != \"\"]?away)\n";
         }
@@ -681,6 +686,9 @@ final class ConfigGenerator
         if ((int) ($ext['do_not_disturb'] ?? 0) !== 1) {
             $out .= " same => n(away),NoOp(Abwesend: \${CENX_STATUS})\n";
             $out .= " same => n,Dial(Local/\${FILTER(0123456789+,\${CENX_AWAY})}@cenx-forward-{$number}/n,,T)\n";
+            $out .= " same => n,Return()\n";
+            $out .= " same => n(phonefwd),NoOp(Umleitung per Telefon)\n";
+            $out .= " same => n,Dial(Local/\${FILTER(0123456789,\${DB_RESULT})}@cenx-forward-{$number}/n,,T)\n";
             $out .= " same => n,Return()\n";
         }
         $out .= "\n";

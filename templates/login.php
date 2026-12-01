@@ -51,5 +51,6 @@ $switchLink ??= ['href' => '/app/login', 'label' => t('Zum Webclient für Benutz
     <p class="login__hint"><a href="<?= e($switchLink['href']) ?>"><?= e($switchLink['label']) ?></a></p>
     <?= $view->partial('partials/language-switch', ['class' => 'login__lang']) ?>
 </main>
+<?= $view->partial('partials/footer') ?>
 </body>
 </html>

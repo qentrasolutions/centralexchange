@@ -8,6 +8,7 @@ use Cenx\Admin\Field;
 use Cenx\Admin\Module;
 use Cenx\Http\Request;
 use Cenx\Telephony\Destination;
+use Cenx\Telephony\FeatureCodes;
 use Cenx\Telephony\InternalNumbers;
 use InvalidArgumentException;
 
@@ -46,8 +47,12 @@ final class QueuesModule extends Module
     public function description(): string
     {
         return t(
-            'Anrufer warten mit Musik, bis ein Agent frei ist. Agenten melden sich am Telefon mit *45 und der Nummer '
-                . 'der Schlange an und mit *46 wieder ab.',
+            'Anrufer warten mit Musik, bis ein Agent frei ist. Agenten melden sich am Telefon mit {login} und der '
+                . 'Nummer der Schlange an und mit {logout} wieder ab.',
+            [
+                'login' => $this->featureCode(FeatureCodes::QUEUE_LOGIN),
+                'logout' => $this->featureCode(FeatureCodes::QUEUE_LOGOUT),
+            ],
         );
     }
 

@@ -18,6 +18,7 @@ use Cenx\Controller\CallRestrictionsController;
 use Cenx\Backup\BackupFactory;
 use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
+use Cenx\Controller\FeatureCodesController;
 use Cenx\Controller\NetworkController;
 use Cenx\Controller\BrandingController;
 use Cenx\Controller\ModuleController;
@@ -167,6 +168,7 @@ final class Kernel
             $audit,
             $this->view,
         );
+        $featureCodes = new FeatureCodesController(new SettingsRepository($pdo), $configurator, $audit, $this->view);
         $certificate = new CertificateController(
             new SettingsRepository($pdo),
             $system,
@@ -198,6 +200,10 @@ final class Kernel
         $this->router->get('/branding/logo', $branding->show(...));
         $this->router->post('/settings/logo', $this->admin($branding->upload(...)));
         $this->router->post('/settings/logo/delete', $this->admin($branding->remove(...)));
+        $this->router->get('/settings/feature-codes', $this->admin(
+            static fn (Request $r, User $u): Response => $featureCodes->show($r, $u),
+        ));
+        $this->router->post('/settings/feature-codes', $this->admin($featureCodes->save(...)));
         $this->router->get('/settings/network', $this->admin(
             static fn (Request $r, User $u): Response => $network->show($r, $u),
         ));

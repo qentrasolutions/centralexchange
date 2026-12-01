@@ -45,7 +45,7 @@ $nav = [
         ) ?></script>
     <?php endif; ?>
 </head>
-<body class="wc" data-view="team">
+<body class="wc" data-view="team" data-voicemail-code="<?= e($voicemailCode ?? '*97') ?>">
 <header class="wc-top">
     <a class="wc-top__brand" href="/app">
         <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
@@ -130,6 +130,7 @@ $nav = [
     </div>
     <div class="wc-banner" data-banner hidden></div>
     <section class="wc-view" data-view-root aria-live="polite"></section>
+    <?= $view->partial('partials/footer', ['class' => 'wc-footer']) ?>
 </main>
 
 <aside class="wc-phone" data-phone hidden aria-label="<?= e(t('Telefon')) ?>">

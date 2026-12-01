@@ -4,6 +4,7 @@
  *
  * @var array<string, mixed> $extension
  * @var string $host
+ * @var string $voicemailCode
  * @var string|null $notice
  * @var string|null $error
  * @var callable(): string $csrfToken
@@ -24,7 +25,7 @@
         <dt><?= e(t('Ports')) ?></dt><dd><?= e(t('5060 (UDP/TCP), 5061 (TLS)')) ?></dd>
         <dt><?= e(t('Benutzername')) ?></dt><dd><code><?= e($extension['sip_username']) ?></code></dd>
         <dt><?= e(t('Passwort')) ?></dt><dd><code><?= e($extension['sip_secret']) ?></code></dd>
-        <dt><?= e(t('Mailbox-PIN')) ?></dt><dd><code><?= e($extension['voicemail_pin'] ?? '–') ?></code> <span class="muted">(*97)</span></dd>
+        <dt><?= e(t('Mailbox-PIN')) ?></dt><dd><code><?= e($extension['voicemail_pin'] ?? '–') ?></code> <span class="muted">(<?= e($voicemailCode) ?>)</span></dd>
     </dl>
     <form method="post" action="/extensions/regenerate" class="form form--inline"
           data-confirm="<?= e(t('Neues Passwort erzeugen? Angemeldete Geräte verlieren die Verbindung, bis sie das neue Passwort haben.')) ?>">

@@ -7,7 +7,9 @@ namespace Cenx\Admin;
 use Cenx\Auth\Role;
 use Cenx\Auth\User;
 use Cenx\Http\Request;
+use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\Destination;
+use Cenx\Telephony\FeatureCodes;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
@@ -23,8 +25,20 @@ abstract class Module
     /** Wer gerade speichert oder löscht (für Prüfungen wie "nicht das eigene Konto") */
     protected ?User $actor = null;
 
+    private ?FeatureCodes $featureCodes = null;
+
     public function __construct(protected readonly PDO $pdo)
     {
+    }
+
+    /**
+     * Eingestellter Funktionscode (Einstellungen > Funktionscodes) für Hinweistexte.
+     */
+    protected function featureCode(string $key): string
+    {
+        $this->featureCodes ??= FeatureCodes::fromSettings((new SettingsRepository($this->pdo))->all());
+
+        return $this->featureCodes->get($key);
     }
 
     public function actingAs(User $user): void

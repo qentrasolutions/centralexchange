@@ -6,7 +6,8 @@ namespace Cenx\Provisioning;
 
 /**
  * Konfigurationsdateien je Hersteller (F-END-01, F-END-02): ein Konto,
- * Mailbox *97, Zeitzone Wien, Telefonbuch der Anlage und Funktionstasten
+ * Mailbox (Funktionscode, Standard *97), Zeitzone Wien, Firmentelefonbuch und persönliches Telefonbuch
+ * des Kontos hinter der Nebenstelle, Funktionstasten
  * als Besetztlampenfeld.
  */
 final class PhoneConfig
@@ -25,6 +26,9 @@ final class PhoneConfig
         public readonly array $keys,
         public readonly string $phonebookBase,
         public readonly string $provisioningHost,
+        public readonly string $voicemailCode = '*97',
+        public readonly string $pickupCode = '*8',
+        public readonly string $directedPickupCode = '**',
     ) {
     }
 
@@ -53,7 +57,7 @@ final class PhoneConfig
                 default => '0',
             },
             'account.1.subscribe_mwi_to_vm = 1',
-            'voice_mail.number.1 = *97',
+            'voice_mail.number.1 = ' . $this->voicemailCode,
             'local_time.time_zone = +1',
             'local_time.time_zone_name = Austria(Vienna)',
             'local_time.ntp_server1 = pool.ntp.org',
@@ -62,10 +66,15 @@ final class PhoneConfig
             'voice.tone.country = Austria',
             'remote_phonebook.data.1.url = ' . self::line($this->phonebookBase . 'phonebook-yealink.xml'),
             'remote_phonebook.data.1.name = CENX',
+            'remote_phonebook.data.2.url = '
+                . self::line($this->phonebookBase . 'phonebook-yealink-' . $this->mac . '.xml'),
+            'remote_phonebook.data.2.name = Persönlich',
             'features.remote_phonebook.enable = 1',
             'features.remote_phonebook.flash_time = 3600',
             'features.pickup.group_pickup_enable = 1',
-            'features.pickup.group_pickup_code = *8',
+            'features.pickup.group_pickup_code = ' . $this->pickupCode,
+            'features.pickup.direct_pickup_enable = 1',
+            'features.pickup.direct_pickup_code = ' . $this->directedPickupCode,
         ];
         foreach ($this->keys as $i => [$number, $label]) {
             $n = $i + 1;
@@ -90,13 +99,13 @@ final class PhoneConfig
             ['user_pname', 1, $this->username],
             ['user_pass', 1, $this->secret],
             ['user_host', 1, $host],
-            ['user_mailbox', 1, '*97'],
+            ['user_mailbox', 1, $this->voicemailCode],
             ['language', null, 'Deutsch'],
             ['web_language', null, 'Deutsch'],
             ['tone_scheme', null, 'AUT'],
             ['timezone', null, 'AUT+1'],
             ['ntp_server', null, 'pool.ntp.org'],
-            ['tbook_url', null, $this->phonebookBase . 'phonebook-snom.xml'],
+            ['tbook_url', null, $this->phonebookBase . 'phonebook-snom-' . $this->mac . '.xml'],
         ];
         foreach ($settings as [$name, $idx, $value]) {
             $out .= '<' . $name . ($idx !== null ? ' idx="' . $idx . '"' : '') . ' perm="">'
@@ -121,7 +130,7 @@ final class PhoneConfig
             'P36' => $this->username,
             'P34' => $this->secret,
             'P3' => $this->displayName,
-            'P33' => '*97',
+            'P33' => $this->voicemailCode,
             'P130' => match ($this->transport) {
                 'tcp' => '1',
                 'tls' => '2',
@@ -130,7 +139,8 @@ final class PhoneConfig
             'P64' => 'CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00',
             'P30' => 'pool.ntp.org',
             'P330' => '3',
-            'P331' => $this->provisioningHost . '/provision',
+            // Grandstream lädt <P331>/phonebook.xml: Firma und persönliche Kontakte dieses Telefons
+            'P331' => $this->provisioningHost . '/provision/pb-' . $this->mac,
             'P332' => '60',
         ];
         $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n<gs_provision version=\"1\">\n<mac>"

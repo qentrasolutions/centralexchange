@@ -18,8 +18,10 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Zentrale Anrufbeschränkungen (Ausgehende Regeln > Beschränkungen): Vorlagen für Mehrwertnummern, Satellitennetze, Betrugsziele, Länderauswahl, eigene Präfixe, Ausnahmen je Nebenstelle oder Gruppe; Sperrliste einzelner Nummern ein- und/oder ausgehend mit Import (CSV oder Liste) und Export | fertig, mit echtem Asterisk 20 getestet |
 | Eigenes Logo, auch als Browser-Icon (Einstellungen > Allgemein) | fertig |
 | Ansagen-Bibliothek: Hochladen, Aufnahme im Browser und per Telefon (`*77`), Einsatz in Sprachmenüs, eingehenden Regeln (Begrüßung, Tag/Nacht), Klingelgruppen, Warteschlangen und als Ziel | fertig |
+| Funktionscodes (Kennziffern wie `*97`, `*77`, Heranholen, Nicht stören, Rufumleitung) systemweit einstellbar (Einstellungen > Funktionscodes) | fertig |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
+| Telefonbuch: Firmentelefonbuch und persönliches Telefonbuch je Konto, am Tischtelefon (Yealink, Snom, Grandstream), im Webclient und über `/app/api/contacts` für die spätere App; Recht „Firmentelefonbuch bearbeiten“ je Konto | fertig |
 | Webclient Ausbaustufe 2 und 3: Chat, Audio- und Videokonferenzen bis 12 Personen | geplant |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
@@ -87,7 +89,7 @@ Unter `https://<domain>/app` melden sich alle Benutzerkonten an, mit Benutzernam
 | Präsenz | Status Verfügbar, Abwesend, Nicht stören, Mittagspause, Dienstreise, mit Nachricht und Ablaufzeit. Dazu der Telefonzustand aus den Hints von Asterisk (im Gespräch, klingelt, gehalten, nicht angemeldet). „Nicht stören“ gilt sofort auch für Anrufe aufs Tischtelefon; für die anderen Status lässt sich ein eigenes Umleitungsziel setzen. Asterisk liest beides ohne Neuladen aus seiner Datenbank. |
 | Team | Kacheln mit Bild, Abteilung und Status, Favoriten, Gruppierung nach Abteilung, kompakte Ansicht, Suche über Personen und Kontakte, direkt wählen. |
 | Anrufliste | Eigene Gespräche aus der CDR, verpasste Anrufe mit Zähler, Rückruf, als Kontakt speichern. |
-| Kontakte | Firmenkontakte (nur lesen) und eigene persönliche Kontakte. |
+| Kontakte | Firmentelefonbuch und eigenes persönliches Telefonbuch. Firmeneinträge anlegen, ändern und löschen dürfen Admin-Rollen und Konten mit dem Recht „Firmentelefonbuch bearbeiten“. |
 | Voicemail | Nachrichten anhören, als gehört markieren, löschen. Die eigene Ansage nimmt man am Telefon über `*97` auf. |
 | Warteschlangen | An- und Abmelden je Warteschlange; Agenten klingeln auf Tischtelefon und Browser. |
 | Einstellungen | Umleitungen der eigenen Nebenstelle, Lautsprecher, Klingelton, helle/dunkle Darstellung, Desktop-Benachrichtigungen. |
@@ -116,12 +118,29 @@ Verwendet wird TOTP nach RFC 6238 (jede Authenticator-App). Das Geheimnis liegt 
 | Externe Gespräche (F-TEL-02, F-TEL-08) | Amtsholung `0` (Einstellung `outbound_prefix`), danach Einordnung in Inland, Mobil, Ausland, Mehrwert. Jede Nebenstelle hat eine Berechtigungsstufe; neue Nebenstellen dürfen höchstens ins Mobilnetz. Trunks werden nach Priorität gewählt, bei technischem Fehler der nächste (Ausfallroute, S-01). |
 | Notruf (F-TEL-07) | 112, 122, 133, 144 usw. mit und ohne Amtsholung, unabhängig von der Berechtigung, über den als Notruf-Trunk markierten Trunk zuerst. Die Anrufer-ID wird nie unterdrückt. |
 | Durchwahlen (F-TEL-03) | Eingehende Nummer in allen drei üblichen Schreibweisen (`+4312…`, `4312…`, `012…`) auf Nebenstelle oder Mailbox; unbekannte Nummern werden abgewiesen. |
-| Umleitungen, Nicht stören (F-TEL-05) | Sofort, bei besetzt, bei Nichtmelden, bei Nichterreichbarkeit. Umleitungen nach außen wählen mit der Berechtigung des Umleitenden. |
-| Voicemail (F-VM-01) | Mailbox je Nebenstelle mit PIN, eigene Mailbox über `*97`. |
+| Umleitungen, Nicht stören (F-TEL-05) | Sofort, bei besetzt, bei Nichtmelden, bei Nichterreichbarkeit. Umleitungen nach außen wählen mit der Berechtigung des Umleitenden. Zusätzlich am Telefon per Funktionscode ein- und ausschaltbar. |
+| Voicemail (F-VM-01) | Mailbox je Nebenstelle mit PIN, eigene Mailbox über `*97` (Funktionscode, einstellbar). |
 | Gebührenbetrug (NF-SEC-05) | Obergrenze gleichzeitiger externer Gespräche (`max_concurrent_calls`), Ausland und Mehrwert standardmäßig gesperrt, zentrale Anrufbeschränkungen (Länder, Mehrwert, Satellit, eigene Präfixe) mit Ausnahmen je Nebenstelle oder Gruppe. |
 | Gesprächsdatensätze (F-REP-01) | Asterisk schreibt jede Verbindung über ODBC in die Tabelle `cdr`. |
 
 Geprüft mit SIP-Testclients (SIPp) gegen Asterisk 20.6: Registrierung, interner Anruf mit Voicemail, Mobilfunk über Trunk mit Anrufer-ID, Sperre von Ausland, Mehrwert und Festnetz je Berechtigung, Notruf aus einer Nebenstelle ohne Amtsberechtigung, eingehende Durchwahl in zwei Schreibweisen, unbekannte Durchwahl, CDR-Einträge.
+
+### Funktionscodes
+
+Unter **Einstellungen → Funktionscodes** stehen alle Kennziffern mit Standardwert und Kurzanleitung. Systemadministratoren können sie ändern; beim Speichern wird der Wählplan neu erzeugt, und auch die Provisionierung der Telefone (Mailbox-Taste) und die Hinweise im Webinterface verwenden ab dann die neuen Codes. Ein Code beginnt mit `*` oder `#`, hat 2 bis 6 Zeichen und darf nicht der Anfang eines anderen Codes sein.
+
+| Funktion | Standard |
+| --- | --- |
+| Eigene Mailbox abhören | `*97` |
+| Heranholen (Gruppe) | `*8` |
+| Heranholen von Nebenstelle | `**` + Nebenstelle |
+| Nicht stören ein / aus | `*78` / `*79` |
+| Rufumleitung sofort ein / aus | `*72` + Ziel / `*73` |
+| Ansage aufnehmen | `*77`, `*77` + Nr. |
+| Warteschlange anmelden / abmelden | `*45` / `*46` + Nummer der Warteschlange |
+| Tag/Nacht umschalten | `*28` + Nummer des Zeitplans |
+
+„Nicht stören“ und „Rufumleitung“ per Code liegen in der Asterisk-Datenbank und wirken zusätzlich zu den Einstellungen der Nebenstelle im Webinterface.
 
 ```bash
 bin/cenx asterisk:show extensions.conf   # erzeugte Datei ansehen
@@ -136,7 +155,7 @@ Alle Ansagen liegen in einer Bibliothek unter **Sprachmenü (IVR) → Ansagen un
 | --- | --- |
 | Datei hochladen | „Neu anlegen“, Namen vergeben, WAV, MP3, OGG oder FLAC wählen (höchstens 15 MB). sox wandelt in 8 kHz, 16 bit, mono um. |
 | Im Browser aufnehmen | „Neu anlegen“, „Aufnahme starten“, sprechen, „Aufnahme beenden“, anhören, „Speichern“. Braucht Mikrofon und HTTPS; der Browser liefert schon das Telefonformat. |
-| Per Telefon | Zuerst unter **Nebenstellen → bearbeiten → „Ansagen per Telefon aufnehmen“** freischalten. Dann `*77` wählen, nach dem Piepton sprechen, mit `#` beenden. Die Aufnahme wird vorgespielt: `1` oder Auflegen speichert, `2` nimmt neu auf. `*77` + Nr. (z. B. `*775`) ersetzt die Ansage Nr. 5. Neue Aufnahmen übernimmt CENX jede Minute per Cron (`bin/cenx prompts:import`) oder sofort über „Jetzt übernehmen“. |
+| Per Telefon | Zuerst unter **Nebenstellen → bearbeiten → „Ansagen per Telefon aufnehmen“** freischalten. Dann `*77` wählen (Funktionscode, einstellbar), nach dem Piepton sprechen, mit `#` beenden. Die Aufnahme wird vorgespielt: `1` oder Auflegen speichert, `2` nimmt neu auf. `*77` + Nr. (z. B. `*775`) ersetzt die Ansage Nr. 5. Neue Aufnahmen übernimmt CENX jede Minute per Cron (`bin/cenx prompts:import`) oder sofort über „Jetzt übernehmen“. |
 
 Verwendung:
 
@@ -153,7 +172,21 @@ Eine Ansage, die noch verwendet wird, lässt sich nicht löschen.
 
 ## Benutzerkonten
 
-Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Cenx\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
+Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Cenx\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Mit **Firmentelefonbuch bearbeiten** darf ein Konto ohne Admin-Rolle im Webclient Einträge im Firmentelefonbuch anlegen, ändern und löschen (jede Änderung steht im Revisionsprotokoll). Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
+
+## Telefonbuch
+
+Firmentelefonbuch und persönliche Telefonbücher liegen gemeinsam in `contacts` (`owner_user_id` leer = Firma). Das Firmentelefonbuch pflegen Admin-Rollen unter **Kontakte** (auch per CSV) und Konten mit dem Recht **Firmentelefonbuch bearbeiten** im Webclient; das persönliche Telefonbuch pflegt jede Person im Webclient selbst. Firmeneinträge zeigen die Telefone auch als Namen bei eingehenden Anrufen an.
+
+Tischtelefone bekommen bei der Provisionierung beide Telefonbücher. „Persönlich“ sind die Kontakte des Kontos, dem die Nebenstelle des Telefons zugeordnet ist.
+
+| Hersteller | Firmentelefonbuch | Persönliches Telefonbuch |
+| --- | --- | --- |
+| Yealink | Fernes Telefonbuch „CENX“ (`phonebook-yealink.xml`) | zweites fernes Telefonbuch „Persönlich“ (`phonebook-yealink-<mac>.xml`) |
+| Snom | gemeinsam in `phonebook-snom-<mac>.xml` (Snom kennt nur ein Telefonbuch) | |
+| Grandstream | gemeinsam in `pb-<mac>/phonebook.xml` (Phonebook-XML-Download, P331) | |
+
+Webclient und spätere App lesen und schreiben über dieselbe Schnittstelle: `GET /app/api/contacts?book=all|company|personal&q=…` liefert je Eintrag `personal` und `editable`, `POST /app/api/contacts/save` (mit `book=company` für einen neuen Firmeneintrag) und `POST /app/api/contacts/delete`. `GET /app/api/bootstrap` meldet unter `user.can_edit_phonebook`, ob das Konto das Firmentelefonbuch ändern darf.
 
 ## Backup und Wiederherstellung
 

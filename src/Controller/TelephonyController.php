@@ -17,6 +17,7 @@ use Cenx\Http\Request;
 use Cenx\Http\Response;
 use Cenx\Provisioning\Provisioning;
 use Cenx\Settings\SettingsRepository;
+use Cenx\Telephony\FeatureCodes;
 use Cenx\View\View;
 use InvalidArgumentException;
 use PDO;
@@ -74,6 +75,7 @@ final class TelephonyController
             'title' => t('Zugangsdaten'),
             'extension' => $row,
             'host' => $host,
+            'voicemailCode' => FeatureCodes::fromSettings($settings->all())->get(FeatureCodes::VOICEMAIL),
         ] + $this->modules->flash(), 'layout'));
     }
 
