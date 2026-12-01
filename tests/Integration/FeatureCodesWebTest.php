@@ -122,7 +122,19 @@ final class FeatureCodesWebTest extends DatabaseTestCase
     public function testYealinkGetsConfiguredPickupCodes(): void
     {
         $config = new \Cenx\Provisioning\PhoneConfig(
-            '001565000001', 'pbx', 'udp', '100', 'A', 'u', 's', [], 'https://x/', 'pbx', '*50', '#8', '#9',
+            '001565000001',
+            'pbx',
+            'udp',
+            '100',
+            'A',
+            'u',
+            's',
+            [],
+            'https://x/',
+            'pbx',
+            '*50',
+            '#8',
+            '#9',
         );
         self::assertStringContainsString('features.pickup.group_pickup_code = #8', $config->yealink());
         self::assertStringContainsString('features.pickup.direct_pickup_code = #9', $config->yealink());
