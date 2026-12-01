@@ -23,7 +23,7 @@ final class CatalogTest extends TestCase
         $root = dirname(__DIR__, 3);
         $texts = self::collect([$root . '/src', $root . '/templates']);
         foreach (glob($root . '/public/assets/js/*.js') ?: [] as $script) {
-            // Im JavaScript heißt die Übersetzungsfunktion ebenfalls t('…') (window.cxT)
+            // Im JavaScript heißt die Übersetzungsfunktion ebenfalls t('…') (window.cenxT)
             preg_match_all("/\\bt\\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($script), $m);
             foreach ($m[1] as $text) {
                 $texts[stripslashes($text)] = basename($script);
