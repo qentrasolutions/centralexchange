@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cenx\Webclient;
+
+use Cenx\Auth\UserProfile;
+use Cenx\Pbx\PbxEngine;
+use PDO;
+
+/**
+ * Team-Ansicht (F-WC-11): alle aktiven Nebenstellen mit Konto, Abteilung,
+ * Gruppen, Profilbild, selbst gesetztem Status und Live-Zustand der Geräte.
+ *
+ * Der Live-Zustand wird für alle Webclients gemeinsam höchstens einmal je
+ * CACHE_SECONDS bei Asterisk abgefragt, damit viele offene Clients nicht
+ * jeweils eine eigene AMI-Verbindung öffnen.
+ */
+final class Team
+{
+    public const CACHE_SECONDS = 1.5;
+
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly PbxEngine $engine,
+        private readonly string $cacheFile,
+    ) {
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function members(int $viewerId): array
+    {
+        $rows = $this->pdo->query(
+            'SELECT x.id, x.number, x.display_name AS extension_name, x.do_not_disturb,'
+            . ' u.id AS user_id, u.username, u.display_name, u.email, u.role, u.first_name, u.last_name, u.company,'
+            . ' u.department, u.position, u.location, u.phone_business, u.phone_mobile, u.avatar_hash,'
+            . ' p.status, p.message, p.until_at'
+            . ' FROM extensions x'
+            . ' LEFT JOIN users u ON u.id = x.user_id AND u.is_active = 1'
+            . ' LEFT JOIN user_presence p ON p.user_id = u.id'
+            . ' WHERE x.enabled = 1 ORDER BY x.number',
+        )->fetchAll();
+
+        $groups = [];
+        foreach (
+            $this->pdo->query(
+                'SELECT m.extension_id, g.name FROM extension_group_members m'
+                . ' JOIN extension_groups g ON g.id = m.group_id ORDER BY g.name',
+            )->fetchAll() as $g
+        ) {
+            $groups[(int) $g['extension_id']][] = (string) $g['name'];
+        }
+
+        $stmt = $this->pdo->prepare('SELECT extension_id FROM user_favorites WHERE user_id = ?');
+        $stmt->execute([$viewerId]);
+        $favorites = array_flip(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
+
+        $live = $this->liveStates();
+        $members = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $number = (string) $row['number'];
+            $profile = $row['user_id'] === null ? null : UserProfile::fromRow(
+                ['id' => $row['user_id'], 'extension_number' => $number] + $row,
+            );
+            $status = PresenceStatus::tryFrom((string) ($row['status'] ?? '')) ?? PresenceStatus::Available;
+            if ((int) $row['do_not_disturb'] === 1) {
+                $status = PresenceStatus::DoNotDisturb;
+            }
+            $members[] = [
+                'id' => $id,
+                'number' => $number,
+                'name' => $profile?->name() ?? (string) $row['extension_name'],
+                'user_id' => $profile?->id,
+                'department' => $profile?->fields['department'] ?? '',
+                'position' => $profile?->fields['position'] ?? '',
+                'location' => $profile?->fields['location'] ?? '',
+                'mobile' => $profile?->fields['phone_mobile'] ?? '',
+                'email' => $profile?->email ?? '',
+                'groups' => $groups[$id] ?? [],
+                'avatar_url' => $profile?->avatarUrl('/app/avatar'),
+                'status' => $status->value,
+                'status_label' => $status->label(),
+                'message' => (string) ($row['message'] ?? ''),
+                'live' => $live[$number] ?? 'unknown',
+                'favorite' => isset($favorites[$id]),
+                'is_me' => $profile?->id === $viewerId,
+            ];
+        }
+
+        return $members;
+    }
+
+    public function setFavorite(int $userId, int $extensionId, bool $favorite): void
+    {
+        if ($favorite) {
+            $this->pdo->prepare('INSERT IGNORE INTO user_favorites (user_id, extension_id) VALUES (?, ?)')
+                ->execute([$userId, $extensionId]);
+        } else {
+            $this->pdo->prepare('DELETE FROM user_favorites WHERE user_id = ? AND extension_id = ?')
+                ->execute([$userId, $extensionId]);
+        }
+    }
+
+    /**
+     * @return array<string, string> Nebenstelle => idle|inuse|ringing|busy|onhold|unavailable
+     */
+    public function liveStates(): array
+    {
+        $cached = @file_get_contents($this->cacheFile);
+        if (is_string($cached)) {
+            $data = json_decode($cached, true);
+            $fresh = is_array($data) && is_float($data['at'] ?? null)
+                && microtime(true) - $data['at'] < self::CACHE_SECONDS;
+            if ($fresh) {
+                return is_array($data['states'] ?? null) ? $data['states'] : [];
+            }
+        }
+
+        $states = $this->engine->extensionStates();
+        $dir = dirname($this->cacheFile);
+        if (is_dir($dir) || @mkdir($dir, 0770, true)) {
+            $tmp = $this->cacheFile . '.' . bin2hex(random_bytes(4));
+            if (@file_put_contents($tmp, json_encode(['at' => microtime(true), 'states' => $states])) !== false) {
+                @rename($tmp, $this->cacheFile);
+            }
+        }
+
+        return $states;
+    }
+}

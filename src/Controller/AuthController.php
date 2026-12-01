@@ -22,8 +22,10 @@ final class AuthController
 
     public function showLogin(Request $request): Response
     {
-        if ($this->auth->user() !== null) {
-            return Response::redirect('/');
+        $user = $this->auth->user();
+        if ($user !== null) {
+            // Konten ohne Admin-Rolle (im Webclient angemeldet) gehören in den Webclient
+            return Response::redirect($user->role->canAccessAdmin() ? '/' : '/app');
         }
 
         return new Response($this->view->render('login', ['error' => null, 'login' => '']));

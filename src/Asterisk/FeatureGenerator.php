@@ -84,7 +84,7 @@ final class FeatureGenerator
             return null;
         }
 
-        return 'PJSIP/' . ConfigGenerator::endpointName($ext);
+        return ConfigGenerator::dialTarget($ext);
     }
 
     /**
@@ -294,10 +294,11 @@ final class FeatureGenerator
         foreach ($this->data->queues as $queue) {
             $number = ConfigValue::number((string) $queue['number']);
             $name = 'cenx-queue-' . (int) $queue['id'];
-            $out .= "exten => *45{$number},1,"
-                . "AddQueueMember({$name},PJSIP/\${CHANNEL(endpoint)},,,\${CENX_EXTENSION})\n";
+            // Agenten klingeln auf allen Geräten der Nebenstelle (Telefon und Webclient)
+            $out .= "exten => *45{$number},1,AddQueueMember({$name},Local/\${CENX_EXTENSION}@cenx-agent/n,,,"
+                . "\${CENX_EXTENSION},hint:\${CENX_EXTENSION}@cenx-local)\n";
             $out .= " same => n,Playback(agent-loginok)\n same => n,Hangup()\n";
-            $out .= "exten => *46{$number},1,RemoveQueueMember({$name},PJSIP/\${CHANNEL(endpoint)})\n";
+            $out .= "exten => *46{$number},1,RemoveQueueMember({$name},Local/\${CENX_EXTENSION}@cenx-agent/n)\n";
             $out .= " same => n,Playback(agent-loggedoff)\n same => n,Hangup()\n";
         }
         foreach ($this->data->schedules as $schedule) {
@@ -345,6 +346,9 @@ final class FeatureGenerator
         $out = "[cenx-local]\n";
         foreach ($extensions as $ext) {
             $number = ConfigValue::number((string) $ext['number']);
+            $target = ConfigGenerator::dialTarget($ext);
+            // hint: Zustand über alle Geräte für Team-Ansicht, Präsenz und Warteschlangen
+            $out .= "exten => {$number},hint,{$target}\n";
             $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n same => n,Hangup()\n";
         }
         $targets = [
@@ -380,7 +384,8 @@ final class FeatureGenerator
 
     public function contexts(): string
     {
-        $out = $this->autoAnswer() . $this->recordContext() . $this->promptRecordContext() . $this->screenContext();
+        $out = $this->autoAnswer() . $this->recordContext() . $this->promptRecordContext() . $this->screenContext()
+            . $this->agentContext();
         foreach ($this->data->ringGroups as $group) {
             $out .= $this->ringGroup($group);
         }
@@ -398,6 +403,28 @@ final class FeatureGenerator
         }
 
         return $out;
+    }
+
+    /**
+     * Warteschlangen-Agenten (Local/<nr>@cenx-agent): klingeln auf allen Geräten
+     * der Nebenstelle; bei „Nicht stören“ gilt der Agent als besetzt.
+     */
+    private function agentContext(): string
+    {
+        if ($this->extensionsById === []) {
+            return '';
+        }
+        $out = "[cenx-agent]\n";
+        foreach ($this->extensionsById as $ext) {
+            $number = ConfigValue::number((string) $ext['number']);
+            $out .= "exten => {$number},1,GotoIf(\$[\"\${DB(cenx-status/{$number})}\" = \"dnd\"]?busy)\n";
+            $out .= (int) ($ext['do_not_disturb'] ?? 0) === 1
+                ? " same => n,Goto(busy)\n"
+                : ' same => n,Dial(' . ConfigGenerator::dialTarget($ext) . ",,t)\n same => n,Hangup()\n";
+            $out .= " same => n(busy),Busy(5)\n";
+        }
+
+        return $out . "\n";
     }
 
     private function autoAnswer(): string
@@ -797,9 +824,8 @@ final class FeatureGenerator
                 if ($ext === null) {
                     continue;
                 }
-                $interface = 'PJSIP/' . ConfigGenerator::endpointName($ext);
                 $member = ConfigValue::number((string) $ext['number']);
-                $out .= "member => {$interface},{$penalty},{$member},{$interface}\n";
+                $out .= "member => Local/{$member}@cenx-agent/n,{$penalty},{$member},hint:{$member}@cenx-local\n";
             }
             $out .= "\n";
         }
