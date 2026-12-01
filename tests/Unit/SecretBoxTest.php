@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\Security\SecretBox;
+use Cenx\Security\SecretBox;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

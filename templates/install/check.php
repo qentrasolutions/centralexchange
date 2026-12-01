@@ -4,7 +4,7 @@
  * @var string|null $error
  * @var callable(): string $csrfToken
  */
-$allOk = \CentralExchange\Installer\SystemCheck::allRequiredOk($checks);
+$allOk = \Cenx\Installer\SystemCheck::allRequiredOk($checks);
 ?>
 <section class="card">
     <h1 class="page-title">Systemprüfung</h1>

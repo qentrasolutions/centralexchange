@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CentralExchange – Installation auf einem frischen Ubuntu 24.04 LTS (oder Debian 13)
+# CENX – Installation auf einem frischen Ubuntu 24.04 LTS (oder Debian 13)
 #
 # Installiert Apache, PHP, MariaDB und Asterisk, richtet Datenbank, Zugänge
 # und Asterisk-Grundkonfiguration ein und gibt am Ende den Link zum
@@ -9,18 +9,18 @@
 #   sudo ./install.sh
 #
 # Optionen über Umgebungsvariablen:
-#   CX_DIR=/opt/centralexchange   Zielverzeichnis
+#   CX_DIR=/opt/cenx   Zielverzeichnis
 #   CX_SKIP_APT=1                 Pakete nicht installieren (schon vorhanden)
 
 set -Eeuo pipefail
 
-CX_DIR="${CX_DIR:-/opt/centralexchange}"
+CX_DIR="${CX_DIR:-/opt/cenx}"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DB_NAME="centralexchange"
-DB_USER="centralexchange"
+DB_NAME="cenx"
+DB_USER="cenx"
 WEB_USER="www-data"
 ASTERISK_DIR="/etc/asterisk"
-LOG="/var/log/centralexchange-install.log"
+LOG="/var/log/cenx-install.log"
 
 say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m!!  %s\033[0m\n' "$*" >&2; }
@@ -54,7 +54,7 @@ render() {
 }
 
 [ "$(id -u)" -eq 0 ] || die "Bitte als root ausführen (sudo ./install.sh)."
-[ -f "$SRC_DIR/composer.json" ] || die "install.sh muss im CentralExchange-Verzeichnis liegen."
+[ -f "$SRC_DIR/composer.json" ] || die "install.sh muss im CENX-Verzeichnis liegen."
 . /etc/os-release
 case "${ID}:${VERSION_ID}" in
     ubuntu:24.04|debian:13) ;;
@@ -132,7 +132,7 @@ cat > "$CONFIG" <<PHP
 
 // Erzeugt von install.sh am $(date -u +%Y-%m-%dT%H:%M:%SZ). Enthält Zugangsdaten: nicht weitergeben.
 return [
-    'app_name' => 'CentralExchange',
+    'app_name' => 'CENX',
     'debug' => false,
     'force_secure_cookie' => true,
     'app_key' => '$APP_KEY',
@@ -141,10 +141,10 @@ return [
         'ami' => [
             'host' => '127.0.0.1',
             'port' => 5038,
-            'username' => 'centralexchange',
+            'username' => 'cenx',
             'secret' => '$AMI_SECRET',
         ],
-        'config_dir' => '$ASTERISK_DIR/centralexchange',
+        'config_dir' => '$ASTERISK_DIR/cenx',
     ],
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=$DB_NAME;charset=utf8mb4',
@@ -171,9 +171,9 @@ chmod 0640 "$ASTERISK_DIR/manager.conf" "$ASTERISK_DIR/res_odbc.conf"
 render deploy/asterisk/odbc.ini.template /etc/odbc.ini DB_HOST 127.0.0.1 DB_PORT 3306 DB_NAME "$DB_NAME"
 
 # Hier schreibt das Webinterface; Asterisk liest über die Gruppe.
-install -d -m 2770 -o "$WEB_USER" -g asterisk "$ASTERISK_DIR/centralexchange"
+install -d -m 2770 -o "$WEB_USER" -g asterisk "$ASTERISK_DIR/cenx"
 for f in pjsip.conf extensions.conf voicemail.conf; do
-    [ -f "$ASTERISK_DIR/centralexchange/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk /dev/null "$ASTERISK_DIR/centralexchange/$f"
+    [ -f "$ASTERISK_DIR/cenx/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk /dev/null "$ASTERISK_DIR/cenx/$f"
 done
 
 svc enable asterisk || true
@@ -187,13 +187,13 @@ asterisk -rx 'core show version' >/dev/null 2>&1 || warn "Asterisk antwortet noc
 # ---------------------------------------------------------------------------
 say "Apache mit HTTPS einrichten"
 [ -f /etc/ssl/certs/ssl-cert-snakeoil.pem ] || make-ssl-cert generate-default-snakeoil --force-overwrite >>"$LOG" 2>&1
-render deploy/apache/centralexchange.conf.template /etc/apache2/sites-available/centralexchange.conf \
+render deploy/apache/cenx.conf.template /etc/apache2/sites-available/cenx.conf \
     APP_DIR "$CX_DIR" \
     CERT /etc/ssl/certs/ssl-cert-snakeoil.pem \
     KEY /etc/ssl/private/ssl-cert-snakeoil.key
 a2enmod -q ssl rewrite headers >>"$LOG" 2>&1
 a2dissite -q 000-default >>"$LOG" 2>&1 || true
-a2ensite -q centralexchange >>"$LOG" 2>&1
+a2ensite -q cenx >>"$LOG" 2>&1
 apache2ctl configtest >>"$LOG" 2>&1 || die "Apache-Konfiguration fehlerhaft, siehe $LOG"
 svc enable apache2 || true
 svc restart apache2 || svc start apache2
@@ -203,9 +203,9 @@ say "Web-Installer freischalten"
 TOKEN="$(runuser -u "$WEB_USER" -- php -r '
     require $argv[1] . "/vendor/autoload.php";
     if (is_file($argv[1] . "/var/installed.lock")) { exit(3); }
-    echo (new CentralExchange\Installer\InstallState($argv[1] . "/var"))->createToken();
+    echo (new Cenx\Installer\InstallState($argv[1] . "/var"))->createToken();
 ' "$CX_DIR")" || {
-    say "CentralExchange ist bereits eingerichtet – Update abgeschlossen."
+    say "CENX ist bereits eingerichtet – Update abgeschlossen."
     runuser -u "$WEB_USER" -- php "$CX_DIR/bin/cx" migrate
     exit 0
 }
@@ -213,7 +213,7 @@ TOKEN="$(runuser -u "$WEB_USER" -- php -r '
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 cat <<DONE
 
-$(printf '\033[1;32m')CentralExchange ist installiert.$(printf '\033[0m')
+$(printf '\033[1;32m')CENX ist installiert.$(printf '\033[0m')
 
 Jetzt im Browser öffnen und die Einrichtung abschließen:
 

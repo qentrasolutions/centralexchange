@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\Telephony\ExtensionNumber;
+use Cenx\Telephony\ExtensionNumber;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

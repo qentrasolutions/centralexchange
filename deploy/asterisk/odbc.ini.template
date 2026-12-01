@@ -1,5 +1,5 @@
-[centralexchange]
-Description=CentralExchange
+[cenx]
+Description=CENX
 Driver=MariaDB Unicode
 Server=@@DB_HOST@@
 Port=@@DB_PORT@@

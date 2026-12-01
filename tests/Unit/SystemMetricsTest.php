@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\Dashboard\SystemMetrics;
+use Cenx\Dashboard\SystemMetrics;
 use PHPUnit\Framework\TestCase;
 
 final class SystemMetricsTest extends TestCase

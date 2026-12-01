@@ -1,8 +1,8 @@
-; CentralExchange – ODBC-Verbindung für Gesprächsdatensätze (F-REP-01)
+; CENX – ODBC-Verbindung für Gesprächsdatensätze (F-REP-01)
 
-[centralexchange]
+[cenx]
 enabled=yes
-dsn=centralexchange
+dsn=cenx
 username=@@DB_USER@@
 password=@@DB_PASSWORD@@
 pre-connect=yes

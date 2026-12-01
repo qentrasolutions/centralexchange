@@ -1,9 +1,9 @@
 <?php
 /**
- * @var \CentralExchange\View\View $view
- * @var \CentralExchange\Auth\User $user
+ * @var \Cenx\View\View $view
+ * @var \Cenx\Auth\User $user
  * @var bool $enabled
- * @var \CentralExchange\Auth\TwoFactorMode $mode
+ * @var \Cenx\Auth\TwoFactorMode $mode
  * @var bool $mustEnroll
  * @var bool $canDisable
  * @var string|null $error
@@ -57,7 +57,7 @@
         <span class="pill pill--<?= $enabled ? 'ok' : 'unknown' ?>"><?= $enabled ? 'aktiv' : 'nicht eingerichtet' ?></span>
     </div>
 
-    <?php if ($mode === \CentralExchange\Auth\TwoFactorMode::Disabled) : ?>
+    <?php if ($mode === \Cenx\Auth\TwoFactorMode::Disabled) : ?>
         <p class="muted">
             Der zweite Faktor ist anlagenweit ausgeschaltet. Ein eingerichteter Faktor bleibt gespeichert und
             wird wieder abgefragt, sobald er unter Einstellungen eingeschaltet wird.

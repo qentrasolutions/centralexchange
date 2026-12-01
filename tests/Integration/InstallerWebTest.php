@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Integration;
+namespace Cenx\Tests\Integration;
 
-use CentralExchange\Dashboard\SystemMetrics;
-use CentralExchange\Http\ArraySession;
-use CentralExchange\Http\Csrf;
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\Installer\InstallState;
-use CentralExchange\Kernel;
+use Cenx\Dashboard\SystemMetrics;
+use Cenx\Http\ArraySession;
+use Cenx\Http\Csrf;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Installer\InstallState;
+use Cenx\Kernel;
 
 /**
  * Web-Installer von außen: Token, Systemprüfung, Admin, Nebenstellen,

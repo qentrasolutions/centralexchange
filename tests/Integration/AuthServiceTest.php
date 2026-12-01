@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Integration;
+namespace Cenx\Tests\Integration;
 
-use CentralExchange\Audit\AuditLogger;
-use CentralExchange\Auth\AuthService;
-use CentralExchange\Auth\LoginResult;
-use CentralExchange\Auth\LoginThrottle;
-use CentralExchange\Auth\Role;
-use CentralExchange\Auth\TwoFactorService;
-use CentralExchange\Auth\UserRepository;
-use CentralExchange\Http\ArraySession;
-use CentralExchange\Security\SecretBox;
-use CentralExchange\Settings\SettingsRepository;
+use Cenx\Audit\AuditLogger;
+use Cenx\Auth\AuthService;
+use Cenx\Auth\LoginResult;
+use Cenx\Auth\LoginThrottle;
+use Cenx\Auth\Role;
+use Cenx\Auth\TwoFactorService;
+use Cenx\Auth\UserRepository;
+use Cenx\Http\ArraySession;
+use Cenx\Security\SecretBox;
+use Cenx\Settings\SettingsRepository;
 
 final class AuthServiceTest extends DatabaseTestCase
 {

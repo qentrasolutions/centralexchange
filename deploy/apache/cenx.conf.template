@@ -1,4 +1,4 @@
-# CentralExchange – Apache 2.4 (RB-02, NF-SEC-01)
+# CENX – Apache 2.4 (RB-02, NF-SEC-01)
 # Vorlage für install.sh. Platzhalter: @@APP_DIR@@, @@CERT@@, @@KEY@@
 # Für ein echtes Zertifikat danach z. B.: certbot --apache -d pbx.firma.at
 
@@ -25,6 +25,6 @@
     </Directory>
 
     # Nur public/ ist erreichbar; config/, src/, var/, vendor/ liegen außerhalb des DocumentRoot.
-    ErrorLog ${APACHE_LOG_DIR}/centralexchange-error.log
-    CustomLog ${APACHE_LOG_DIR}/centralexchange-access.log combined
+    ErrorLog ${APACHE_LOG_DIR}/cenx-error.log
+    CustomLog ${APACHE_LOG_DIR}/cenx-access.log combined
 </VirtualHost>

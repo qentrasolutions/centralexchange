@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Http;
+namespace Cenx\Http;
 
 final class NativeSession implements Session
 {

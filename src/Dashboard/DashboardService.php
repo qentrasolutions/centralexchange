@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Dashboard;
+namespace Cenx\Dashboard;
 
-use CentralExchange\Event\EventLog;
-use CentralExchange\Pbx\PbxEngine;
+use Cenx\Event\EventLog;
+use Cenx\Pbx\PbxEngine;
 use PDO;
 
 /**

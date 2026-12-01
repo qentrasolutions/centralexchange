@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Installer;
+namespace Cenx\Installer;
 
 /**
  * Zustand der Ersteinrichtung.

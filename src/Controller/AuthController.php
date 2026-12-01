@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Controller;
+namespace Cenx\Controller;
 
-use CentralExchange\Auth\AuthService;
-use CentralExchange\Auth\LoginResult;
-use CentralExchange\Http\Csrf;
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\View\View;
+use Cenx\Auth\AuthService;
+use Cenx\Auth\LoginResult;
+use Cenx\Http\Csrf;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\View\View;
 
 final class AuthController
 {

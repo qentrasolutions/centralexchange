@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Http;
+namespace Cenx\Http;
 
 /**
  * Unveränderliche Sicht auf die eingehende HTTP-Anfrage.

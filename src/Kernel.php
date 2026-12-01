@@ -2,38 +2,38 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange;
+namespace CENX;
 
-use CentralExchange\Audit\AuditLogger;
-use CentralExchange\Auth\AuthService;
-use CentralExchange\Auth\LoginThrottle;
-use CentralExchange\Auth\TwoFactorService;
-use CentralExchange\Auth\User;
-use CentralExchange\Auth\UserRepository;
-use CentralExchange\Controller\AccountController;
-use CentralExchange\Controller\AuthController;
-use CentralExchange\Controller\DashboardController;
-use CentralExchange\Controller\PlaceholderController;
-use CentralExchange\Controller\SettingsController;
-use CentralExchange\Dashboard\DashboardService;
-use CentralExchange\Dashboard\SystemMetrics;
-use CentralExchange\Event\EventLog;
-use CentralExchange\Http\Csrf;
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\Http\Router;
-use CentralExchange\Http\SecurityHeaders;
-use CentralExchange\Http\Session;
-use CentralExchange\Installer\InstallerController;
-use CentralExchange\Installer\InstallState;
-use CentralExchange\Installer\SystemCheck;
-use CentralExchange\Asterisk\AsteriskFactory;
-use CentralExchange\Navigation\AdminNavigation;
-use CentralExchange\Pbx\NullEngine;
-use CentralExchange\Pbx\PbxEngine;
-use CentralExchange\Security\SecretBox;
-use CentralExchange\Settings\SettingsRepository;
-use CentralExchange\View\View;
+use Cenx\Audit\AuditLogger;
+use Cenx\Auth\AuthService;
+use Cenx\Auth\LoginThrottle;
+use Cenx\Auth\TwoFactorService;
+use Cenx\Auth\User;
+use Cenx\Auth\UserRepository;
+use Cenx\Controller\AccountController;
+use Cenx\Controller\AuthController;
+use Cenx\Controller\DashboardController;
+use Cenx\Controller\PlaceholderController;
+use Cenx\Controller\SettingsController;
+use Cenx\Dashboard\DashboardService;
+use Cenx\Dashboard\SystemMetrics;
+use Cenx\Event\EventLog;
+use Cenx\Http\Csrf;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Http\Router;
+use Cenx\Http\SecurityHeaders;
+use Cenx\Http\Session;
+use Cenx\Installer\InstallerController;
+use Cenx\Installer\InstallState;
+use Cenx\Installer\SystemCheck;
+use Cenx\Asterisk\AsteriskFactory;
+use Cenx\Navigation\AdminNavigation;
+use Cenx\Pbx\NullEngine;
+use Cenx\Pbx\PbxEngine;
+use Cenx\Security\SecretBox;
+use Cenx\Settings\SettingsRepository;
+use Cenx\View\View;
 use PDO;
 use Throwable;
 
@@ -83,7 +83,7 @@ final class Kernel
         );
         $this->view = new View(dirname(__DIR__) . '/templates');
         $this->view->share('csrfToken', fn (): string => $this->csrf->token());
-        $this->view->share('appName', (string) ($config['app_name'] ?? 'CentralExchange'));
+        $this->view->share('appName', (string) ($config['app_name'] ?? 'CENX'));
         $this->view->share('navigation', AdminNavigation::items());
         $this->router = new Router();
 
@@ -108,7 +108,7 @@ final class Kernel
             $audit,
             $session,
             $this->view,
-            (string) ($config['app_name'] ?? 'CentralExchange'),
+            (string) ($config['app_name'] ?? 'CENX'),
         );
         $settings = new SettingsController($this->twoFactor, $audit, $this->view);
 
@@ -175,7 +175,7 @@ final class Kernel
         try {
             $response = $this->router->dispatch($request);
         } catch (Throwable $e) {
-            error_log('[CentralExchange] ' . $e);
+            error_log('[CENX] ' . $e);
             $message = !empty($this->config['debug']) ? (string) $e : 'Interner Fehler. Details stehen im Server-Log.';
             $response = new Response($message, 500, ['Content-Type' => 'text/plain; charset=utf-8']);
         }

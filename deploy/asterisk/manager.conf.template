@@ -1,4 +1,4 @@
-; CentralExchange – Asterisk Manager Interface
+; CENX – Asterisk Manager Interface
 ; Nur lokal erreichbar. Das Webinterface liest Status und lädt Konfiguration neu.
 
 [general]
@@ -7,7 +7,7 @@ port=5038
 bindaddr=127.0.0.1
 displayconnects=no
 
-[centralexchange]
+[cenx]
 secret=@@AMI_SECRET@@
 deny=0.0.0.0/0.0.0.0
 permit=127.0.0.1/255.255.255.255

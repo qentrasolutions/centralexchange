@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Controller;
+namespace Cenx\Controller;
 
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\Navigation\AdminNavigation;
-use CentralExchange\View\View;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Navigation\AdminNavigation;
+use Cenx\View\View;
 
 /**
  * Bereiche der Navigation, die noch nicht umgesetzt sind. So ist die

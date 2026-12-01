@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\Http\Router;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Http\Router;
 use PHPUnit\Framework\TestCase;
 
 final class RouterTest extends TestCase

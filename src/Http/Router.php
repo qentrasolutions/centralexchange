@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Http;
+namespace Cenx\Http;
 
 /**
  * Minimaler Router: exakte Pfade je HTTP-Methode.

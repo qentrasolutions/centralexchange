@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Controller;
+namespace Cenx\Controller;
 
-use CentralExchange\Audit\AuditLogger;
-use CentralExchange\Auth\User;
-use CentralExchange\Dashboard\DashboardService;
-use CentralExchange\Event\EventLog;
-use CentralExchange\Event\Severity;
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\Http\Session;
-use CentralExchange\View\View;
+use Cenx\Audit\AuditLogger;
+use Cenx\Auth\User;
+use Cenx\Dashboard\DashboardService;
+use Cenx\Event\EventLog;
+use Cenx\Event\Severity;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Http\Session;
+use Cenx\View\View;
 
 final class DashboardController
 {

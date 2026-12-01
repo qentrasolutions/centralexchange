@@ -14,7 +14,7 @@
 
     <?php if ($done) : ?>
         <p class="alert alert--ok">
-            CentralExchange ist eingerichtet und Asterisk hat die Konfiguration übernommen.
+            CENX ist eingerichtet und Asterisk hat die Konfiguration übernommen.
             Der Einrichtungsassistent ist ab jetzt gesperrt.
         </p>
     <?php else : ?>

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Asterisk;
+namespace Cenx\Asterisk;
 
 /**
  * Berechtigungsstufen für ausgehende Gespräche (F-TEL-08, NF-SEC-05).

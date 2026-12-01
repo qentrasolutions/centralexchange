@@ -1,6 +1,6 @@
 {
-    "name": "qentrasolutions/centralexchange",
-    "description": "CentralExchange – IP-Telefonanlage mit Webinterface (LAMP + Asterisk)",
+    "name": "qentrasolutions/cenx",
+    "description": "CENX – IP-Telefonanlage mit Webinterface (LAMP + Asterisk)",
     "type": "project",
     "license": "proprietary",
     "require": {
@@ -16,7 +16,7 @@
     },
     "autoload": {
         "psr-4": {
-            "CentralExchange\\": "src/"
+            "Cenx\\": "src/"
         },
         "files": [
             "src/View/helpers.php"
@@ -24,7 +24,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "CentralExchange\\Tests\\": "tests/"
+            "Cenx\\Tests\\": "tests/"
         }
     },
     "scripts": {

@@ -1,6 +1,6 @@
-# CentralExchange
+# CENX
 
-CentralExchange ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser verwaltet und bedient wird. Sie läuft auf einem Linux-Server mit LAMP-Stack; Gespräche vermittelt eine dahinterliegende SIP-Engine (Asterisk). Grundlage ist das Lastenheft *CentralExchange – IP-Telefonanlage mit Webinterface*; Anforderungs-IDs wie `F-UI-04` beziehen sich darauf.
+CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser verwaltet und bedient wird. Sie läuft auf einem Linux-Server mit LAMP-Stack; Gespräche vermittelt eine dahinterliegende SIP-Engine (Asterisk). Grundlage ist das Lastenheft *CENX – IP-Telefonanlage mit Webinterface*; Anforderungs-IDs wie `F-UI-04` beziehen sich darauf.
 
 ![Dashboard des Admin-Webinterface](docs/dashboard.png)
 
@@ -27,10 +27,10 @@ flowchart LR
         W[Benutzer-Webclient<br/>später, inkl. WebRTC]
     end
     subgraph Server["Linux-Server (Debian/Ubuntu LTS)"]
-        AP[Apache 2.4 + PHP 8.2+<br/>CentralExchange]
+        AP[Apache 2.4 + PHP 8.2+<br/>CENX]
         DB[(MariaDB<br/>Konfiguration, Benutzer, CDR)]
         AST[Asterisk 20 LTS<br/>SIP, RTP, Voicemail]
-        CFG[/erzeugte Dateien<br/>/etc/asterisk/centralexchange/]
+        CFG[/erzeugte Dateien<br/>/etc/asterisk/cenx/]
     end
     T[SIP-Provider]
     P[Tischtelefone, Apps]
@@ -49,7 +49,7 @@ flowchart LR
 Die Aufteilung folgt RB-02 bis RB-04 des Lastenhefts:
 
 - **Die Datenbank ist die einzige Quelle der Wahrheit.** Nebenstellen, Trunks und Durchwahlen liegen in MariaDB. Konfigurationsdateien für Asterisk werden im Regelbetrieb nicht von Hand bearbeitet.
-- **Das Webinterface erzeugt daraus die Asterisk-Dateien** (`pjsip.conf`, `extensions.conf`, `voicemail.conf`) in `/etc/asterisk/centralexchange/` und stößt über AMI ein Reload an. Die feste Grundkonfiguration unter `deploy/asterisk/` bindet sie per `#include` ein.
+- **Das Webinterface erzeugt daraus die Asterisk-Dateien** (`pjsip.conf`, `extensions.conf`, `voicemail.conf`) in `/etc/asterisk/cenx/` und stößt über AMI ein Reload an. Die feste Grundkonfiguration unter `deploy/asterisk/` bindet sie per `#include` ein.
 - **Gespräche laufen nur über Asterisk.** Fällt Apache oder PHP aus, telefoniert die Anlage weiter (NF-VER-03).
 - **Live-Status** (Registrierungen, laufende Gespräche) holt das Webinterface über die Schnittstelle `PbxEngine`. Bis die Asterisk-Anbindung steht, liefert `NullEngine` ehrlich „nicht verbunden“.
 
@@ -128,7 +128,7 @@ tests/Unit, tests/Integration
 
 ## Installation
 
-CentralExchange wird mit einem Befehl auf einem frischen **Ubuntu 24.04 LTS** installiert (Server oder VM, mindestens 2 vCPU, 4 GB RAM). Asterisk muss nicht separat installiert werden.
+CENX wird mit einem Befehl auf einem frischen **Ubuntu 24.04 LTS** installiert (Server oder VM, mindestens 2 vCPU, 4 GB RAM). Asterisk muss nicht separat installiert werden.
 
 ```bash
 git clone https://github.com/qentrasolutions/centralexchange.git
@@ -152,7 +152,7 @@ Dort führt der **Web-Installer** durch den Rest:
 
 ![Web-Installer](docs/installer.png)
 
-Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Das Installationsprotokoll liegt unter `/var/log/centralexchange-install.log`.
+Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Das Installationsprotokoll liegt unter `/var/log/cenx-install.log`.
 
 Freizugebende Ports: 443/tcp (Webinterface), 5060/udp+tcp (SIP), 10000–20000/udp (Sprache).
 

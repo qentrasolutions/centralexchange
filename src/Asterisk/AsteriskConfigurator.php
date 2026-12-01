@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Asterisk;
+namespace Cenx\Asterisk;
 
-use CentralExchange\Event\EventLog;
-use CentralExchange\Event\Severity;
-use CentralExchange\Pbx\PbxEngine;
-use CentralExchange\Settings\SettingsRepository;
+use Cenx\Event\EventLog;
+use Cenx\Event\Severity;
+use Cenx\Pbx\PbxEngine;
+use Cenx\Settings\SettingsRepository;
 use PDO;
 use RuntimeException;
 

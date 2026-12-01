@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\Telephony\SecretGenerator;
+use Cenx\Telephony\SecretGenerator;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
