@@ -19,7 +19,8 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Ansagen-Bibliothek: Hochladen, Aufnahme im Browser und per Telefon (`*77`), Einsatz in Sprachmenüs, eingehenden Regeln (Begrüßung, Tag/Nacht), Klingelgruppen, Warteschlangen und als Ziel | fertig |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
-| Webclient Ausbaustufe 2 und 3: Chat, Audio- und Videokonferenzen bis 12 Personen | geplant |
+| Videokonferenzen mit Jitsi Meet (bis 12 Personen): Meetings im Webclient, Einladungslinks für Gäste, Firmenlogo im Meeting, Installation per `install.sh`, Einstellungen > Videokonferenzen | fertig; Webclient, Gastseite und Token getestet, Einrichtung von Jitsi auf echtem Server steht aus |
+| Webclient Ausbaustufe 2: Chat | geplant |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
@@ -94,6 +95,18 @@ Unter `https://<domain>/app` melden sich alle Benutzerkonten an, mit Benutzernam
 Voraussetzungen, die `install.sh` einrichtet: `www-data` ist in der Gruppe `asterisk` (Voicemail lesen), der AMI-Benutzer hat zusätzlich die Rechte `agent`, `originate` und `user`.
 
 Nächste Ausbaustufen: Echtzeitdienst über WebSocket, interner Chat, Audio- und Videokonferenzen bis 12 Personen (Jitsi Meet für Video, ConfBridge für Audio). Eine eigene Mobil-App ist noch offen.
+
+## Videokonferenzen (Jitsi Meet)
+
+Video-Meetings bis 12 Personen laufen über [Jitsi Meet](https://jitsi.org/jitsi-meet/), das `install.sh` auf demselben Server mitinstalliert. Einwahl per Telefon und reine Telefonkonferenzen bleiben bei Asterisk.
+
+- **Webclient > Meet:** Meetings anlegen oder sofort starten, beitreten (Jitsi läuft eingebettet im Webclient weiter, auch beim Wechsel in andere Ansichten), Einladungslink kopieren, Link erneuern, löschen.
+- **Gäste** öffnen den Einladungslink `https://<cenx>/meet/<code>`, geben ihren Namen ein und sind im Meeting, ohne Konto. Wer mit einem CENX-Konto angemeldet ist, kommt über denselben Link als Moderator hinein.
+- **Zugang nur mit Token:** Jitsi ist auf Token-Anmeldung (`jitsi-meet-tokens`) gestellt. CENX stellt für jeden Beitritt ein HS256-Token aus, das nur für den einen Raum gilt (`Cenx\Meet\MeetingToken`). Konten sind Moderatoren, Gäste nicht. Aufnahme, Streaming und Wählen nach außen sind im Token abgeschaltet.
+- **Firmenlogo:** Jitsi zeigt dasselbe Logo wie Webinterface und Webclient (Einstellungen > Allgemein). CENX liefert es per dynamischem Branding (`/meet/branding`); läuft Jitsi auf demselben Server, holt Jitsi Logo und Branding über `127.0.0.1`, ganz ohne zusätzliche Einstellung. Die Gastseite und der eingebettete Raum zeigen das Logo zusätzlich in der Kopfzeile.
+- **Einstellungen > Videokonferenzen** (Systemadministratoren): an/aus, Adresse des Jitsi-Servers, Teilnehmer je Meeting (Standard 12), Gäste erlaubt, Logo an/aus, App-ID und Token-Geheimnis (verschlüsselt mit `app_key` gespeichert, nie im Protokoll), Medien-Port der Videobridge. Beim Speichern trägt `cenx-system jitsi-apply` die Werte in Prosody (Token-Pflicht, `muc_max_occupants`), Videobridge (Port) und die Jitsi-Oberfläche ein und öffnet den Port in der Server-Firewall, wenn CENX sie verwaltet. Alle Änderungen stehen in markierten Abschnitten („CENX begin/end“), der Rest der Jitsi-Konfiguration bleibt unberührt.
+
+Installation: `install.sh` fragt nach einem eigenen Namen für Jitsi (z. B. `meet.firma.at`, braucht einen DNS-Eintrag auf den Server). Ohne Rückfrage: `sudo CENX_JITSI=meet.firma.at ./install.sh` bzw. `--no-jitsi`. Jitsi richtet sich als zweite Apache-Site ein (kein nginx), zunächst mit selbst signiertem Zertifikat; **Einstellungen > Zertifikat** holt danach ein Let's-Encrypt-Zertifikat für beide Namen und setzt es auch bei Jitsi ein. Zusätzlich weiterzuleiten: UDP 20500 (Medien der Videobridge, liegt bewusst außerhalb des RTP-Bereichs von Asterisk). Ein eigener Jitsi-Server geht ebenso: dort `jitsi-meet-tokens` mit derselben App-ID und demselben Geheimnis einrichten und in der `config.js` `dynamicBrandingUrl: 'https://<cenx>/meet/branding'` setzen.
 
 ## Zwei-Faktor-Anmeldung
 
@@ -246,6 +259,7 @@ src/
   Dashboard/                Systemkennzahlen aus /proc, Dashboard-Daten
   Pbx/                      Schnittstelle zur SIP-Engine
   Webclient/                Benutzer-Webclient: Präsenz, Team, Anrufliste, Kontakte, Voicemail
+  Meet/                     Videokonferenzen: Jitsi-Einstellungen, Meetings, Token, Anpassung der Jitsi-Dateien
   Asterisk/                 Konfigurationsgenerator, AMI-Client, Live-Status
   Telephony/                Fachregeln und Anlegen von Nebenstellen und Trunks
   Installer/                Web-Installer, Systemprüfung, Einrichtungs-Token
@@ -288,7 +302,7 @@ Dort führt der **Web-Installer** durch den Rest:
 
 Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Das Installationsprotokoll liegt unter `/var/log/cenx-install.log`.
 
-Freizugebende bzw. im Router weiterzuleitende Ports: 80/tcp (Let's Encrypt), 443/tcp (Webinterface, WebRTC), 5060/udp+tcp (SIP), 5061/tcp (SIP über TLS), 10000–20000/udp (Sprache).
+Freizugebende bzw. im Router weiterzuleitende Ports: 80/tcp (Let's Encrypt), 443/tcp (Webinterface, WebRTC, Jitsi), 5060/udp+tcp (SIP), 5061/tcp (SIP über TLS), 10000–20000/udp (Sprache), mit Jitsi zusätzlich 20500/udp (Video).
 
 Getestet in einem frischen `ubuntu:24.04`-Container: `install.sh`, alle Schritte des Web-Installers, Anmeldung mit Einrichtung des zweiten Faktors, Registrierung eines Telefons mit den erzeugten Zugangsdaten und ein zweiter Lauf von `install.sh` als Update.
 
@@ -320,4 +334,4 @@ Die GitHub-Action in `.github/workflows/ci.yml` führt beides mit PHP 8.2 und 8.
 ## Nächste Schritte
 
 1. Webclient Ausbaustufe 2: Echtzeitdienst (WebSocket + AMI) und interner Chat.
-2. Webclient Ausbaustufe 3: Audio- und Videokonferenzen bis 12 Personen (Jitsi Meet, ConfBridge).
+2. Telefon-Einwahl in Audiokonferenzen (ConfBridge).

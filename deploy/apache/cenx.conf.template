@@ -21,6 +21,8 @@
 
 <VirtualHost *:443>
     DocumentRoot @@APP_DIR@@/public
+    # Jitsi Meet auf demselben Server holt das Firmenlogo über 127.0.0.1
+    ServerAlias 127.0.0.1 localhost
 
     SSLEngine on
     SSLProtocol -all +TLSv1.2 +TLSv1.3

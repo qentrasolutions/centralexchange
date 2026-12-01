@@ -6,6 +6,7 @@ $tabs = [
     '/settings' => t('Allgemein'),
     '/settings/network' => t('Netzwerk und Server-Firewall'),
     '/settings/certificate' => t('Zertifikat'),
+    '/settings/meetings' => t('Videokonferenzen'),
 ];
 ?>
 <nav class="tabs" aria-label="<?= e(t('Bereiche der Einstellungen')) ?>">

@@ -11,6 +11,7 @@ declare(strict_types=1);
  *   cenx-system certificate-issue    Zertifikat für die Domain aus den Einstellungen holen und einsetzen
  *   cenx-system certificate-deploy   Zertifikat von certbot nach /etc/cenx/tls kopieren, Dienste neu laden
  *   cenx-system network-apply        Firewall (ufw) und fail2ban nach den Einstellungen einrichten
+ *   cenx-system jitsi-apply          Jitsi Meet auf diesem Server an die Einstellungen anpassen
  *   cenx-system status               Zustand als JSON
  *
  * Absichtlich keine Argumente außer dem Befehl: Alle Werte kommen aus der
@@ -22,6 +23,9 @@ use Cenx\Certificate\Domain;
 use Cenx\Database\ConnectionFactory;
 use Cenx\Event\EventLog;
 use Cenx\Event\Severity;
+use Cenx\Meet\JitsiFiles;
+use Cenx\Meet\JitsiSettings;
+use Cenx\Security\SecretBox;
 use Cenx\Network\NetworkSettings;
 use Cenx\Settings\SettingsRepository;
 use Cenx\System\Fail2banConfig;
@@ -38,6 +42,8 @@ const CENX_FAIL2BAN_JAIL = '/etc/fail2ban/jail.d/cenx.conf';
 /** Merkt sich, dass CENX die Firewall eingeschaltet hat. Eine von Hand gepflegte ufw bleibt sonst unberührt. */
 const CENX_FIREWALL_MARKER = '/etc/cenx/firewall-managed';
 const CENX_WEB_USER = 'www-data';
+/** Von jitsi-meet angelegt; fehlt das Verzeichnis, läuft Jitsi nicht auf diesem Server. */
+const CENX_JITSI_DIR = '/etc/jitsi/meet';
 
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
@@ -133,6 +139,12 @@ function cenx_deploy(string $root, EventLog $events): bool
     cenx_write(CENX_TLS_DIR . '/fullchain.pem', $chain, 0644);
 
     $info = CertificateInfo::fromPem($chain);
+    // Jitsi auf demselben Server nutzt das Zertifikat mit, sobald es seinen Namen enthält.
+    global $config, $settings;
+    $jitsi = cenx_jitsi($config, $settings);
+    if (cenx_jitsi_local($jitsi)) {
+        cenx_jitsi_apache($jitsi);
+    }
     cenx_service('reload', 'apache2');
     // TLS-Transport in Asterisk anlegen bzw. aktualisieren (als Webbenutzer, dem die Dateien gehören).
     cenx_run(['runuser', '-u', CENX_WEB_USER, '--', PHP_BINARY, $root . '/bin/cenx', 'asterisk:apply']);
@@ -152,6 +164,117 @@ function cenx_deploy(string $root, EventLog $events): bool
     return true;
 }
 
+/**
+ * Jitsi-Einstellungen; ungültige Werte gelten als „aus“.
+ *
+ * @param array<string, mixed> $config
+ */
+function cenx_jitsi(array $config, SettingsRepository $settings): JitsiSettings
+{
+    try {
+        $box = new SecretBox((string) ($config['app_key'] ?? ''));
+    } catch (InvalidArgumentException) {
+        $box = null;
+    }
+
+    return JitsiSettings::load($config, $settings, $box);
+}
+
+/** Läuft Jitsi Meet für diese Domain auf diesem Server? */
+function cenx_jitsi_local(JitsiSettings $jitsi): bool
+{
+    return $jitsi->domain !== '' && is_dir(CENX_JITSI_DIR) && is_file(CENX_JITSI_DIR . '/' . $jitsi->domain . '-config.js');
+}
+
+/**
+ * Datei ersetzen und dabei Besitzer, Gruppe und Rechte behalten.
+ *
+ * @return bool true, wenn sich etwas geändert hat
+ */
+function cenx_replace(string $path, string $content): bool
+{
+    $before = @file_get_contents($path);
+    if ($before === false) {
+        echo "Fehlt: {$path}\n";
+
+        return false;
+    }
+    if ($before === $content) {
+        return false;
+    }
+    $mode = fileperms($path) & 0777;
+    $owner = fileowner($path);
+    $group = filegroup($path);
+    $tmp = $path . '.tmp-' . bin2hex(random_bytes(4));
+    if (file_put_contents($tmp, $content) === false) {
+        cenx_fail("Konnte {$path} nicht schreiben.");
+    }
+    chmod($tmp, $mode);
+    chown($tmp, $owner);
+    chgrp($tmp, $group);
+    if (!rename($tmp, $path)) {
+        @unlink($tmp);
+        cenx_fail("Konnte {$path} nicht ersetzen.");
+    }
+    echo "Angepasst: {$path}\n";
+
+    return true;
+}
+
+/**
+ * Apache-Site von Jitsi: ACME-Prüfung erlauben, Zertifikat von CENX nutzen,
+ * sobald es den Namen des Jitsi-Servers enthält.
+ */
+function cenx_jitsi_apache(JitsiSettings $jitsi): bool
+{
+    $site = '/etc/apache2/sites-available/' . $jitsi->domain . '.conf';
+    if (!is_file($site)) {
+        return false;
+    }
+    $cert = CertificateInfo::fromFile(CENX_TLS_DIR . '/fullchain.pem');
+    $covered = $cert !== null && $cert->covers($jitsi->domain);
+
+    return cenx_replace($site, JitsiFiles::apache(
+        (string) file_get_contents($site),
+        CENX_WEBROOT,
+        $covered ? CENX_TLS_DIR . '/fullchain.pem' : null,
+        $covered ? CENX_TLS_DIR . '/privkey.pem' : null,
+    ));
+}
+
+/**
+ * Firewall nach den Einstellungen aufbauen (nur, wenn CENX sie verwaltet).
+ *
+ * @return bool false bei einem Fehler
+ */
+function cenx_firewall(NetworkSettings $network, ?int $jitsiPort): bool
+{
+    $managed = is_file(CENX_FIREWALL_MARKER);
+    if (!$network->firewallEnabled && !$managed) {
+        echo "Firewall wird nicht von CENX verwaltet, keine Änderung.\n";
+
+        return true;
+    }
+    if (!is_executable('/usr/sbin/ufw')) {
+        echo "ufw ist nicht installiert.\n";
+
+        return !$network->firewallEnabled;
+    }
+    foreach (FirewallPlan::commands($network, $jitsiPort) as $ufw) {
+        if (!cenx_run($ufw)->ok()) {
+            return false;
+        }
+    }
+    if ($network->firewallEnabled) {
+        @mkdir(dirname(CENX_FIREWALL_MARKER), 0755, true);
+        touch(CENX_FIREWALL_MARKER);
+    } else {
+        @unlink(CENX_FIREWALL_MARKER);
+    }
+
+    return true;
+}
+
 $command = $argv[1] ?? '';
 
 switch ($command) {
@@ -166,9 +289,19 @@ switch ($command) {
             mkdir(CENX_WEBROOT, 0755, true);
         }
 
+        // Läuft Jitsi hier, bekommt sein Name einen Platz im selben Zertifikat.
+        $domains = [$domain];
+        $jitsi = cenx_jitsi($config, $settings);
+        if (cenx_jitsi_local($jitsi) && $jitsi->domain !== $domain) {
+            $domains[] = $jitsi->domain;
+            cenx_jitsi_apache($jitsi); // ACME-Prüfung für den Jitsi-Namen erlauben
+            cenx_service('reload', 'apache2');
+        }
+
         // Neue Domain: alte Zertifikatsreihe löschen, sonst fragt certbot interaktiv nach.
         $current = CertificateInfo::fromFile(CENX_LIVE_DIR . '/cert.pem');
-        if ($current !== null && !$current->covers($domain)) {
+        $missing = array_filter($domains, static fn (string $d): bool => $current === null || !$current->covers($d));
+        if ($current !== null && $missing !== []) {
             cenx_run(['certbot', 'delete', '--non-interactive', '--cert-name', CENX_CERT_NAME]);
         }
 
@@ -176,15 +309,17 @@ switch ($command) {
             'certbot', 'certonly', '--non-interactive', '--agree-tos',
             '--webroot', '--webroot-path', CENX_WEBROOT,
             '--cert-name', CENX_CERT_NAME,
-            '--domain', $domain,
             '--keep-until-expiring',
             // Bei jeder automatischen Erneuerung (certbot.timer) wird neu eingesetzt.
             '--deploy-hook', CENX_HELPER . ' certificate-deploy',
         ];
+        foreach ($domains as $name) {
+            array_push($certbot, '--domain', $name);
+        }
         array_push($certbot, ...($email === '' ? ['--register-unsafely-without-email'] : ['--email', $email]));
         $result = cenx_run($certbot, 300);
         if (!$result->ok()) {
-            $events->record(Severity::Error, 'Zertifikat', 'CENX-5002', "Let's Encrypt für {$domain} fehlgeschlagen.");
+            $events->record(Severity::Error, 'Zertifikat', 'CENX-5002', "Let's Encrypt für " . implode(', ', $domains) . ' fehlgeschlagen.');
             cenx_fail("certbot ist fehlgeschlagen (Exit-Code {$result->exitCode}).");
         }
         cenx_deploy($root, $events);
@@ -209,27 +344,8 @@ switch ($command) {
             cenx_fail('Netzwerk-Einstellungen ungültig: ' . $e->getMessage());
         }
 
-        $failed = false;
-        $managed = is_file(CENX_FIREWALL_MARKER);
-        if (!$network->firewallEnabled && !$managed) {
-            echo "Firewall wird nicht von CENX verwaltet, keine Änderung.\n";
-        } elseif (is_executable('/usr/sbin/ufw')) {
-            foreach (FirewallPlan::commands($network) as $ufw) {
-                if (!cenx_run($ufw)->ok()) {
-                    $failed = true;
-                    break;
-                }
-            }
-            if (!$failed && $network->firewallEnabled) {
-                @mkdir(dirname(CENX_FIREWALL_MARKER), 0755, true);
-                touch(CENX_FIREWALL_MARKER);
-            } elseif (!$failed) {
-                @unlink(CENX_FIREWALL_MARKER);
-            }
-        } elseif ($network->firewallEnabled) {
-            echo "ufw ist nicht installiert.\n";
-            $failed = true;
-        }
+        $jitsi = cenx_jitsi($config, $settings);
+        $failed = !cenx_firewall($network, $jitsi->enabled && cenx_jitsi_local($jitsi) ? $jitsi->jvbPort : null);
 
         if (is_dir('/etc/fail2ban/jail.d')) {
             if ($network->fail2banEnabled) {
@@ -266,6 +382,64 @@ switch ($command) {
         );
         exit($failed ? 1 : 0);
 
+    case 'jitsi-apply':
+        $jitsi = cenx_jitsi($config, $settings);
+        if (!is_dir(CENX_JITSI_DIR)) {
+            echo "Jitsi Meet ist auf diesem Server nicht installiert, nichts anzupassen.\n";
+            exit(0);
+        }
+        if (!cenx_jitsi_local($jitsi)) {
+            echo "Jitsi Meet auf diesem Server gehört zu einer anderen Domain als eingetragen, nichts anzupassen.\n";
+            exit(0);
+        }
+        if ($jitsi->appSecret === '') {
+            cenx_fail('Kein Token-Geheimnis eingetragen.');
+        }
+
+        $restart = [];
+        try {
+            $prosody = '/etc/prosody/conf.avail/' . $jitsi->domain . '.cfg.lua';
+            if (is_file($prosody) && cenx_replace($prosody, JitsiFiles::prosody((string) file_get_contents($prosody), $jitsi))) {
+                $restart = ['prosody', 'jicofo'];
+            }
+            $meet = CENX_JITSI_DIR . '/' . $jitsi->domain . '-config.js';
+            cenx_replace($meet, JitsiFiles::meetConfig((string) file_get_contents($meet), $jitsi));
+            $jvb = '/etc/jitsi/videobridge/jvb.conf';
+            if (is_file($jvb) && cenx_replace($jvb, JitsiFiles::videobridge((string) file_get_contents($jvb), $jitsi))) {
+                $restart[] = 'jitsi-videobridge2';
+            }
+            $apache = cenx_jitsi_apache($jitsi);
+        } catch (InvalidArgumentException $e) {
+            cenx_fail('Jitsi-Konfiguration nicht angepasst: ' . $e->getMessage());
+        }
+
+        $failed = false;
+        foreach ($restart as $service) {
+            $failed = !cenx_service('restart', $service)->ok() || $failed;
+        }
+        if ($apache) {
+            $failed = !cenx_service('reload', 'apache2')->ok() || $failed;
+        }
+        try {
+            $network = NetworkSettings::fromSettings($settings->all());
+            $failed = !cenx_firewall($network, $jitsi->enabled ? $jitsi->jvbPort : null) || $failed;
+        } catch (Throwable) {
+            // Netzwerk-Einstellungen ungültig oder Datenbank noch leer (install.sh): Firewall bleibt
+        }
+
+        try {
+            $events->record(
+                $failed ? Severity::Error : Severity::Info,
+                'Videokonferenzen',
+                $failed ? 'CENX-5202' : 'CENX-5201',
+                $failed ? 'Jitsi Meet konnte nicht vollständig angepasst werden.'
+                    : sprintf('Jitsi Meet für %s angepasst (höchstens %d Personen je Meeting).', $jitsi->domain, $jitsi->maxParticipants),
+            );
+        } catch (Throwable) {
+            // Vor der Einrichtung im Browser gibt es das Ereignisprotokoll noch nicht
+        }
+        exit($failed ? 1 : 0);
+
     case 'status':
         $ufw = is_executable('/usr/sbin/ufw')
             ? Process::run(['/usr/sbin/ufw', 'status'], 10)
@@ -288,10 +462,11 @@ switch ($command) {
             'banned' => $banned,
             'renewal_timer' => $timer,
             'certbot' => is_executable('/usr/bin/certbot'),
+            'jitsi' => is_dir(CENX_JITSI_DIR),
         ], JSON_THROW_ON_ERROR) . "\n";
         exit(0);
 
     default:
-        fwrite(STDERR, "Befehle: certificate-issue, certificate-deploy, network-apply, status\n");
+        fwrite(STDERR, "Befehle: certificate-issue, certificate-deploy, network-apply, jitsi-apply, status\n");
         exit(1);
 }

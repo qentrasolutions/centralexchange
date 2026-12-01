@@ -17,9 +17,10 @@ use Cenx\Network\NetworkSettings;
 final class FirewallPlan
 {
     /**
+     * @param int|null $jitsiPort UDP-Port der Jitsi-Videobridge, wenn Jitsi hier läuft
      * @return list<list<string>> Befehle als Argumentlisten (ohne Shell)
      */
-    public static function commands(NetworkSettings $settings): array
+    public static function commands(NetworkSettings $settings, ?int $jitsiPort = null): array
     {
         if (!$settings->firewallEnabled) {
             return [['ufw', '--force', 'disable']];
@@ -42,6 +43,10 @@ final class FirewallPlan
         }
         // Sprache kommt von Telefonen und Providern mit wechselnden Adressen: immer offen.
         $commands[] = ['ufw', 'allow', $settings->rtpStart . ':' . $settings->rtpEnd . '/udp', 'comment', 'CENX RTP'];
+        // Videokonferenzen: Medien der Jitsi-Videobridge, ebenfalls von überall
+        if ($jitsiPort !== null && $jitsiPort >= 1024 && $jitsiPort <= 65535) {
+            $commands[] = ['ufw', 'allow', $jitsiPort . '/udp', 'comment', 'CENX Jitsi'];
+        }
         $commands[] = ['ufw', '--force', 'enable'];
 
         return $commands;

@@ -15,6 +15,8 @@ enum SystemCommand: string
     case CertificateIssue = 'certificate-issue';
     /** Firewall (ufw) und fail2ban nach den Netzwerk-Einstellungen einrichten */
     case NetworkApply = 'network-apply';
+    /** Jitsi Meet auf diesem Server an die Einstellungen anpassen (Prosody, Videobridge, Logo, Firewall) */
+    case JitsiApply = 'jitsi-apply';
     /** Zustand von Firewall, fail2ban und Erneuerungs-Timer als JSON */
     case Status = 'status';
 }

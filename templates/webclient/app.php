@@ -37,6 +37,7 @@ $nav = [
     <link rel="manifest" href="/app/manifest.webmanifest">
     <link rel="stylesheet" href="/assets/css/webclient.css">
     <script src="/assets/vendor/sipjs/sip-0.21.2.min.js" defer></script>
+    <script src="/assets/js/meet.js" defer></script>
     <script src="/assets/js/webclient.js" defer></script>
     <?php if ($translator->messages() !== []) : ?>
         <script type="application/json" id="cenx-i18n"><?= json_encode(

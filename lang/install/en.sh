@@ -35,4 +35,14 @@ Settings > Certificate, NAT and firewall under Settings > Network."
     [port_sips]="SIP over TLS"
     [port_rtp]="Voice (RTP)"
     [done_log]="Log of this installation: %s"
+    [ask_jitsi]="Video meetings: Jitsi Meet can be installed as well. It needs its own name
+(e.g. meet.example.com) with a DNS record pointing to this server."
+    [ask_jitsi_prompt]="Name for Jitsi Meet (empty = do not install):"
+    [jitsi_bad_domain]="'%s' is not a valid name for Jitsi Meet (example: meet.example.com)."
+    [step_jitsi]="Setting up Jitsi Meet for video meetings (%s)"
+    [jitsi_failed]="Jitsi Meet could not be installed, see %s"
+    [jitsi_apply_failed]="Jitsi Meet could not be adapted to CENX, see %s. Save Settings > Video meetings later."
+    [port_jitsi]="Video meetings (Jitsi)"
+    [done_jitsi]="Video meetings: https://%s is set up. A real certificate for both names is available under
+Settings > Certificate, participants and guests under Settings > Video meetings."
 )
