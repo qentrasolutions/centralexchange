@@ -48,4 +48,34 @@ final class NullEngine implements PbxEngine
     {
         throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
     }
+
+    public function extensionStates(): array
+    {
+        return [];
+    }
+
+    public function queueLogin(string $queue, string $interface, string $memberName, string $stateInterface): void
+    {
+        throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+    }
+
+    public function queueLogout(string $queue, string $interface): void
+    {
+        throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+    }
+
+    public function voicemailRemove(string $mailbox, string $folder, string $id): void
+    {
+        throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+    }
+
+    public function voicemailMove(string $mailbox, string $folder, string $id, string $toFolder): void
+    {
+        throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+    }
+
+    public function originate(string $channel, string $context, string $exten, string $callerId): void
+    {
+        throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+    }
 }

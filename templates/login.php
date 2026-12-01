@@ -6,7 +6,16 @@
  * @var callable(): string $csrfToken
  * @var \Cenx\View\View $view
  * @var \Cenx\I18n\Translator $translator
+ * Optional für den Webclient:
+ * @var string|null $action
+ * @var string|null $subtitle
+ * @var string|null $loginLabel
+ * @var array{href: string, label: string}|null $switchLink
  */
+$action ??= '/login';
+$subtitle ??= t('Admin-Webinterface');
+$loginLabel ??= t('Benutzername oder E-Mail');
+$switchLink ??= ['href' => '/app/login', 'label' => t('Zum Webclient für Benutzer')];
 ?><!DOCTYPE html>
 <html lang="<?= e($translator->locale()) ?>">
 <head>
@@ -23,14 +32,14 @@
         <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
         <h1><?= e($appName) ?></h1>
     </div>
-    <p class="login__subtitle"><?= e(t('Admin-Webinterface')) ?></p>
+    <p class="login__subtitle"><?= e($subtitle) ?></p>
     <?php if ($error !== null) : ?>
         <p class="alert alert--error" role="alert"><?= e($error) ?></p>
     <?php endif; ?>
-    <form method="post" action="/login" class="form">
+    <form method="post" action="<?= e($action) ?>" class="form">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
         <label>
-            <span><?= e(t('Benutzername oder E-Mail')) ?></span>
+            <span><?= e($loginLabel) ?></span>
             <input type="text" name="login" value="<?= e($login) ?>" autocomplete="username" required autofocus>
         </label>
         <label>
@@ -39,6 +48,7 @@
         </label>
         <button type="submit" class="button button--primary"><?= e(t('Anmelden')) ?></button>
     </form>
+    <p class="login__hint"><a href="<?= e($switchLink['href']) ?>"><?= e($switchLink['label']) ?></a></p>
     <?= $view->partial('partials/language-switch', ['class' => 'login__lang']) ?>
 </main>
 <?= $view->partial('partials/footer') ?>

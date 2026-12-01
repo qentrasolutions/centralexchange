@@ -99,10 +99,10 @@ return [
     'Taste {digit}: Ein Sprachmenü kann nicht auf sich selbst zeigen.'
         => 'Key {digit}: A voice menu cannot point to itself.',
     'Gruppe' => 'Group',
-    'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit *8 heranholen; über die Durchsage-Nummer spricht man über die Lautsprecher aller Telefone der Gruppe.'
-        => 'Departments and teams. Members can pick up each other\'s calls with *8; the paging number speaks through the speakers of all phones in the group.',
+    'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit {code} heranholen; über die Durchsage-Nummer spricht man über die Lautsprecher aller Telefone der Gruppe.'
+        => 'Departments and teams. Members can pick up each other\'s calls with {code}; the paging number speaks through the speakers of all phones in the group.',
     'Beschreibung' => 'Description',
-    'Heranholen mit *8 erlauben' => 'Allow call pickup with *8',
+    'Heranholen mit {code} erlauben' => 'Allow call pickup with {code}',
     'Durchsage-Nummer' => 'Paging number',
     'Leer = keine Durchsage. Telefone nehmen automatisch ab.' => 'Empty = no paging. Phones answer automatically.',
     'Durchsage' => 'Paging',
@@ -259,8 +259,8 @@ return [
         => 'Calls from these numbers are rejected, whichever number they dial. “anonym” rejects calls with a hidden number.',
     'Grund' => 'Reason',
     'Seit' => 'Since',
-    'Anrufer warten mit Musik, bis ein Agent frei ist. Agenten melden sich am Telefon mit *45 und der Nummer der Schlange an und mit *46 wieder ab.'
-        => 'Callers wait with music until an agent is free. Agents log in on the phone with *45 and the queue number and log out with *46.',
+    'Anrufer warten mit Musik, bis ein Agent frei ist. Agenten melden sich am Telefon mit {login} und der Nummer der Schlange an und mit {logout} wieder ab.'
+        => 'Callers wait with music until an agent is free. Agents log in on the phone with {login} and the queue number and log out with {logout}.',
     'reihum' => 'round robin',
     'am längsten ohne Anruf zuerst' => 'longest idle first',
     'wenigste Anrufe zuerst' => 'fewest calls first',

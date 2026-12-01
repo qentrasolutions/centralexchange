@@ -1,5 +1,6 @@
 ; CENX – Asterisk Manager Interface
-; Nur lokal erreichbar. Das Webinterface liest Status und lädt Konfiguration neu.
+; Nur lokal erreichbar. Das Webinterface liest Status und lädt Konfiguration neu,
+; der Webclient meldet Agenten an, löscht Sprachnachrichten und startet Anrufe übers Tischtelefon.
 
 [general]
 enabled=yes
@@ -11,5 +12,7 @@ displayconnects=no
 secret=@@AMI_SECRET@@
 deny=0.0.0.0/0.0.0.0
 permit=127.0.0.1/255.255.255.255
-read=system,call,reporting
-write=system,config,reporting
+; call/agent: Präsenz und Warteschlangen-Anmeldung, user: Voicemail löschen und verschieben,
+; originate: Klick-zum-Wählen (alles für den Webclient)
+read=system,call,reporting,agent
+write=system,config,reporting,call,agent,originate,user

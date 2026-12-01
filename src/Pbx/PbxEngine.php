@@ -47,4 +47,29 @@ interface PbxEngine
     public function databasePut(string $family, string $key, string $value): void;
 
     public function databaseDelete(string $family, string $key): void;
+
+    /**
+     * Live-Zustand jeder Nebenstelle über alle ihre Geräte (Tischtelefon,
+     * Browser, App) für Team-Ansicht und Präsenz (F-WC-11).
+     *
+     * @return array<string, string> Nebenstelle => idle|inuse|ringing|busy|onhold|unavailable
+     */
+    public function extensionStates(): array;
+
+    /** Meldet einen Agenten dynamisch an einer Warteschlange an (F-WC-24). */
+    public function queueLogin(string $queue, string $interface, string $memberName, string $stateInterface): void;
+
+    public function queueLogout(string $queue, string $interface): void;
+
+    /** Löscht eine Sprachnachricht (F-WC-17). $id ist die msg_id aus der .txt-Datei. */
+    public function voicemailRemove(string $mailbox, string $folder, string $id): void;
+
+    /** Verschiebt eine Sprachnachricht, z. B. nach dem Anhören von INBOX nach Old. */
+    public function voicemailMove(string $mailbox, string $folder, string $id, string $toFolder): void;
+
+    /**
+     * Klick-zum-Wählen über ein anderes Gerät (F-WC-04): ruft zuerst $channel
+     * an und verbindet nach dem Abheben mit $exten im Kontext $context.
+     */
+    public function originate(string $channel, string $context, string $exten, string $callerId): void;
 }

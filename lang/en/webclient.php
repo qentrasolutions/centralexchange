@@ -1,0 +1,173 @@
+<?php
+
+// Englisch: Benutzer-Webclient (/app).
+return [
+    // Anmeldung
+    'Webclient' => 'Web client',
+    'E-Mail, Benutzername oder Nebenstelle' => 'Email, username or extension',
+    'Zum Admin-Webinterface' => 'Go to the admin interface',
+    'Zum Webclient für Benutzer' => 'Go to the user web client',
+    'Der Webclient ist abgeschaltet.' => 'The web client is disabled.',
+    'Die Sitzung ist abgelaufen. Bitte neu laden.' => 'Your session has expired. Please reload the page.',
+
+    // Status
+    'Verfügbar' => 'Available',
+    'Abwesend' => 'Away',
+    'Mittagspause' => 'Lunch',
+    'Dienstreise' => 'Business trip',
+    'Unbekannter Status.' => 'Unknown status.',
+    'Im Gespräch' => 'On a call',
+    'Gespräch gehalten' => 'Call on hold',
+    'Klingelt' => 'Ringing',
+    'Nicht angemeldet' => 'Not registered',
+    'Status vorübergehend setzen …' => 'Set status temporarily …',
+    'Status vorübergehend setzen' => 'Set status temporarily',
+    'Statusnachricht' => 'Status message',
+    'z. B. Im Termin bis 15 Uhr' => 'e.g. In a meeting until 3 pm',
+    'Danach wieder „Verfügbar“' => 'Back to “Available” after',
+    '30 Minuten' => '30 minutes',
+    '1 Stunde' => '1 hour',
+    '2 Stunden' => '2 hours',
+    '4 Stunden' => '4 hours',
+    'bis heute Abend' => 'until tonight',
+    'bis ich ihn ändere' => 'until I change it',
+    'Übernehmen' => 'Apply',
+    'bis {time}' => 'until {time}',
+    'Klingelton aus' => 'Ringer off',
+    'Klingelton ein' => 'Ringer on',
+
+    // Aufbau und Navigation
+    'Team' => 'Team',
+    'Anrufe' => 'Calls',
+    'Chat' => 'Chat',
+    'Meet' => 'Meet',
+    'Browser-Telefon' => 'Browser phone',
+    'Verbinde …' => 'Connecting …',
+    'Personen suchen oder Nummer eingeben …' => 'Search people or enter a number …',
+    'Anrufen' => 'Call',
+    'Anrufen über' => 'Call using',
+    'Browser' => 'Browser',
+    'Tischtelefon' => 'Desk phone',
+    'Schließen' => 'Close',
+    'Bitte neu anmelden.' => 'Please sign in again.',
+    'Fehler {status}' => 'Error {status}',
+    'Keine Nebenstelle' => 'No extension',
+    'Diesem Konto ist keine Nebenstelle zugeordnet.' => 'No extension is assigned to this account.',
+    'Diesem Konto ist keine Nebenstelle zugeordnet. Telefonieren ist erst möglich, wenn ein Administrator eine Nebenstelle zuordnet.'
+        => 'No extension is assigned to this account. You can make calls once an administrator assigns one.',
+    'Bitte eine Nummer eingeben oder eine Person auswählen.' => 'Please enter a number or pick a person.',
+
+    // Team
+    'Favoriten' => 'Favorites',
+    'Abteilungen' => 'Departments',
+    'Kompakt' => 'Compact',
+    'Noch keine Favoriten. Mit dem Stern bei einer Person hinzufügen.'
+        => 'No favorites yet. Add someone with the star.',
+    'Niemand gefunden.' => 'Nobody found.',
+    'Ohne Abteilung' => 'No department',
+    '{name} anrufen' => 'Call {name}',
+    'Mobil anrufen: {number}' => 'Call mobile: {number}',
+    'Aus Favoriten entfernen' => 'Remove from favorites',
+    'Zu Favoriten' => 'Add to favorites',
+
+    // Anrufliste
+    'Keine Anrufe.' => 'No calls.',
+    'Unbekannt' => 'Unknown',
+    'Zurückrufen' => 'Call back',
+    'Als Kontakt speichern' => 'Save as contact',
+
+    // Kontakte
+    'Persönlich' => 'Personal',
+    'Neuer Kontakt' => 'New contact',
+    'Kontakt bearbeiten' => 'Edit contact',
+    'Keine Kontakte gefunden.' => 'No contacts found.',
+    'Geschäftlich' => 'Business',
+    'Andere' => 'Other',
+    'Telefon andere' => 'Other phone',
+    'Kontakt {name} löschen?' => 'Delete contact {name}?',
+    'Kontakt gespeichert.' => 'Contact saved.',
+    'Ungültige E-Mail-Adresse.' => 'Invalid email address.',
+    'Bitte mindestens eine Rufnummer angeben.' => 'Please enter at least one phone number.',
+    'Nur eigene Kontakte können geändert werden.' => 'You can only change your own contacts.',
+
+    // Voicemail
+    'Für diese Nebenstelle ist keine Mailbox eingerichtet.' => 'No mailbox is set up for this extension.',
+    'Keine Sprachnachrichten.' => 'No voicemail messages.',
+    'Sprachnachricht löschen?' => 'Delete this voicemail message?',
+    'Eigene Ansage der Mailbox: am Telefon {code} wählen und „Optionen“ wählen.'
+        => 'To record your mailbox greeting, dial {code} on the phone and choose “options”.',
+
+    // Warteschlangen
+    'Es gibt keine Warteschlangen.' => 'There are no queues.',
+    'fest zugeordnet' => 'permanent member',
+    'Von {name} abgemeldet.' => 'Logged out of {name}.',
+    'Bei {name} angemeldet.' => 'Logged in to {name}.',
+    '{waiting} wartend, längste Wartezeit {wait}, {agents} Agenten'
+        => '{waiting} waiting, longest wait {wait}, {agents} agents',
+    'Warteschlange nicht gefunden.' => 'Queue not found.',
+
+    // Chat, Meet
+    'Der interne Chat kommt in der nächsten Ausbaustufe des Webclients.'
+        => 'Internal chat is coming in the next stage of the web client.',
+    'Audio- und Videokonferenzen bis 12 Personen kommen in einer der nächsten Ausbaustufen.'
+        => 'Audio and video conferences for up to 12 people are coming in one of the next stages.',
+
+    // Einstellungen
+    'Leer = keine Umleitung. Hat Vorrang vor allem anderen.' => 'Empty = no forwarding. Takes precedence over everything else.',
+    'Bei besetzt oder „Nicht stören“ an' => 'When busy or “Do not disturb”, forward to',
+    'Leer = Mailbox' => 'Empty = mailbox',
+    'Wenn kein Gerät angemeldet ist, an' => 'When no device is registered, forward to',
+    'Bei Abwesend, Mittagspause oder Dienstreise an' => 'When away, at lunch or on a business trip, forward to',
+    'Gilt sofort, solange der Status nicht „Verfügbar“ ist. Leer = normal klingeln.'
+        => 'Applies immediately while your status is not “Available”. Empty = ring as usual.',
+    'Nummer oder Nebenstelle' => 'Number or extension',
+    'Umleitungen gespeichert.' => 'Forwarding saved.',
+    'Umleitungen für Nebenstelle {number}' => 'Forwarding for extension {number}',
+    'Gespeichert, aber Asterisk konnte nicht neu geladen werden.' => 'Saved, but Asterisk could not be reloaded.',
+    'Telefon und Darstellung' => 'Phone and appearance',
+    'Lautsprecher bzw. Headset' => 'Speaker or headset',
+    'Klingelton im Browser' => 'Ringtone in the browser',
+    'Darstellung' => 'Appearance',
+    'wie das System' => 'same as system',
+    'hell' => 'light',
+    'dunkel' => 'dark',
+    'Benachrichtigungen sind erlaubt' => 'Notifications are allowed',
+    'Benachrichtigungen erlauben' => 'Allow notifications',
+
+    // Telefon
+    'Telefon-Bibliothek fehlt' => 'Phone library missing',
+    'Verbindung getrennt' => 'Disconnected',
+    'Bereit' => 'Ready',
+    'Keine Verbindung zur Telefonanlage' => 'No connection to the phone system',
+    'Anmeldung abgelehnt ({code})' => 'Registration rejected ({code})',
+    'Anmeldung fehlgeschlagen' => 'Registration failed',
+    'Ihr Telefon klingelt gleich. Abheben, dann wird {number} gewählt.'
+        => 'Your phone will ring shortly. Pick up and {number} will be dialed.',
+    'Anruf über das Telefon nicht möglich: {reason}' => 'Cannot call via the phone: {reason}',
+    'Das Browser-Telefon ist nicht angemeldet.' => 'The browser phone is not registered.',
+    'Anruf von {name}' => 'Call from {name}',
+    'Halten nicht möglich.' => 'Could not put the call on hold.',
+    'Weiterverbinden an' => 'Transfer to',
+    'Weiterverbinden' => 'Transfer',
+    'Weiterverbinden abgelehnt.' => 'Transfer rejected.',
+    'Mit Rückfrage' => 'Attended',
+    'Zuerst den Rückfrage-Anruf starten (Gespräch wird gehalten).'
+        => 'Start the consultation call first (this call is put on hold).',
+    'Eingehender Anruf' => 'Incoming call',
+    'Wählt …' => 'Dialing …',
+    'Gehalten' => 'On hold',
+    'Konferenz' => 'Conference',
+    'Annehmen' => 'Answer',
+    'Ablehnen' => 'Decline',
+    'Ton an' => 'Unmute',
+    'Stumm' => 'Mute',
+    'Fortsetzen' => 'Resume',
+    'Halten' => 'Hold',
+    'Tastatur' => 'Keypad',
+    'Telefonbuch' => 'Phone book',
+    'Persönliches Telefonbuch' => 'Personal phone book',
+    'Firmentelefonbuch (für alle sichtbar)' => 'Company phone book (visible to everyone)',
+    '{name} aus dem Firmentelefonbuch löschen? Das betrifft alle Benutzer.'
+        => 'Delete {name} from the company phone book? This affects all users.',
+    'Keine Berechtigung, das Firmentelefonbuch zu ändern.' => 'You may not change the company phone book.',
+];

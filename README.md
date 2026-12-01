@@ -19,6 +19,9 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Ansagen-Bibliothek: Hochladen, Aufnahme im Browser und per Telefon (`*77`), Einsatz in Sprachmenüs, eingehenden Regeln (Begrüßung, Tag/Nacht), Klingelgruppen, Warteschlangen und als Ziel | fertig |
 | Funktionscodes (Kennziffern wie `*97`, `*77`, Heranholen, Nicht stören, Rufumleitung) systemweit einstellbar (Einstellungen > Funktionscodes) | fertig |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
+| Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
+| Telefonbuch: Firmentelefonbuch und persönliches Telefonbuch je Konto, am Tischtelefon (Yealink, Snom, Grandstream), im Webclient und über `/app/api/contacts` für die spätere App; Recht „Firmentelefonbuch bearbeiten“ je Konto | fertig |
+| Webclient Ausbaustufe 2 und 3: Chat, Audio- und Videokonferenzen bis 12 Personen | geplant |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
@@ -31,7 +34,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 flowchart LR
     subgraph Browser
         A[Admin-Webinterface]
-        W[Benutzer-Webclient<br/>später, inkl. WebRTC]
+        W[Benutzer-Webclient /app<br/>inkl. WebRTC]
     end
     subgraph Server["Linux-Server (Debian/Ubuntu LTS)"]
         AP[Apache 2.4 + PHP 8.2+<br/>CENX]
@@ -69,9 +72,30 @@ Die Aufteilung folgt RB-02 bis RB-04 des Lastenhefts:
 | **PHP 8.2+ ohne Framework**, Composer für Autoload, Entwicklungswerkzeuge und eine einzige Laufzeitbibliothek (`bacon/bacon-qr-code` für den QR-Code beim zweiten Faktor) | Möglichst wenige Abhängigkeiten, die gepflegt oder sicherheitsgeprüft werden müssen; leicht auf jedem LAMP-Server installierbar. Router, Session, CSRF und Templates sind klein und vollständig getestet. Wächst der Umfang stark, ist ein späterer Umstieg auf Symfony-Komponenten möglich. |
 | **Eigene Tabellen statt Asterisk-Originaltabellen** | Das Schema bildet die Fachsicht ab (Nebenstelle, Trunk, Durchwahl). Ausnahme ist `cdr`, das bewusst dem Asterisk-Standard folgt. |
 | **Eine Benutzertabelle für Admin und Webclient** | Rollen aus Lastenheft Abschnitt 3 (`system_admin`, `telephony_admin`, `supervisor`, `reception`, `user`). Nur die ersten drei dürfen ins Admin-Webinterface. |
-| **Live-Aktualisierung per Abfrage alle 5 s** | Erfüllt F-UI-08 ohne zusätzlichen Dienst. WebSockets (RB-05) kommen mit dem Benutzer-Webclient, wo Präsenz in unter 2 s nötig ist. |
+| **Live-Aktualisierung per Abfrage alle 5 s** | Erfüllt F-UI-08 ohne zusätzlichen Dienst. Der Webclient fragt die Präsenz alle 2,5 s ab (ein gemeinsamer Zwischenspeicher hält die Last auf Asterisk konstant); ein eigener Echtzeitdienst (WebSocket + AMI, RB-05) kommt mit Chat und Konferenzen. |
 | **Sicherheitsgrundlagen ab dem ersten Commit** | Nur vorbereitete SQL-Anweisungen, Ausgabe-Escaping in jedem Template, CSRF-Token für jedes Formular, strikte Content-Security-Policy, Session-Cookie `HttpOnly`/`SameSite=Strict`, Anmeldesperre nach 5 Fehlversuchen je Konto bzw. 20 je IP in 15 Minuten, Revisionsprotokoll (NF-SEC-03, -07, -08). Keine Standardpasswörter: Konten und SIP-Passwörter werden zufällig erzeugt (NF-SEC-02). |
 | **Ausland und Mehrwert standardmäßig gesperrt** | Neue Nebenstellen dürfen höchstens Mobilnetz wählen (NF-SEC-05, Gebührenbetrug). |
+
+## Benutzer-Webclient
+
+![Benutzer-Webclient](docs/webclient.png)
+
+Unter `https://<domain>/app` melden sich alle Benutzerkonten an, mit Benutzername, E-Mail oder Nebenstelle und dem eigenen Passwort, bei aktivem zweitem Faktor auch mit Code. Ausgeschaltet wird der Webclient mit der Einstellung `webclient_enabled`.
+
+| Bereich | Umsetzung |
+| --- | --- |
+| Browser-Telefon | SIP über WebSocket (`wss://<domain>/ws`, Apache leitet an Asterisk weiter) mit SIP.js. Jede Nebenstelle hat dafür einen zweiten Endpunkt `<sip_username>-web` (WebRTC, DTLS-SRTP, Opus). Tischtelefon und Browser klingeln gleichzeitig. Annehmen, Ablehnen, Halten, Stumm, Tastatur (DTMF), Weiterverbinden direkt und mit Rückfrage, Dreierkonferenz. Alternativ „Anrufen über Tischtelefon“: das Telefon klingelt und wählt dann. Optionaler STUN-Server über die Einstellung `webrtc_stun_server`. |
+| Präsenz | Status Verfügbar, Abwesend, Nicht stören, Mittagspause, Dienstreise, mit Nachricht und Ablaufzeit. Dazu der Telefonzustand aus den Hints von Asterisk (im Gespräch, klingelt, gehalten, nicht angemeldet). „Nicht stören“ gilt sofort auch für Anrufe aufs Tischtelefon; für die anderen Status lässt sich ein eigenes Umleitungsziel setzen. Asterisk liest beides ohne Neuladen aus seiner Datenbank. |
+| Team | Kacheln mit Bild, Abteilung und Status, Favoriten, Gruppierung nach Abteilung, kompakte Ansicht, Suche über Personen und Kontakte, direkt wählen. |
+| Anrufliste | Eigene Gespräche aus der CDR, verpasste Anrufe mit Zähler, Rückruf, als Kontakt speichern. |
+| Kontakte | Firmentelefonbuch und eigenes persönliches Telefonbuch. Firmeneinträge anlegen, ändern und löschen dürfen Admin-Rollen und Konten mit dem Recht „Firmentelefonbuch bearbeiten“. |
+| Voicemail | Nachrichten anhören, als gehört markieren, löschen. Die eigene Ansage nimmt man am Telefon über `*97` auf. |
+| Warteschlangen | An- und Abmelden je Warteschlange; Agenten klingeln auf Tischtelefon und Browser. |
+| Einstellungen | Umleitungen der eigenen Nebenstelle, Lautsprecher, Klingelton, helle/dunkle Darstellung, Desktop-Benachrichtigungen. |
+
+Voraussetzungen, die `install.sh` einrichtet: `www-data` ist in der Gruppe `asterisk` (Voicemail lesen), der AMI-Benutzer hat zusätzlich die Rechte `agent`, `originate` und `user`.
+
+Nächste Ausbaustufen: Echtzeitdienst über WebSocket, interner Chat, Audio- und Videokonferenzen bis 12 Personen (Jitsi Meet für Video, ConfBridge für Audio). Eine eigene Mobil-App ist noch offen.
 
 ## Zwei-Faktor-Anmeldung
 
@@ -147,7 +171,21 @@ Eine Ansage, die noch verwendet wird, lässt sich nicht löschen.
 
 ## Benutzerkonten
 
-Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Cenx\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
+Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Cenx\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Mit **Firmentelefonbuch bearbeiten** darf ein Konto ohne Admin-Rolle im Webclient Einträge im Firmentelefonbuch anlegen, ändern und löschen (jede Änderung steht im Revisionsprotokoll). Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
+
+## Telefonbuch
+
+Firmentelefonbuch und persönliche Telefonbücher liegen gemeinsam in `contacts` (`owner_user_id` leer = Firma). Das Firmentelefonbuch pflegen Admin-Rollen unter **Kontakte** (auch per CSV) und Konten mit dem Recht **Firmentelefonbuch bearbeiten** im Webclient; das persönliche Telefonbuch pflegt jede Person im Webclient selbst. Firmeneinträge zeigen die Telefone auch als Namen bei eingehenden Anrufen an.
+
+Tischtelefone bekommen bei der Provisionierung beide Telefonbücher. „Persönlich“ sind die Kontakte des Kontos, dem die Nebenstelle des Telefons zugeordnet ist.
+
+| Hersteller | Firmentelefonbuch | Persönliches Telefonbuch |
+| --- | --- | --- |
+| Yealink | Fernes Telefonbuch „CENX“ (`phonebook-yealink.xml`) | zweites fernes Telefonbuch „Persönlich“ (`phonebook-yealink-<mac>.xml`) |
+| Snom | gemeinsam in `phonebook-snom-<mac>.xml` (Snom kennt nur ein Telefonbuch) | |
+| Grandstream | gemeinsam in `pb-<mac>/phonebook.xml` (Phonebook-XML-Download, P331) | |
+
+Webclient und spätere App lesen und schreiben über dieselbe Schnittstelle: `GET /app/api/contacts?book=all|company|personal&q=…` liefert je Eintrag `personal` und `editable`, `POST /app/api/contacts/save` (mit `book=company` für einen neuen Firmeneintrag) und `POST /app/api/contacts/delete`. `GET /app/api/bootstrap` meldet unter `user.can_edit_phonebook`, ob das Konto das Firmentelefonbuch ändern darf.
 
 ## Backup und Wiederherstellung
 
@@ -229,7 +267,7 @@ deploy/apache/              Apache-vHost mit HTTPS (Vorlage für install.sh)
 deploy/asterisk/            Grundkonfiguration für Asterisk (AMI, ODBC, Module, RTP, HTTP, Logs)
 deploy/system/              sudoers-Regel und Wrapper für den Helfer
 deploy/cron/, deploy/php/   Backup-Dienst (Cron) und Upload-Limits für PHP
-public/                     DocumentRoot: index.php, CSS, JS
+public/                     DocumentRoot: index.php, CSS, JS (SIP.js in public/assets/vendor/sipjs/)
 src/
   Kernel.php                Verdrahtung und Routen
   Http/                     Request, Response, Router, Session, CSRF, Sicherheits-Header
@@ -240,6 +278,7 @@ src/
   Event/                    Ereignisprotokoll fürs Dashboard
   Dashboard/                Systemkennzahlen aus /proc, Dashboard-Daten
   Pbx/                      Schnittstelle zur SIP-Engine
+  Webclient/                Benutzer-Webclient: Präsenz, Team, Anrufliste, Kontakte, Voicemail
   Asterisk/                 Konfigurationsgenerator, AMI-Client, Live-Status
   Telephony/                Fachregeln und Anlegen von Nebenstellen und Trunks
   Installer/                Web-Installer, Systemprüfung, Einrichtungs-Token
@@ -313,4 +352,5 @@ Die GitHub-Action in `.github/workflows/ci.yml` führt beides mit PHP 8.2 und 8.
 
 ## Nächste Schritte
 
-1. Verwaltungsseiten für Nebenstellen und SIP-Trunks (F-ADM-01) inklusive CSV-Import (F-ADM-02).
+1. Webclient Ausbaustufe 2: Echtzeitdienst (WebSocket + AMI) und interner Chat.
+2. Webclient Ausbaustufe 3: Audio- und Videokonferenzen bis 12 Personen (Jitsi Meet, ConfBridge).

@@ -31,7 +31,7 @@ final class AsteriskEngine implements PbxEngine
             return new EngineStatus(false, services: ['asterisk' => false]);
         }
 
-        $registeredExtensions = 0;
+        $onlineExtensions = [];
         $reachableTrunks = [];
         foreach ($endpoints as $endpoint) {
             $name = $endpoint['ObjectName'] ?? '';
@@ -39,9 +39,11 @@ final class AsteriskEngine implements PbxEngine
             if (str_starts_with($name, 'cenx-trunk-')) {
                 $reachableTrunks[$name] = $online;
             } elseif ($online) {
-                $registeredExtensions++;
+                // Telefon und Webclient (…-web) derselben Nebenstelle zählen einmal
+                $onlineExtensions[preg_replace('/-web$/', '', $name)] = true;
             }
         }
+        $registeredExtensions = count($onlineExtensions);
         // Trunks mit Registrierung zählen nur, wenn sie registriert sind.
         foreach ($registrations as $registration) {
             $endpoint = preg_replace('/-reg$/', '', $registration['ObjectName'] ?? '') ?? '';
@@ -205,5 +207,101 @@ final class AsteriskEngine implements PbxEngine
     {
         $this->ami->connect();
         $this->ami->action('DBDel', ['Family' => $family, 'Key' => $key]);
+    }
+
+    public function extensionStates(): array
+    {
+        try {
+            $this->ami->connect();
+            $items = $this->ami->listAction('ExtensionStateList');
+        } catch (Throwable) {
+            return [];
+        }
+        $states = [];
+        foreach ($items as $item) {
+            if (($item['Context'] ?? '') !== 'cenx-local' || !ctype_digit($item['Exten'] ?? '')) {
+                continue;
+            }
+            $states[(string) $item['Exten']] = self::extensionState((int) ($item['Status'] ?? -1));
+        }
+
+        return $states;
+    }
+
+    /**
+     * Bitmaske von ast_extension_states: 1 im Gespräch, 2 besetzt, 4 nicht
+     * erreichbar, 8 klingelt, 16 gehalten; 0 frei, -1/-2 unbekannt.
+     */
+    public static function extensionState(int $status): string
+    {
+        return match (true) {
+            $status < 0 || ($status & 4) === 4 => 'unavailable',
+            ($status & 8) === 8 => 'ringing',
+            ($status & 16) === 16 => 'onhold',
+            ($status & 2) === 2 => 'busy',
+            ($status & 1) === 1 => 'inuse',
+            default => 'idle',
+        };
+    }
+
+    public function queueLogin(string $queue, string $interface, string $memberName, string $stateInterface): void
+    {
+        $this->expectSuccess('QueueAdd', [
+            'Queue' => $queue,
+            'Interface' => $interface,
+            'MemberName' => $memberName,
+            'StateInterface' => $stateInterface,
+        ]);
+    }
+
+    public function queueLogout(string $queue, string $interface): void
+    {
+        $this->expectSuccess('QueueRemove', ['Queue' => $queue, 'Interface' => $interface]);
+    }
+
+    public function voicemailRemove(string $mailbox, string $folder, string $id): void
+    {
+        $this->expectSuccess('VoicemailRemove', [
+            'Context' => 'default',
+            'Mailbox' => $mailbox,
+            'Folder' => $folder,
+            'ID' => $id,
+        ]);
+    }
+
+    public function voicemailMove(string $mailbox, string $folder, string $id, string $toFolder): void
+    {
+        $this->expectSuccess('VoicemailMove', [
+            'Context' => 'default',
+            'Mailbox' => $mailbox,
+            'Folder' => $folder,
+            'ID' => $id,
+            'ToFolder' => $toFolder,
+        ]);
+    }
+
+    public function originate(string $channel, string $context, string $exten, string $callerId): void
+    {
+        $this->expectSuccess('Originate', [
+            'Channel' => $channel,
+            'Context' => $context,
+            'Exten' => $exten,
+            'Priority' => '1',
+            'CallerID' => $callerId,
+            'Timeout' => '30000',
+            'Async' => 'true',
+        ]);
+    }
+
+    /**
+     * @param array<string, string> $fields
+     */
+    private function expectSuccess(string $action, array $fields): void
+    {
+        $this->ami->connect();
+        $response = $this->ami->action($action, $fields);
+        if (($response['Response'] ?? '') !== 'Success') {
+            throw new RuntimeException("{$action}: " . ($response['Message'] ?? 'fehlgeschlagen'));
+        }
     }
 }

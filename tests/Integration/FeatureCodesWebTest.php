@@ -119,6 +119,15 @@ final class FeatureCodesWebTest extends DatabaseTestCase
         self::assertSame(403, $this->post('/settings/feature-codes', ['code_voicemail' => '*50'])->status);
     }
 
+    public function testYealinkGetsConfiguredPickupCodes(): void
+    {
+        $config = new \Cenx\Provisioning\PhoneConfig(
+            '001565000001', 'pbx', 'udp', '100', 'A', 'u', 's', [], 'https://x/', 'pbx', '*50', '#8', '#9',
+        );
+        self::assertStringContainsString('features.pickup.group_pickup_code = #8', $config->yealink());
+        self::assertStringContainsString('features.pickup.direct_pickup_code = #9', $config->yealink());
+    }
+
     public function testLoginPageHasFooter(): void
     {
         self::assertStringContainsString('Entwickelt von Qentra Solutions', $this->get('/login')->body);

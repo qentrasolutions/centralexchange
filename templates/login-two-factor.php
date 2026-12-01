@@ -5,7 +5,10 @@
  * @var callable(): string $csrfToken
  * @var \Cenx\View\View $view
  * @var \Cenx\I18n\Translator $translator
+ * @var string|null $action Ziel des Formulars (Admin oder Webclient)
  */
+$action ??= '/login/two-factor';
+$back = str_starts_with($action, '/app/') ? '/app/login' : '/login';
 ?><!DOCTYPE html>
 <html lang="<?= e($translator->locale()) ?>">
 <head>
@@ -26,7 +29,7 @@
     <?php if ($error !== null) : ?>
         <p class="alert alert--error" role="alert"><?= e($error) ?></p>
     <?php endif; ?>
-    <form method="post" action="/login/two-factor" class="form">
+    <form method="post" action="<?= e($action) ?>" class="form">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
         <label>
             <span><?= e(t('Code')) ?></span>
@@ -36,7 +39,7 @@
         <button type="submit" class="button button--primary"><?= e(t('Bestätigen')) ?></button>
     </form>
     <p class="login__hint"><?= e(t('Kein Zugriff auf das Handy? Einen der Wiederherstellungscodes eingeben (Format abcd-efgh).')) ?></p>
-    <p class="login__hint"><a href="/login"><?= e(t('Zurück zur Anmeldung')) ?></a></p>
+    <p class="login__hint"><a href="<?= e($back) ?>"><?= e(t('Zurück zur Anmeldung')) ?></a></p>
 </main>
 <?= $view->partial('partials/footer') ?>
 </body>

@@ -7,10 +7,11 @@ namespace Cenx\Admin\Modules;
 use Cenx\Admin\Field;
 use Cenx\Admin\Module;
 use Cenx\Http\Request;
+use Cenx\Telephony\FeatureCodes;
 use Cenx\Telephony\InternalNumbers;
 
 /**
- * Gruppen bzw. Abteilungen: Heranholen innerhalb der Gruppe mit *8 (F-TEL-09)
+ * Gruppen bzw. Abteilungen: Heranholen innerhalb der Gruppe per Funktionscode (Standard *8, F-TEL-09)
  * und Durchsage an alle Mitglieder (F-TEL-12).
  */
 final class GroupsModule extends Module
@@ -43,8 +44,9 @@ final class GroupsModule extends Module
     public function description(): string
     {
         return t(
-            'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit *8 heranholen; über die Durchsage-Nummer '
-                . 'spricht man über die Lautsprecher aller Telefone der Gruppe.',
+            'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit {code} heranholen; über die '
+                . 'Durchsage-Nummer spricht man über die Lautsprecher aller Telefone der Gruppe.',
+            ['code' => $this->featureCode(FeatureCodes::PICKUP)],
         );
     }
 
@@ -53,7 +55,12 @@ final class GroupsModule extends Module
         return [
             new Field('name', t('Name'), required: true, max: 64),
             new Field('description', t('Beschreibung'), max: 255),
-            new Field('pickup_enabled', t('Heranholen mit *8 erlauben'), 'checkbox', default: '1'),
+            new Field(
+                'pickup_enabled',
+                t('Heranholen mit {code} erlauben', ['code' => $this->featureCode(FeatureCodes::PICKUP)]),
+                'checkbox',
+                default: '1',
+            ),
             new Field(
                 'paging_number',
                 t('Durchsage-Nummer'),
