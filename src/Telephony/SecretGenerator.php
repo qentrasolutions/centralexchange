@@ -17,7 +17,7 @@ final class SecretGenerator
     public static function generate(int $length = 24): string
     {
         if ($length < 16) {
-            throw new InvalidArgumentException('SIP-Passwörter brauchen mindestens 16 Zeichen.');
+            throw new InvalidArgumentException(t('SIP-Passwörter brauchen mindestens 16 Zeichen.'));
         }
 
         $max = strlen(self::ALPHABET) - 1;

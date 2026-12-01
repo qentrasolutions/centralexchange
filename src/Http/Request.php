@@ -14,6 +14,7 @@ final class Request
      * @param array<string, mixed>  $post
      * @param array<string, string> $server
      * @param array<string, mixed>  $files wie $_FILES
+     * @param array<string, mixed>  $cookies
      */
     public function __construct(
         public readonly string $method,
@@ -22,6 +23,7 @@ final class Request
         private readonly array $post = [],
         private readonly array $server = [],
         private readonly array $files = [],
+        private readonly array $cookies = [],
     ) {
     }
 
@@ -37,6 +39,7 @@ final class Request
             $_POST,
             array_map('strval', array_filter($_SERVER, 'is_scalar')),
             $_FILES,
+            $_COOKIE,
         );
     }
 
@@ -79,6 +82,13 @@ final class Request
             'size' => (int) ($file['size'] ?? 0),
             'error' => $file['error'],
         ];
+    }
+
+    public function cookie(string $name): ?string
+    {
+        $value = $this->cookies[$name] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     public function header(string $name): ?string

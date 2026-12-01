@@ -25,12 +25,12 @@ final class TrunkService
     {
         $name = trim($input['name'] ?? '');
         if ($name === '' || mb_strlen($name) > 64) {
-            throw new InvalidArgumentException('Bitte einen Namen für den Trunk angeben (höchstens 64 Zeichen).');
+            throw new InvalidArgumentException(t('Bitte einen Namen für den Trunk angeben (höchstens 64 Zeichen).'));
         }
         $host = ConfigValue::host(trim($input['host'] ?? ''));
         $port = (int) ($input['port'] ?? 5060);
         if ($port < 1 || $port > 65535) {
-            throw new InvalidArgumentException('Ungültiger Port.');
+            throw new InvalidArgumentException(t('Ungültiger Port.'));
         }
         $transport = in_array($input['transport'] ?? '', ['udp', 'tcp', 'tls'], true) ? $input['transport'] : 'udp';
         $authMode = ($input['auth_mode'] ?? 'register') === 'ip' ? 'ip' : 'register';

@@ -18,7 +18,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
-| Englische Oberfläche (F-ADM-08) | geplant |
+| Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | Installation (Skript und Web-Installer), Anmeldung, Kopfleiste und Navigation fertig; übrige Seiten folgen |
 
 ## Architektur
 
@@ -151,6 +151,22 @@ sudo cenx-system certificate-issue   # Zertifikat für die eingetragene Domain h
 
 Geprüft auf Ubuntu 24.04 mit Asterisk 20.6: `install.sh`, NAT-Angaben und RTP-Bereich landen nach dem Speichern ohne Neustart in Asterisk, TLS auf 5061 und WebSocket über Apache (`/ws`, Antwort 101) funktionieren, ufw-Regeln und fail2ban-Jail werden angelegt, der fail2ban-Filter erkennt fehlgeschlagene SIP-Registrierungen, der Deploy-Hook tauscht das Zertifikat in Apache und Asterisk. Die Ausstellung bei Let's Encrypt selbst braucht eine echte Domain und ist daher nur bis zum Aufruf von certbot getestet.
 
+## Sprachen
+
+CENX ist auf **Deutsch** und **Englisch** verfügbar (F-ADM-08). Deutsch ist die Quellsprache: Jeder Text steht im Code als `t('Deutscher Text')`, Platzhalter als `{name}`:
+
+```php
+t('Nebenstelle {number} gibt es schon.', ['number' => $number])
+```
+
+Die Übersetzungen liegen in `lang/<code>.php` als Array deutsch => übersetzt. Fehlt ein Eintrag, erscheint der deutsche Text. Ein Test (`tests/Unit/I18n/CatalogTest.php`) sammelt alle `t('…')` aus `src/` und `templates/` und schlägt fehl, wenn eine Sprachdatei einen Text nicht übersetzt oder Platzhalter verliert. JavaScript bekommt die Texte der aktuellen Sprache über das Layout und übersetzt mit `window.cxT('Text', {name: …})`.
+
+Welche Sprache gilt: ausdrücklich gewählt (Auswahl in der Kopfleiste oder `?lang=en`, gemerkt in Sitzung und Cookie), sonst die Standardsprache der Anlage (die Sprache, in der der Web-Installer durchlaufen wurde), sonst die Browsersprache, sonst Deutsch.
+
+`install.sh` fragt die Sprache im Terminal ab; ohne Terminal gilt `CX_LANG=en`, `--lang=en` oder `$LANG`. Der ausgegebene Link öffnet den Web-Installer in derselben Sprache. Die Texte des Skripts liegen in `lang/install/<code>.sh`.
+
+**Neue Sprache hinzufügen:** `lang/en.php` nach z. B. `lang/fr.php` kopieren, `'@name' => 'Français'` setzen und die Werte übersetzen; für das Installationsskript ebenso `lang/install/en.sh` nach `lang/install/fr.sh`. Die Sprache erscheint danach automatisch in allen Auswahllisten.
+
 ## Projektstruktur
 
 ```
@@ -159,6 +175,7 @@ bin/cx-system               Privilegierter Helfer (root, über sudo): Zertifikat
 config/config.example.php   Vorlage für config/config.php (nicht im Repository)
 database/migrations/        SQL-Migrationen, in Dateinamen-Reihenfolge
 install.sh                  Installation auf frischem Ubuntu 24.04
+lang/                       Übersetzungen (en.php, …) und Texte von install.sh (lang/install/)
 deploy/apache/              Apache-vHost mit HTTPS (Vorlage für install.sh)
 deploy/asterisk/            Grundkonfiguration für Asterisk (AMI, ODBC, Module, RTP, HTTP, Logs)
 deploy/system/              sudoers-Regel und Wrapper für den Helfer
@@ -182,6 +199,7 @@ src/
   Network/                  NAT-, RTP- und Firewall-Einstellungen, Netze (CIDR)
   Certificate/              Zertifikat lesen, Domain prüfen
   System/                   Aufruf des Helfers, ufw-Regeln, fail2ban-Jail
+  I18n/                     Übersetzer, Sprachwahl
   Controller/, View/, Navigation/
 templates/                  PHP-Templates
 tests/Unit, tests/Integration
@@ -197,10 +215,10 @@ cd centralexchange
 sudo ./install.sh
 ```
 
-Das Skript installiert Apache, PHP, MariaDB und Asterisk aus den Paketquellen, legt Datenbank, AMI-Zugang und Anwendungsschlüssel mit Zufallspasswörtern an, richtet Asterisk mit der Grundkonfiguration aus `deploy/asterisk/` und Apache mit HTTPS ein. Am Ende gibt es einen Link mit Einrichtungs-Token aus:
+Das Skript installiert Apache, PHP, MariaDB und Asterisk aus den Paketquellen, legt Datenbank, AMI-Zugang und Anwendungsschlüssel mit Zufallspasswörtern an, richtet Asterisk mit der Grundkonfiguration aus `deploy/asterisk/` und Apache mit HTTPS ein. Zu Beginn fragt es nach der Sprache (Deutsch oder Englisch, ohne Rückfrage: `sudo CX_LANG=en ./install.sh`). Am Ende gibt es einen Link mit Einrichtungs-Token aus:
 
 ```
-https://<server-ip>/install?token=…
+https://<server-ip>/install?token=…&lang=de
 ```
 
 Dort führt der **Web-Installer** durch den Rest:

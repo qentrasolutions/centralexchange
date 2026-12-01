@@ -27,3 +27,24 @@ if (!function_exists('format_bytes')) {
         return number_format($bytes, $i === 0 ? 0 : 1, ',', '.') . ' ' . $units[$i];
     }
 }
+
+if (!function_exists('t')) {
+    /**
+     * Übersetzt einen deutschen Text in die Sprache der Anfrage (siehe Translator).
+     *
+     * @param array<string, string|int|float> $params Platzhalter {name}
+     */
+    function t(string $text, array $params = []): string
+    {
+        $translator = \Cenx\I18n\Translator::current();
+        if ($translator !== null) {
+            return $translator->translate($text, $params);
+        }
+        $replace = [];
+        foreach ($params as $key => $value) {
+            $replace['{' . $key . '}'] = (string) $value;
+        }
+
+        return strtr($text, $replace);
+    }
+}

@@ -21,10 +21,10 @@ final class PlaceholderController
 
     public function show(Request $request): Response
     {
-        $label = 'Bereich';
+        $label = t('Bereich');
         foreach (AdminNavigation::items() as $item) {
             if ($item['path'] === $request->path) {
-                $label = $item['label'];
+                $label = t($item['label']);
             }
         }
 

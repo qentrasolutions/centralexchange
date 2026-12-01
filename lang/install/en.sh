@@ -1,0 +1,38 @@
+# shellcheck shell=bash
+# Messages of install.sh in English. Placeholders as in printf: %s.
+LANG_NAME="English"
+declare -gA MSG=(
+    [abort]="Aborted at line %s. Details: %s"
+    [need_root]="Please run as root (sudo ./install.sh)."
+    [wrong_dir]="install.sh must be located in the CENX directory."
+    [untested_os]="Tested on Ubuntu 24.04 LTS. %s may work but has not been verified."
+    [step_packages]="Installing packages (Apache, PHP, MariaDB, Asterisk, certbot, firewall) – this takes a few minutes"
+    [no_asterisk]="Asterisk is not available in the package sources. On Ubuntu, please enable 'universe'."
+    [no_german_prompts]="German voice prompts not available, Asterisk will speak English."
+    [step_copy]="Copying the application to %s"
+    [step_mariadb]="Setting up MariaDB"
+    [config_exists]="config/config.php already exists – keeping its credentials."
+    [step_config]="Writing the configuration"
+    [step_asterisk]="Setting up Asterisk"
+    [asterisk_not_ready]="Asterisk is not responding yet. The installer will check again."
+    [step_apache]="Setting up Apache with HTTPS"
+    [apache_broken]="Apache configuration is broken, see %s"
+    [step_backup]="Setting up the backup service"
+    [step_helper]="Setting up the system helper for certificate and firewall"
+    [sudoers_invalid]="sudoers rule for CENX is invalid – certificate and firewall cannot be managed in the web interface."
+    [step_unlock]="Unlocking the web installer"
+    [already_installed]="CENX is already set up – update complete."
+    [apply_failed]="Could not regenerate the Asterisk configuration, see the dashboard."
+    [done_title]="CENX is installed."
+    [done_open]="Now open this link in your browser to finish the setup:"
+    [done_cert]="On first access the browser warns about the self-signed certificate.
+A real certificate (Let's Encrypt) is available afterwards in the web interface under
+Settings > Certificate, NAT and firewall under Settings > Network."
+    [done_ports]="Forward these ports on your router to this server (for phones outside the office):"
+    [port_acme]="Let's Encrypt"
+    [port_web]="Web interface, WebRTC"
+    [port_sip]="SIP (phones, providers)"
+    [port_sips]="SIP over TLS"
+    [port_rtp]="Voice (RTP)"
+    [done_log]="Log of this installation: %s"
+)

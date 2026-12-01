@@ -27,6 +27,7 @@ use Cenx\Http\Request;
 use Cenx\Http\Response;
 use Cenx\Http\Router;
 use Cenx\Http\SecurityHeaders;
+use Cenx\I18n\Translator;
 use Cenx\Http\Session;
 use Cenx\Installer\InstallerController;
 use Cenx\Installer\InstallState;
@@ -58,6 +59,8 @@ final class Kernel
     private bool $installerActive = false;
     private readonly Csrf $csrf;
     private readonly View $view;
+    private readonly Translator $translator;
+    private readonly SettingsRepository $settings;
 
     /**
      * @param array<string, mixed> $config
@@ -65,7 +68,7 @@ final class Kernel
     public function __construct(
         private readonly array $config,
         PDO $pdo,
-        Session $session,
+        private readonly Session $session,
         ?PbxEngine $engine = null,
         ?SystemMetrics $metrics = null,
         ?InstallState $install = null,
@@ -88,7 +91,11 @@ final class Kernel
             $session,
             $this->twoFactor,
         );
+        $this->translator = new Translator(dirname(__DIR__) . '/lang');
+        Translator::setCurrent($this->translator);
+        $this->settings = new SettingsRepository($pdo);
         $this->view = new View(dirname(__DIR__) . '/templates');
+        $this->view->share('translator', $this->translator);
         $this->view->share('csrfToken', fn (): string => $this->csrf->token());
         $this->view->share('appName', (string) ($config['app_name'] ?? 'CENX'));
         $this->view->share('navigation', AdminNavigation::items());
@@ -212,6 +219,7 @@ final class Kernel
             $this->view,
             AsteriskFactory::configurator($this->config, $pdo, $engine),
             dirname(__DIR__) . '/database/migrations',
+            $this->translator,
         );
 
         $this->router->get('/install', $installer->show(...));
@@ -226,6 +234,9 @@ final class Kernel
 
     public function handle(Request $request): Response
     {
+        Translator::setCurrent($this->translator);
+        $chosen = $this->resolveLocale($request);
+
         if ($this->installerActive && !str_starts_with($request->path, '/install')) {
             return SecurityHeaders::apply(Response::redirect('/install'), $request->isHttps());
         }
@@ -234,11 +245,66 @@ final class Kernel
             $response = $this->router->dispatch($request);
         } catch (Throwable $e) {
             error_log('[CENX] ' . $e);
-            $message = !empty($this->config['debug']) ? (string) $e : 'Interner Fehler. Details stehen im Server-Log.';
+            $message = !empty($this->config['debug'])
+                ? (string) $e
+                : t('Interner Fehler. Details stehen im Server-Log.');
             $response = new Response($message, 500, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
 
+        if ($chosen !== null) {
+            // Gewählte Sprache ein Jahr in diesem Browser merken
+            $response = $response->withHeader('Set-Cookie', sprintf(
+                '%s=%s; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly%s',
+                Translator::COOKIE,
+                $chosen,
+                $request->isHttps() ? '; Secure' : '',
+            ));
+        }
+
         return SecurityHeaders::apply($response, $request->isHttps());
+    }
+
+    /**
+     * Sprache der Anfrage (F-ADM-08): ausdrücklich gewählt (?lang=), in der
+     * Sitzung oder im Cookie gemerkt, Standard der Anlage, Browsersprache,
+     * sonst Deutsch. Gibt die Sprache zurück, wenn sie gerade gewählt wurde.
+     */
+    private function resolveLocale(Request $request): ?string
+    {
+        $chosen = $request->query('lang');
+        if ($chosen !== '' && $this->translator->isAvailable($chosen)) {
+            $this->session->set('locale', $chosen);
+            $this->translator->setLocale($chosen);
+
+            return $chosen;
+        }
+
+        $remembered = $this->session->get('locale');
+        $candidates = [
+            is_string($remembered) ? $remembered : '',
+            $request->cookie(Translator::COOKIE) ?? '',
+            $this->defaultLocale(),
+            $this->translator->negotiate($request->header('Accept-Language')) ?? '',
+        ];
+        foreach ($candidates as $locale) {
+            if ($locale !== '' && $this->translator->isAvailable($locale)) {
+                $this->translator->setLocale($locale);
+
+                return null;
+            }
+        }
+        $this->translator->setLocale(Translator::SOURCE);
+
+        return null;
+    }
+
+    private function defaultLocale(): string
+    {
+        try {
+            return $this->settings->get('default_language');
+        } catch (Throwable) {
+            return ''; // Vor der Einrichtung gibt es die Tabelle noch nicht
+        }
     }
 
     /**

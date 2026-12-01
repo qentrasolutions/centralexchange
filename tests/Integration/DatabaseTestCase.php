@@ -6,6 +6,7 @@ namespace Cenx\Tests\Integration;
 
 use Cenx\Database\ConnectionFactory;
 use Cenx\Database\Migrator;
+use Cenx\I18n\Translator;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -47,6 +48,8 @@ abstract class DatabaseTestCase extends TestCase
             self::$pdo->exec("DELETE FROM {$table}");
         }
         self::$pdo->exec("UPDATE settings SET value = 'required_admins' WHERE name = 'two_factor_mode'");
+        self::$pdo->exec("DELETE FROM settings WHERE name = 'default_language'");
+        Translator::setCurrent(null); // Sprache eines früheren Tests nicht mitnehmen
     }
 
     public const APP_KEY = 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=';

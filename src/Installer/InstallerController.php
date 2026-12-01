@@ -17,6 +17,8 @@ use Cenx\Http\Request;
 use Cenx\Http\Response;
 use Cenx\Http\Session;
 use Cenx\Settings\SettingsRepository;
+use Cenx\I18n\Translator;
+use Cenx\Telephony\ExtensionNumber;
 use Cenx\Telephony\ExtensionService;
 use Cenx\Telephony\TrunkService;
 use Cenx\View\View;
@@ -33,7 +35,7 @@ final class InstallerController
 {
     private const KEY = 'installer';
 
-    /** Reihenfolge der Schritte */
+    /** Reihenfolge der Schritte; die Namen übersetzt das Layout mit t(). */
     public const STEPS = [
         'check' => 'Systemprüfung',
         'admin' => 'Admin-Konto',
@@ -51,6 +53,7 @@ final class InstallerController
         private readonly View $view,
         private readonly AsteriskConfigurator $asterisk,
         private readonly string $migrationsDir,
+        private readonly Translator $translator,
     ) {
     }
 
@@ -79,7 +82,7 @@ final class InstallerController
         if (!$this->csrf->isValid($request->input('_csrf')) || !$this->state->verifyToken($request->input('token'))) {
             return $this->page('install/token', [
                 'token' => '',
-                'error' => 'Das Token stimmt nicht. Es steht am Ende der Ausgabe von install.sh.',
+                'error' => t('Das Token stimmt nicht. Es steht am Ende der Ausgabe von install.sh.'),
             ], 403);
         }
 
@@ -99,7 +102,9 @@ final class InstallerController
         if (!SystemCheck::allRequiredOk($checks)) {
             return $this->page('install/check', [
                 'checks' => $checks,
-                'error' => 'Nicht alle Prüfungen sind bestanden. Bitte die markierten Punkte beheben und neu laden.',
+                'error' => t(
+                    'Nicht alle Prüfungen sind bestanden. Bitte die markierten Punkte beheben und neu laden.',
+                ),
             ], 422);
         }
 
@@ -131,12 +136,12 @@ final class InstallerController
 
         $error = match (true) {
             !preg_match('/^[a-zA-Z0-9._-]{3,64}$/', $input['username'])
-                => 'Benutzername: 3 bis 64 Zeichen, nur Buchstaben, Ziffern, Punkt, Binde- und Unterstrich.',
+                => t('Benutzername: 3 bis 64 Zeichen, nur Buchstaben, Ziffern, Punkt, Binde- und Unterstrich.'),
             filter_var($input['email'], FILTER_VALIDATE_EMAIL) === false
-                => 'Bitte eine gültige E-Mail-Adresse angeben.',
-            mb_strlen($password) < 12 => 'Das Passwort braucht mindestens 12 Zeichen.',
-            $password !== $request->input('password_confirm') => 'Die Passwörter stimmen nicht überein.',
-            $mode === null => 'Bitte eine Einstellung für den zweiten Faktor wählen.',
+                => t('Bitte eine gültige E-Mail-Adresse angeben.'),
+            mb_strlen($password) < 12 => t('Das Passwort braucht mindestens 12 Zeichen.'),
+            $password !== $request->input('password_confirm') => t('Die Passwörter stimmen nicht überein.'),
+            $mode === null => t('Bitte eine Einstellung für den zweiten Faktor wählen.'),
             default => null,
         };
         if ($error !== null) {
@@ -188,13 +193,14 @@ final class InstallerController
 
         $error = match (true) {
             $input['fqdn'] !== '' && !preg_match('/^[A-Za-z0-9.-]{1,253}$/', $input['fqdn'])
-                => 'Ungültiger Hostname.',
+                => t('Ungültiger Hostname.'),
             $input['public_ip'] !== '' && filter_var($input['public_ip'], FILTER_VALIDATE_IP) === false
-                => 'Ungültige öffentliche IP-Adresse.',
-            !in_array($length, [3, 4], true) => 'Die Kurzwahl hat 3 oder 4 Stellen.',
-            $count < 1 || $count > 50 => 'Bitte zwischen 1 und 50 Nebenstellen anlegen.',
-            $maxCalls < 1 || $maxCalls > 500 => 'Gleichzeitige Gespräche: 1 bis 500.',
-            strlen((string) $first) !== $length => "Die erste Nebenstelle muss {$length} Stellen haben.",
+                => t('Ungültige öffentliche IP-Adresse.'),
+            !in_array($length, [3, 4], true) => t('Die Kurzwahl hat 3 oder 4 Stellen.'),
+            $count < 1 || $count > 50 => t('Bitte zwischen 1 und 50 Nebenstellen anlegen.'),
+            $maxCalls < 1 || $maxCalls > 500 => t('Gleichzeitige Gespräche: 1 bis 500.'),
+            strlen((string) $first) !== $length
+                => t('Die erste Nebenstelle muss {length} Stellen haben.', ['length' => $length]),
             default => null,
         };
         if ($error !== null) {
@@ -213,18 +219,19 @@ final class InstallerController
         try {
             while (count($created) < $count) {
                 if (strlen((string) $number) !== $length) {
-                    throw new InvalidArgumentException('Der Nummernbereich reicht nicht für so viele Nebenstellen.');
+                    throw new InvalidArgumentException(
+                        t('Der Nummernbereich reicht nicht für so viele Nebenstellen.'),
+                    );
                 }
                 $candidate = (string) $number++;
-                try {
-                    $created[] = $service->create($candidate, "Nebenstelle {$candidate}");
-                } catch (InvalidArgumentException $e) {
-                    // Notrufnummern und bereits vergebene Nummern überspringen
-                    if (str_contains($e->getMessage(), 'Notruf') || str_contains($e->getMessage(), 'schon')) {
-                        continue;
-                    }
-                    throw $e;
+                // Notrufnummern und bereits vergebene Nummern überspringen
+                if (
+                    in_array($candidate, ExtensionNumber::EMERGENCY_NUMBERS, true)
+                    || $this->extensionExists($candidate)
+                ) {
+                    continue;
                 }
+                $created[] = $service->create($candidate, t('Nebenstelle {number}', ['number' => $candidate]));
             }
         } catch (InvalidArgumentException $e) {
             $this->save(['extensions' => $created]);
@@ -288,12 +295,14 @@ final class InstallerController
             $this->asterisk->apply(true);
         } catch (Throwable $e) {
             return $this->page('install/finish', [
-                'error' => 'Asterisk konnte nicht übernommen werden: ' . $e->getMessage(),
+                'error' => t('Asterisk konnte nicht übernommen werden: {error}', ['error' => $e->getMessage()]),
                 'extensions' => $data['extensions'],
                 'done' => false,
             ], 500);
         }
 
+        // Die Sprache der Einrichtung wird Standardsprache der Anlage (F-ADM-08)
+        (new SettingsRepository($this->pdo))->set('default_language', $this->translator->locale());
         $this->state->complete();
         (new EventLog($this->pdo))->record(Severity::Info, 'Installer', 'CX-0002', 'Ersteinrichtung abgeschlossen.');
 
@@ -322,6 +331,14 @@ final class InstallerController
         }
 
         return null;
+    }
+
+    private function extensionExists(string $number): bool
+    {
+        $statement = $this->pdo->prepare('SELECT COUNT(*) FROM extensions WHERE number = ?');
+        $statement->execute([$number]);
+
+        return (int) $statement->fetchColumn() > 0;
     }
 
     private function advance(string $step): void
@@ -355,8 +372,9 @@ final class InstallerController
         $step = $this->data()['step'];
 
         return new Response($this->view->render($template, $data + [
-            'title' => 'Einrichtung',
+            'title' => t('Einrichtung'),
             'steps' => self::STEPS,
+            'keepQuery' => $template === 'install/token' ? ['token' => (string) ($data['token'] ?? '')] : [],
             'currentStep' => $data['done'] ?? false ? 'done' : $step,
         ], 'install/layout'), $status);
     }
