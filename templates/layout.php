@@ -62,7 +62,8 @@
     <nav class="sidebar" id="sidebar" aria-label="Hauptnavigation">
         <ul>
             <?php foreach ($navigation as $item) : ?>
-                <?php $active = $item['path'] === $currentPath; ?>
+                <?php $active = $item['path'] === $currentPath
+                    || ($item['path'] !== '/' && str_starts_with($currentPath, $item['path'] . '/')); ?>
                 <li>
                     <a href="<?= e($item['path']) ?>" class="<?= $active ? 'is-active' : '' ?>"
                         <?= $active ? 'aria-current="page"' : '' ?>>

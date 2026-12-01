@@ -1,0 +1,3 @@
+# CENX – das Webinterface darf genau diese Befehle als root ausführen.
+# Werte (Domain, Netze, Ports) liest der Helfer selbst aus der Datenbank und prüft sie.
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/cenx-system certificate-issue, /usr/local/sbin/cenx-system network-apply, /usr/local/sbin/cenx-system status

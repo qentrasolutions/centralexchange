@@ -203,4 +203,50 @@ final class ConfigGeneratorTest extends TestCase
     {
         self::assertSame($this->generate(trunks: [self::trunk()]), $this->generate(trunks: [self::trunk()]));
     }
+
+    public function testTransportsWithoutNatAndCertificate(): void
+    {
+        $files = $this->generate();
+        $transports = $files['transports.conf'];
+
+        self::assertStringContainsString("[cx-udp]\ntype=transport\nallow_reload=yes\nprotocol=udp\nbind=0.0.0.0:5060\n\n", $transports);
+        self::assertStringContainsString("[cx-tcp]\n", $transports);
+        self::assertStringContainsString("[cx-ws]\n", $transports);
+        self::assertStringNotContainsString('[cx-tls]', $transports);
+        self::assertStringNotContainsString('external_', $transports);
+        self::assertStringNotContainsString('transport=cx-udp', $files['pjsip.conf']);
+        self::assertStringContainsString("rtpstart=10000\nrtpend=20000\n", $files['rtp.conf']);
+    }
+
+    public function testTransportsBehindNatWithTls(): void
+    {
+        $files = (new ConfigGenerator())->generate([self::extension()], [], [], [
+            'public_ip' => '203.0.113.10',
+            'nat_local_nets' => '192.168.0.0/16, 10.0.0.0/8',
+            'rtp_port_start' => '16384',
+            'rtp_port_end' => '16584',
+            'tls_cert_file' => '/etc/cenx/tls/fullchain.pem',
+            'tls_key_file' => '/etc/cenx/tls/privkey.pem',
+        ]);
+        $transports = $files['transports.conf'];
+
+        self::assertStringContainsString(
+            "external_media_address=203.0.113.10\nexternal_signaling_address=203.0.113.10\n"
+            . "local_net=192.168.0.0/16\nlocal_net=10.0.0.0/8\n",
+            $transports,
+        );
+        self::assertStringContainsString(
+            "[cx-tls]\ntype=transport\nallow_reload=yes\nprotocol=tls\nbind=0.0.0.0:5061\n"
+            . "cert_file=/etc/cenx/tls/fullchain.pem\npriv_key_file=/etc/cenx/tls/privkey.pem\n",
+            $transports,
+        );
+        self::assertSame(3, substr_count($transports, 'external_media_address='), 'UDP, TCP und TLS');
+        self::assertStringContainsString("rtpstart=16384\nrtpend=16584\n", $files['rtp.conf']);
+    }
+
+    public function testNatValuesCannotInjectConfiguration(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new ConfigGenerator())->generate([], [], [], ['public_ip' => "203.0.113.10\nbind=0.0.0.0:1"]);
+    }
 }

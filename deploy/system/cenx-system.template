@@ -1,0 +1,4 @@
+#!/bin/sh
+# CENX – privilegierter Helfer (installiert von install.sh nach /usr/local/sbin).
+# www-data darf ihn über sudo nur mit den Befehlen aus /etc/sudoers.d/cenx aufrufen.
+exec /usr/bin/php @@APP_DIR@@/bin/cx-system "$@"

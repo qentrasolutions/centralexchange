@@ -17,6 +17,8 @@ use PDO;
 final class AsteriskFactory
 {
     public const DEFAULT_CONFIG_DIR = '/etc/asterisk/cenx';
+    /** Zertifikat für Apache und Asterisk, gepflegt vom Helfer bin/cx-system */
+    public const DEFAULT_TLS_DIR = '/etc/cenx/tls';
 
     /**
      * @param array<string, mixed> $config
@@ -48,6 +50,7 @@ final class AsteriskFactory
             new SettingsRepository($pdo),
             new EventLog($pdo),
             (string) ($config['asterisk']['config_dir'] ?? self::DEFAULT_CONFIG_DIR),
+            (string) ($config['tls_dir'] ?? self::DEFAULT_TLS_DIR),
         );
     }
 }

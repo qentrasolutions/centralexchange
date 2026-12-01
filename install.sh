@@ -20,6 +20,8 @@ DB_NAME="cenx"
 DB_USER="cenx"
 WEB_USER="www-data"
 ASTERISK_DIR="/etc/asterisk"
+TLS_DIR="/etc/cenx/tls"
+ACME_DIR="/var/lib/cenx/acme"
 LOG="/var/log/cenx-install.log"
 
 say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -63,7 +65,7 @@ esac
 : > "$LOG"
 
 # ---------------------------------------------------------------------------
-say "Pakete installieren (Apache, PHP, MariaDB, Asterisk) – das dauert ein paar Minuten"
+say "Pakete installieren (Apache, PHP, MariaDB, Asterisk, certbot, Firewall) – das dauert ein paar Minuten"
 if [ "${CX_SKIP_APT:-0}" != "1" ]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q >>"$LOG" 2>&1
@@ -76,7 +78,8 @@ if [ "${CX_SKIP_APT:-0}" != "1" ]; then
         mariadb-server \
         asterisk asterisk-modules asterisk-core-sounds-en-gsm \
         unixodbc odbc-mariadb \
-        composer git unzip openssl ssl-cert ca-certificates curl >>"$LOG" 2>&1
+        composer git unzip openssl ssl-cert ca-certificates curl \
+        sudo certbot ufw fail2ban >>"$LOG" 2>&1
     # Deutsche Ansagen, falls im Paketarchiv vorhanden
     apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "Deutsche Ansagen nicht verfügbar, Asterisk spricht Englisch."
 fi
@@ -161,7 +164,8 @@ say "Asterisk einrichten"
 if [ ! -d "$ASTERISK_DIR.dist" ]; then
     cp -a "$ASTERISK_DIR" "$ASTERISK_DIR.dist"   # Original der Distribution aufheben
 fi
-for f in pjsip.conf extensions.conf voicemail.conf cdr.conf cdr_adaptive_odbc.conf modules.conf; do
+for f in pjsip.conf extensions.conf voicemail.conf cdr.conf cdr_adaptive_odbc.conf modules.conf \
+         rtp.conf http.conf logger.conf; do
     install -m 0640 -o asterisk -g asterisk "deploy/asterisk/$f" "$ASTERISK_DIR/$f"
 done
 render deploy/asterisk/manager.conf.template "$ASTERISK_DIR/manager.conf" AMI_SECRET "$AMI_SECRET"
@@ -175,6 +179,19 @@ install -d -m 2770 -o "$WEB_USER" -g asterisk "$ASTERISK_DIR/cenx"
 for f in pjsip.conf extensions.conf voicemail.conf; do
     [ -f "$ASTERISK_DIR/cenx/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk /dev/null "$ASTERISK_DIR/cenx/$f"
 done
+# Startwerte für Transports und RTP, bis das Webinterface sie mit den eigenen Einstellungen ersetzt
+for f in transports.conf rtp.conf; do
+    [ -f "$ASTERISK_DIR/cenx/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk "deploy/asterisk/cenx/$f" "$ASTERISK_DIR/cenx/$f"
+done
+rm -f "$ASTERISK_DIR/cenx/transport-tls.conf"   # Vorgänger, jetzt Teil von transports.conf
+
+# Zertifikat für Apache und Asterisk. Anfangs selbst signiert, Let's Encrypt im Webinterface.
+[ -f /etc/ssl/certs/ssl-cert-snakeoil.pem ] || make-ssl-cert generate-default-snakeoil --force-overwrite >>"$LOG" 2>&1
+install -d -m 0755 "$TLS_DIR" "$ACME_DIR"
+if [ ! -f "$TLS_DIR/fullchain.pem" ]; then
+    install -m 0644 -o root -g root /etc/ssl/certs/ssl-cert-snakeoil.pem "$TLS_DIR/fullchain.pem"
+    install -m 0640 -o root -g asterisk /etc/ssl/private/ssl-cert-snakeoil.key "$TLS_DIR/privkey.pem"
+fi
 
 svc enable asterisk || true
 svc restart asterisk || svc start asterisk
@@ -186,17 +203,30 @@ asterisk -rx 'core show version' >/dev/null 2>&1 || warn "Asterisk antwortet noc
 
 # ---------------------------------------------------------------------------
 say "Apache mit HTTPS einrichten"
-[ -f /etc/ssl/certs/ssl-cert-snakeoil.pem ] || make-ssl-cert generate-default-snakeoil --force-overwrite >>"$LOG" 2>&1
-render deploy/apache/cenx.conf.template /etc/apache2/sites-available/cenx.conf \
-    APP_DIR "$CX_DIR" \
-    CERT /etc/ssl/certs/ssl-cert-snakeoil.pem \
-    KEY /etc/ssl/private/ssl-cert-snakeoil.key
-a2enmod -q ssl rewrite headers >>"$LOG" 2>&1
+render deploy/apache/cenx.conf.template /etc/apache2/sites-available/cenx.conf APP_DIR "$CX_DIR"
+a2enmod -q ssl rewrite headers proxy proxy_http proxy_wstunnel >>"$LOG" 2>&1
 a2dissite -q 000-default >>"$LOG" 2>&1 || true
 a2ensite -q cenx >>"$LOG" 2>&1
 apache2ctl configtest >>"$LOG" 2>&1 || die "Apache-Konfiguration fehlerhaft, siehe $LOG"
 svc enable apache2 || true
 svc restart apache2 || svc start apache2
+
+# ---------------------------------------------------------------------------
+say "Systemhelfer für Zertifikat und Firewall einrichten"
+# Das Webinterface (www-data) darf über sudo genau drei feste Befehle als root starten.
+render deploy/system/cenx-system.template /usr/local/sbin/cenx-system APP_DIR "$CX_DIR"
+chown root:root /usr/local/sbin/cenx-system
+chmod 0755 /usr/local/sbin/cenx-system
+chmod 0755 "$CX_DIR/bin/cx-system"
+install -m 0440 -o root -g root deploy/system/sudoers /etc/sudoers.d/cenx.tmp
+if visudo -cf /etc/sudoers.d/cenx.tmp >>"$LOG" 2>&1; then
+    mv /etc/sudoers.d/cenx.tmp /etc/sudoers.d/cenx
+else
+    rm -f /etc/sudoers.d/cenx.tmp
+    warn "sudoers-Regel für CENX ungültig – Zertifikat und Firewall lassen sich nicht im Webinterface verwalten."
+fi
+# Erneuerung der Zertifikate: certbot bringt einen systemd-Timer mit
+svc enable certbot.timer || true
 
 # ---------------------------------------------------------------------------
 say "Web-Installer freischalten"
@@ -207,6 +237,10 @@ TOKEN="$(runuser -u "$WEB_USER" -- php -r '
 ' "$CX_DIR")" || {
     say "CENX ist bereits eingerichtet – Update abgeschlossen."
     runuser -u "$WEB_USER" -- php "$CX_DIR/bin/cx" migrate
+    # Transports, NAT und RTP aus den gespeicherten Einstellungen neu erzeugen
+    runuser -u "$WEB_USER" -- php "$CX_DIR/bin/cx" asterisk:apply --force \
+        || warn "Asterisk-Konfiguration konnte nicht neu erzeugt werden, siehe Dashboard."
+    svc restart asterisk || true
     exit 0
 }
 
@@ -220,11 +254,14 @@ Jetzt im Browser öffnen und die Einrichtung abschließen:
     https://${IP:-<server-ip>}/install?token=$TOKEN
 
 Der Browser warnt beim ersten Aufruf vor dem selbst signierten Zertifikat.
-Ein echtes Zertifikat (Let's Encrypt) lässt sich danach mit certbot einrichten.
+Ein echtes Zertifikat (Let's Encrypt) gibt es danach im Webinterface unter
+Einstellungen > Zertifikat, NAT und Firewall unter Einstellungen > Netzwerk.
 
-Ports in der Firewall freigeben:
-    443/tcp            Webinterface
+Im Router auf diesen Server weiterleiten (für Telefone von außen):
+    80/tcp             Let's Encrypt
+    443/tcp            Webinterface, WebRTC
     5060/udp, 5060/tcp SIP (Telefone, Provider)
+    5061/tcp           SIP über TLS
     10000-20000/udp    Sprache (RTP)
 
 Protokoll dieser Installation: $LOG

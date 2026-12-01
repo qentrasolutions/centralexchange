@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Cenx\Asterisk;
 
+use Cenx\Network\Cidr;
 use Cenx\Telephony\ExtensionNumber;
+use InvalidArgumentException;
 
 /**
  * Erzeugt die Asterisk-Konfiguration aus den Daten der Datenbank (RB-04).
@@ -44,6 +46,8 @@ final class ConfigGenerator
             'pjsip.conf' => $this->pjsip($extensions, $trunks),
             'extensions.conf' => $this->dialplan($extensions, $trunks, $dids, $byId, $settings),
             'voicemail.conf' => $this->voicemail($extensions),
+            'transports.conf' => $this->transports($settings),
+            'rtp.conf' => $this->rtp($settings),
         ];
     }
 
@@ -73,9 +77,10 @@ final class ConfigGenerator
             $display = ConfigValue::text((string) $ext['display_name']);
             $permission = NumberClass::tryFrom((string) $ext['outbound_permission']) ?? NumberClass::Internal;
 
+            // Kein fester Transport: Telefone melden sich je nach Einstellung über UDP, TCP oder
+            // TLS an, Asterisk antwortet über den Transport, mit dem der Kontakt registriert ist.
             $endpoint = [
                 'type' => 'endpoint',
-                'transport' => 'cx-udp',
                 'context' => 'cx-internal',
                 'disallow' => 'all',
                 'allow' => 'g722,alaw,ulaw',
@@ -190,6 +195,98 @@ final class ConfigGenerator
         }
 
         return $out;
+    }
+
+    // ------------------------------------------------------- Transports und NAT
+
+    /**
+     * SIP-Transports mit NAT-Angaben (S-03) und, sobald ein Zertifikat vorliegt,
+     * SIP über TLS (NF-SEC-06) sowie WebSocket für WebRTC. Den WebSocket nimmt
+     * Apache unter /ws per HTTPS an und reicht ihn an Asterisk weiter.
+     *
+     * @param array<string, string> $settings
+     */
+    private function transports(array $settings): string
+    {
+        $nat = [];
+        $external = trim($settings['public_ip'] ?? '');
+        if ($external !== '') {
+            $host = ConfigValue::host($external);
+            $nat['external_media_address'] = $host;
+            $nat['external_signaling_address'] = $host;
+        }
+        $localNets = [];
+        foreach (Cidr::parseList($settings['nat_local_nets'] ?? '') as $net) {
+            $localNets[] = (string) $net;
+        }
+
+        $out = self::HEADER . "\n";
+        $base = ['type' => 'transport', 'allow_reload' => 'yes'];
+        $out .= $this->transport('cx-udp', $base + ['protocol' => 'udp', 'bind' => '0.0.0.0:5060'] + $nat, $localNets);
+        $out .= $this->transport('cx-tcp', $base + ['protocol' => 'tcp', 'bind' => '0.0.0.0:5060'] + $nat, $localNets);
+
+        $cert = $settings['tls_cert_file'] ?? '';
+        $key = $settings['tls_key_file'] ?? '';
+        if ($cert !== '' && $key !== '') {
+            $out .= $this->transport('cx-tls', $base + [
+                'protocol' => 'tls',
+                'bind' => '0.0.0.0:5061',
+                'cert_file' => $this->path($cert),
+                'priv_key_file' => $this->path($key),
+                'method' => 'tlsv1_2',
+                'verify_client' => 'no',
+                'verify_server' => 'no',
+            ] + $nat, $localNets);
+        }
+        $out .= $this->transport('cx-ws', $base + ['protocol' => 'ws', 'bind' => '0.0.0.0'], []);
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, string> $options
+     * @param list<string> $localNets
+     */
+    private function transport(string $name, array $options, array $localNets): string
+    {
+        $out = '[' . $name . "]\n";
+        foreach ($options as $key => $value) {
+            $out .= "{$key}={$value}\n";
+        }
+        foreach ($localNets as $net) {
+            $out .= "local_net={$net}\n";
+        }
+
+        return $out . "\n";
+    }
+
+    /**
+     * Wird innerhalb von [general] der Grund-rtp.conf eingebunden.
+     *
+     * @param array<string, string> $settings
+     */
+    private function rtp(array $settings): string
+    {
+        $start = (int) ($settings['rtp_port_start'] ?? 10000);
+        $end = (int) ($settings['rtp_port_end'] ?? 20000);
+        if ($start < 1024 || $end > 65535 || $end - $start < 100) {
+            [$start, $end] = [10000, 20000];
+        }
+
+        return self::HEADER
+            . "rtpstart={$start}\n"
+            . "rtpend={$end}\n"
+            . "strictrtp=yes\n"
+            . "icesupport=yes\n";
+    }
+
+    private function path(string $path): string
+    {
+        if (!preg_match('#^/[A-Za-z0-9_./-]+$#', $path)) {
+            throw new InvalidArgumentException("Ungültiger Pfad: {$path}");
+        }
+
+        return $path;
     }
 
     // --------------------------------------------------------------- Wählplan

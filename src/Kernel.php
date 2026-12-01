@@ -12,7 +12,9 @@ use Cenx\Auth\User;
 use Cenx\Auth\UserRepository;
 use Cenx\Controller\AccountController;
 use Cenx\Controller\AuthController;
+use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
+use Cenx\Controller\NetworkController;
 use Cenx\Controller\PlaceholderController;
 use Cenx\Controller\SettingsController;
 use Cenx\Dashboard\DashboardService;
@@ -33,6 +35,8 @@ use Cenx\Pbx\NullEngine;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Security\SecretBox;
 use Cenx\Settings\SettingsRepository;
+use Cenx\System\SudoRunner;
+use Cenx\System\SystemRunner;
 use Cenx\View\View;
 use PDO;
 use Throwable;
@@ -63,6 +67,7 @@ final class Kernel
         ?PbxEngine $engine = null,
         ?SystemMetrics $metrics = null,
         ?InstallState $install = null,
+        ?SystemRunner $system = null,
     ) {
         $engine ??= new NullEngine();
         $install ??= new InstallState((string) ($config['var_dir'] ?? dirname(__DIR__) . '/var'));
@@ -111,6 +116,22 @@ final class Kernel
             (string) ($config['app_name'] ?? 'CENX'),
         );
         $settings = new SettingsController($this->twoFactor, $audit, $this->view);
+        $system ??= new SudoRunner((string) ($config['system_helper'] ?? SudoRunner::DEFAULT_HELPER));
+        $network = new NetworkController(
+            new SettingsRepository($pdo),
+            AsteriskFactory::configurator($config, $pdo, $engine),
+            $system,
+            $audit,
+            $this->view,
+        );
+        $certificate = new CertificateController(
+            new SettingsRepository($pdo),
+            $system,
+            $audit,
+            $this->view,
+            (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
+            ($config['dns_lookup'] ?? true) ? null : static fn (string $domain): array => [],
+        );
 
         $this->router->get('/login', $authController->showLogin(...));
         $this->router->post('/login', $authController->login(...));
@@ -130,6 +151,14 @@ final class Kernel
             static fn (Request $r, User $u): Response => $settings->show($r, $u),
         ));
         $this->router->post('/settings/security', $this->admin($settings->saveSecurity(...)));
+        $this->router->get('/settings/network', $this->admin(
+            static fn (Request $r, User $u): Response => $network->show($r, $u),
+        ));
+        $this->router->post('/settings/network', $this->admin($network->save(...)));
+        $this->router->get('/settings/certificate', $this->admin(
+            static fn (Request $r, User $u): Response => $certificate->show($r, $u),
+        ));
+        $this->router->post('/settings/certificate', $this->admin($certificate->save(...)));
 
         foreach (AdminNavigation::items() as $item) {
             if (!$item['ready']) {
