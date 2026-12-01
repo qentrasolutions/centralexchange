@@ -4,8 +4,8 @@
 .row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
 .row-actions form { margin: 0; }
 .form select {
-    height: 2.5rem; padding: 0 0.5rem; border: 1px solid var(--cx-border); border-radius: 6px;
-    font: inherit; background: var(--cx-surface);
+    height: 2.5rem; padding: 0 0.5rem; border: 1px solid var(--cenx-border); border-radius: 6px;
+    font: inherit; background: var(--cenx-surface);
 }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; }
 .checks { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }

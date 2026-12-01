@@ -13,8 +13,8 @@ jobs:
         image: mariadb:11.4
         env:
           MARIADB_ROOT_PASSWORD: root
-          MARIADB_DATABASE: cx_test
-          MARIADB_USER: cx
+          MARIADB_DATABASE: cenx_test
+          MARIADB_USER: cenx
           MARIADB_PASSWORD: cxtest
         ports: ["3306:3306"]
         options: >-
@@ -36,6 +36,6 @@ jobs:
       - name: Tests (Unit + Integration gegen MariaDB)
         run: vendor/bin/phpunit
         env:
-          CX_TEST_DSN: "mysql:host=127.0.0.1;port=3306;dbname=cx_test"
-          CX_TEST_USER: cx
-          CX_TEST_PASSWORD: cxtest
+          CENX_TEST_DSN: "mysql:host=127.0.0.1;port=3306;dbname=cenx_test"
+          CENX_TEST_USER: cenx
+          CENX_TEST_PASSWORD: cxtest

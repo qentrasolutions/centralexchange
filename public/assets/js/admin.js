@@ -9,10 +9,10 @@
     'use strict';
 
     // --- Übersetzungen ----------------------------------------------------
-    // Das Layout legt die Texte der aktuellen Sprache als JSON in #cx-i18n ab
+    // Das Layout legt die Texte der aktuellen Sprache als JSON in #cenx-i18n ab
     // (deutsch => übersetzt, wie lang/<code>.php). window.cxT('Text', {name: 'x'}).
     var messages = {};
-    var catalog = document.getElementById('cx-i18n');
+    var catalog = document.getElementById('cenx-i18n');
     if (catalog) {
         try {
             messages = JSON.parse(catalog.textContent) || {};
@@ -44,7 +44,7 @@
     // --- Navigation -------------------------------------------------------
     var toggle = document.querySelector('[data-nav-toggle]');
     if (toggle) {
-        var saved = window.localStorage.getItem('cx-nav-collapsed');
+        var saved = window.localStorage.getItem('cenx-nav-collapsed');
         var collapsed = saved === null ? window.matchMedia('(max-width: 760px)').matches : saved === '1';
         var apply = function () {
             document.body.classList.toggle('nav-collapsed', collapsed);
@@ -53,7 +53,7 @@
         apply();
         toggle.addEventListener('click', function () {
             collapsed = !collapsed;
-            window.localStorage.setItem('cx-nav-collapsed', collapsed ? '1' : '0');
+            window.localStorage.setItem('cenx-nav-collapsed', collapsed ? '1' : '0');
             apply();
         });
     }

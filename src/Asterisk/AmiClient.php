@@ -130,7 +130,7 @@ final class AmiClient
             throw new RuntimeException('Keine AMI-Verbindung');
         }
 
-        $id = 'cx-' . (++$this->actionId);
+        $id = 'cenx-' . (++$this->actionId);
         $packet = "Action: {$action}\r\nActionID: {$id}\r\n";
         foreach ($fields as $key => $value) {
             if (preg_match('/[\r\n]/', $key . $value)) {

@@ -11,7 +11,7 @@ use InvalidArgumentException;
  * NAT-, RTP- und Firewall-Einstellungen (S-03, NF-SEC-05).
  *
  * Wird sowohl vom Webinterface (als www-data) als auch vom privilegierten
- * Helfer bin/cx-system (als root) gelesen. Deshalb validiert fromSettings()
+ * Helfer bin/cenx-system (als root) gelesen. Deshalb validiert fromSettings()
  * jeden Wert erneut: Was in der Datenbank steht, gilt als nicht vertrauenswürdig.
  */
 final class NetworkSettings

@@ -20,7 +20,7 @@ final class SecretBox
         $key = base64_decode($base64Key, true);
         if ($key === false || strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
             throw new InvalidArgumentException(
-                'app_key fehlt oder ist ungültig. Neuen Schlüssel erzeugen mit: bin/cx key:generate',
+                'app_key fehlt oder ist ungültig. Neuen Schlüssel erzeugen mit: bin/cenx key:generate',
             );
         }
         $this->key = $key;

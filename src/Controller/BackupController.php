@@ -25,7 +25,7 @@ use RuntimeException;
  * Backup und Wiederherstellung (F-ADM-05): Sicherungen erstellen, herunterladen,
  * hochladen und einspielen, Zeitplan, Verschlüsselung und Speicherziele.
  *
- * Sichern und Einspielen erledigt der Backup-Dienst (bin/cx backup:worker, root);
+ * Sichern und Einspielen erledigt der Backup-Dienst (bin/cenx backup:worker, root);
  * das Webinterface legt nur Aufträge an. Alles hier dürfen nur Systemadministratoren,
  * weil Sicherungen sämtliche Zugangsdaten der Anlage enthalten.
  */
@@ -179,7 +179,7 @@ final class BackupController
             $message = in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
                 ? t(
                     'Die Datei ist größer als erlaubt ({limit}). Große Sicherungen mit '
-                    . 'bin/cx backup:restore auf dem Server einspielen.',
+                    . 'bin/cenx backup:restore auf dem Server einspielen.',
                     ['limit' => $this->uploadLimit()],
                 )
                 : t('Hochladen fehlgeschlagen (Fehler {code}).', ['code' => $file['error']]);

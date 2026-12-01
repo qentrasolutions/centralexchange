@@ -67,7 +67,7 @@ $triggers = [
             [
                 'installer' => '<code>install.sh</code>',
                 'cron' => '<code>/etc/cron.d/cenx-backup</code>',
-                'command' => '<code>sudo bin/cx backup:worker</code>',
+                'command' => '<code>sudo bin/cenx backup:worker</code>',
             ],
         ) ?>
     </p>
@@ -322,7 +322,7 @@ $triggers = [
             'Ersetzt Datenbank, Voicemails und Aufzeichnungen durch den Stand der Sicherung. Vorher wird automatisch '
             . 'eine Sicherheitskopie des aktuellen Stands erstellt. Größte Datei: {limit}; größere Sicherungen auf '
             . 'den Server kopieren und mit {command} einspielen.',
-            ['limit' => e($uploadLimit), 'command' => '<code>sudo bin/cx backup:restore &lt;' . e(t('datei')) . '&gt;</code>'],
+            ['limit' => e($uploadLimit), 'command' => '<code>sudo bin/cenx backup:restore &lt;' . e(t('datei')) . '&gt;</code>'],
         ) ?>
     </p>
     <form method="post" action="/backup/upload" enctype="multipart/form-data" class="form form--narrow">

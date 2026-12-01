@@ -40,7 +40,7 @@ final class NetworkWebTest extends DatabaseTestCase
         $users = new UserRepository($this->pdo());
         $users->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
 
-        $base = sys_get_temp_dir() . '/cx-net-' . bin2hex(random_bytes(4));
+        $base = sys_get_temp_dir() . '/cenx-net-' . bin2hex(random_bytes(4));
         $this->asteriskDir = $base . '/asterisk';
         $this->tlsDir = $base . '/tls';
         mkdir($this->asteriskDir, 0777, true);

@@ -13,8 +13,8 @@ use Cenx\Settings\SettingsRepository;
 
 /**
  * Gegen ein laufendes Asterisk. Nur mit
- *   CX_TEST_AMI_SECRET=…  (AMI-Benutzer cenx auf 127.0.0.1:5038)
- *   CX_TEST_ASTERISK_DIR=/etc/asterisk/cenx
+ *   CENX_TEST_AMI_SECRET=…  (AMI-Benutzer cenx auf 127.0.0.1:5038)
+ *   CENX_TEST_ASTERISK_DIR=/etc/asterisk/cenx
  */
 final class AsteriskTest extends DatabaseTestCase
 {
@@ -24,10 +24,10 @@ final class AsteriskTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $secret = getenv('CX_TEST_AMI_SECRET');
-        $dir = getenv('CX_TEST_ASTERISK_DIR');
+        $secret = getenv('CENX_TEST_AMI_SECRET');
+        $dir = getenv('CENX_TEST_ASTERISK_DIR');
         if (!$secret || !$dir) {
-            self::markTestSkipped('CX_TEST_AMI_SECRET/CX_TEST_ASTERISK_DIR nicht gesetzt.');
+            self::markTestSkipped('CENX_TEST_AMI_SECRET/CENX_TEST_ASTERISK_DIR nicht gesetzt.');
         }
         $this->ami = new AmiClient('127.0.0.1', 5038, 'cenx', $secret);
         $this->dir = $dir;
@@ -59,7 +59,7 @@ final class AsteriskTest extends DatabaseTestCase
 
         $names = array_column($this->ami->listAction('PJSIPShowEndpoints'), 'ObjectName');
         self::assertContains('cxtest200', $names);
-        self::assertContains('cx-trunk-7', $names);
+        self::assertContains('cenx-trunk-7', $names);
 
         $status = $engine->status();
         self::assertTrue($status->connected);

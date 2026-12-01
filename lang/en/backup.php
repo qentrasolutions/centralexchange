@@ -156,8 +156,8 @@ return [
     'Bitte bestätigen, dass der aktuelle Stand ersetzt wird.' => 'Please confirm that the current state will be replaced.',
     'Die Sicherung ist verschlüsselt: Passphrase angeben.' => 'The backup is encrypted: enter the passphrase.',
     'Bitte eine Sicherungsdatei auswählen.' => 'Please choose a backup file.',
-    'Die Datei ist größer als erlaubt ({limit}). Große Sicherungen mit bin/cx backup:restore auf dem Server einspielen.'
-        => 'The file is larger than allowed ({limit}). Restore large backups on the server with bin/cx backup:restore.',
+    'Die Datei ist größer als erlaubt ({limit}). Große Sicherungen mit bin/cenx backup:restore auf dem Server einspielen.'
+        => 'The file is larger than allowed ({limit}). Restore large backups on the server with bin/cenx backup:restore.',
     'Hochladen fehlgeschlagen (Fehler {code}).' => 'Upload failed (error {code}).',
     'Die Datei ist keine CENX-Sicherung (.tar.gz, .tar.gz.enc).' => 'The file is not a CENX backup (.tar.gz, .tar.gz.enc).',
     'Datei konnte nicht gespeichert werden.' => 'The file could not be saved.',

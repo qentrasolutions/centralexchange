@@ -83,7 +83,7 @@ final class AdminWebTest extends DatabaseTestCase
         $this->login();
 
         $dashboard = $this->get('/', [], ['lang' => 'en']);
-        self::assertStringStartsWith('cx_lang=en;', (string) $dashboard->header('Set-Cookie'));
+        self::assertStringStartsWith('cenx_lang=en;', (string) $dashboard->header('Set-Cookie'));
         self::assertStringContainsString('<html lang="en">', $dashboard->body);
         self::assertStringContainsString('System status', $dashboard->body);
         self::assertStringContainsString('>Extensions<', $dashboard->body);
@@ -110,7 +110,7 @@ final class AdminWebTest extends DatabaseTestCase
             'INSERT INTO extensions (number, display_name, sip_username, sip_secret)'
             . " VALUES ('100', 'Empfang', 'e100', 'x')",
         );
-        (new EventLog($this->pdo()))->record(Severity::Error, 'Trunk', 'CX-2001', 'Provider A nicht erreichbar');
+        (new EventLog($this->pdo()))->record(Severity::Error, 'Trunk', 'CENX-2001', 'Provider A nicht erreichbar');
         $this->login();
 
         $response = $this->get('/api/dashboard', ['HTTP_ACCEPT' => 'application/json']);
@@ -122,7 +122,7 @@ final class AdminWebTest extends DatabaseTestCase
         self::assertSame(15, $data['snapshot']['pbx']['calls']['max']);
         self::assertFalse($data['snapshot']['pbx']['engine_connected']);
         self::assertArrayNotHasKey('_cpu_sample', $data['snapshot']);
-        self::assertSame('CX-2001', $data['events'][0]['event_code']);
+        self::assertSame('CENX-2001', $data['events'][0]['event_code']);
 
         $filtered = json_decode($this->get('/api/dashboard', [], ['severity' => 'info'])->body, true);
         self::assertSame([], $filtered['events']);
@@ -130,7 +130,7 @@ final class AdminWebTest extends DatabaseTestCase
 
     public function testEventMessagesAreEscaped(): void
     {
-        (new EventLog($this->pdo()))->record(Severity::Warning, 'Test', 'CX-9999', '<script>alert(1)</script>');
+        (new EventLog($this->pdo()))->record(Severity::Warning, 'Test', 'CENX-9999', '<script>alert(1)</script>');
         $this->login();
 
         $body = $this->get('/')->body;
@@ -140,7 +140,7 @@ final class AdminWebTest extends DatabaseTestCase
 
     public function testClearingEventLogNeedsCsrfAndIsAudited(): void
     {
-        (new EventLog($this->pdo()))->record(Severity::Info, 'Test', 'CX-0002', 'alt');
+        (new EventLog($this->pdo()))->record(Severity::Info, 'Test', 'CENX-0002', 'alt');
         $this->login();
 
         self::assertSame(400, $this->kernel->handle(new Request('POST', '/events/clear'))->status);

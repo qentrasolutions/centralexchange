@@ -76,7 +76,7 @@ final class BackupWorker
     }
 
     /**
-     * Erstellt sofort eine Sicherung (bin/cx backup:create) und protokolliert sie als Auftrag.
+     * Erstellt sofort eine Sicherung (bin/cenx backup:create) und protokolliert sie als Auftrag.
      *
      * @return array<string, mixed> der abgeschlossene Auftrag
      */
@@ -111,7 +111,7 @@ final class BackupWorker
             $this->events->record(
                 Severity::Error,
                 'Backup',
-                $job['type'] === 'restore' ? 'CX-5102' : 'CX-5002',
+                $job['type'] === 'restore' ? 'CENX-5102' : 'CENX-5002',
                 ($job['type'] === 'restore' ? 'Wiederherstellung' : 'Sicherung') . ' fehlgeschlagen: ' . $message,
             );
             ($this->log)("Auftrag {$id} fehlgeschlagen: {$message}");
@@ -162,11 +162,11 @@ final class BackupWorker
             $this->events->record(
                 Severity::Warning,
                 'Backup',
-                'CX-5003',
+                'CENX-5003',
                 'Sicherung erstellt, Übertragung fehlgeschlagen: ' . implode(', ', $failed),
             );
         } else {
-            $this->events->record(Severity::Info, 'Backup', 'CX-5001', $lines[0]);
+            $this->events->record(Severity::Info, 'Backup', 'CENX-5001', $lines[0]);
         }
 
         return ['message' => $message, 'archive' => $archive['name'], 'size' => $archive['size']];
@@ -207,7 +207,12 @@ final class BackupWorker
         if ($ended > 0) {
             $notes[] = "{$ended} Anmeldungen beendet; bitte neu anmelden.";
         }
-        $this->events->record(Severity::Warning, 'Backup', 'CX-5101', 'Sicherung ' . $job['archive'] . ' eingespielt.');
+        $this->events->record(
+            Severity::Warning,
+            'Backup',
+            'CENX-5101',
+            'Sicherung ' . $job['archive'] . ' eingespielt.'
+        );
 
         return ['message' => implode("\n", $notes)];
     }

@@ -55,7 +55,7 @@ final class DashboardController
         $this->events->record(
             Severity::Info,
             'Webinterface',
-            'CX-1001',
+            'CENX-1001',
             "Ereignisprotokoll von {$user->username} bereinigt.",
         );
 

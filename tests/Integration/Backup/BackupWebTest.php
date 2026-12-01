@@ -37,7 +37,7 @@ final class BackupWebTest extends DatabaseTestCase
         $users->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
         $users->create('tel', 'tel@example.at', 'Toni Telefonie', 'geheim-123', Role::TelephonyAdmin);
 
-        $this->root = sys_get_temp_dir() . '/cx-web-' . bin2hex(random_bytes(4));
+        $this->root = sys_get_temp_dir() . '/cenx-web-' . bin2hex(random_bytes(4));
         mkdir($this->root . '/backups', 0777, true);
         $this->session = new ArraySession();
         $this->kernel = new Kernel(

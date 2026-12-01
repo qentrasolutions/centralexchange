@@ -23,7 +23,7 @@ $currentIndex = $currentStep === 'done' ? count($keys) : (int) array_search($cur
 <body class="installer">
 <header class="topbar">
     <span class="topbar__brand">
-        <span class="brand-mark" aria-hidden="true">cx</span>
+        <span class="brand-mark" aria-hidden="true">CENX</span>
         <span><?= e($appName) ?> · <?= e(t('Einrichtung')) ?></span>
     </span>
     <div class="topbar__spacer"></div>

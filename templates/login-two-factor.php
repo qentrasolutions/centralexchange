@@ -19,7 +19,7 @@
 <body class="login">
 <main class="login__card">
     <div class="login__brand">
-        <span class="brand-mark" aria-hidden="true">cx</span>
+        <span class="brand-mark" aria-hidden="true">CENX</span>
         <h1><?= e($appName) ?></h1>
     </div>
     <p class="login__subtitle"><?= e(t('Bitte den 6-stelligen Code aus der Authenticator-App eingeben.')) ?></p>

@@ -9,7 +9,7 @@ use Cenx\System\SystemResult;
 use Cenx\System\SystemRunner;
 
 /**
- * Ersatz für sudo + bin/cx-system: merkt sich die Aufrufe, liefert vorgegebene Ergebnisse.
+ * Ersatz für sudo + bin/cenx-system: merkt sich die Aufrufe, liefert vorgegebene Ergebnisse.
  */
 final class FakeSystemRunner implements SystemRunner
 {
