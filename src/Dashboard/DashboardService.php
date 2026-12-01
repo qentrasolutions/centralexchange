@@ -60,8 +60,6 @@ final class DashboardService
                 'event_log_entries' => $this->events->count(),
                 'call_log_entries' => $this->count('SELECT COUNT(*) FROM cdr'),
                 'backup' => $this->backupStatus($settings),
-                // Firewall-Test folgt in einem eigenen Ausbauschritt.
-                'firewall_check' => null,
                 'services' => $services,
             ],
             'info' => [

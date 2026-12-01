@@ -65,6 +65,44 @@ final class Request
     }
 
     /**
+     * Formularfeld mit mehreren Werten (name[] oder name[key]), nur Zeichenketten.
+     *
+     * @return array<int|string, string>
+     */
+    public function inputArray(string $key): array
+    {
+        $value = $this->post[$key] ?? [];
+        if (!is_array($value)) {
+            return [];
+        }
+
+        return array_map('strval', array_filter($value, 'is_scalar'));
+    }
+
+    /**
+     * Zugangsdaten aus HTTP Basic Auth (Provisionierung der Telefone).
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public function basicAuth(): ?array
+    {
+        if (isset($this->server['PHP_AUTH_USER'])) {
+            return [$this->server['PHP_AUTH_USER'], $this->server['PHP_AUTH_PW'] ?? ''];
+        }
+        $header = $this->server['HTTP_AUTHORIZATION'] ?? $this->server['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+        if (!str_starts_with($header, 'Basic ')) {
+            return null;
+        }
+        $decoded = base64_decode(substr($header, 6), true);
+        if ($decoded === false || !str_contains($decoded, ':')) {
+            return null;
+        }
+        [$user, $password] = explode(':', $decoded, 2);
+
+        return [$user, $password];
+    }
+
+    /**
      * Hochgeladene Datei (einzelnes Feld, kein Array).
      *
      * @return array{name: string, tmp_name: string, size: int, error: int}|null

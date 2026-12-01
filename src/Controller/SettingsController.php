@@ -14,7 +14,7 @@ use Cenx\Http\Response;
 use Cenx\View\View;
 
 /**
- * Einstellungen. Vorerst nur der Abschnitt Sicherheit; weitere folgen.
+ * Einstellungen > Allgemein: Sicherheit und eigenes Logo.
  */
 final class SettingsController
 {
@@ -25,15 +25,24 @@ final class SettingsController
     ) {
     }
 
-    public function show(Request $request, User $user, ?string $notice = null): Response
+    public function show(Request $request, User $user, ?string $notice = null, ?string $error = null): Response
     {
+        $saved = $request->query('saved');
+        $notice ??= match ($saved) {
+            '1' => t('Gespeichert.'),
+            'logo' => t('Logo gespeichert. Es erscheint auch als Symbol im Browser-Tab.'),
+            default => null,
+        };
+
         return new Response($this->view->render('settings', [
             'title' => t('Einstellungen'),
             'mode' => $this->twoFactor->mode(),
             'modes' => TwoFactorMode::cases(),
             'canEdit' => $user->role === Role::SystemAdmin,
-            'notice' => $notice ?? ($request->query('saved') === '1' ? t('Gespeichert.') : null),
-        ], 'layout'));
+            'notice' => $notice,
+            'error' => $error,
+            'logoMaxBytes' => \Cenx\Branding\Logo::MAX_BYTES,
+        ], 'layout'), $error === null ? 200 : 422);
     }
 
     public function saveSecurity(Request $request, User $user): Response

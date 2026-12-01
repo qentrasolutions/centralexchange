@@ -13,12 +13,14 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Admin-Layout: Navigation (F-UI-01), Kopfleiste (F-UI-02), einklappbar (F-UI-11) | fertig |
 | Dashboard: Systemstatus, Anlagenstatus, Informationen, Schnellzugriff, Ereignisprotokoll (F-UI-03 bis F-UI-09) | fertig, Live-Werte der Engine folgen |
 | Asterisk-Anbindung: Konfiguration aus der Datenbank, Wählplan mit Berechtigungen und Notruf, Live-Status im Dashboard, CDR in die Datenbank | fertig, mit echtem Asterisk 20 getestet |
-| Verwaltungsseiten für Nebenstellen und Trunks | nächster Schritt |
+| Verwaltung der Telefonanlage: Telefone (Provisionierung Yealink/Snom/Grandstream), Nebenstellen, Gruppen, Kontakte, SIP-Trunks, eingehende Regeln mit Zeitplänen und Sperrliste, ausgehende Regeln, Sprachmenüs mit Ansagen, Klingelgruppen, Warteschlangen, Standortverbindungen | fertig, Asterisk-Konfiguration wird bei jedem Speichern erzeugt |
+| Anrufliste, Berichte, Aufzeichnungen (Rechte, Aufbewahrungsfrist, Revisionsprotokoll) | fertig |
+| Eigenes Logo, auch als Browser-Icon (Einstellungen > Allgemein) | fertig |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
-| Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | fertig für Installation (Skript und Web-Installer), Anmeldung, Dashboard, Konto, Einstellungen und Backup; Protokolle des Backup-Dienstes bleiben deutsch |
+| Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | fertig für alle Seiten; Protokolle des Backup-Dienstes bleiben deutsch |
 
 ## Architektur
 
@@ -128,7 +130,7 @@ Weitere Befehle: `sudo bin/cenx backup:create [--no-upload]` (sofort sichern), `
 
 ## Zertifikat, NAT und Firewall
 
-Unter **Einstellungen > Zertifikat** und **Einstellungen > Netzwerk und Firewall**.
+Unter **Einstellungen > Zertifikat** und **Einstellungen > Netzwerk und Server-Firewall**. Gemeint ist immer die Firewall auf dem Linux-Server selbst (ufw), nicht ein Router oder eine Firewall davor.
 
 ![Netzwerk und Firewall](docs/netzwerk.png)
 
@@ -138,7 +140,7 @@ Unter **Einstellungen > Zertifikat** und **Einstellungen > Netzwerk und Firewall
 | Erneuerung | `certbot.timer` prüft zweimal täglich; der Deploy-Hook setzt ein erneuertes Zertifikat automatisch ein und startet Asterisk neu, sobald kein Gespräch läuft. |
 | NAT | Öffentliche IP oder Hostname und lokale Netze; daraus werden `external_media_address`, `external_signaling_address` und `local_net` der Transports. RTP-Portbereich frei wählbar. |
 | WebRTC | Apache nimmt `wss://<domain>/ws` an und reicht an den nur lokal erreichbaren HTTP-Server von Asterisk weiter. |
-| Firewall | Auf Wunsch verwaltet CENX ufw komplett: nur SSH, 80, 443, SIP und RTP offen, Webinterface und SIP optional nur aus bestimmten Netzen. CENX verhindert, dass man die eigene Adresse aussperrt. |
+| Server-Firewall | Auf Wunsch verwaltet CENX die ufw des Servers komplett: nur SSH, 80, 443, SIP und RTP offen, Webinterface und SIP optional nur aus bestimmten Netzen. CENX verhindert, dass man die eigene Adresse aussperrt. |
 | fail2ban | Sperrt Adressen nach fehlgeschlagenen SIP-Anmeldungen (Fehlversuche, Sperrdauer, Ausnahmen einstellbar). SSH schützt die von Ubuntu eingeschaltete Jail `sshd`. |
 
 Das Webinterface läuft als `www-data` und darf nichts als root. Für Zertifikat und Firewall gibt es den Helfer `bin/cenx-system` (installiert als `/usr/local/sbin/cenx-system`), den `www-data` über sudo nur mit drei festen Befehlen ohne Argumente aufrufen darf (`/etc/sudoers.d/cenx`). Alle Werte liest der Helfer selbst aus der Datenbank und prüft sie erneut.

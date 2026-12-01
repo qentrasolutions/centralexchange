@@ -301,3 +301,96 @@ a.topbar__user:hover { color: var(--cenx-brand); }
 .form .card { display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 0; }
 .form .card h2, .form .card .card__head h2 { margin-bottom: 0; }
 .form .card p { margin: 0; }
+
+/* --- Verwaltung der Telefonanlage (Listen, Formulare) ----------------- */
+.table-scroll { overflow-x: auto; }
+.table__actions { white-space: nowrap; text-align: right; }
+.table__actions > * + * { margin-left: 0.75rem; }
+.inline-form { display: inline; margin: 0; }
+.link-button {
+    border: 0; padding: 0; background: none; color: var(--cenx-brand);
+    font: inherit; text-decoration: underline; cursor: pointer;
+}
+.link-button--danger { color: var(--cenx-error); }
+.prewrap { white-space: pre-wrap; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.form-grid__wide { grid-column: 1 / -1; }
+.form input[type="file"] { height: auto; padding: 0.4rem 0; border: 0; }
+.form input[type="checkbox"], .form input[type="radio"] { height: auto; }
+.form audio { width: 100%; max-width: 26rem; }
+.destination { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.destination[data-external="0"] [data-destination-number] { display: none; }
+.members, .hours, .ivr-options { border: 1px solid var(--cenx-border); border-radius: 8px; padding: 0.75rem 1rem; }
+.members legend, .hours legend, .ivr-options legend { font-weight: 600; padding: 0 0.25rem; }
+.members__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.25rem 1rem; }
+.members__row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.members__pos input { width: 4.5rem; height: 2rem; }
+.hours__row { display: grid !important; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; }
+.ivr-options__row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; }
+.ivr-options__row[data-external="0"] [data-destination-number] { visibility: hidden; }
+.ivr-options__digit {
+    display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 6px;
+    background: var(--cenx-bg); font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (max-width: 720px) {
+    .form-grid, .destination { grid-template-columns: 1fr; }
+    .ivr-options__row { grid-template-columns: 2.5rem minmax(0, 1fr); }
+}
+
+/* --- Logo -------------------------------------------------------------- */
+.brand-logo { display: block; height: 2rem; width: auto; max-width: 8rem; object-fit: contain; }
+.login__brand .brand-logo { height: 2.5rem; max-width: 10rem; }
+.logo-preview { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.logo-preview img {
+    width: 4rem; height: 4rem; object-fit: contain; padding: 0.4rem;
+    border: 1px solid var(--cenx-border); border-radius: 8px; background: var(--cenx-surface);
+}
+
+/* --- Anrufliste und Berichte ------------------------------------------ */
+.filter input[type="date"] { width: 10rem; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
+.stat { padding: 0.25rem 0; }
+.stat__value { font-size: 2rem; font-weight: 700; margin: 0.25rem 0; }
+.barchart {
+    display: flex; align-items: flex-end; gap: 2px; height: 10rem; padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--cenx-border); overflow-x: auto;
+}
+.barchart__col { position: relative; flex: 1 0 0.75rem; height: 100%; display: flex; align-items: flex-end; gap: 1px; }
+.barchart__bar { flex: 1; min-height: 1px; background: var(--cenx-brand); border-radius: 2px 2px 0 0; }
+.barchart__bar--missed { background: var(--cenx-warning); }
+.barchart__label {
+    position: absolute; bottom: -1.2rem; left: 0; right: 0; text-align: center;
+    font-size: 0.65rem; color: var(--cenx-muted); white-space: nowrap; overflow: hidden;
+}
+.legend { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; vertical-align: middle; }
+.legend--all { background: var(--cenx-brand); }
+.legend--missed { background: var(--cenx-warning); margin-left: 1rem; }
+.barchart__bar.h-0 { height: 0%; }
+.barchart__bar.h-5 { height: 5%; }
+.barchart__bar.h-10 { height: 10%; }
+.barchart__bar.h-15 { height: 15%; }
+.barchart__bar.h-20 { height: 20%; }
+.barchart__bar.h-25 { height: 25%; }
+.barchart__bar.h-30 { height: 30%; }
+.barchart__bar.h-35 { height: 35%; }
+.barchart__bar.h-40 { height: 40%; }
+.barchart__bar.h-45 { height: 45%; }
+.barchart__bar.h-50 { height: 50%; }
+.barchart__bar.h-55 { height: 55%; }
+.barchart__bar.h-60 { height: 60%; }
+.barchart__bar.h-65 { height: 65%; }
+.barchart__bar.h-70 { height: 70%; }
+.barchart__bar.h-75 { height: 75%; }
+.barchart__bar.h-80 { height: 80%; }
+.barchart__bar.h-85 { height: 85%; }
+.barchart__bar.h-90 { height: 90%; }
+.barchart__bar.h-95 { height: 95%; }
+.barchart__bar.h-100 { height: 100%; }
+
+@media print {
+    .topbar, .sidebar, .no-print, .tabs, .filter .button { display: none !important; }
+    .shell { display: block; }
+    .content { padding: 0; }
+    .card { border: 0; box-shadow: none; break-inside: avoid; }
+    .barchart__bar, .legend { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

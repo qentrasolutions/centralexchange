@@ -13,14 +13,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e(t('Anmelden')) ?> · <?= e($appName) ?></title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
     <link rel="stylesheet" href="/assets/css/admin.css">
     <script src="/assets/js/admin.js" defer></script>
 </head>
 <body class="login">
 <main class="login__card">
     <div class="login__brand">
-        <span class="brand-mark" aria-hidden="true">CENX</span>
+        <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
         <h1><?= e($appName) ?></h1>
     </div>
     <p class="login__subtitle"><?= e(t('Admin-Webinterface')) ?></p>

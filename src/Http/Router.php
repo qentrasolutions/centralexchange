@@ -14,6 +14,19 @@ final class Router
     /** @var array<string, array<string, callable(Request): Response>> */
     private array $routes = [];
 
+    /** @var array<string, callable(Request): Response> Pfadpräfix => Handler (nur GET) */
+    private array $prefixes = [];
+
+    /**
+     * Alle GET-Anfragen unterhalb eines Pfads, z. B. Dateien der Provisionierung.
+     *
+     * @param callable(Request): Response $handler
+     */
+    public function prefix(string $prefix, callable $handler): void
+    {
+        $this->prefixes[rtrim($prefix, '/') . '/'] = $handler;
+    }
+
     /**
      * @param callable(Request): Response $handler
      */
@@ -41,6 +54,13 @@ final class Router
     public function dispatch(Request $request): Response
     {
         $byMethod = $this->routes[$request->path] ?? null;
+        if ($byMethod === null && in_array($request->method, ['GET', 'HEAD'], true)) {
+            foreach ($this->prefixes as $prefix => $handler) {
+                if (str_starts_with($request->path, $prefix)) {
+                    return $handler($request);
+                }
+            }
+        }
         if ($byMethod === null) {
             return new Response('Seite nicht gefunden', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
         }

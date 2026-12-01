@@ -4,7 +4,7 @@
  */
 $tabs = [
     '/settings' => t('Allgemein'),
-    '/settings/network' => t('Netzwerk und Firewall'),
+    '/settings/network' => t('Netzwerk und Server-Firewall'),
     '/settings/certificate' => t('Zertifikat'),
 ];
 ?>

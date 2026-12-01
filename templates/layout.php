@@ -8,10 +8,11 @@
  * @var string $title
  * @var string $appName
  * @var callable(): string $csrfToken
- * @var list<array{path: string, label: string, icon: string, ready: bool}> $navigation
+ * @var list<array{path: string, label: string, icon: string, also?: list<string>}> $navigation
  * @var \Cenx\Auth\User $currentUser
  * @var string $currentPath
  * @var \Cenx\I18n\Translator $translator
+ * @var string|null $logoVersion
  */
 ?><!DOCTYPE html>
 <html lang="<?= e($translator->locale()) ?>">
@@ -20,7 +21,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e($csrfToken()) ?>">
     <title><?= e($title) ?> · <?= e($appName) ?></title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
     <link rel="stylesheet" href="/assets/css/admin.css">
     <script src="/assets/js/admin.js" defer></script>
     <?php if ($translator->messages() !== []) : ?>
@@ -37,14 +38,10 @@
         <?= $view->partial('partials/icon', ['name' => 'menu']) ?>
     </button>
     <a class="topbar__brand" href="/">
-        <span class="brand-mark" aria-hidden="true">CENX</span>
+        <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
         <span><?= e($appName) ?></span>
     </a>
     <div class="topbar__spacer"></div>
-    <a class="topbar__item" href="/settings" title="<?= e(t('Verfügbare Updates')) ?>">
-        <?= $view->partial('partials/icon', ['name' => 'update']) ?>
-        <span class="badge" data-updates-count>0</span>
-    </a>
     <?= $view->partial('partials/language-switch', ['class' => 'topbar__item']) ?>
     <a class="topbar__item" href="https://github.com/qentrasolutions/centralexchange#readme" title="<?= e(t('Hilfe')) ?>"
        rel="noopener" target="_blank">
@@ -63,8 +60,11 @@
     <nav class="sidebar" id="sidebar" aria-label="<?= e(t('Hauptnavigation')) ?>">
         <ul>
             <?php foreach ($navigation as $item) : ?>
-                <?php $active = $item['path'] === $currentPath
-                    || ($item['path'] !== '/' && str_starts_with($currentPath, $item['path'] . '/')); ?>
+                <?php $active = false;
+                foreach (array_merge([$item['path']], $item['also'] ?? []) as $prefix) {
+                    $active = $active || $prefix === $currentPath
+                        || ($prefix !== '/' && str_starts_with($currentPath, $prefix . '/'));
+                } ?>
                 <li>
                     <a href="<?= e($item['path']) ?>" class="<?= $active ? 'is-active' : '' ?>"
                         <?= $active ? 'aria-current="page"' : '' ?>>

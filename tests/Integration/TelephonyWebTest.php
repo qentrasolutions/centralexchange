@@ -1,0 +1,297 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cenx\Tests\Integration;
+
+use Cenx\Auth\Role;
+use Cenx\Auth\UserRepository;
+use Cenx\Dashboard\SystemMetrics;
+use Cenx\Http\ArraySession;
+use Cenx\Http\Csrf;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Kernel;
+use Cenx\Navigation\AdminNavigation;
+
+/**
+ * Verwaltung der Telefonanlage über das Webinterface: jede Seite des Menüs,
+ * Anlegen mit erzeugter Asterisk-Konfiguration, Provisionierung und Logo.
+ */
+final class TelephonyWebTest extends DatabaseTestCase
+{
+    private ArraySession $session;
+    private Kernel $kernel;
+    private FakeEngine $engine;
+    private string $dir = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->pdo()->exec("UPDATE settings SET value = 'optional' WHERE name = 'two_factor_mode'");
+        $this->pdo()->exec("DELETE FROM settings WHERE name = 'asterisk_config_hash'");
+        (new UserRepository($this->pdo()))
+            ->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
+
+        $this->dir = sys_get_temp_dir() . '/cenx-tel-' . bin2hex(random_bytes(4));
+        foreach (['asterisk', 'sounds', 'recordings'] as $sub) {
+            mkdir($this->dir . '/' . $sub, 0777, true);
+        }
+        $this->session = new ArraySession();
+        $this->engine = new FakeEngine();
+        $this->kernel = new Kernel(
+            [
+                'app_key' => self::APP_KEY,
+                'asterisk' => [
+                    'config_dir' => $this->dir . '/asterisk',
+                    'sounds_dir' => $this->dir . '/sounds',
+                    'recordings_dir' => $this->dir . '/recordings',
+                ],
+                'tls_dir' => $this->dir,
+            ],
+            $this->pdo(),
+            $this->session,
+            $this->engine,
+            new SystemMetrics(),
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->dir !== '') {
+            exec('rm -rf ' . escapeshellarg($this->dir));
+        }
+    }
+
+    public function testEveryMenuItemIsAWorkingPage(): void
+    {
+        $this->login();
+        $paths = array_column(AdminNavigation::items(), 'path');
+        $paths = array_merge($paths, ['/schedules', '/blocked-numbers', '/prompts']);
+
+        foreach ($paths as $path) {
+            $response = $this->get($path);
+            self::assertSame(200, $response->status, $path . ': ' . substr($response->body, 0, 300));
+            self::assertStringNotContainsString('in Arbeit', $response->body, $path);
+        }
+        foreach (['/extensions/edit', '/ring-groups/edit', '/inbound-rules/edit', '/ivr/edit', '/queues/edit'] as $path) {
+            self::assertSame(200, $this->get($path)->status, $path);
+        }
+    }
+
+    public function testPagesRequireLogin(): void
+    {
+        self::assertSame('/login', $this->get('/extensions')->header('Location'));
+        self::assertSame('/login', $this->get('/call-log')->header('Location'));
+    }
+
+    public function testCreateExtensionAndRingGroupWritesDialplan(): void
+    {
+        $this->login();
+
+        $response = $this->post('/extensions/save', [
+            'number' => '101',
+            'display_name' => 'Empfang',
+            'enabled' => '1',
+            'outbound_permission' => 'mobile',
+            'max_contacts' => '3',
+            'ring_timeout_seconds' => '20',
+            'voicemail_enabled' => '1',
+        ]);
+        self::assertSame(303, $response->status, $response->body);
+        $id = (int) $this->pdo()->query("SELECT id FROM extensions WHERE number = '101'")->fetchColumn();
+        self::assertGreaterThan(0, $id);
+        self::assertStringContainsString('Empfang', $this->get('/extensions')->body);
+
+        // Doppelte Nummer wird abgelehnt
+        $duplicate = $this->post('/ring-groups/save', [
+            'name' => 'Zentrale', 'number' => '101', 'strategy' => 'ringall', 'ring_seconds' => '20',
+            'fallback' => 'hangup:',
+        ]);
+        self::assertSame(422, $duplicate->status);
+
+        $response = $this->post('/ring-groups/save', [
+            'name' => 'Zentrale', 'number' => '600', 'strategy' => 'ringall', 'ring_seconds' => '20',
+            'members_on' => [(string) $id], 'members_pos' => [(string) $id => '1'],
+            'fallback' => 'voicemail:' . $id,
+        ]);
+        self::assertSame(303, $response->status, $response->body);
+        self::assertSame(
+            1,
+            (int) $this->pdo()->query('SELECT COUNT(*) FROM ring_group_members')->fetchColumn(),
+        );
+
+        $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
+        self::assertStringContainsString('cenx-rg', $dialplan);
+        self::assertStringContainsString('600', $dialplan);
+        self::assertGreaterThan(0, $this->engine->reloads);
+
+        self::assertSame(
+            1,
+            (int) $this->pdo()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'ring_group.create'")->fetchColumn(),
+        );
+    }
+
+    public function testExtensionInUseCannotBeDeleted(): void
+    {
+        $this->login();
+        $this->pdo()->exec(
+            "INSERT INTO extensions (number, display_name, sip_username, sip_secret) VALUES ('102', 'Büro', 'e102', 'x')",
+        );
+        $id = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->exec("INSERT INTO ring_groups (name, number) VALUES ('Team', '601')");
+        $group = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->exec("INSERT INTO ring_group_members (ring_group_id, extension_id, position) VALUES ({$group}, {$id}, 1)");
+        $this->pdo()->exec("UPDATE ring_groups SET fallback_type = 'extension', fallback_id = {$id} WHERE id = {$group}");
+
+        $this->post('/extensions/delete', ['id' => (string) $id]);
+        self::assertSame(1, (int) $this->pdo()->query('SELECT COUNT(*) FROM extensions')->fetchColumn());
+        self::assertStringContainsString('alert--error', $this->get('/extensions')->body);
+    }
+
+    public function testDayNightSwitchUsesAstDb(): void
+    {
+        $this->login();
+        $this->pdo()->exec("INSERT INTO schedules (name, hours, closed_dates) VALUES ('Büro', '{}', '')");
+        $id = (int) $this->pdo()->lastInsertId();
+
+        self::assertSame(303, $this->post('/schedules/mode', ['id' => (string) $id, 'mode' => 'night'])->status);
+        self::assertSame('night', $this->engine->database["cenx/sched{$id}"] ?? null);
+
+        $this->post('/schedules/mode', ['id' => (string) $id, 'mode' => 'auto']);
+        self::assertArrayNotHasKey("cenx/sched{$id}", $this->engine->database);
+    }
+
+    public function testCallLogAndCsvExport(): void
+    {
+        $this->pdo()->exec(
+            "INSERT INTO cdr (calldate, clid, src, dst, dcontext, channel, dstchannel, lastapp, duration, billsec,"
+            . " disposition, amaflags, uniqueid)"
+            . " VALUES (NOW(), '\"Kunde\" <06641234567>', '06641234567', '101', 'cenx-inbound', 'PJSIP/t-1',"
+            . " 'PJSIP/101-1', 'Dial', 70, 65, 'ANSWERED', 3, 'u1')",
+        );
+        $this->login();
+
+        $page = $this->get('/call-log');
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('06641234567', $page->body);
+        self::assertStringContainsString('1:05', $page->body);
+
+        $this->pdo()->exec("UPDATE settings SET value = '1' WHERE name = 'report_mask_numbers'");
+        self::assertStringNotContainsString('06641234567', $this->get('/call-log')->body);
+
+        $csv = $this->get('/call-log/export');
+        self::assertSame(200, $csv->status);
+        self::assertStringContainsString('text/csv', (string) $csv->header('Content-Type'));
+
+        self::assertSame(200, $this->get('/reports')->status);
+    }
+
+    public function testProvisioningNeedsCredentials(): void
+    {
+        $this->pdo()->exec(
+            "INSERT INTO extensions (number, display_name, sip_username, sip_secret) VALUES ('103', 'Lager', 'e103', 'geheim')",
+        );
+        $ext = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->exec(
+            "INSERT INTO phones (mac, vendor, model, extension_id) VALUES ('001565aabbcc', 'yealink', 'T54W', {$ext})",
+        );
+        $this->pdo()->exec("UPDATE settings SET value = 'prov' WHERE name = 'provisioning_username'");
+        $this->pdo()->exec("UPDATE settings SET value = 'pw-123' WHERE name = 'provisioning_password'");
+
+        self::assertSame(401, $this->get('/provision/001565aabbcc.cfg')->status);
+
+        $auth = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('prov:pw-123')];
+        $config = $this->get('/provision/001565aabbcc.cfg', $auth);
+        self::assertSame(200, $config->status, $config->body);
+        self::assertStringContainsString('e103', $config->body);
+        self::assertSame(404, $this->get('/provision/001565000000.cfg', $auth)->status);
+    }
+
+    public function testLogoUploadBecomesFavicon(): void
+    {
+        $this->login();
+        self::assertStringContainsString('/favicon.svg', $this->get('/settings')->body);
+
+        $png = (string) base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        );
+        $file = tempnam($this->dir, 'logo');
+        file_put_contents($file, $png);
+        $response = $this->kernel->handle(new Request('POST', '/settings/logo', [], ['_csrf' => $this->token()], [], [
+            'logo' => ['name' => 'logo.png', 'tmp_name' => $file, 'size' => strlen($png), 'error' => UPLOAD_ERR_OK],
+        ]));
+        self::assertSame(303, $response->status, $response->body);
+
+        // Neuer Kernel je Anfrage wie im Betrieb (Logo-Version wird beim Start gelesen)
+        $this->setUp2();
+        $page = $this->get('/settings');
+        self::assertMatchesRegularExpression('#<link rel="icon" href="/branding/logo\?v=[0-9a-f]{12}">#', $page->body);
+        self::assertStringContainsString('class="brand-logo"', $page->body);
+
+        $logo = $this->get('/branding/logo');
+        self::assertSame('image/png', $logo->header('Content-Type'));
+        self::assertSame($png, $logo->body);
+        $anonymous = new Kernel(['app_key' => self::APP_KEY], $this->pdo(), new ArraySession(), $this->engine);
+        self::assertStringContainsString('brand-logo', $anonymous->handle(new Request('GET', '/login'))->body);
+
+        // Bilder mit Skript werden abgelehnt
+        file_put_contents($file, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+        $bad = $this->kernel->handle(new Request('POST', '/settings/logo', [], ['_csrf' => $this->token()], [], [
+            'logo' => ['name' => 'x.svg', 'tmp_name' => $file, 'size' => 80, 'error' => UPLOAD_ERR_OK],
+        ]));
+        self::assertSame(422, $bad->status);
+
+        self::assertSame(303, $this->post('/settings/logo/delete', [])->status);
+        self::assertSame(0, (int) $this->pdo()->query('SELECT COUNT(*) FROM branding_assets')->fetchColumn());
+    }
+
+    private function setUp2(): void
+    {
+        $this->kernel = new Kernel(
+            ['app_key' => self::APP_KEY, 'asterisk' => ['config_dir' => $this->dir . '/asterisk']],
+            $this->pdo(),
+            $this->session,
+            $this->engine,
+            new SystemMetrics(),
+        );
+    }
+
+    private function login(): void
+    {
+        $this->get('/login');
+        $response = $this->kernel->handle(new Request('POST', '/login', [], [
+            '_csrf' => $this->token(),
+            'login' => 'admin',
+            'password' => 'geheim-123',
+        ]));
+        self::assertSame(303, $response->status, $response->body);
+    }
+
+    private function token(): string
+    {
+        return (new Csrf($this->session))->token();
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function post(string $path, array $data): Response
+    {
+        return $this->kernel->handle(new Request('POST', $path, [], $data + ['_csrf' => $this->token()]));
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    private function get(string $path, array $server = []): Response
+    {
+        $query = [];
+        if (str_contains($path, '?')) {
+            [$path, $qs] = explode('?', $path, 2);
+            parse_str($qs, $query);
+        }
+
+        return $this->kernel->handle(new Request('GET', $path, $query, [], $server));
+    }
+}

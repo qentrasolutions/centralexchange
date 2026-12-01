@@ -51,6 +51,8 @@ final class AsteriskFactory
             new EventLog($pdo),
             (string) ($config['asterisk']['config_dir'] ?? self::DEFAULT_CONFIG_DIR),
             (string) ($config['tls_dir'] ?? self::DEFAULT_TLS_DIR),
+            (string) ($config['asterisk']['sounds_dir'] ?? FeatureGenerator::DEFAULT_SOUNDS_DIR),
+            (string) ($config['asterisk']['recordings_dir'] ?? FeatureGenerator::DEFAULT_RECORDINGS_DIR),
         );
     }
 }

@@ -42,8 +42,12 @@ abstract class DatabaseTestCase extends TestCase
             self::markTestSkipped('CENX_TEST_DSN ist nicht gesetzt.');
         }
         $tables = [
-            'login_attempts', 'audit_log', 'event_log', 'dids', 'extensions', 'trunks', 'cdr', 'blocked_ips', 'users',
+            'login_attempts', 'audit_log', 'event_log', 'ivr_options', 'ring_group_members', 'queue_members',
+            'extension_group_members', 'phones', 'dids', 'outbound_rules', 'ivrs', 'ring_groups', 'queues',
+            'extension_groups', 'schedules', 'blocked_numbers', 'site_links', 'contacts', 'prompts', 'branding_assets',
+            'extensions', 'trunks', 'cdr', 'blocked_ips', 'users',
         ];
+        // Abhängige Tabellen zuerst; Fremdschlüssel bleiben aktiv, damit Kaskaden greifen
         foreach ($tables as $table) {
             self::$pdo->exec("DELETE FROM {$table}");
         }

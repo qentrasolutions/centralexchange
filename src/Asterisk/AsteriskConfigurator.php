@@ -25,7 +25,74 @@ final class AsteriskConfigurator
         private readonly EventLog $events,
         private readonly string $directory,
         private readonly string $tlsDirectory = AsteriskFactory::DEFAULT_TLS_DIR,
+        private readonly string $soundsDirectory = FeatureGenerator::DEFAULT_SOUNDS_DIR,
+        private readonly string $recordingsDirectory = FeatureGenerator::DEFAULT_RECORDINGS_DIR,
     ) {
+    }
+
+    public function recordingsDirectory(): string
+    {
+        return $this->recordingsDirectory;
+    }
+
+    /**
+     * Gruppen, Klingelgruppen, Warteschlangen, Menüs, Zeitpläne, Regeln …
+     */
+    public function data(): PbxData
+    {
+        $members = function (string $table, string $key): array {
+            $map = [];
+            $rows = $this->pdo->query("SELECT {$key} AS owner, extension_id FROM {$table} ORDER BY position, extension_id");
+            foreach ($rows->fetchAll() as $row) {
+                $map[(int) $row['owner']][] = (int) $row['extension_id'];
+            }
+
+            return $map;
+        };
+        $withMembers = static function (array $rows, array $map): array {
+            foreach ($rows as &$row) {
+                $row['members'] = $map[(int) $row['id']] ?? [];
+            }
+
+            return $rows;
+        };
+        $options = [];
+        foreach ($this->pdo->query('SELECT * FROM ivr_options ORDER BY ivr_id, digit')->fetchAll() as $row) {
+            $options[(int) $row['ivr_id']][] = $row;
+        }
+        $ivrs = $this->pdo->query('SELECT * FROM ivrs ORDER BY id')->fetchAll();
+        foreach ($ivrs as &$ivr) {
+            $ivr['options'] = $options[(int) $ivr['id']] ?? [];
+        }
+        unset($ivr);
+        $prompts = [];
+        foreach ($this->pdo->query('SELECT id, kind, sample_rate FROM prompts')->fetchAll() as $row) {
+            $prompts[(int) $row['id']] = ['kind' => (string) $row['kind'], 'rate' => (int) $row['sample_rate']];
+        }
+
+        return new PbxData(
+            groups: $withMembers(
+                $this->pdo->query('SELECT * FROM extension_groups ORDER BY id')->fetchAll(),
+                $members('extension_group_members', 'group_id'),
+            ),
+            ringGroups: $withMembers(
+                $this->pdo->query('SELECT * FROM ring_groups ORDER BY id')->fetchAll(),
+                $members('ring_group_members', 'ring_group_id'),
+            ),
+            queues: $withMembers(
+                $this->pdo->query('SELECT * FROM queues ORDER BY id')->fetchAll(),
+                $members('queue_members', 'queue_id'),
+            ),
+            ivrs: $ivrs,
+            schedules: $this->pdo->query('SELECT * FROM schedules ORDER BY id')->fetchAll(),
+            outboundRules: $this->pdo->query('SELECT * FROM outbound_rules WHERE enabled = 1 ORDER BY position, id')->fetchAll(),
+            siteLinks: $this->pdo->query('SELECT * FROM site_links WHERE enabled = 1 ORDER BY id')->fetchAll(),
+            contacts: $this->pdo->query('SELECT * FROM contacts WHERE owner_user_id IS NULL ORDER BY id')->fetchAll(),
+            blockedNumbers: array_map('strval', $this->pdo->query('SELECT number FROM blocked_numbers ORDER BY number')
+                ->fetchAll(PDO::FETCH_COLUMN)),
+            prompts: $prompts,
+            year: (int) gmdate('Y'),
+        );
     }
 
     /**
@@ -46,7 +113,10 @@ final class AsteriskConfigurator
             $settings['tls_key_file'] = $key;
         }
 
-        return $this->generator->generate($extensions, $trunks, $dids, $settings);
+        $settings['sounds_dir'] = $this->soundsDirectory;
+        $settings['recordings_dir'] = $this->recordingsDirectory;
+
+        return $this->generator->generate($extensions, $trunks, $dids, $settings, $this->data());
     }
 
     /**
@@ -55,7 +125,8 @@ final class AsteriskConfigurator
     public function apply(bool $force = false): bool
     {
         $files = $this->render();
-        $hash = hash('sha256', serialize($files));
+        $sounds = $this->pdo->query('SELECT id, kind, sample_rate, audio_hash FROM prompts ORDER BY id')->fetchAll();
+        $hash = hash('sha256', serialize([$files, $sounds]));
         if (!$force && $hash === $this->settings->get('asterisk_config_hash')) {
             return false;
         }
@@ -69,6 +140,7 @@ final class AsteriskConfigurator
         foreach ($files as $name => $content) {
             $this->writeAtomic($this->directory . '/' . $name, $content);
         }
+        $this->writeSounds($sounds);
 
         try {
             $this->engine->reload();
@@ -96,6 +168,65 @@ final class AsteriskConfigurator
         if (!rename($tmp, $path)) {
             @unlink($tmp);
             throw new RuntimeException("Konnte {$path} nicht ersetzen.");
+        }
+    }
+
+    /**
+     * Ansagen als prompt-<id>.wav (8 kHz) bzw. .wav16 (16 kHz), Wartemusik in
+     * moh-<id>/. Nicht mehr benutzte Dateien werden entfernt.
+     *
+     * @param list<array<string, mixed>> $sounds
+     */
+    private function writeSounds(array $sounds): void
+    {
+        $dir = rtrim($this->soundsDirectory, '/');
+        if ($sounds === [] && !is_dir($dir)) {
+            return;
+        }
+        if (!is_dir($dir) || !is_writable($dir)) {
+            throw new RuntimeException("Verzeichnis für Ansagen {$dir} fehlt oder ist nicht beschreibbar.");
+        }
+        $keep = [];
+        $audio = $this->pdo->prepare('SELECT audio FROM prompts WHERE id = ?');
+        foreach ($sounds as $sound) {
+            $id = (int) $sound['id'];
+            $extension = (int) $sound['sample_rate'] === 16000 ? 'wav16' : 'wav';
+            if ($sound['kind'] === 'moh') {
+                $sub = "{$dir}/moh-{$id}";
+                if (!is_dir($sub)) {
+                    mkdir($sub, 02750);
+                }
+                $path = "{$sub}/music.{$extension}";
+                $keep[] = "moh-{$id}";
+            } else {
+                $path = "{$dir}/prompt-{$id}.{$extension}";
+                $keep[] = basename($path);
+            }
+            $marker = $path . '.' . substr((string) $sound['audio_hash'], 0, 16);
+            if (is_file($path) && is_file($marker)) {
+                continue;
+            }
+            $audio->execute([$id]);
+            $this->writeAtomic($path, (string) $audio->fetchColumn());
+            foreach (glob($path . '.*') ?: [] as $old) {
+                @unlink($old);
+            }
+            touch($marker);
+        }
+        foreach (scandir($dir) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..' || !preg_match('/^(prompt|moh)-/', $entry)) {
+                continue;
+            }
+            $base = preg_replace('/^(prompt-\d+\.wav16?|moh-\d+).*$/', '$1', $entry);
+            if (in_array($base, $keep, true)) {
+                continue;
+            }
+            if (is_dir("{$dir}/{$entry}")) {
+                array_map('unlink', glob("{$dir}/{$entry}/*") ?: []);
+                @rmdir("{$dir}/{$entry}");
+            } else {
+                @unlink("{$dir}/{$entry}");
+            }
         }
     }
 }

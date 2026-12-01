@@ -17,7 +17,10 @@ use Cenx\Backup\BackupFactory;
 use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
 use Cenx\Controller\NetworkController;
-use Cenx\Controller\PlaceholderController;
+use Cenx\Controller\BrandingController;
+use Cenx\Controller\ModuleController;
+use Cenx\Controller\ReportsController;
+use Cenx\Controller\TelephonyController;
 use Cenx\Controller\SettingsController;
 use Cenx\Dashboard\DashboardService;
 use Cenx\Dashboard\SystemMetrics;
@@ -32,7 +35,24 @@ use Cenx\Http\Session;
 use Cenx\Installer\InstallerController;
 use Cenx\Installer\InstallState;
 use Cenx\Installer\SystemCheck;
+use Cenx\Admin\Modules\BlockedNumbersModule;
+use Cenx\Admin\Modules\ContactsModule;
+use Cenx\Admin\Modules\ExtensionsModule;
+use Cenx\Admin\Modules\GroupsModule;
+use Cenx\Admin\Modules\InboundRulesModule;
+use Cenx\Admin\Modules\IvrModule;
+use Cenx\Admin\Modules\OutboundRulesModule;
+use Cenx\Admin\Modules\PhonesModule;
+use Cenx\Admin\Modules\PromptsModule;
+use Cenx\Admin\Modules\QueuesModule;
+use Cenx\Admin\Modules\RingGroupsModule;
+use Cenx\Admin\Modules\SchedulesModule;
+use Cenx\Admin\Modules\SiteLinksModule;
+use Cenx\Admin\Modules\TrunksModule;
+use Cenx\Asterisk\AsteriskConfigurator;
 use Cenx\Asterisk\AsteriskFactory;
+use Cenx\Branding\Logo;
+use Cenx\Provisioning\Provisioning;
 use Cenx\Navigation\AdminNavigation;
 use Cenx\Pbx\NullEngine;
 use Cenx\Pbx\PbxEngine;
@@ -99,6 +119,8 @@ final class Kernel
         $this->view->share('csrfToken', fn (): string => $this->csrf->token());
         $this->view->share('appName', (string) ($config['app_name'] ?? 'CENX'));
         $this->view->share('navigation', AdminNavigation::items());
+        $logo = new Logo($pdo);
+        $this->view->share('logoVersion', $logo->version());
         $this->router = new Router();
 
         if ($install->isPending()) {
@@ -115,7 +137,6 @@ final class Kernel
             $this->view,
         );
         $authController = new AuthController($this->auth, $this->csrf, $this->view);
-        $placeholder = new PlaceholderController($this->view);
         $account = new AccountController(
             $this->auth,
             $this->twoFactor,
@@ -126,9 +147,10 @@ final class Kernel
         );
         $settings = new SettingsController($this->twoFactor, $audit, $this->view);
         $system ??= new SudoRunner((string) ($config['system_helper'] ?? SudoRunner::DEFAULT_HELPER));
+        $configurator = AsteriskFactory::configurator($config, $pdo, $engine);
         $network = new NetworkController(
             new SettingsRepository($pdo),
-            AsteriskFactory::configurator($config, $pdo, $engine),
+            $configurator,
             $system,
             $audit,
             $this->view,
@@ -160,6 +182,10 @@ final class Kernel
             static fn (Request $r, User $u): Response => $settings->show($r, $u),
         ));
         $this->router->post('/settings/security', $this->admin($settings->saveSecurity(...)));
+        $branding = new BrandingController($logo, $settings, $audit, dirname(__DIR__) . '/public/favicon.svg');
+        $this->router->get('/branding/logo', $branding->show(...));
+        $this->router->post('/settings/logo', $this->admin($branding->upload(...)));
+        $this->router->post('/settings/logo/delete', $this->admin($branding->remove(...)));
         $this->router->get('/settings/network', $this->admin(
             static fn (Request $r, User $u): Response => $network->show($r, $u),
         ));
@@ -171,14 +197,96 @@ final class Kernel
         $this->registerBackup(
             new BackupController(new BackupFactory($config, $pdo, dirname(__DIR__)), $audit, $this->view),
         );
+        $this->registerTelephony($pdo, $engine, $configurator, $audit, $events);
+    }
 
-        foreach (AdminNavigation::items() as $item) {
-            if (!$item['ready']) {
-                $this->router->get($item['path'], $this->admin(
-                    static fn (Request $r, User $u): Response => $placeholder->show($r),
-                ));
-            }
+    /**
+     * Verwaltung der Telefonanlage (F-ADM-01 ff.), Anrufliste, Berichte,
+     * Aufzeichnungen und Provisionierung der Tischtelefone.
+     */
+    private function registerTelephony(
+        PDO $pdo,
+        PbxEngine $engine,
+        AsteriskConfigurator $configurator,
+        AuditLogger $audit,
+        EventLog $events,
+    ): void {
+        $settings = new SettingsRepository($pdo);
+        $provisioning = new Provisioning($pdo, $settings, $events);
+        $modules = new ModuleController($configurator, $audit, $this->session, $this->view);
+        $guard = fn (callable $handler): callable => $this->admin($handler);
+
+        $extensions = new ExtensionsModule($pdo);
+        $contacts = new ContactsModule($pdo);
+        $phones = new PhonesModule($pdo, $engine, $provisioning);
+        $prompts = new PromptsModule($pdo);
+        $schedules = new SchedulesModule($pdo, $engine);
+
+        // Sonderseiten vor den allgemeinen Routen, damit nichts überdeckt wird
+        $telephony = new TelephonyController(
+            $pdo,
+            $extensions,
+            $contacts,
+            $phones,
+            $prompts,
+            $schedules,
+            $provisioning,
+            $modules,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/extensions/credentials', $this->admin($telephony->credentials(...)));
+        $this->router->post('/extensions/regenerate', $this->admin($telephony->regenerate(...)));
+        $this->router->get('/extensions/export', $this->admin($telephony->exportExtensions(...)));
+        $this->router->get('/extensions/import', $this->admin($telephony->importForm(...)));
+        $this->router->post('/extensions/import', $this->admin($telephony->import(...)));
+        $this->router->get('/contacts/export', $this->admin($telephony->exportContacts(...)));
+        $this->router->get('/contacts/import', $this->admin($telephony->importForm(...)));
+        $this->router->post('/contacts/import', $this->admin($telephony->import(...)));
+        $this->router->get('/phones/config', $this->admin($telephony->phoneConfig(...)));
+        $this->router->get('/prompts/play', $this->admin($telephony->playPrompt(...)));
+        $this->router->post('/schedules/mode', $this->admin($telephony->scheduleMode(...)));
+        // Tischtelefone holen ihre Konfiguration mit eigenem Zugang (HTTP Basic)
+        $this->router->prefix('/provision/', $telephony->provision(...));
+
+        foreach (
+            [
+            $phones,
+            $extensions,
+            new GroupsModule($pdo),
+            $contacts,
+            new TrunksModule($pdo, $engine),
+            new InboundRulesModule($pdo),
+            $schedules,
+            new BlockedNumbersModule($pdo),
+            new OutboundRulesModule($pdo),
+            new IvrModule($pdo),
+            $prompts,
+            new RingGroupsModule($pdo),
+            new QueuesModule($pdo),
+            new SiteLinksModule($pdo),
+            ] as $module
+        ) {
+            $modules->register($this->router, $module, $guard);
         }
+
+        $reports = new ReportsController(
+            $pdo,
+            $settings,
+            $engine,
+            $audit,
+            $modules,
+            $this->view,
+            $configurator->recordingsDirectory(),
+        );
+        $this->router->get('/call-log', $this->admin($reports->callLog(...)));
+        $this->router->get('/call-log/export', $this->admin($reports->exportCallLog(...)));
+        $this->router->post('/call-log/settings', $this->admin($reports->saveMasking(...)));
+        $this->router->get('/reports', $this->admin($reports->reports(...)));
+        $this->router->get('/recordings', $this->admin($reports->recordings(...)));
+        $this->router->get('/recordings/file', $this->admin($reports->recordingFile(...)));
+        $this->router->post('/recordings/delete', $this->admin($reports->deleteRecording(...)));
+        $this->router->post('/recordings/settings', $this->admin($reports->saveRecordingSettings(...)));
     }
 
     private function registerBackup(BackupController $backup): void

@@ -25,6 +25,11 @@ use InvalidArgumentException;
  */
 final class ConfigGenerator
 {
+    private FeatureGenerator $features;
+
+    /** @var list<array<string, mixed>> */
+    private array $rules = [];
+
     private const HEADER = "; Automatisch erzeugt von CENX. Nicht von Hand ändern:\n"
         . "; Änderungen gehen beim nächsten Übernehmen verloren.\n";
 
@@ -35,17 +40,21 @@ final class ConfigGenerator
      * @param array<string, string>      $settings
      * @return array<string, string> Dateiname => Inhalt
      */
-    public function generate(array $extensions, array $trunks, array $dids, array $settings): array
+    public function generate(array $extensions, array $trunks, array $dids, array $settings, ?PbxData $data = null): array
     {
         $byId = [];
         foreach ($extensions as $ext) {
             $byId[(int) $ext['id']] = $ext;
         }
+        $this->features = new FeatureGenerator($data ?? new PbxData(), $byId, $settings);
+        $this->rules = $data?->outboundRules ?? [];
 
         return [
             'pjsip.conf' => $this->pjsip($extensions, $trunks),
             'extensions.conf' => $this->dialplan($extensions, $trunks, $dids, $byId, $settings),
             'voicemail.conf' => $this->voicemail($extensions),
+            'queues.conf' => $this->features->queuesConf(self::HEADER),
+            'musiconhold.conf' => $this->features->mohConf(self::HEADER),
             'transports.conf' => $this->transports($settings),
             'rtp.conf' => $this->rtp($settings),
         ];
@@ -97,7 +106,9 @@ final class ConfigGenerator
             if ($this->hasMailbox($ext)) {
                 $endpoint['mailboxes'] = $number . '@default';
             }
+            $endpoint += $this->features->pickupOptions((int) ($ext['id'] ?? 0));
             $out .= $this->section($name, $endpoint, [
+                'CENX_RECORD=' . ((int) ($ext['recording_enabled'] ?? 0) === 1 ? '1' : '0'),
                 'CENX_EXTENSION=' . $number,
                 'CENX_PERM=' . $permission->level(),
                 'CENX_OUTBOUND_CID=' . $this->optionalNumber($ext['outbound_caller_id'] ?? null),
@@ -194,7 +205,7 @@ final class ConfigGenerator
             ]);
         }
 
-        return $out;
+        return $out . $this->features->pjsipSites($this->section(...));
     }
 
     // ------------------------------------------------------- Transports und NAT
@@ -328,7 +339,9 @@ final class ConfigGenerator
         $out .= " same => n,Hangup()\n";
         $out .= " same => n(nomailbox),Congestion(3)\n";
         $out .= "exten => _{$prefix}X.,1,Goto(cenx-outbound,\${EXTEN:1},1)\n";
+        $out .= $this->features->internalLines();
         $out .= "exten => i,1,Congestion(3)\n\n";
+        $out .= $this->features->localContext($extensions);
 
         // --- Ausgehend: Einordnung
         $out .= "[cenx-outbound]\n";
@@ -348,7 +361,10 @@ final class ConfigGenerator
         }
         $out .= " same => n,ExecIf(\$[\"\${CENX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CENX_OUTBOUND_CID}))\n";
         $out .= " same => n,ExecIf(\$[\"\${CENX_CLIR}\" = \"1\"]?Set(CALLERID(pres)=prohib))\n";
-        $out .= $this->dialTrunks($trunks);
+        if ($this->features->recordsAnything()) {
+            $out .= " same => n,ExecIf(\$[\"\${CENX_RECORD}\" = \"1\"]?Gosub(cenx-record,s,1))\n";
+        }
+        $out .= $this->rules === [] ? $this->dialTrunks($trunks) : $this->ruleRoutes($trunks);
         $out .= " same => n(denied),NoOp(Keine Berechtigung fuer \${EXTEN})\n";
         $out .= " same => n,Congestion(3)\n";
         $out .= " same => n(limit),NoOp(Limit gleichzeitiger Gespraeche erreicht)\n";
@@ -365,8 +381,15 @@ final class ConfigGenerator
         // --- Eingehend
         $out .= "[cenx-inbound]\n";
         $seen = [];
+        $trunksById = [];
+        foreach ($trunks as $trunk) {
+            $trunksById[(int) $trunk['id']] = $trunk;
+        }
         foreach ($dids as $did) {
-            $target = $this->didTarget($did, $byId);
+            if ((int) ($did['enabled'] ?? 1) !== 1) {
+                continue;
+            }
+            $target = $this->features->inboundLines($did, $trunksById);
             foreach ($this->didVariants(ConfigValue::number((string) $did['number'])) as $variant) {
                 if (isset($seen[$variant])) {
                     continue;
@@ -374,9 +397,7 @@ final class ConfigGenerator
                 $seen[$variant] = true;
                 $description = ConfigValue::text((string) $did['description']);
                 $out .= "exten => {$variant},1,NoOp(Durchwahl {$description})\n";
-                foreach ($target as $line) {
-                    $out .= " same => n,{$line}\n";
-                }
+                $out .= FeatureGenerator::same($target);
             }
         }
         $out .= "exten => _X.,1,NoOp(Unbekannte Durchwahl \${EXTEN})\n";
@@ -390,13 +411,13 @@ final class ConfigGenerator
             $out .= $this->extensionContext($ext);
         }
 
-        return $out;
+        return $out . $this->features->contexts();
     }
 
     /**
      * @param list<array<string, mixed>> $trunks
      */
-    private function dialTrunks(array $trunks): string
+    private function dialTrunks(array $trunks, string $number = '${EXTEN}', string $done = 'done'): string
     {
         if ($trunks === []) {
             return " same => n,NoOp(Kein Trunk eingerichtet)\n same => n,Congestion(3)\n same => n,Hangup()\n";
@@ -411,14 +432,17 @@ final class ConfigGenerator
                 // Standard-Anrufer-ID des Trunks, wenn die Nebenstelle keine eigene hat (F-TEL-06)
                 $out .= " same => n,ExecIf(\$[\"\${CENX_OUTBOUND_CID}\" = \"\"]?Set(CALLERID(num)={$cid}))\n";
             }
-            $out .= " same => n,Dial(PJSIP/\${EXTEN}@{$name},,T)\n";
+            if ((int) ($trunk['record_calls'] ?? 0) === 1) {
+                $out .= " same => n,Gosub(cenx-record,s,1)\n";
+            }
+            $out .= " same => n,Dial(PJSIP/{$number}@{$name},,T)\n";
             if ($i < $last) {
                 // Nur bei technischem Fehler auf den nächsten Trunk ausweichen, nicht bei besetzt
                 $out .= ' same => n,GotoIf($["${DIALSTATUS}" != "CHANUNAVAIL"'
-                    . ' & "${DIALSTATUS}" != "CONGESTION"]?done)' . "\n";
+                    . ' & "${DIALSTATUS}" != "CONGESTION"]?' . $done . ')' . "\n";
             }
         }
-        $out .= " same => n(done),Hangup()\n";
+        $out .= " same => n({$done}),Hangup()\n";
 
         return $out;
     }
@@ -457,27 +481,53 @@ final class ConfigGenerator
     }
 
     /**
-     * @param array<string, mixed> $did
-     * @param array<int, array<string, mixed>> $byId
-     * @return list<string>
+     * Ausgehende Regeln (F-TEL-08): der Reihe nach prüfen, die erste passende
+     * schreibt die Nummer um und wählt über ihre Trunks.
+     *
+     * @param list<array<string, mixed>> $trunks aktive Trunks
      */
-    private function didTarget(array $did, array $byId): array
+    private function ruleRoutes(array $trunks): string
     {
-        $target = $byId[(int) ($did['destination_id'] ?? 0)] ?? null;
-        $targetNumber = $target === null ? '' : ConfigValue::number((string) $target['number']);
-        $type = ConfigValue::text((string) $did['destination_type']);
+        $byId = [];
+        foreach ($trunks as $trunk) {
+            $byId[(int) $trunk['id']] = $trunk;
+        }
+        $out = " same => n,Set(CENX_LEN=\${LEN(\${EXTEN})})\n";
+        $bodies = '';
+        foreach ($this->rules as $rule) {
+            $id = (int) $rule['id'];
+            $conditions = [];
+            $prefixes = array_filter(explode(',', (string) $rule['prefixes']), static fn (string $p): bool => ctype_digit($p));
+            if ($prefixes !== []) {
+                $conditions[] = '${REGEX("^(' . implode('|', $prefixes) . ')" ${EXTEN})}';
+            }
+            if ((int) $rule['min_length'] > 0) {
+                $conditions[] = '${CENX_LEN} >= ' . (int) $rule['min_length'];
+            }
+            if ((int) $rule['max_length'] > 0) {
+                $conditions[] = '${CENX_LEN} <= ' . (int) $rule['max_length'];
+            }
+            $out .= ' same => n,GotoIf($[' . ($conditions === [] ? '1' : implode(' & ', $conditions)) . "]?rule{$id})"
+                . ' ; ' . ConfigValue::text((string) $rule['name']) . "\n";
 
-        return match ($did['destination_type']) {
-            'extension' => $target === null
-                ? ['NoOp(Ziel-Nebenstelle fehlt)', 'Hangup(1)']
-                : ["Gosub(cenx-ext-{$targetNumber},s,1)", 'Hangup()'],
-            'voicemail' => $target === null || !$this->hasMailbox($target)
-                ? ['NoOp(Ziel-Mailbox fehlt)', 'Hangup(1)']
-                : ['Answer()', "VoiceMail({$targetNumber}@default,u)", 'Hangup()'],
-            'hangup' => ['Hangup(21)'],
-            // Gruppen, Sprachmenüs und Warteschlangen folgen in eigenen Ausbauschritten.
-            default => ["NoOp(Zieltyp {$type} noch nicht verfuegbar)", 'Hangup(1)'],
-        };
+            $ruleTrunks = [];
+            foreach (['trunk1_id', 'trunk2_id', 'trunk3_id'] as $key) {
+                if ($rule[$key] !== null && isset($byId[(int) $rule[$key]])) {
+                    $ruleTrunks[] = $byId[(int) $rule[$key]];
+                }
+            }
+            $prepend = preg_match('/^\+?[0-9]{0,15}$/', (string) $rule['prepend']) ? (string) $rule['prepend'] : '';
+            $strip = max(0, (int) $rule['strip_digits']);
+            $bodies .= " same => n(rule{$id}),Set(CENX_DIAL={$prepend}\${EXTEN:{$strip}})\n";
+            $cid = $this->optionalNumber($rule['caller_id'] ?? null);
+            if ($cid !== '') {
+                $bodies .= " same => n,Set(CENX_OUTBOUND_CID={$cid})\n same => n,Set(CALLERID(num)={$cid})\n";
+            }
+            $bodies .= $this->dialTrunks($ruleTrunks, '${CENX_DIAL}', "done{$id}");
+        }
+        $out .= " same => n,NoOp(Keine passende ausgehende Regel)\n same => n,Congestion(3)\n same => n,Hangup()\n";
+
+        return $out . $bodies;
     }
 
     /**
@@ -510,6 +560,9 @@ final class ConfigGenerator
             $out .= " same => n,Goto(busy)\n";
         } elseif ($always !== null) {
             $out .= " same => n,{$always}\n same => n,Return()\n";
+        }
+        if ((int) ($ext['recording_enabled'] ?? 0) === 1) {
+            $out .= " same => n,Gosub(cenx-record,s,1)\n";
         }
         $out .= " same => n,Dial(PJSIP/{$endpoint},{$timeout},t)\n";
         $out .= " same => n,GotoIf(\$[\"\${DIALSTATUS}\" = \"BUSY\"]?busy)\n";
