@@ -81,6 +81,20 @@
         update();
     });
 
+    // --- Listen filtern (z. B. Länder bei den Anrufbeschränkungen) ---------
+    document.querySelectorAll('input[data-filter]').forEach(function (input) {
+        var list = document.querySelector(input.getAttribute('data-filter'));
+        if (!list) {
+            return;
+        }
+        input.addEventListener('input', function () {
+            var query = input.value.trim().toLowerCase();
+            list.querySelectorAll('[data-filter-text]').forEach(function (item) {
+                item.hidden = query !== '' && item.getAttribute('data-filter-text').indexOf(query) === -1;
+            });
+        });
+    });
+
     // --- Drucken / PDF (Anrufliste, Berichte) ------------------------------
     document.querySelectorAll('[data-print]').forEach(function (button) {
         button.addEventListener('click', function () {

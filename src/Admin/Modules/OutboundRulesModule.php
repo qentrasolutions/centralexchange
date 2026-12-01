@@ -55,6 +55,22 @@ final class OutboundRulesModule extends Module
         return 'position, id';
     }
 
+    public function tabs(): array
+    {
+        return self::sectionTabs();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function sectionTabs(): array
+    {
+        return [
+            '/outbound-rules' => t('Wegewahl'),
+            '/call-restrictions' => t('Beschränkungen'),
+        ];
+    }
+
     public function fields(): array
     {
         $trunks = ['' => t('– keiner –')];
