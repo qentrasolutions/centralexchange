@@ -4,18 +4,19 @@
  *
  * @var list<array{id: int, name: string, mode: string|null}> $schedules
  * @var array<string, string> $modeLabels
+ * @var string $code Funktionscode Tag/Nacht
  * @var bool $canEdit
  * @var callable(): string $csrfToken
  */
 ?>
 <section class="card">
     <h2><?= e(t('Tag/Nacht-Umschaltung')) ?></h2>
-    <p class="muted"><?= e(t('Gilt sofort, ohne die Bürozeiten zu ändern. Am Telefon: *28 und die Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.')) ?></p>
+    <p class="muted"><?= e(t('Gilt sofort, ohne die Bürozeiten zu ändern. Am Telefon: {code} und die Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.', ['code' => $code])) ?></p>
     <table class="table">
         <tbody>
         <?php foreach ($schedules as $schedule) : ?>
             <tr>
-                <th scope="row"><?= e($schedule['name']) ?> <span class="muted">*28<?= e($schedule['id']) ?></span></th>
+                <th scope="row"><?= e($schedule['name']) ?> <span class="muted"><?= e($code . $schedule['id']) ?></span></th>
                 <td>
                     <?php if ($schedule['mode'] === null) : ?>
                         <span class="pill pill--unknown"><?= e(t('Asterisk nicht verbunden')) ?></span>

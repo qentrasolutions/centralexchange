@@ -4,6 +4,7 @@
  */
 $tabs = [
     '/settings' => t('Allgemein'),
+    '/settings/feature-codes' => t('Funktionscodes'),
     '/settings/network' => t('Netzwerk und Server-Firewall'),
     '/settings/certificate' => t('Zertifikat'),
     '/settings/meetings' => t('Videokonferenzen'),

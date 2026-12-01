@@ -208,6 +208,54 @@ final class TelephonyWebTest extends DatabaseTestCase
         self::assertSame(404, $this->get('/provision/001565000000.cfg', $auth)->status);
     }
 
+    public function testPhonesGetCompanyAndPersonalPhonebook(): void
+    {
+        $owner = (new \Cenx\Auth\UserRepository($this->pdo()))
+            ->create('eva', 'eva@example.at', 'Eva Lager', 'geheim-12345', \Cenx\Auth\Role::User);
+        $this->pdo()->exec(
+            "INSERT INTO extensions (number, display_name, user_id, sip_username, sip_secret)"
+            . " VALUES ('103', 'Lager', {$owner}, 'e103', 'geheim')",
+        );
+        $ext = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->exec(
+            "INSERT INTO phones (mac, vendor, model, extension_id) VALUES"
+            . " ('001565aabbcc', 'yealink', 'T54W', {$ext}), ('000413aabbcc', 'snom', 'D785', {$ext}),"
+            . " ('000b82aabbcc', 'grandstream', 'GRP2614', {$ext})",
+        );
+        $this->pdo()->exec(
+            "INSERT INTO contacts (owner_user_id, first_name, last_name, company, phone_business, phone_mobile) VALUES"
+            . " (NULL, 'Max', 'Muster', 'Muster GmbH', '+4312345', ''),"
+            . " ({$owner}, 'Oma', '', '', '', '06641234567')",
+        );
+        $this->pdo()->exec("UPDATE settings SET value = 'prov' WHERE name = 'provisioning_username'");
+        $this->pdo()->exec("UPDATE settings SET value = 'pw-123' WHERE name = 'provisioning_password'");
+        $auth = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('prov:pw-123')];
+
+        // Die Konfiguration verweist auf die Telefonbücher dieses Telefons
+        self::assertStringContainsString('phonebook-yealink-001565aabbcc.xml', $this->get('/provision/001565aabbcc.cfg', $auth)->body);
+        self::assertStringContainsString('phonebook-snom-000413aabbcc.xml', $this->get('/provision/snom000413aabbcc.xml', $auth)->body);
+        self::assertStringContainsString('/provision/pb-000b82aabbcc<', $this->get('/provision/cfg000b82aabbcc.xml', $auth)->body);
+
+        $company = $this->get('/provision/phonebook-yealink.xml', $auth)->body;
+        self::assertStringContainsString('Max Muster (Muster GmbH)', $company);
+        self::assertStringNotContainsString('Oma', $company);
+
+        $personal = $this->get('/provision/phonebook-yealink-001565aabbcc.xml', $auth);
+        self::assertSame(200, $personal->status);
+        self::assertStringContainsString('<Name>Oma</Name><Telephone>06641234567</Telephone>', $personal->body);
+        self::assertStringNotContainsString('Muster', $personal->body);
+
+        foreach (['/provision/phonebook-snom-000413aabbcc.xml', '/provision/pb-000b82aabbcc/phonebook.xml'] as $path) {
+            $both = $this->get($path, $auth)->body;
+            self::assertStringContainsString('Max Muster', $both, $path);
+            self::assertStringContainsString('Oma', $both, $path);
+            self::assertStringContainsString('Lager', $both, $path);
+        }
+        // Unbekanntes Telefon: nur das Firmentelefonbuch, keine fremden Kontakte
+        self::assertStringNotContainsString('Oma', $this->get('/provision/phonebook-snom-001122334455.xml', $auth)->body);
+        self::assertSame(401, $this->get('/provision/phonebook-yealink-001565aabbcc.xml')->status);
+    }
+
     public function testLogoUploadBecomesFavicon(): void
     {
         $this->login();

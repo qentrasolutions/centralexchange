@@ -41,5 +41,6 @@ $currentIndex = $currentStep === 'done' ? count($keys) : (int) array_search($cur
     </ol>
     <?= $content ?>
 </main>
+<?= $view->partial('partials/footer') ?>
 </body>
 </html>

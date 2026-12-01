@@ -159,6 +159,7 @@ a { color: var(--wc-brand); }
 .wc-banner { padding: .6rem 1rem; background: #fdf0d9; color: #7a4a00; border-bottom: 1px solid #f0d7a7; }
 .wc-banner--error { background: #fbe5e2; color: #8e2a20; border-color: #f1c2bb; }
 .wc-view { flex: 1; overflow-y: auto; padding: 1rem; }
+.wc-footer { padding: .35rem 1rem; text-align: center; font-size: .72rem; color: var(--wc-muted); }
 .wc-view h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
 .wc-empty { color: var(--wc-muted); padding: 2rem 0; text-align: center; }
 .wc-section-title { margin: 1.25rem 0 .5rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--wc-muted); }

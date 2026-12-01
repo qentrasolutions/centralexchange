@@ -94,8 +94,8 @@ return [
     'Für diese Nebenstelle ist keine Mailbox eingerichtet.' => 'No mailbox is set up for this extension.',
     'Keine Sprachnachrichten.' => 'No voicemail messages.',
     'Sprachnachricht löschen?' => 'Delete this voicemail message?',
-    'Eigene Ansage der Mailbox: am Telefon *97 wählen und „Optionen“ wählen.'
-        => 'To record your mailbox greeting, dial *97 on the phone and choose “options”.',
+    'Eigene Ansage der Mailbox: am Telefon {code} wählen und „Optionen“ wählen.'
+        => 'To record your mailbox greeting, dial {code} on the phone and choose “options”.',
 
     // Warteschlangen
     'Es gibt keine Warteschlangen.' => 'There are no queues.',
@@ -164,4 +164,10 @@ return [
     'Fortsetzen' => 'Resume',
     'Halten' => 'Hold',
     'Tastatur' => 'Keypad',
+    'Telefonbuch' => 'Phone book',
+    'Persönliches Telefonbuch' => 'Personal phone book',
+    'Firmentelefonbuch (für alle sichtbar)' => 'Company phone book (visible to everyone)',
+    '{name} aus dem Firmentelefonbuch löschen? Das betrifft alle Benutzer.'
+        => 'Delete {name} from the company phone book? This affects all users.',
+    'Keine Berechtigung, das Firmentelefonbuch zu ändern.' => 'You may not change the company phone book.',
 ];

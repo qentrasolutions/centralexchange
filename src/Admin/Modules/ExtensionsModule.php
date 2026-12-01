@@ -11,6 +11,7 @@ use Cenx\Http\Request;
 use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\Destination;
 use Cenx\Telephony\ExtensionNumber;
+use Cenx\Telephony\FeatureCodes;
 use Cenx\Telephony\InternalNumbers;
 use Cenx\Telephony\SecretGenerator;
 use InvalidArgumentException;
@@ -164,7 +165,10 @@ final class ExtensionsModule extends Module
                 t('Ansagen per Telefon aufnehmen'),
                 'checkbox',
                 section: $phone,
-                hint: t('Erlaubt die Kennziffer *77 (neue Ansage) bzw. *77 + Nr. (Ansage ersetzen).')
+                hint: t(
+                    'Erlaubt die Kennziffer {code} (neue Ansage) bzw. {code} + Nr. (Ansage ersetzen).',
+                    ['code' => $this->featureCode(FeatureCodes::PROMPT_RECORD)],
+                )
             ),
             new Field('voicemail_enabled', t('Mailbox aktiv'), 'checkbox', default: '1', section: $voicemail),
             new Field(

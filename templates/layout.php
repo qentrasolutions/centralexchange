@@ -75,9 +75,12 @@
             <?php endforeach; ?>
         </ul>
     </nav>
-    <main class="content">
-        <?= $content ?>
-    </main>
+    <div class="content-wrap">
+        <main class="content">
+            <?= $content ?>
+        </main>
+        <?= $view->partial('partials/footer') ?>
+    </div>
 </div>
 </body>
 </html>

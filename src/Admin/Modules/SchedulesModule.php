@@ -9,7 +9,9 @@ use Cenx\Admin\Module;
 use Cenx\Auth\User;
 use Cenx\Http\Request;
 use Cenx\Pbx\PbxEngine;
+use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\BusinessHours;
+use Cenx\Telephony\FeatureCodes;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;
@@ -21,6 +23,8 @@ use RuntimeException;
 final class SchedulesModule extends Module
 {
     public const MODES = ['auto', 'day', 'night'];
+
+    private ?string $dayNight = null;
 
     public function __construct(PDO $pdo, private readonly ?PbxEngine $engine = null)
     {
@@ -97,7 +101,7 @@ final class SchedulesModule extends Module
     {
         return match ($column) {
             'summary' => $this->summary($row),
-            'code' => '*28' . (int) $row['id'],
+            'code' => $this->dayNightCode() . (int) $row['id'],
             'mode' => self::modeLabels()[$this->mode((int) $row['id']) ?? ''] ?? '–',
             default => parent::cell($column, $row),
         };
@@ -159,6 +163,12 @@ final class SchedulesModule extends Module
         return [];
     }
 
+    private function dayNightCode(): string
+    {
+        return $this->dayNight ??= FeatureCodes::fromSettings((new SettingsRepository($this->pdo))->all())
+            ->get(FeatureCodes::DAY_NIGHT);
+    }
+
     public function indexExtra(User $user): ?array
     {
         $rows = $this->rows();
@@ -170,6 +180,7 @@ final class SchedulesModule extends Module
                 'mode' => $this->mode((int) $r['id']),
             ], $rows),
             'modeLabels' => self::modeLabels(),
+            'code' => $this->dayNightCode(),
         ]];
     }
 

@@ -51,5 +51,6 @@
     <?php endif; ?>
     <?= $view->partial('partials/language-switch', ['class' => 'login__lang']) ?>
 </main>
+<?= $view->partial('partials/footer') ?>
 </body>
 </html>
