@@ -13,6 +13,11 @@
 #   CENX_SKIP_APT=1      Pakete nicht installieren (schon vorhanden)
 #   CENX_LANG=de|en      Sprache der Ausgabe und des Web-Installers (auch: --lang=en).
 #                      Ohne Angabe wird im Terminal gefragt, sonst gilt $LANG.
+#   CENX_JITSI=meet.firma.at
+#                      Jitsi Meet für Videokonferenzen unter diesem Namen mitinstallieren
+#                      (auch: --jitsi=meet.firma.at; --no-jitsi = nicht fragen). Der Name
+#                      braucht einen DNS-Eintrag auf diesen Server. Ohne Angabe wird im
+#                      Terminal gefragt.
 
 set -Eeuo pipefail
 
@@ -31,6 +36,8 @@ LOG="/var/log/cenx-install.log"
 for arg in "$@"; do
     case "$arg" in
         --lang=*) CENX_LANG="${arg#--lang=}" ;;
+        --jitsi=*) CENX_JITSI="${arg#--jitsi=}" ;;
+        --no-jitsi) CENX_JITSI="-" ;;
     esac
 done
 available_langs() {
@@ -112,6 +119,30 @@ esac
 : > "$LOG"
 
 # ---------------------------------------------------------------------------
+# Videokonferenzen (Jitsi Meet): Name festlegen, eingerichtet wird nach Apache
+JITSI_DOMAIN=""
+JITSI_APP_ID="cenx"
+JITSI_SECRET=""
+JITSI_JVB_PORT="20500"
+if [ -f "$CENX_DIR/config/config.php" ]; then
+    JITSI_DOMAIN="$(php -r '$c = require $argv[1]; echo $c["jitsi"]["domain"] ?? "";' "$CENX_DIR/config/config.php" 2>/dev/null || true)"
+    JITSI_SECRET="$(php -r '$c = require $argv[1]; echo $c["jitsi"]["app_secret"] ?? "";' "$CENX_DIR/config/config.php" 2>/dev/null || true)"
+fi
+if [ -n "${CENX_JITSI:-}" ] && [ "$CENX_JITSI" != "-" ]; then
+    JITSI_DOMAIN="$CENX_JITSI"
+elif [ "${CENX_JITSI:-}" = "-" ]; then
+    JITSI_DOMAIN=""
+elif [ -z "$JITSI_DOMAIN" ] && [ -t 0 ] && [ -t 1 ]; then
+    printf '\n%s\n' "$(msg ask_jitsi)"
+    read -r -p "$(msg ask_jitsi_prompt) " JITSI_DOMAIN || JITSI_DOMAIN=""
+fi
+JITSI_DOMAIN="$(printf '%s' "$JITSI_DOMAIN" | tr 'A-Z' 'a-z' | sed 's#^https\?://##; s#/.*$##')"
+if [ -n "$JITSI_DOMAIN" ] && ! [[ "$JITSI_DOMAIN" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]; then
+    die "$(msg jitsi_bad_domain "$JITSI_DOMAIN")"
+fi
+[ -z "$JITSI_DOMAIN" ] || [ -n "$JITSI_SECRET" ] || JITSI_SECRET="$(random 48)"
+
+# ---------------------------------------------------------------------------
 say "$(msg step_packages)"
 if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
     export DEBIAN_FRONTEND=noninteractive
@@ -126,7 +157,7 @@ if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
         asterisk asterisk-modules asterisk-core-sounds-en-gsm \
         unixodbc odbc-mariadb \
         composer git unzip openssl ssl-cert ca-certificates curl \
-        sudo certbot ufw fail2ban cron smbclient openssh-client \
+        sudo certbot ufw fail2ban cron smbclient openssh-client gnupg \
         sox libsox-fmt-mp3 >>"$LOG" 2>&1
     # Deutsche Ansagen, falls im Paketarchiv vorhanden
     apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "$(msg no_german_prompts)"
@@ -202,6 +233,17 @@ return [
         'user' => '$DB_USER',
         'password' => '$DB_PASS',
     ],
+$(if [ -n "$JITSI_DOMAIN" ]; then cat <<JITSI
+    // Videokonferenzen: Startwerte, Einstellungen > Videokonferenzen hat Vorrang
+    'jitsi' => [
+        'enabled' => true,
+        'domain' => '$JITSI_DOMAIN',
+        'app_id' => '$JITSI_APP_ID',
+        'app_secret' => '$JITSI_SECRET',
+        'jvb_port' => $JITSI_JVB_PORT,
+    ],
+JITSI
+fi)
 ];
 PHP
 chown root:"$WEB_USER" "$CONFIG"
@@ -272,6 +314,35 @@ svc enable apache2 || true
 svc restart apache2 || svc start apache2
 
 # ---------------------------------------------------------------------------
+if [ -n "$JITSI_DOMAIN" ]; then
+    say "$(msg step_jitsi "$JITSI_DOMAIN")"
+    if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
+        # Paketquelle des Jitsi-Projekts (signiert)
+        install -d -m 0755 /usr/share/keyrings
+        curl -fsSL https://download.jitsi.org/jitsi-key.gpg.key \
+            | gpg --dearmor --yes -o /usr/share/keyrings/jitsi-keyring.gpg 2>>"$LOG"
+        echo 'deb [signed-by=/usr/share/keyrings/jitsi-keyring.gpg] https://download.jitsi.org stable/' \
+            > /etc/apt/sources.list.d/jitsi-stable.list
+        apt-get update -q >>"$LOG" 2>&1
+        # Antworten für die Paket-Einrichtung: eigener Name, vorerst selbst signiert
+        # (Let's Encrypt holt danach Einstellungen > Zertifikat für beide Namen),
+        # Anmeldung nur mit Token von CENX.
+        debconf-set-selections <<DEBCONF
+jitsi-videobridge2 jitsi-videobridge/jvb-hostname string $JITSI_DOMAIN
+jitsi-meet-web-config jitsi-meet/cert-choice select Generate a new self-signed certificate
+jitsi-meet-web-config jitsi-meet/jaas-choice boolean false
+jitsi-meet-tokens jitsi-meet-tokens/appid string $JITSI_APP_ID
+jitsi-meet-tokens jitsi-meet-tokens/appsecret password $JITSI_SECRET
+DEBCONF
+        # Ohne Empfehlungen: Jitsi richtet sich dann in Apache ein statt nginx mitzubringen.
+        apt-get install -y -q --no-install-recommends jitsi-meet jitsi-meet-tokens >>"$LOG" 2>&1 \
+            || die "$(msg jitsi_failed "$LOG")"
+    fi
+    grep -qE "[[:space:]]$JITSI_DOMAIN([[:space:]]|\$)" /etc/hosts || echo "127.0.0.1 $JITSI_DOMAIN" >> /etc/hosts
+    a2enmod -q ssl proxy proxy_http >>"$LOG" 2>&1
+fi
+
+# ---------------------------------------------------------------------------
 say "$(msg step_backup)"
 # Sicherungen liegen in var/backups; Apache darf lesen (Herunterladen) und schreiben (Hochladen).
 install -d -m 0770 -o root -g "$WEB_USER" "$CENX_DIR/var/backups"
@@ -315,6 +386,10 @@ else
 fi
 # Erneuerung der Zertifikate: certbot bringt einen systemd-Timer mit
 svc enable certbot.timer || true
+if [ -n "$JITSI_DOMAIN" ]; then
+    # Teilnehmerzahl, Token-Zugang, Medien-Port und Firmenlogo in Jitsi eintragen
+    /usr/local/sbin/cenx-system jitsi-apply >>"$LOG" 2>&1 || warn "$(msg jitsi_apply_failed "$LOG")"
+fi
 
 # ---------------------------------------------------------------------------
 say "$(msg step_unlock)"
@@ -349,6 +424,8 @@ $(msg done_ports)
     5060/udp, 5060/tcp $(msg port_sip)
     5061/tcp           $(msg port_sips)
     10000-20000/udp    $(msg port_rtp)
+$( [ -z "$JITSI_DOMAIN" ] || printf '    %-18s %s\n' "$JITSI_JVB_PORT/udp" "$(msg port_jitsi)" )
+$( [ -z "$JITSI_DOMAIN" ] || printf '\n%s\n' "$(msg done_jitsi "$JITSI_DOMAIN")" )
 
 $(msg done_log "$LOG")
 DONE

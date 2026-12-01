@@ -36,4 +36,14 @@ Einstellungen > Zertifikat, NAT und Firewall unter Einstellungen > Netzwerk."
     [port_sips]="SIP über TLS"
     [port_rtp]="Sprache (RTP)"
     [done_log]="Protokoll dieser Installation: %s"
+    [ask_jitsi]="Videokonferenzen: Jitsi Meet kann gleich mitinstalliert werden. Es braucht einen eigenen Namen
+(z. B. meet.firma.at), der im DNS auf diesen Server zeigt."
+    [ask_jitsi_prompt]="Name für Jitsi Meet (leer = nicht installieren):"
+    [jitsi_bad_domain]="'%s' ist kein gültiger Name für Jitsi Meet (Beispiel: meet.firma.at)."
+    [step_jitsi]="Jitsi Meet für Videokonferenzen einrichten (%s)"
+    [jitsi_failed]="Jitsi Meet konnte nicht installiert werden, siehe %s"
+    [jitsi_apply_failed]="Jitsi Meet konnte nicht an CENX angepasst werden, siehe %s. Später unter Einstellungen > Videokonferenzen speichern."
+    [port_jitsi]="Videokonferenzen (Jitsi)"
+    [done_jitsi]="Videokonferenzen: https://%s ist eingerichtet. Ein echtes Zertifikat für beide Namen gibt es
+unter Einstellungen > Zertifikat, Teilnehmerzahl und Gäste unter Einstellungen > Videokonferenzen."
 )

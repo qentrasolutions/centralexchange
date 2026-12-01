@@ -88,7 +88,10 @@
         merge: 'M6 4v6a6 6 0 0 0 6 6h6M14 12l4 4-4 4M6 20v-4',
         hangup: 'M3 15c5-5 13-5 18 0l-3 3-3-2v-3c-2-.6-4-.6-6 0v3l-3 2z',
         user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
-        play: 'M7 4l13 8-13 8z'
+        play: 'M7 4l13 8-13 8z',
+        video: 'M3 7h12v10H3zM15 10l6-3v10l-6-3z',
+        link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+        refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'
     };
 
     function icon(name) {
@@ -707,8 +710,175 @@
         root.appendChild(placeholder('mail', t('Chat'), t('Der interne Chat kommt in der nächsten Ausbaustufe des Webclients.')));
     };
 
+    // Meet: Videokonferenzen mit Jitsi Meet (bis 12 Personen)
+    var meeting = { session: null, stage: null, back: null, title: '' };
+
+    function meetStage() {
+        if (!meeting.stage) {
+            meeting.stage = h('div', { class: 'wc-meet-stage' });
+            root.parentNode.insertBefore(meeting.stage, root.nextSibling);
+            meeting.back = h('button', {
+                type: 'button',
+                class: 'wc-button wc-button--primary wc-meet-back',
+                onclick: function () {
+                    window.location.hash = 'meet';
+                    show('meet');
+                }
+            }, icon('video'), h('span', { text: t('Zurück zum Meeting') }));
+            document.body.appendChild(meeting.back);
+        }
+        return meeting.stage;
+    }
+
+    function leaveMeeting() {
+        if (meeting.session) {
+            var session = meeting.session;
+            meeting.session = null;
+            session.leave();
+        }
+        if (meeting.stage) {
+            meeting.stage.textContent = '';
+        }
+        document.body.classList.remove('wc-in-meeting');
+        if (state.view === 'meet') {
+            show('meet');
+        }
+    }
+
+    function joinMeeting(params) {
+        if (meeting.session) {
+            toast(t('Es läuft bereits ein Meeting.'), true);
+            return;
+        }
+        if (!window.CenxMeet) {
+            failed(new Error(t('Der Videokonferenz-Server ist nicht erreichbar.')));
+            return;
+        }
+        api('meetings/join', params).then(function (data) {
+            meeting.title = data.title;
+            document.body.classList.add('wc-in-meeting');
+            window.location.hash = 'meet';
+            show('meet');
+            return window.CenxMeet.open(meetStage(), data, { onClose: function () {
+                meeting.session = null;
+                leaveMeeting();
+            } }).then(function (session) {
+                meeting.session = session;
+            });
+        }).catch(function (error) {
+            document.body.classList.remove('wc-in-meeting');
+            if (error && error.message === 'jitsi-unreachable') {
+                error = new Error(t('Der Videokonferenz-Server ist nicht erreichbar.'));
+            }
+            failed(error);
+            if (state.view === 'meet') {
+                show('meet');
+            }
+        });
+    }
+
+    function copyLink(link) {
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(link).then(function () {
+                toast(t('Einladungslink kopiert.'));
+            }).catch(function () {
+                window.prompt(t('Einladungslink'), link);
+            });
+        } else {
+            window.prompt(t('Einladungslink'), link);
+        }
+    }
+
     views.meet = function () {
-        root.appendChild(placeholder('user', t('Meet'), t('Audio- und Videokonferenzen bis 12 Personen kommen in einer der nächsten Ausbaustufen.')));
+        if (document.body.classList.contains('wc-in-meeting')) {
+            $('[data-view-title]').textContent = t('Meet') + ' · ' + meeting.title;
+            toolbarExtra.appendChild(h('button', {
+                type: 'button',
+                class: 'wc-button wc-button--danger',
+                text: t('Meeting verlassen'),
+                onclick: leaveMeeting
+            }));
+            return;
+        }
+        api('meetings').then(function (data) {
+            if (state.view !== 'meet' || document.body.classList.contains('wc-in-meeting')) {
+                return;
+            }
+            root.textContent = '';
+            if (!data.enabled) {
+                root.appendChild(placeholder('video', t('Meet'), t('Videokonferenzen sind auf dieser Anlage noch nicht eingerichtet. Bitte an die Administration wenden.')));
+                return;
+            }
+            var title = h('input', { type: 'text', name: 'title', maxlength: '120', placeholder: t('Titel, z. B. Projektbesprechung') });
+            var form = h('form', { class: 'wc-meet-new' },
+                title,
+                h('button', { type: 'submit', class: 'wc-button wc-button--primary', text: t('Meeting anlegen') }),
+                h('button', {
+                    type: 'button',
+                    class: 'wc-button',
+                    text: t('Sofort starten'),
+                    onclick: function () {
+                        api('meetings/create', { title: title.value }).then(function (created) {
+                            joinMeeting({ id: created.meeting.id });
+                        }).catch(failed);
+                    }
+                }));
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                api('meetings/create', { title: title.value }).then(function (created) {
+                    toast(t('Meeting {title} angelegt.', { title: created.meeting.title }));
+                    show('meet');
+                }).catch(failed);
+            });
+            root.appendChild(form);
+            root.appendChild(h('p', { class: 'wc-hint', text: t('Bis zu {max} Personen mit Video. Gäste ohne Konto kommen über den Einladungslink hinein.', { max: data.max_participants }) }));
+
+            if (data.meetings.length === 0) {
+                root.appendChild(empty(t('Noch keine Meetings angelegt.')));
+                return;
+            }
+            var list = h('ul', { class: 'wc-list' });
+            data.meetings.forEach(function (m) {
+                var actions = h('div', { class: 'wc-list__actions' });
+                if (data.guests) {
+                    actions.appendChild(iconButton('link', t('Einladungslink kopieren'), function () {
+                        copyLink(m.link);
+                    }));
+                    actions.appendChild(iconButton('refresh', t('Neuen Einladungslink erzeugen'), function () {
+                        if (window.confirm(t('Neuen Link erzeugen? Der bisherige Link funktioniert danach nicht mehr.'))) {
+                            api('meetings/link', { id: m.id }).then(function (renewed) {
+                                copyLink(renewed.meeting.link);
+                                show('meet');
+                            }).catch(failed);
+                        }
+                    }));
+                }
+                actions.appendChild(iconButton('trash', t('Löschen'), function () {
+                    if (window.confirm(t('Meeting {title} löschen?', { title: m.title }))) {
+                        api('meetings/delete', { id: m.id }).then(function () {
+                            show('meet');
+                        }).catch(failed);
+                    }
+                }));
+                list.appendChild(h('li', null,
+                    h('span', { class: 'wc-avatar wc-avatar--small wc-meet-icon' }, icon('video')),
+                    h('div', { class: 'wc-list__main' },
+                        h('span', { class: 'wc-list__title', text: m.title }),
+                        h('span', { class: 'wc-list__sub', text: m.last_used_at
+                            ? t('Zuletzt {time}', { time: formatTime(m.last_used_at) })
+                            : t('Angelegt {time}', { time: formatTime(m.created_at) }) })),
+                    h('button', {
+                        type: 'button',
+                        class: 'wc-button wc-button--primary',
+                        text: t('Beitreten'),
+                        onclick: function () {
+                            joinMeeting({ id: m.id });
+                        }
+                    }),
+                    actions));
+            });
+            root.appendChild(list);
+        }).catch(failed);
     };
 
     // Einstellungen: Umleitungen (F-WC-13), Gerät, Klingelton, Darstellung

@@ -308,3 +308,18 @@ a { color: var(--wc-brand); }
     }
     .wc-top__view, .wc-reg span:not(.wc-reg__dot) { display: none; }
 }
+
+/* Meet: Videokonferenzen mit Jitsi Meet. Der Rahmen bleibt beim Wechsel der
+   Ansicht bestehen (Ton läuft weiter), sichtbar ist er nur in „Meet“. */
+.wc-button--danger { background: var(--wc-danger); border-color: var(--wc-danger); color: #fff; }
+.wc-meet-new { display: flex; flex-wrap: wrap; gap: .5rem; max-width: 44rem; margin-bottom: .5rem; }
+.wc-meet-new input { flex: 1 1 16rem; min-width: 0; padding: .45rem .6rem; border: 1px solid var(--wc-border); border-radius: var(--wc-radius); background: var(--wc-surface); color: var(--wc-text); font: inherit; }
+.wc-view > .wc-hint { font-size: .85rem; color: var(--wc-muted); margin: 0 0 1rem; }
+.wc-meet-icon { display: inline-grid; place-items: center; background: var(--wc-brand); color: #fff; }
+.wc-meet-icon .icon { width: 1.1rem; height: 1.1rem; }
+.wc-meet-stage { display: none; flex: 1; min-height: 0; background: #1d2733; }
+.wc-meet-stage iframe { border: 0; display: block; }
+body.wc-in-meeting[data-view="meet"] .wc-meet-stage { display: block; }
+body.wc-in-meeting[data-view="meet"] [data-view-root] { display: none; }
+.wc-meet-back { display: none; position: fixed; right: 1rem; bottom: 1rem; z-index: 40; gap: .4rem; align-items: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+body.wc-in-meeting:not([data-view="meet"]) .wc-meet-back { display: inline-flex; }

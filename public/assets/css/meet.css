@@ -1,0 +1,13 @@
+/* CENX Videokonferenzen: Einladungsseite und eingebettetes Jitsi Meet */
+.meet-invite__title { margin: 0 0 1rem; font-size: 1.2rem; text-align: center; }
+
+body.meet { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: #1d2733; color: #fff; }
+.meet__bar { display: flex; align-items: center; gap: .75rem; height: 3rem; padding: 0 1rem; flex: none; }
+.meet__bar .brand-logo { height: 2rem; max-width: 10rem; object-fit: contain; }
+.meet__bar .brand-mark { font-weight: 700; letter-spacing: .05em; }
+.meet__title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.meet__stage { position: relative; flex: 1; min-height: 0; }
+.meet__frame { position: absolute; inset: 0; }
+.meet__frame iframe { border: 0; display: block; }
+.meet__message { max-width: 32rem; margin: 4rem auto; padding: 0 1rem; text-align: center; }
+.meet__message h1 { font-size: 1.3rem; }

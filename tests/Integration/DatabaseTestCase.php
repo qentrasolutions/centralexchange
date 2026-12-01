@@ -42,7 +42,7 @@ abstract class DatabaseTestCase extends TestCase
             self::markTestSkipped('CENX_TEST_DSN ist nicht gesetzt.');
         }
         $tables = [
-            'call_restrictions', 'login_attempts', 'audit_log', 'event_log', 'ivr_options', 'ring_group_members', 'queue_members',
+            'call_restrictions', 'login_attempts', 'audit_log', 'event_log', 'meetings', 'ivr_options', 'ring_group_members', 'queue_members',
             'extension_group_members', 'phones', 'dids', 'outbound_rules', 'ivrs', 'ring_groups', 'queues',
             'extension_groups', 'schedules', 'blocked_numbers', 'site_links', 'contacts', 'prompts', 'branding_assets',
             'extensions', 'trunks', 'cdr', 'blocked_ips', 'users',

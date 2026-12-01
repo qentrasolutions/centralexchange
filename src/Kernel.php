@@ -25,6 +25,10 @@ use Cenx\Controller\ModuleController;
 use Cenx\Controller\ReportsController;
 use Cenx\Controller\TelephonyController;
 use Cenx\Controller\SettingsController;
+use Cenx\Controller\MeetingSettingsController;
+use Cenx\Meet\JitsiSettings;
+use Cenx\Meet\MeetController;
+use Cenx\Meet\Meetings;
 use Cenx\Dashboard\DashboardService;
 use Cenx\Dashboard\SystemMetrics;
 use Cenx\Event\EventLog;
@@ -94,6 +98,8 @@ final class Kernel
     private readonly View $view;
     private readonly Translator $translator;
     private readonly SettingsRepository $settings;
+    private JitsiSettings $jitsi;
+    private MeetController $meet;
 
     /**
      * @param array<string, mixed> $config
@@ -212,6 +218,32 @@ final class Kernel
             static fn (Request $r, User $u): Response => $certificate->show($r, $u),
         ));
         $this->router->post('/settings/certificate', $this->admin($certificate->save(...)));
+        $box = self::secretBox($config);
+        $meetingSettings = new MeetingSettingsController(
+            $config,
+            new SettingsRepository($pdo),
+            $box,
+            $system,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/settings/meetings', $this->admin(
+            static fn (Request $r, User $u): Response => $meetingSettings->show($r, $u),
+        ));
+        $this->router->post('/settings/meetings', $this->admin($meetingSettings->save(...)));
+        $this->jitsi = JitsiSettings::load($config, new SettingsRepository($pdo), $box);
+        $this->meet = new MeetController(
+            $this->jitsi,
+            new Meetings($pdo),
+            $this->auth,
+            $this->csrf,
+            $this->view,
+            $audit,
+            $logo,
+        );
+        $this->router->get('/meet/branding', $this->meet->branding(...));
+        $this->router->post('/meet/join', $this->meet->guestJoin(...));
+        $this->router->prefix('/meet/', $this->meet->invitation(...));
         $this->registerBackup(
             new BackupController(new BackupFactory($config, $pdo, dirname(__DIR__)), $audit, $this->view),
         );
@@ -258,7 +290,9 @@ final class Kernel
         $this->router->post('/app/login/two-factor', $app->secondFactor(...));
         $this->router->post('/app/logout', $app->logout(...));
         $this->router->get('/app/manifest.webmanifest', $app->manifest(...));
-        $this->router->get('/app', $page($app->app(...)));
+        $this->router->get('/app', $page(
+            fn (Request $r, User $u): Response => $this->allowJitsi($app->app($r, $u)),
+        ));
         $this->router->get('/app/avatar', $page($app->avatar(...)));
         $this->router->get('/app/voicemail/audio', $page($app->voicemailAudio(...)));
         $this->router->get('/app/api/bootstrap', $api($app->bootstrap(...)));
@@ -277,6 +311,12 @@ final class Kernel
         $this->router->get('/app/api/queues', $api($app->queues(...)));
         $this->router->post('/app/api/queues/login', $api($app->queueLogin(...)));
         $this->router->post('/app/api/forwarding', $api($app->saveForwarding(...)));
+        // Videokonferenzen (Jitsi Meet)
+        $this->router->get('/app/api/meetings', $api($this->meet->list(...)));
+        $this->router->post('/app/api/meetings/create', $api($this->meet->create(...)));
+        $this->router->post('/app/api/meetings/delete', $api($this->meet->delete(...)));
+        $this->router->post('/app/api/meetings/link', $api($this->meet->renewLink(...)));
+        $this->router->post('/app/api/meetings/join', $api($this->meet->join(...)));
     }
 
     /**
@@ -425,6 +465,36 @@ final class Kernel
         $this->router->get('/recordings/file', $this->admin($reports->recordingFile(...)));
         $this->router->post('/recordings/delete', $this->admin($reports->deleteRecording(...)));
         $this->router->post('/recordings/settings', $this->admin($reports->saveRecordingSettings(...)));
+    }
+
+    /**
+     * Der Webclient bettet Meetings ein: Skript und Frame vom Jitsi-Server zulassen.
+     */
+    private function allowJitsi(Response $response): Response
+    {
+        $csp = $response->header('Content-Security-Policy');
+        if ($csp === null || !$this->jitsi->isUsable()) {
+            return $response;
+        }
+        $origin = $this->jitsi->baseUrl();
+
+        return $response->withHeader('Content-Security-Policy', str_replace(
+            "script-src 'self';",
+            "script-src 'self' {$origin}; frame-src 'self' {$origin};",
+            $csp,
+        ));
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private static function secretBox(array $config): ?SecretBox
+    {
+        try {
+            return new SecretBox((string) ($config['app_key'] ?? ''));
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
