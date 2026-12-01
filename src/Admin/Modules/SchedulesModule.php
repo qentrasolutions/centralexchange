@@ -54,7 +54,11 @@ final class SchedulesModule extends Module
 
     public function description(): string
     {
-        return t('Bürozeiten je Wochentag, österreichische Feiertage und eigene Sonderzeiten. Eingehende Regeln mit Zeitplan leiten außerhalb dieser Zeiten an ein anderes Ziel. Mit *28 und der Nummer des Zeitplans schaltet man am Telefon zwischen Automatik und Nachtbetrieb um.');
+        return t(
+            'Bürozeiten je Wochentag, österreichische Feiertage und eigene Sonderzeiten. Eingehende Regeln mit '
+                . 'Zeitplan leiten außerhalb dieser Zeiten an ein anderes Ziel. Mit *28 und der Nummer des Zeitplans '
+                . 'schaltet man am Telefon zwischen Automatik und Nachtbetrieb um.',
+        );
     }
 
     public function tabs(): array
@@ -183,7 +187,13 @@ final class SchedulesModule extends Module
     {
         $values = parent::formValues($row);
         if ($row === null) {
-            $values['hours'] = [1 => '08:00-17:00', 2 => '08:00-17:00', 3 => '08:00-17:00', 4 => '08:00-17:00', 5 => '08:00-14:00'];
+            $values['hours'] = [
+                1 => '08:00-17:00',
+                2 => '08:00-17:00',
+                3 => '08:00-17:00',
+                4 => '08:00-17:00',
+                5 => '08:00-14:00',
+            ];
         }
 
         return $values;

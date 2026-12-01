@@ -42,7 +42,9 @@ final class AsteriskConfigurator
     {
         $members = function (string $table, string $key): array {
             $map = [];
-            $rows = $this->pdo->query("SELECT {$key} AS owner, extension_id FROM {$table} ORDER BY position, extension_id");
+            $rows = $this->pdo->query(
+                "SELECT {$key} AS owner, extension_id FROM {$table} ORDER BY position, extension_id",
+            );
             foreach ($rows->fetchAll() as $row) {
                 $map[(int) $row['owner']][] = (int) $row['extension_id'];
             }
@@ -85,7 +87,9 @@ final class AsteriskConfigurator
             ),
             ivrs: $ivrs,
             schedules: $this->pdo->query('SELECT * FROM schedules ORDER BY id')->fetchAll(),
-            outboundRules: $this->pdo->query('SELECT * FROM outbound_rules WHERE enabled = 1 ORDER BY position, id')->fetchAll(),
+            outboundRules: $this->pdo->query(
+                'SELECT * FROM outbound_rules WHERE enabled = 1 ORDER BY position, id',
+            )->fetchAll(),
             siteLinks: $this->pdo->query('SELECT * FROM site_links WHERE enabled = 1 ORDER BY id')->fetchAll(),
             contacts: $this->pdo->query('SELECT * FROM contacts WHERE owner_user_id IS NULL ORDER BY id')->fetchAll(),
             blockedNumbers: array_map('strval', $this->pdo->query('SELECT number FROM blocked_numbers ORDER BY number')

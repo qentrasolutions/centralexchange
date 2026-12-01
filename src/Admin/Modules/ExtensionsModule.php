@@ -51,7 +51,10 @@ final class ExtensionsModule extends Module
 
     public function description(): string
     {
-        return t('Jede Nebenstelle hat eine interne Nummer, eigene SIP-Zugangsdaten und bis zu drei Geräte gleichzeitig. Neue Nebenstellen dürfen höchstens ins Mobilnetz wählen.');
+        return t(
+            'Jede Nebenstelle hat eine interne Nummer, eigene SIP-Zugangsdaten und bis zu drei Geräte gleichzeitig. '
+                . 'Neue Nebenstellen dürfen höchstens ins Mobilnetz wählen.',
+        );
     }
 
     protected function searchColumns(): array
@@ -84,8 +87,14 @@ final class ExtensionsModule extends Module
             return $this->fields;
         }
         $users = ['' => t('– keinem Konto zugeordnet –')];
-        foreach ($this->pdo->query('SELECT id, username, display_name FROM users ORDER BY username')->fetchAll() as $u) {
-            $users[(string) $u['id']] = trim($u['username'] . ' ' . ($u['display_name'] !== '' ? '(' . $u['display_name'] . ')' : ''));
+        foreach (
+            $this->pdo->query(
+                'SELECT id, username, display_name FROM users ORDER BY username',
+            )->fetchAll() as $u
+        ) {
+            $users[(string) $u['id']] = trim(
+                $u['username'] . ' ' . ($u['display_name'] !== '' ? '(' . $u['display_name'] . ')' : ''),
+            );
         }
         $general = t('Allgemein');
         $phone = t('Telefonie');
@@ -125,7 +134,15 @@ final class ExtensionsModule extends Module
                 hint: t('Leer = Standard des Trunks')
             ),
             new Field('caller_id_restricted', t('Rufnummer unterdrücken'), 'checkbox', section: $phone),
-            new Field('max_contacts', t('Geräte gleichzeitig'), 'number', default: '3', min: 1, max: 10, section: $phone),
+            new Field(
+                'max_contacts',
+                t('Geräte gleichzeitig'),
+                'number',
+                default: '3',
+                min: 1,
+                max: 10,
+                section: $phone,
+            ),
             new Field(
                 'ring_timeout_seconds',
                 t('Klingeldauer in Sekunden'),
@@ -215,13 +232,27 @@ final class ExtensionsModule extends Module
             $length = (int) (new SettingsRepository($this->pdo))->get('extension_length', '3');
             ExtensionNumber::validate($number, $length);
         }
-        (new InternalNumbers($this->pdo))->assertFree($number, 'extensions', $existing === null ? null : (int) $existing['id']);
+        (new InternalNumbers($this->pdo))->assertFree(
+            $number,
+            'extensions',
+            $existing === null ? null : (int) $existing['id'],
+        );
 
-        foreach (['outbound_caller_id', 'forward_always', 'forward_busy', 'forward_no_answer', 'forward_unavailable'] as $column) {
+        foreach (
+            [
+            'outbound_caller_id',
+            'forward_always',
+            'forward_busy',
+            'forward_no_answer',
+            'forward_unavailable',
+            ] as $column
+        ) {
             if ($values[$column] !== null) {
                 $values[$column] = (string) preg_replace('/[\s\/()-]/', '', (string) $values[$column]);
                 if (!preg_match('/^\+?[0-9]{2,32}$/', $values[$column])) {
-                    throw new InvalidArgumentException(t('Ungültige Rufnummer: {number}', ['number' => $values[$column]]));
+                    throw new InvalidArgumentException(
+                        t('Ungültige Rufnummer: {number}', ['number' => $values[$column]]),
+                    );
                 }
                 if ($values[$column] === $number && $column !== 'outbound_caller_id') {
                     throw new InvalidArgumentException(t('Eine Nebenstelle kann nicht auf sich selbst umleiten.'));

@@ -87,7 +87,13 @@ final class Provisioning
             $file === 'phonebook-snom.xml' => self::xml(Phonebook::snom($this->entries())),
             $file === 'phonebook.xml' => self::xml(Phonebook::grandstream($this->entries())),
             (bool) preg_match('/^y0{12}\.cfg$/', $file) => self::text("#!version:1.0.0.1\n"),
-            (bool) preg_match('/^([0-9a-f]{12})\.cfg$/i', $file, $m) => $this->phone($m[1], 'yealink', $host, $access, $request),
+            (bool) preg_match('/^([0-9a-f]{12})\.cfg$/i', $file, $m) => $this->phone(
+                $m[1],
+                'yealink',
+                $host,
+                $access,
+                $request,
+            ),
             (bool) preg_match('/^snom[^0-9a-f]*([0-9a-f]{12})\.xml$/i', $file, $m)
                 => $this->phone($m[1], 'snom', $host, $access, $request),
             (bool) preg_match('/^cfg([0-9a-f]{12})(\.xml)?$/i', $file, $m)
@@ -179,7 +185,11 @@ final class Provisioning
     private function entries(): array
     {
         $entries = [];
-        foreach ($this->pdo->query('SELECT number, display_name FROM extensions WHERE enabled = 1 ORDER BY number') as $e) {
+        foreach (
+            $this->pdo->query(
+                'SELECT number, display_name FROM extensions WHERE enabled = 1 ORDER BY number',
+            ) as $e
+        ) {
             $entries[] = ['name' => (string) $e['display_name'], 'numbers' => ['work' => (string) $e['number']]];
         }
         $contacts = $this->pdo->query(
@@ -219,11 +229,19 @@ final class Provisioning
 
     private static function text(string $content): Response
     {
-        return new Response($content, 200, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store']);
+        return new Response(
+            $content,
+            200,
+            ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store'],
+        );
     }
 
     private static function xml(string $content): Response
     {
-        return new Response($content, 200, ['Content-Type' => 'application/xml; charset=utf-8', 'Cache-Control' => 'no-store']);
+        return new Response(
+            $content,
+            200,
+            ['Content-Type' => 'application/xml; charset=utf-8', 'Cache-Control' => 'no-store'],
+        );
     }
 }

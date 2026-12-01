@@ -44,7 +44,9 @@ final class BusinessHours
                 continue;
             }
             if (!preg_match('/^([01]?\d|2[0-3])[:.]([0-5]\d)-([01]?\d|2[0-4])[:.]([0-5]\d)$/', $part, $m)) {
-                throw new InvalidArgumentException(t('Ungültige Zeitspanne: {range} (Beispiel: 08:00-12:00)', ['range' => $part]));
+                throw new InvalidArgumentException(
+                    t('Ungültige Zeitspanne: {range} (Beispiel: 08:00-12:00)', ['range' => $part]),
+                );
             }
             $from = sprintf('%02d:%02d', $m[1], $m[2]);
             $to = sprintf('%02d:%02d', $m[3], $m[4]);
@@ -52,7 +54,9 @@ final class BusinessHours
                 $to = '23:59';
             }
             if (strcmp($from, $to) >= 0) {
-                throw new InvalidArgumentException(t('Ungültige Zeitspanne: {range} (Beispiel: 08:00-12:00)', ['range' => $part]));
+                throw new InvalidArgumentException(
+                    t('Ungültige Zeitspanne: {range} (Beispiel: 08:00-12:00)', ['range' => $part]),
+                );
             }
             $ranges[] = [$from, $to];
         }
@@ -151,12 +155,26 @@ final class BusinessHours
             }
             if (preg_match('/^(\d{1,2})\.(\d{1,2})\.$/', $line, $m) && checkdate((int) $m[2], (int) $m[1], 2024)) {
                 $dates[] = sprintf('%02d-%02d', $m[2], $m[1]);
-            } elseif (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/', $line, $m) && checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
+            } elseif (
+                preg_match(
+                    '/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/',
+                    $line,
+                    $m,
+                ) && checkdate((int) $m[2], (int) $m[1], (int) $m[3])
+            ) {
                 $dates[] = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
-            } elseif (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $line, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            } elseif (
+                preg_match(
+                    '/^(\d{4})-(\d{2})-(\d{2})$/',
+                    $line,
+                    $m,
+                ) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+            ) {
                 $dates[] = $line;
             } else {
-                throw new InvalidArgumentException(t('Ungültiges Datum: {date} (Beispiele: 24.12. oder 31.12.2026)', ['date' => $line]));
+                throw new InvalidArgumentException(
+                    t('Ungültiges Datum: {date} (Beispiele: 24.12. oder 31.12.2026)', ['date' => $line]),
+                );
             }
         }
 

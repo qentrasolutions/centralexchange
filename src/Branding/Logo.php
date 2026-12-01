@@ -87,7 +87,9 @@ final class Logo
             throw new InvalidArgumentException(t('Bitte ein Bild als PNG, JPEG, WebP, GIF, SVG oder ICO hochladen.'));
         }
         if ($mime === 'image/svg+xml' && !self::isSafeSvg($data)) {
-            throw new InvalidArgumentException(t('Das SVG enthält Skripte oder externe Inhalte und wird nicht übernommen.'));
+            throw new InvalidArgumentException(
+                t('Das SVG enthält Skripte oder externe Inhalte und wird nicht übernommen.'),
+            );
         }
 
         $hash = sha1($data);
@@ -150,7 +152,8 @@ final class Logo
     private static function isSafeSvg(string $svg): bool
     {
         return preg_match(
-            '/<\s*(script|foreignObject|iframe|embed|object)\b|\bon[a-z]+\s*=|javascript:|<!ENTITY|xlink:href\s*=\s*["\'](?!#|data:image\/)|\bhref\s*=\s*["\'](?!#|data:image\/)/i',
+            '/<\s*(script|foreignObject|iframe|embed|object)\b|\bon[a-z]+\s*=|javascript:|<!ENTITY'
+            . '|xlink:href\s*=\s*["\'](?!#|data:image\/)|\bhref\s*=\s*["\'](?!#|data:image\/)/i',
             $svg,
         ) !== 1;
     }

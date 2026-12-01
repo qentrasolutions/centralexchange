@@ -43,7 +43,10 @@ final class RingGroupsModule extends Module
 
     public function description(): string
     {
-        return t('Eine Nummer, die bei mehreren Nebenstellen klingelt. Meldet sich niemand, geht der Anruf an das Ziel bei Nichtmelden.');
+        return t(
+            'Eine Nummer, die bei mehreren Nebenstellen klingelt. Meldet sich niemand, geht der Anruf an das Ziel bei '
+                . 'Nichtmelden.',
+        );
     }
 
     /**

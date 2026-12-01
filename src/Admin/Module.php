@@ -199,7 +199,9 @@ abstract class Module
             $name = $field->name;
             switch ($field->type) {
                 case 'destination':
-                    $destination = $row === null ? new Destination(Destination::HANGUP) : Destination::fromRow($row, $name);
+                    $destination = $row === null ? new Destination(
+                        Destination::HANGUP,
+                    ) : Destination::fromRow($row, $name);
                     $values[$name] = $destination->choice();
                     $values[$name . '_number'] = (string) $destination->number;
                     break;
@@ -324,7 +326,9 @@ abstract class Module
         } catch (Throwable $e) {
             $this->pdo->rollBack();
             if ($e instanceof \PDOException && str_contains($e->getMessage(), 'Duplicate entry')) {
-                throw new InvalidArgumentException(t('Ein Eintrag mit diesem Namen oder dieser Nummer existiert schon.'));
+                throw new InvalidArgumentException(
+                    t('Ein Eintrag mit diesem Namen oder dieser Nummer existiert schon.'),
+                );
             }
             throw $e;
         }
@@ -492,7 +496,9 @@ abstract class Module
     {
         $table = $field->options['table'];
         $key = $field->options['key'];
-        $stmt = $this->pdo->prepare("SELECT extension_id FROM {$table} WHERE {$key} = ? ORDER BY position, extension_id");
+        $stmt = $this->pdo->prepare(
+            "SELECT extension_id FROM {$table} WHERE {$key} = ? ORDER BY position, extension_id",
+        );
         $stmt->execute([$id]);
 
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));

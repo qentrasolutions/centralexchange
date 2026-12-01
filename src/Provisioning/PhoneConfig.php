@@ -80,7 +80,8 @@ final class PhoneConfig
 
     public function snom(): string
     {
-        $host = $this->host . ':' . $this->port() . ($this->transport === 'udp' ? '' : ';transport=' . $this->transport);
+        $host = $this->host . ':' . $this->port()
+            . ($this->transport === 'udp' ? '' : ';transport=' . $this->transport);
         $out = '<?xml version="1.0" encoding="utf-8"?>' . "\n<settings>\n<phone-settings e=\"2\">\n";
         $settings = [
             ['user_active', 1, $this->username !== '' ? 'on' : 'off'],

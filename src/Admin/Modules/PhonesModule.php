@@ -64,7 +64,10 @@ final class PhonesModule extends Module
 
     public function description(): string
     {
-        return t('Tischtelefone von Yealink, Snom und Grandstream holen ihre Einstellungen beim Start per HTTPS von dieser Anlage. Die Provisionierungs-Adresse unten im Telefon oder per DHCP-Option 66 eintragen.');
+        return t(
+            'Tischtelefone von Yealink, Snom und Grandstream holen ihre Einstellungen beim Start per HTTPS von dieser '
+                . 'Anlage. Die Provisionierungs-Adresse unten im Telefon oder per DHCP-Option 66 eintragen.',
+        );
     }
 
     protected function searchColumns(): array
@@ -88,7 +91,11 @@ final class PhonesModule extends Module
     public function fields(): array
     {
         $extensions = ['' => t('– keine –')];
-        foreach ($this->pdo->query('SELECT id, number, display_name FROM extensions ORDER BY number')->fetchAll() as $e) {
+        foreach (
+            $this->pdo->query(
+                'SELECT id, number, display_name FROM extensions ORDER BY number',
+            )->fetchAll() as $e
+        ) {
             $extensions[(string) $e['id']] = $e['number'] . ' ' . $e['display_name'];
         }
 

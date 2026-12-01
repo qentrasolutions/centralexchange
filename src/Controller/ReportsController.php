@@ -96,7 +96,15 @@ final class ReportsController
         }
         $value = $request->input('mask') === '1' ? '1' : '0';
         $this->settings->set('report_mask_numbers', $value);
-        $this->audit->log($user->id, $user->username, 'settings.report_mask', 'settings', 'report_mask_numbers', ['to' => $value], $request->clientIp());
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'settings.report_mask',
+            'settings',
+            'report_mask_numbers',
+            ['to' => $value],
+            $request->clientIp(),
+        );
         $this->modules->setFlash(t('Gespeichert.'));
 
         return Response::redirect('/call-log');
@@ -132,7 +140,10 @@ final class ReportsController
     public function recordings(Request $request, User $user): Response
     {
         if (!self::canRecordings($user)) {
-            return new Response($this->view->render('reports/recordings-denied', ['title' => t('Aufzeichnungen')], 'layout'), 403);
+            return new Response(
+                $this->view->render('reports/recordings-denied', ['title' => t('Aufzeichnungen')], 'layout'),
+                403,
+            );
         }
         $filter = CallRecords::filter($request->query(...), 30);
         $page = max(1, (int) $request->query('page', '1'));
@@ -152,7 +163,8 @@ final class ReportsController
             'prompts' => PromptsModule::choices($this->pdo, 'prompt', t('– kein Hinweis –')),
             'recording' => $this->pdo->query(
                 'SELECT (SELECT COUNT(*) FROM extensions WHERE recording_enabled = 1)'
-                . ' + (SELECT COUNT(*) FROM queues WHERE record_calls = 1) + (SELECT COUNT(*) FROM trunks WHERE record_calls = 1)',
+                . ' + (SELECT COUNT(*) FROM queues WHERE record_calls = 1) + (SELECT COUNT(*) FROM trunks WHERE '
+                . 'record_calls = 1)',
             )->fetchColumn(),
         ] + $this->modules->flash(), 'layout'));
     }
@@ -165,7 +177,11 @@ final class ReportsController
         $row = $this->records->recording((int) $request->query('id'));
         $path = $row === null ? null : $this->recordingsDir . '/' . $row['file'];
         if ($path === null || !is_file($path) || !is_readable($path)) {
-            return new Response(t('Die Datei gibt es nicht mehr.'), 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+            return new Response(
+                t('Die Datei gibt es nicht mehr.'),
+                404,
+                ['Content-Type' => 'text/plain; charset=utf-8'],
+            );
         }
         // Jeder Zugriff wird protokolliert (NF-DS-04).
         $download = $request->query('download') === '1';
@@ -180,7 +196,10 @@ final class ReportsController
         );
         $response = Response::download($path, $row['file'])->withHeader('Content-Type', 'audio/wav');
 
-        return $download ? $response : $response->withHeader('Content-Disposition', 'inline; filename="' . $row['file'] . '"');
+        return $download ? $response : $response->withHeader(
+            'Content-Disposition',
+            'inline; filename="' . $row['file'] . '"',
+        );
     }
 
     public function deleteRecording(Request $request, User $user): Response
@@ -192,12 +211,23 @@ final class ReportsController
         if ($row !== null) {
             $path = $this->recordingsDir . '/' . $row['file'];
             if (is_file($path) && !@unlink($path)) {
-                $this->modules->setFlash(null, t('Die Datei konnte nicht gelöscht werden (Rechte im Aufzeichnungsverzeichnis prüfen).'));
+                $this->modules->setFlash(
+                    null,
+                    t('Die Datei konnte nicht gelöscht werden (Rechte im Aufzeichnungsverzeichnis prüfen).'),
+                );
 
                 return Response::redirect('/recordings');
             }
             $this->records->forgetRecording($row['file']);
-            $this->audit->log($user->id, $user->username, 'recording.delete', 'recording', (string) $row['id'], ['file' => $row['file']], $request->clientIp());
+            $this->audit->log(
+                $user->id,
+                $user->username,
+                'recording.delete',
+                'recording',
+                (string) $row['id'],
+                ['file' => $row['file']],
+                $request->clientIp(),
+            );
             $this->modules->setFlash(t('Gelöscht.'));
         }
 

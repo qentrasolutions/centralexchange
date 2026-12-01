@@ -51,7 +51,10 @@ final class PromptsModule extends Module
 
     public function description(): string
     {
-        return t('Ansagen für Sprachmenüs und den Hinweis auf Aufzeichnungen, außerdem eigene Wartemusik für Warteschlangen. Am besten WAV mit 8 kHz, 16 bit, mono; MP3 und andere Formate werden umgewandelt.');
+        return t(
+            'Ansagen für Sprachmenüs und den Hinweis auf Aufzeichnungen, außerdem eigene Wartemusik für '
+                . 'Warteschlangen. Am besten WAV mit 8 kHz, 16 bit, mono; MP3 und andere Formate werden umgewandelt.',
+        );
     }
 
     public function tabs(): array
@@ -84,7 +87,12 @@ final class PromptsModule extends Module
 
     public function columns(): array
     {
-        return ['name' => t('Name'), 'kind' => t('Verwendung'), 'duration' => t('Länge'), 'updated_at' => t('Geändert')];
+        return [
+            'name' => t('Name'),
+            'kind' => t('Verwendung'),
+            'duration' => t('Länge'),
+            'updated_at' => t('Geändert'),
+        ];
     }
 
     public function cell(string $column, array $row): string
@@ -128,7 +136,12 @@ final class PromptsModule extends Module
     protected function assertDeletable(int $id): void
     {
         $used = [];
-        foreach ([['ivrs', 'prompt_id', t('Sprachmenü')], ['queues', 'moh_prompt_id', t('Warteschlange')]] as [$table, $column, $what]) {
+        foreach (
+            [
+            ['ivrs', 'prompt_id', t('Sprachmenü')],
+            ['queues', 'moh_prompt_id', t('Warteschlange')],
+            ] as [$table, $column, $what]
+        ) {
             $stmt = $this->pdo->prepare("SELECT name FROM {$table} WHERE {$column} = ?");
             $stmt->execute([$id]);
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $name) {
@@ -167,7 +180,9 @@ final class PromptsModule extends Module
     public static function choices(PDO $pdo, ?string $kind, string $none): array
     {
         $choices = ['' => $none];
-        $stmt = $pdo->prepare('SELECT id, name FROM prompts' . ($kind !== null ? ' WHERE kind = ?' : '') . ' ORDER BY name');
+        $stmt = $pdo->prepare(
+            'SELECT id, name FROM prompts' . ($kind !== null ? ' WHERE kind = ?' : '') . ' ORDER BY name',
+        );
         $stmt->execute($kind !== null ? [$kind] : []);
         foreach ($stmt->fetchAll() as $row) {
             $choices[(string) $row['id']] = (string) $row['name'];

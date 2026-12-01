@@ -43,7 +43,11 @@ final class OutboundRulesModule extends Module
 
     public function description(): string
     {
-        return t('Regeln werden von oben nach unten geprüft; die erste passende entscheidet. Gewählt wird ohne Amtsholung, also z. B. 0664… oder 0049…. Ohne Regel gehen alle Gespräche über alle aktiven Trunks nach Priorität. Notrufe sind davon nicht betroffen.');
+        return t(
+            'Regeln werden von oben nach unten geprüft; die erste passende entscheidet. Gewählt wird ohne Amtsholung, '
+                . 'also z. B. 0664… oder 0049…. Ohne Regel gehen alle Gespräche über alle aktiven Trunks nach '
+                . 'Priorität. Notrufe sind davon nicht betroffen.',
+        );
     }
 
     protected function orderBy(): string
@@ -83,7 +87,15 @@ final class OutboundRulesModule extends Module
             ),
             new Field('max_length', t('Höchstlänge'), 'number', default: '0', min: 0, max: 32, section: $match),
             new Field('enabled', t('Aktiv'), 'checkbox', default: '1', section: $match),
-            new Field('strip_digits', t('Ziffern vorne entfernen'), 'number', default: '0', min: 0, max: 10, section: $route),
+            new Field(
+                'strip_digits',
+                t('Ziffern vorne entfernen'),
+                'number',
+                default: '0',
+                min: 0,
+                max: 10,
+                section: $route,
+            ),
             new Field('prepend', t('Vorne anfügen'), max: 16, section: $route, placeholder: '+43'),
             new Field(
                 'caller_id',
@@ -92,7 +104,15 @@ final class OutboundRulesModule extends Module
                 section: $route,
                 hint: t('Leer = Anrufer-ID der Nebenstelle bzw. des Trunks')
             ),
-            new Field('trunk1_id', t('Trunk'), 'select', required: true, options: $trunks, nullable: true, section: $route),
+            new Field(
+                'trunk1_id',
+                t('Trunk'),
+                'select',
+                required: true,
+                options: $trunks,
+                nullable: true,
+                section: $route,
+            ),
             new Field('trunk2_id', t('Ausweich-Trunk 1'), 'select', options: $trunks, nullable: true, section: $route),
             new Field('trunk3_id', t('Ausweich-Trunk 2'), 'select', options: $trunks, nullable: true, section: $route),
         ];
@@ -153,7 +173,9 @@ final class OutboundRulesModule extends Module
         if ($values['caller_id'] !== '') {
             $values['caller_id'] = (string) preg_replace('/[\s\/()-]/', '', (string) $values['caller_id']);
             if (!preg_match('/^\+?[0-9]{2,32}$/', $values['caller_id'])) {
-                throw new InvalidArgumentException(t('Ungültige Rufnummer: {number}', ['number' => $values['caller_id']]));
+                throw new InvalidArgumentException(
+                    t('Ungültige Rufnummer: {number}', ['number' => $values['caller_id']]),
+                );
             }
         }
         foreach (['trunk1_id', 'trunk2_id', 'trunk3_id'] as $key) {

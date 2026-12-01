@@ -30,7 +30,10 @@ final class CallRecords
     public static function where(array $filter, bool $recordingsOnly = false): array
     {
         $where = ['calldate >= ?', 'calldate < ?'];
-        $params = [$filter['from'] . ' 00:00:00', (new DateTimeImmutable($filter['to']))->modify('+1 day')->format('Y-m-d') . ' 00:00:00'];
+        $params = [
+            $filter['from'] . ' 00:00:00',
+            (new DateTimeImmutable($filter['to']))->modify('+1 day')->format('Y-m-d') . ' 00:00:00',
+        ];
         if ($filter['q'] !== '') {
             $like = '%' . addcslashes($filter['q'], '%_\\') . '%';
             $where[] = '(src LIKE ? OR dst LIKE ? OR clid LIKE ?)';
@@ -90,7 +93,8 @@ final class CallRecords
         $count->execute($params);
         $offset = max(0, ($page - 1) * $perPage);
         $stmt = $this->pdo->prepare(
-            'SELECT id, calldate, clid, src, dst, dcontext, channel, dstchannel, duration, billsec, disposition, userfield, '
+            'SELECT id, calldate, clid, src, dst, dcontext, channel, dstchannel, duration, billsec, disposition, '
+                . 'userfield, '
             . self::DIRECTION_SQL . " AS direction FROM cdr WHERE {$where} ORDER BY calldate DESC, id DESC"
             . ' LIMIT ' . (int) $perPage . ' OFFSET ' . $offset,
         );
@@ -145,7 +149,8 @@ final class CallRecords
         }
 
         $daily = $this->pdo->prepare(
-            "SELECT DATE(calldate) AS day, COUNT(*) AS calls, SUM({$dir} = 'in' AND disposition <> 'ANSWERED') AS missed"
+            "SELECT DATE(calldate) AS day, COUNT(*) AS calls, SUM({$dir} = 'in' AND disposition <> 'ANSWERED') AS "
+                . "missed"
             . " FROM cdr WHERE {$where} GROUP BY day ORDER BY day",
         );
         $daily->execute($params);
@@ -171,7 +176,8 @@ final class CallRecords
         $extensions->execute($params);
 
         $queues = $this->pdo->prepare(
-            "SELECT q.name, q.number, COUNT(c.id) AS calls, SUM(c.disposition = 'ANSWERED' AND c.lastapp = 'Queue' AND c.dstchannel <> '') AS answered,"
+            "SELECT q.name, q.number, COUNT(c.id) AS calls, SUM(c.disposition = 'ANSWERED' AND c.lastapp = 'Queue' "
+                . "AND c.dstchannel <> '') AS answered,"
             . ' AVG(c.duration - c.billsec) AS avg_wait'
             . " FROM queues q JOIN cdr c ON c.dcontext = CONCAT('cenx-queue-', q.id) AND {$where}"
             . ' GROUP BY q.id, q.name, q.number ORDER BY q.name',

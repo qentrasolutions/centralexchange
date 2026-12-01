@@ -42,7 +42,10 @@ final class GroupsModule extends Module
 
     public function description(): string
     {
-        return t('Abteilungen und Teams. Mitglieder können Anrufe füreinander mit *8 heranholen; über die Durchsage-Nummer spricht man über die Lautsprecher aller Telefone der Gruppe.');
+        return t(
+            'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit *8 heranholen; über die Durchsage-Nummer '
+                . 'spricht man über die Lautsprecher aller Telefone der Gruppe.',
+        );
     }
 
     public function fields(): array
@@ -91,7 +94,11 @@ final class GroupsModule extends Module
     {
         if ($values['paging_number'] !== null) {
             $values['paging_number'] = (new InternalNumbers($this->pdo))
-                ->assertFree((string) $values['paging_number'], 'extension_groups', $existing === null ? null : (int) $existing['id']);
+                ->assertFree(
+                    (string) $values['paging_number'],
+                    'extension_groups',
+                    $existing === null ? null : (int) $existing['id'],
+                );
         }
 
         return $values;

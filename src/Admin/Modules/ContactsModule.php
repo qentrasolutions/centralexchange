@@ -52,7 +52,10 @@ final class ContactsModule extends Module
 
     public function description(): string
     {
-        return t('Das Firmentelefonbuch. Ruft eine dieser Nummern an, zeigen die Telefone den Namen an; Tischtelefone laden es als Telefonbuch.');
+        return t(
+            'Das Firmentelefonbuch. Ruft eine dieser Nummern an, zeigen die Telefone den Namen an; Tischtelefone '
+                . 'laden es als Telefonbuch.',
+        );
     }
 
     public function canEdit(User $user): bool
@@ -69,7 +72,8 @@ final class ContactsModule extends Module
             $like = '%' . addcslashes(trim($search), '%_\\') . '%';
             $digits = (string) preg_replace('/[^0-9]/', '', $search);
             $sql .= ' AND (first_name LIKE ? OR last_name LIKE ? OR company LIKE ? OR email LIKE ?'
-                . ($digits !== '' ? ' OR phone_business LIKE ? OR phone_mobile LIKE ? OR phone_other LIKE ?' : '') . ')';
+                . ($digits !== '' ? ' OR phone_business LIKE ? OR phone_mobile LIKE ? OR phone_other LIKE '
+                . '?' : '') . ')';
             $params = [$like, $like, $like, $like];
             if ($digits !== '') {
                 array_push($params, "%{$digits}%", "%{$digits}%", "%{$digits}%");

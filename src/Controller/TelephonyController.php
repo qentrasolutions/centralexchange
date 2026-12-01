@@ -54,9 +54,21 @@ final class TelephonyController
         if ($row === null) {
             return Response::redirect('/extensions');
         }
-        $this->audit->log($user->id, $user->username, 'extension.credentials_viewed', 'extension', (string) $id, [], $request->clientIp());
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'extension.credentials_viewed',
+            'extension',
+            (string) $id,
+            [],
+            $request->clientIp(),
+        );
         $settings = new SettingsRepository($this->pdo);
-        $host = $settings->get('fqdn') ?: ($settings->get('public_ip') ?: (string) preg_replace('/:\d+$/', '', (string) $request->header('Host')));
+        $host = $settings->get('fqdn') ?: ($settings->get('public_ip') ?: (string) preg_replace(
+            '/:\d+$/',
+            '',
+            (string) $request->header('Host'),
+        ));
 
         return new Response($this->view->render('extensions/credentials', [
             'title' => t('Zugangsdaten'),
@@ -75,8 +87,19 @@ final class TelephonyController
             return Response::redirect('/extensions');
         }
         $this->extensions->regenerateSecret($id);
-        $this->audit->log($user->id, $user->username, 'extension.secret_regenerated', 'extension', (string) $id, [], $request->clientIp());
-        $this->modules->apply($this->extensions, t('Neues Passwort erzeugt. Alle Geräte dieser Nebenstelle müssen es bekommen.'));
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'extension.secret_regenerated',
+            'extension',
+            (string) $id,
+            [],
+            $request->clientIp(),
+        );
+        $this->modules->apply(
+            $this->extensions,
+            t('Neues Passwort erzeugt. Alle Geräte dieser Nebenstelle müssen es bekommen.'),
+        );
 
         return Response::redirect('/extensions/credentials?id=' . $id);
     }
@@ -94,13 +117,24 @@ final class TelephonyController
         }
 
         return Csv::download('nebenstellen.csv', [
-            'number', 'display_name', 'email', 'outbound_permission', 'outbound_caller_id', 'voicemail_enabled', 'enabled',
+            'number', 'display_name', 'email', 'outbound_permission', 'outbound_caller_id',
+            'voicemail_enabled', 'enabled',
         ], $rows);
     }
 
     public function exportContacts(Request $request, User $user): Response
     {
-        $columns = ['first_name', 'last_name', 'company', 'department', 'phone_business', 'phone_mobile', 'phone_other', 'email', 'notes'];
+        $columns = [
+            'first_name',
+            'last_name',
+            'company',
+            'department',
+            'phone_business',
+            'phone_mobile',
+            'phone_other',
+            'email',
+            'notes',
+        ];
         $rows = [];
         foreach ($this->contacts->rows() as $row) {
             $rows[] = array_map(static fn (string $c): string => (string) $row[$c], $columns);
@@ -136,7 +170,13 @@ final class TelephonyController
         }
 
         $defaults = $module === $this->extensions
-            ? ['outbound_permission' => 'mobile', 'voicemail_enabled' => '1', 'enabled' => '1', 'max_contacts' => '3', 'ring_timeout_seconds' => '20']
+            ? [
+                'outbound_permission' => 'mobile',
+                'voicemail_enabled' => '1',
+                'enabled' => '1',
+                'max_contacts' => '3',
+                'ring_timeout_seconds' => '20',
+            ]
             : [];
         $created = 0;
         $errors = [];
@@ -145,7 +185,15 @@ final class TelephonyController
             try {
                 $id = $module->save(new Request('POST', $module->path() . '/save', [], $post), null);
                 $created++;
-                $this->audit->log($user->id, $user->username, $module->auditType() . '.import', $module->auditType(), (string) $id, [], $request->clientIp());
+                $this->audit->log(
+                    $user->id,
+                    $user->username,
+                    $module->auditType() . '.import',
+                    $module->auditType(),
+                    (string) $id,
+                    [],
+                    $request->clientIp(),
+                );
             } catch (InvalidArgumentException $e) {
                 $errors[] = t('Zeile {line}: {reason}', ['line' => $i + 2, 'reason' => $e->getMessage()]);
             }
@@ -170,8 +218,12 @@ final class TelephonyController
         return str_starts_with($path, '/contacts') ? $this->contacts : $this->extensions;
     }
 
-    private function renderImport(Module $module, ?string $error = null, ?string $notice = null, int $status = 200): Response
-    {
+    private function renderImport(
+        Module $module,
+        ?string $error = null,
+        ?string $notice = null,
+        int $status = 200,
+    ): Response {
         $columns = $module === $this->extensions
             ? 'number;display_name;email;outbound_permission;outbound_caller_id;voicemail_enabled'
             : 'first_name;last_name;company;department;phone_business;phone_mobile;phone_other;email;notes';
@@ -198,7 +250,15 @@ final class TelephonyController
         if ($phone === null || $content === null) {
             return Response::redirect('/phones');
         }
-        $this->audit->log($user->id, $user->username, 'phone.config_viewed', 'phone', (string) $id, [], $request->clientIp());
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'phone.config_viewed',
+            'phone',
+            (string) $id,
+            [],
+            $request->clientIp(),
+        );
 
         return new Response($this->view->render('phones/config', [
             'title' => t('Konfiguration'),
@@ -244,7 +304,15 @@ final class TelephonyController
         try {
             $this->schedules->setMode($id, $mode);
             $this->modules->setFlash(t('Umgeschaltet: {mode}', ['mode' => SchedulesModule::modeLabels()[$mode]]));
-            $this->audit->log($user->id, $user->username, 'schedule.mode', 'schedule', (string) $id, ['mode' => $mode], $request->clientIp());
+            $this->audit->log(
+                $user->id,
+                $user->username,
+                'schedule.mode',
+                'schedule',
+                (string) $id,
+                ['mode' => $mode],
+                $request->clientIp(),
+            );
         } catch (RuntimeException $e) {
             $this->modules->setFlash(null, $e->getMessage());
         }

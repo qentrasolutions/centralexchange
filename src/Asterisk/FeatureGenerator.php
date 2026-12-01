@@ -176,7 +176,8 @@ final class FeatureGenerator
     {
         $groups = [];
         foreach ($this->data->groups as $group) {
-            if ((int) $group['pickup_enabled'] === 1 && in_array($extensionId, array_map('intval', $group['members'] ?? []), true)) {
+            $members = array_map('intval', $group['members'] ?? []);
+            if ((int) $group['pickup_enabled'] === 1 && in_array($extensionId, $members, true)) {
                 $groups[] = 'cenx-g' . (int) $group['id'];
             }
         }
@@ -197,7 +198,9 @@ final class FeatureGenerator
             $name = 'cenx-site-' . (int) $site['id'];
             $host = ConfigValue::host((string) $site['host']);
             $port = (int) $site['port'];
-            $transport = in_array($site['transport'], ['udp', 'tcp', 'tls'], true) ? (string) $site['transport'] : 'udp';
+            $transport = in_array($site['transport'], ['udp', 'tcp', 'tls'], true)
+                ? (string) $site['transport']
+                : 'udp';
             $hasOut = (string) $site['remote_username'] !== '' && (string) $site['remote_secret'] !== '';
             $endpoint = [
                 'type' => 'endpoint',
@@ -256,7 +259,8 @@ final class FeatureGenerator
         foreach ($this->data->queues as $queue) {
             $number = ConfigValue::number((string) $queue['number']);
             $name = 'cenx-queue-' . (int) $queue['id'];
-            $out .= "exten => *45{$number},1,AddQueueMember({$name},PJSIP/\${CHANNEL(endpoint)},,,\${CENX_EXTENSION})\n";
+            $out .= "exten => *45{$number},1,"
+                . "AddQueueMember({$name},PJSIP/\${CHANNEL(endpoint)},,,\${CENX_EXTENSION})\n";
             $out .= " same => n,Playback(agent-loginok)\n same => n,Hangup()\n";
             $out .= "exten => *46{$number},1,RemoveQueueMember({$name},PJSIP/\${CHANNEL(endpoint)})\n";
             $out .= " same => n,Playback(agent-loggedoff)\n same => n,Hangup()\n";
@@ -308,7 +312,12 @@ final class FeatureGenerator
             $number = ConfigValue::number((string) $ext['number']);
             $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n same => n,Hangup()\n";
         }
-        foreach ([['cenx-rg-', $this->data->ringGroups], ['cenx-queue-', $this->data->queues], ['cenx-ivr-', $this->data->ivrs]] as [$context, $rows]) {
+        $targets = [
+            ['cenx-rg-', $this->data->ringGroups],
+            ['cenx-queue-', $this->data->queues],
+            ['cenx-ivr-', $this->data->ivrs],
+        ];
+        foreach ($targets as [$context, $rows]) {
             foreach ($rows as $row) {
                 if (($row['number'] ?? null) === null || $row['number'] === '') {
                     continue;
@@ -369,7 +378,9 @@ final class FeatureGenerator
     {
         $dir = $this->recordingsDir();
         $announcement = $this->soundPath(
-            ctype_digit($this->settings['recording_announcement_id'] ?? '') ? (int) $this->settings['recording_announcement_id'] : null,
+            ctype_digit($this->settings['recording_announcement_id'] ?? '')
+                ? (int) $this->settings['recording_announcement_id']
+                : null,
         );
         $out = "[cenx-record]\n";
         $out .= "exten => s,1,GotoIf(\$[\"\${CENX_RECORDING}\" = \"1\"]?done)\n";
@@ -420,7 +431,9 @@ final class FeatureGenerator
         $out .= "\n[cenx-cidname]\n";
         $seen = [];
         foreach ($this->data->contacts as $contact) {
-            $name = self::safeName(trim($contact['first_name'] . ' ' . $contact['last_name']) ?: (string) $contact['company']);
+            $name = self::safeName(
+                trim($contact['first_name'] . ' ' . $contact['last_name']) ?: (string) $contact['company'],
+            );
             if ($name === '') {
                 continue;
             }
@@ -623,7 +636,10 @@ final class FeatureGenerator
         if ($days !== []) {
             $out .= " same => n,Set(CENX_TODAY=\${STRFTIME(\${EPOCH},,%Y-%m-%d)})\n";
             foreach (array_chunk($days, 20) as $chunk) {
-                $out .= " same => n,GotoIf(\$[\${REGEX(\"^(" . implode('|', $chunk) . ")\$\" \${CENX_TODAY})}]?closed)\n";
+                $out .= " same => n,GotoIf(\$[\${REGEX(\"^(" . implode(
+                    '|',
+                    $chunk,
+                ) . ")\$\" \${CENX_TODAY})}]?closed)\n";
             }
         }
         foreach (BusinessHours::decode((string) $schedule['hours']) as $day => $ranges) {
@@ -646,7 +662,8 @@ final class FeatureGenerator
     private function fromSite(array $site): string
     {
         $id = (int) $site['id'];
-        $prefix = preg_match('/^[0-9]$/', $this->settings['outbound_prefix'] ?? '') ? $this->settings['outbound_prefix'] : '0';
+        $prefix = $this->settings['outbound_prefix'] ?? '';
+        $prefix = preg_match('/^[0-9]$/', $prefix) ? $prefix : '0';
         $out = "[cenx-from-site-{$id}]\ninclude => cenx-local\n";
         foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
             $out .= "exten => {$emergency},1,Goto(cenx-emergency,{$emergency},1)\n";
@@ -668,7 +685,11 @@ final class FeatureGenerator
         $out = $header . "\n";
         foreach ($this->data->queues as $queue) {
             $id = (int) $queue['id'];
-            $strategy = in_array($queue['strategy'], ['ringall', 'leastrecent', 'fewestcalls', 'random', 'rrmemory', 'linear'], true)
+            $strategy = in_array(
+                $queue['strategy'],
+                ['ringall', 'leastrecent', 'fewestcalls', 'random', 'rrmemory', 'linear'],
+                true,
+            )
                 ? $queue['strategy'] : 'rrmemory';
             $moh = $queue['moh_prompt_id'] !== null && isset($this->data->prompts[(int) $queue['moh_prompt_id']])
                 ? 'cenx-moh-' . (int) $queue['moh_prompt_id'] : 'default';
@@ -680,7 +701,8 @@ final class FeatureGenerator
             $out .= "maxlen=0\njoinempty=yes\nleavewhenempty=no\nringinuse=no\nautofill=yes\n";
             $out .= "musicclass={$moh}\n";
             $out .= 'announce-position=' . ((int) $queue['announce_position'] === 1 ? 'yes' : 'no') . "\n";
-            $out .= 'announce-frequency=' . ((int) $queue['announce_position'] === 1 ? max(15, (int) $queue['announce_frequency']) : 0) . "\n";
+            $frequency = (int) $queue['announce_position'] === 1 ? max(15, (int) $queue['announce_frequency']) : 0;
+            $out .= 'announce-frequency=' . $frequency . "\n";
             $out .= "announce-holdtime=no\n";
             foreach (array_values($queue['members'] ?? []) as $penalty => $extensionId) {
                 $ext = $this->extensionsById[(int) $extensionId] ?? null;
@@ -688,7 +710,8 @@ final class FeatureGenerator
                     continue;
                 }
                 $interface = 'PJSIP/' . ConfigGenerator::endpointName($ext);
-                $out .= "member => {$interface},{$penalty}," . ConfigValue::number((string) $ext['number']) . ",{$interface}\n";
+                $member = ConfigValue::number((string) $ext['number']);
+                $out .= "member => {$interface},{$penalty},{$member},{$interface}\n";
             }
             $out .= "\n";
         }

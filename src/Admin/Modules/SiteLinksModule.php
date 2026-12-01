@@ -47,7 +47,10 @@ final class SiteLinksModule extends Module
 
     public function description(): string
     {
-        return t('Verbindet diese Anlage mit einer anderen am zweiten Standort. Beide Seiten tragen die Adresse der jeweils anderen ein; die Zugangsdaten für die Gegenstelle stehen im Formular.');
+        return t(
+            'Verbindet diese Anlage mit einer anderen am zweiten Standort. Beide Seiten tragen die Adresse der '
+                . 'jeweils anderen ein; die Zugangsdaten für die Gegenstelle stehen im Formular.',
+        );
     }
 
     public function fields(): array
@@ -57,7 +60,14 @@ final class SiteLinksModule extends Module
         $access = t('Zugang');
 
         return [
-            new Field('name', t('Name'), required: true, max: 64, section: $remote, placeholder: t('z. B. Filiale Graz')),
+            new Field(
+                'name',
+                t('Name'),
+                required: true,
+                max: 64,
+                section: $remote,
+                placeholder: t('z. B. Filiale Graz'),
+            ),
             new Field(
                 'host',
                 t('Adresse der Gegenstelle'),
@@ -191,14 +201,18 @@ final class SiteLinksModule extends Module
             throw new InvalidArgumentException(t('Bitte eine Vorwahl oder den Beginn des Nummernbereichs angeben.'));
         }
         if (strlen((string) $values['number_start']) >= (int) $values['number_length']) {
-            throw new InvalidArgumentException(t('Der Nummernbereich muss kürzer als die Länge der Nebenstellen sein.'));
+            throw new InvalidArgumentException(
+                t('Der Nummernbereich muss kürzer als die Länge der Nebenstellen sein.'),
+            );
         }
         if (str_starts_with($values['dial_prefix'] . $values['number_start'], '0')) {
             throw new InvalidArgumentException(t('Die Nummern dürfen nicht mit 0 beginnen (Amtsholung).'));
         }
         foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
             if (str_starts_with($emergency, $values['dial_prefix'] . $values['number_start'])) {
-                throw new InvalidArgumentException(t('Die Nummern überschneiden sich mit dem Notruf {number}.', ['number' => $emergency]));
+                throw new InvalidArgumentException(
+                    t('Die Nummern überschneiden sich mit dem Notruf {number}.', ['number' => $emergency]),
+                );
             }
         }
         if ($values['remote_username'] !== '') {

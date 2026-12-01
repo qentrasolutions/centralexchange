@@ -195,11 +195,13 @@ final class Destination
         $extensions = $pdo->query('SELECT id, number, display_name, voicemail_enabled FROM extensions ORDER BY number')
             ->fetchAll();
         foreach ($extensions as $row) {
-            $options[$labels[self::EXTENSION]][self::EXTENSION . ':' . $row['id']] = $row['number'] . ' ' . $row['display_name'];
+            $label = $row['number'] . ' ' . $row['display_name'];
+            $options[$labels[self::EXTENSION]][self::EXTENSION . ':' . $row['id']] = $label;
         }
         foreach ($extensions as $row) {
             if ((int) $row['voicemail_enabled'] === 1) {
-                $options[$labels[self::VOICEMAIL]][self::VOICEMAIL . ':' . $row['id']] = $row['number'] . ' ' . $row['display_name'];
+                $label = $row['number'] . ' ' . $row['display_name'];
+                $options[$labels[self::VOICEMAIL]][self::VOICEMAIL . ':' . $row['id']] = $label;
             }
         }
         foreach ([self::RING_GROUP => 'ring_groups', self::QUEUE => 'queues', self::IVR => 'ivrs'] as $type => $table) {

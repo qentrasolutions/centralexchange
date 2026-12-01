@@ -49,14 +49,33 @@ final class AudioFile
     private function convert(string $path, string $originalName): array
     {
         if (!is_executable($this->sox)) {
-            throw new InvalidArgumentException(t('Bitte eine WAV-Datei mit 8 kHz, 16 bit, mono hochladen (zum Umwandeln anderer Formate fehlt sox auf dem Server).'));
+            throw new InvalidArgumentException(
+                t(
+                    'Bitte eine WAV-Datei mit 8 kHz, 16 bit, mono hochladen (zum Umwandeln anderer Formate fehlt sox '
+                        . 'auf dem Server).',
+                ),
+            );
         }
         $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
         if (!in_array($extension, ['wav', 'mp3', 'ogg', 'flac', 'aiff', 'au'], true)) {
             throw new InvalidArgumentException(t('Unterstützt werden WAV, MP3, OGG und FLAC.'));
         }
         $target = tempnam(sys_get_temp_dir(), 'cenx-audio') . '.wav';
-        $command = [$this->sox, '-t', $extension, $path, '-r', '8000', '-c', '1', '-b', '16', '-e', 'signed-integer', $target];
+        $command = [
+            $this->sox,
+            '-t',
+            $extension,
+            $path,
+            '-r',
+            '8000',
+            '-c',
+            '1',
+            '-b',
+            '16',
+            '-e',
+            'signed-integer',
+            $target,
+        ];
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         if (!is_resource($process)) {
             throw new InvalidArgumentException(t('Die Datei konnte nicht umgewandelt werden.'));

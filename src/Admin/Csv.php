@@ -25,7 +25,10 @@ final class Csv
         fputcsv($handle, $header, ';', '"', '');
         foreach ($rows as $row) {
             // Formeln in Tabellenkalkulationen verhindern (CSV-Injection)
-            $row = array_map(static fn ($v): string => preg_match('/^[=+\-@\t\r]/', (string) $v) && !preg_match('/^\+?[0-9 ]+$/', (string) $v)
+            $row = array_map(static fn ($v): string => preg_match(
+                '/^[=+\-@\t\r]/',
+                (string) $v,
+            ) && !preg_match('/^\+?[0-9 ]+$/', (string) $v)
                 ? "'" . $v
                 : (string) $v, $row);
             fputcsv($handle, $row, ';', '"', '');
@@ -55,7 +58,10 @@ final class Csv
             throw new InvalidArgumentException(t('Die Datei ist leer.'));
         }
         $delimiter = substr_count($lines[0], ';') >= substr_count($lines[0], ',') ? ';' : ',';
-        $header = array_map(static fn (string $h): string => strtolower(trim($h)), str_getcsv($lines[0], $delimiter, '"', ''));
+        $header = array_map(
+            static fn (string $h): string => strtolower(trim($h)),
+            str_getcsv($lines[0], $delimiter, '"', ''),
+        );
         $rows = [];
         foreach (array_slice($lines, 1) as $line) {
             if (trim($line) === '') {

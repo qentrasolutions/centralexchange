@@ -44,7 +44,10 @@ final class InboundRulesModule extends Module
 
     public function description(): string
     {
-        return t('Jede Rufnummer des Anschlusses führt auf ein Ziel. Mit einem Zeitplan gehen Anrufe außerhalb der Bürozeiten an ein anderes Ziel. Unbekannte Nummern werden abgewiesen.');
+        return t(
+            'Jede Rufnummer des Anschlusses führt auf ein Ziel. Mit einem Zeitplan gehen Anrufe außerhalb der '
+                . 'Bürozeiten an ein anderes Ziel. Unbekannte Nummern werden abgewiesen.',
+        );
     }
 
     public function tabs(): array

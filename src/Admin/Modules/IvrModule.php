@@ -46,7 +46,10 @@ final class IvrModule extends Module
 
     public function description(): string
     {
-        return t('Der Anrufer hört eine Ansage und wählt mit einer Taste das Ziel. Ansagen werden im Reiter „Ansagen“ hochgeladen.');
+        return t(
+            'Der Anrufer hört eine Ansage und wählt mit einer Taste das Ziel. Ansagen werden im Reiter „Ansagen“ '
+                . 'hochgeladen.',
+        );
     }
 
     public function tabs(): array
@@ -96,7 +99,12 @@ final class IvrModule extends Module
 
     public function columns(): array
     {
-        return ['name' => t('Name'), 'number' => t('Nummer'), 'option_count' => t('Tasten'), 'timeout' => t('Ohne Eingabe')];
+        return [
+            'name' => t('Name'),
+            'number' => t('Nummer'),
+            'option_count' => t('Tasten'),
+            'timeout' => t('Ohne Eingabe'),
+        ];
     }
 
     protected function decorate(array $row): array
@@ -115,7 +123,10 @@ final class IvrModule extends Module
         $options = [];
         foreach ($stmt->fetchAll() as $option) {
             $destination = Destination::fromRow($option, 'target');
-            $options[$option['digit']] = ['choice' => $destination->choice(), 'number' => (string) $destination->number];
+            $options[$option['digit']] = [
+                'choice' => $destination->choice(),
+                'number' => (string) $destination->number,
+            ];
         }
 
         return $options;
@@ -164,7 +175,9 @@ final class IvrModule extends Module
             try {
                 $result[$digit] = Destination::fromInput($choice, (string) ($numbers[$digit] ?? ''), $this->pdo);
             } catch (InvalidArgumentException $e) {
-                throw new InvalidArgumentException(t('Taste {digit}: {reason}', ['digit' => $digit, 'reason' => $e->getMessage()]));
+                throw new InvalidArgumentException(
+                    t('Taste {digit}: {reason}', ['digit' => $digit, 'reason' => $e->getMessage()]),
+                );
             }
         }
 
@@ -179,7 +192,9 @@ final class IvrModule extends Module
         );
         foreach ($this->optionDestinations($request) as $digit => $destination) {
             if ($destination->type === Destination::IVR && $destination->id === $id) {
-                throw new InvalidArgumentException(t('Taste {digit}: Ein Sprachmenü kann nicht auf sich selbst zeigen.', ['digit' => $digit]));
+                throw new InvalidArgumentException(
+                    t('Taste {digit}: Ein Sprachmenü kann nicht auf sich selbst zeigen.', ['digit' => $digit]),
+                );
             }
             $insert->execute([$id, $digit, $destination->type, $destination->id, $destination->number]);
         }

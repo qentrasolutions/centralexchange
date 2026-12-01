@@ -45,7 +45,10 @@ final class QueuesModule extends Module
 
     public function description(): string
     {
-        return t('Anrufer warten mit Musik, bis ein Agent frei ist. Agenten melden sich am Telefon mit *45 und der Nummer der Schlange an und mit *46 wieder ab.');
+        return t(
+            'Anrufer warten mit Musik, bis ein Agent frei ist. Agenten melden sich am Telefon mit *45 und der Nummer '
+                . 'der Schlange an und mit *46 wieder ab.',
+        );
     }
 
     /**
@@ -71,7 +74,14 @@ final class QueuesModule extends Module
         return [
             new Field('name', t('Name'), required: true, max: 64, section: $general),
             new Field('number', t('Interne Nummer'), required: true, max: 6, section: $general),
-            new Field('strategy', t('Verteilung'), 'select', options: self::strategies(), default: 'rrmemory', section: $general),
+            new Field(
+                'strategy',
+                t('Verteilung'),
+                'select',
+                options: self::strategies(),
+                default: 'rrmemory',
+                section: $general,
+            ),
             new Field(
                 'agent_ring_seconds',
                 t('Klingeldauer je Agent (Sekunden)'),

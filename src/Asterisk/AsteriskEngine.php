@@ -121,7 +121,12 @@ final class AsteriskEngine implements PbxEngine
             $contacts[] = [
                 'endpoint' => (string) ($item['Endpoint'] ?? ''),
                 'uri' => (string) ($item['Uri'] ?? ''),
-                'address' => trim(($item['ViaAddr'] ?? '') . (isset($item['ViaPort']) && $item['ViaPort'] !== '0' ? ':' . $item['ViaPort'] : ''), ':'),
+                'address' => trim(
+                    ($item['ViaAddr'] ?? '') . (isset(
+                        $item['ViaPort'],
+                    ) && $item['ViaPort'] !== '0' ? ':' . $item['ViaPort'] : ''),
+                    ':',
+                ),
                 'user_agent' => (string) ($item['UserAgent'] ?? ''),
                 'status' => (string) ($item['Status'] ?? ''),
                 'rtt_ms' => ctype_digit($rtt) && (int) $rtt > 0 ? intdiv((int) $rtt, 1000) : null,
@@ -145,7 +150,13 @@ final class AsteriskEngine implements PbxEngine
             if (!str_starts_with($queue, 'cenx-queue-')) {
                 continue;
             }
-            $queues[$queue] ??= ['waiting' => 0, 'longest_wait' => 0, 'completed' => 0, 'abandoned' => 0, 'agents' => []];
+            $queues[$queue] ??= [
+                'waiting' => 0,
+                'longest_wait' => 0,
+                'completed' => 0,
+                'abandoned' => 0,
+                'agents' => [],
+            ];
             switch ($item['Event'] ?? '') {
                 case 'QueueParams':
                     $queues[$queue]['waiting'] = (int) ($item['Calls'] ?? 0);

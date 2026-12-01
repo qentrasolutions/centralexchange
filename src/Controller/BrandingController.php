@@ -89,7 +89,15 @@ final class BrandingController
         }
 
         $this->logo->remove();
-        $this->audit->log($user->id, $user->username, 'settings.logo_removed', 'settings', 'logo', [], $request->clientIp());
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'settings.logo_removed',
+            'settings',
+            'logo',
+            [],
+            $request->clientIp(),
+        );
 
         return Response::redirect('/settings?saved=logo');
     }

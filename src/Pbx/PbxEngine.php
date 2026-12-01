@@ -25,14 +25,19 @@ interface PbxEngine
     /**
      * Angemeldete Geräte (F-END-03).
      *
-     * @return list<array{endpoint: string, uri: string, address: string, user_agent: string, status: string, rtt_ms: int|null}>
+     * @return list<array{
+     *     endpoint: string, uri: string, address: string, user_agent: string, status: string, rtt_ms: int|null
+     * }>
      */
     public function contacts(): array;
 
     /**
      * Live-Zustand der Warteschlangen (F-CC-03).
      *
-     * @return array<string, array{waiting: int, longest_wait: int, completed: int, abandoned: int, agents: list<array{name: string, status: string, paused: bool, calls: int}>}>
+     * @return array<string, array{
+     *     waiting: int, longest_wait: int, completed: int, abandoned: int,
+     *     agents: list<array{name: string, status: string, paused: bool, calls: int}>
+     * }>
      */
     public function queues(): array;
 

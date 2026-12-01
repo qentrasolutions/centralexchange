@@ -40,8 +40,13 @@ final class ConfigGenerator
      * @param array<string, string>      $settings
      * @return array<string, string> Dateiname => Inhalt
      */
-    public function generate(array $extensions, array $trunks, array $dids, array $settings, ?PbxData $data = null): array
-    {
+    public function generate(
+        array $extensions,
+        array $trunks,
+        array $dids,
+        array $settings,
+        ?PbxData $data = null,
+    ): array {
         $byId = [];
         foreach ($extensions as $ext) {
             $byId[(int) $ext['id']] = $ext;
@@ -497,7 +502,10 @@ final class ConfigGenerator
         foreach ($this->rules as $rule) {
             $id = (int) $rule['id'];
             $conditions = [];
-            $prefixes = array_filter(explode(',', (string) $rule['prefixes']), static fn (string $p): bool => ctype_digit($p));
+            $prefixes = array_filter(
+                explode(',', (string) $rule['prefixes']),
+                static fn (string $p): bool => ctype_digit($p),
+            );
             if ($prefixes !== []) {
                 $conditions[] = '${REGEX("^(' . implode('|', $prefixes) . ')" ${EXTEN})}';
             }

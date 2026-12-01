@@ -54,7 +54,10 @@ final class TrunksModule extends Module
 
     public function description(): string
     {
-        return t('Ausgehende Gespräche laufen nach den ausgehenden Regeln über die Trunks. Ohne Regel werden alle aktiven Trunks nach Priorität versucht; fällt einer technisch aus, kommt der nächste dran.');
+        return t(
+            'Ausgehende Gespräche laufen nach den ausgehenden Regeln über die Trunks. Ohne Regel werden alle aktiven '
+                . 'Trunks nach Priorität versucht; fällt einer technisch aus, kommt der nächste dran.',
+        );
     }
 
     protected function searchColumns(): array
@@ -76,7 +79,14 @@ final class TrunksModule extends Module
         return [
             new Field('name', t('Name'), required: true, max: 64, section: $connection),
             new Field('provider', t('Anbieter'), max: 128, section: $connection),
-            new Field('host', t('SIP-Server'), required: true, max: 255, section: $connection, placeholder: 'sip.provider.at'),
+            new Field(
+                'host',
+                t('SIP-Server'),
+                required: true,
+                max: 255,
+                section: $connection,
+                placeholder: 'sip.provider.at',
+            ),
             new Field('port', t('Port'), 'number', default: '5060', min: 1, max: 65535, section: $connection),
             new Field(
                 'transport',
@@ -204,7 +214,11 @@ final class TrunksModule extends Module
             throw new InvalidArgumentException(t('Bitte mindestens einen Codec angeben.'));
         }
         if ($values['caller_id_number'] !== null) {
-            $values['caller_id_number'] = (string) preg_replace('/[\s\/()-]/', '', (string) $values['caller_id_number']);
+            $values['caller_id_number'] = (string) preg_replace(
+                '/[\s\/()-]/',
+                '',
+                (string) $values['caller_id_number'],
+            );
             ConfigValue::number($values['caller_id_number']);
         }
         if ($values['auth_mode'] === 'register') {

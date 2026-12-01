@@ -41,7 +41,10 @@ final class BlockedNumbersModule extends Module
 
     public function description(): string
     {
-        return t('Anrufe von diesen Nummern werden abgewiesen, egal welche Rufnummer sie wählen. Mit „anonym“ werden Anrufe mit unterdrückter Nummer abgewiesen.');
+        return t(
+            'Anrufe von diesen Nummern werden abgewiesen, egal welche Rufnummer sie wählen. Mit „anonym“ werden '
+                . 'Anrufe mit unterdrückter Nummer abgewiesen.',
+        );
     }
 
     public function tabs(): array
