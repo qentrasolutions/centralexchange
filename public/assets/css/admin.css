@@ -1,4 +1,4 @@
-/* CentralExchange Admin-Webinterface – eigenes Erscheinungsbild (F-UI-10).
+/* CENX Admin-Webinterface – eigenes Erscheinungsbild (F-UI-10).
    Farben zentral als Variablen, damit Logo/Farben später per Einstellung tauschbar sind. */
 :root {
     --cx-brand: #0f6e6a;

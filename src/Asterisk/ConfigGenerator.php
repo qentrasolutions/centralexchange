@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Asterisk;
+namespace Cenx\Asterisk;
 
-use CentralExchange\Telephony\ExtensionNumber;
+use Cenx\Telephony\ExtensionNumber;
 
 /**
  * Erzeugt die Asterisk-Konfiguration aus den Daten der Datenbank (RB-04).
@@ -23,7 +23,7 @@ use CentralExchange\Telephony\ExtensionNumber;
  */
 final class ConfigGenerator
 {
-    private const HEADER = "; Automatisch erzeugt von CentralExchange. Nicht von Hand ändern:\n"
+    private const HEADER = "; Automatisch erzeugt von CENX. Nicht von Hand ändern:\n"
         . "; Änderungen gehen beim nächsten Übernehmen verloren.\n";
 
     /**

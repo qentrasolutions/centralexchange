@@ -1,5 +1,5 @@
 /*
- * CentralExchange Admin-Webinterface
+ * CENX Admin-Webinterface
  * - Navigation ein-/ausklappen (F-UI-11)
  * - Dashboard ohne Neuladen aktualisieren (F-UI-08, NF-PER-04)
  * Kein Framework, keine Inline-Skripte (Content-Security-Policy).

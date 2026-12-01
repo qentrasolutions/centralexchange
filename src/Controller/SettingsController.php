@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Controller;
+namespace Cenx\Controller;
 
-use CentralExchange\Audit\AuditLogger;
-use CentralExchange\Auth\Role;
-use CentralExchange\Auth\TwoFactorMode;
-use CentralExchange\Auth\TwoFactorService;
-use CentralExchange\Auth\User;
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\View\View;
+use Cenx\Audit\AuditLogger;
+use Cenx\Auth\Role;
+use Cenx\Auth\TwoFactorMode;
+use Cenx\Auth\TwoFactorService;
+use Cenx\Auth\User;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\View\View;
 
 /**
  * Einstellungen. Vorerst nur der Abschnitt Sicherheit; weitere folgen.

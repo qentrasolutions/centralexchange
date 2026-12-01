@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Http;
+namespace Cenx\Http;
 
 /**
  * Dünne Hülle um die PHP-Session, damit Controller testbar bleiben.

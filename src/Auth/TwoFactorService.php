@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Auth;
+namespace Cenx\Auth;
 
-use CentralExchange\Security\SecretBox;
-use CentralExchange\Security\Totp;
-use CentralExchange\Settings\SettingsRepository;
+use Cenx\Security\SecretBox;
+use Cenx\Security\Totp;
+use Cenx\Settings\SettingsRepository;
 use PDO;
 
 /**

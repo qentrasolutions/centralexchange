@@ -3,13 +3,13 @@
  * Grundlayout Admin-Webinterface (Abschnitt 5.11): Navigation links (F-UI-01),
  * Kopfleiste oben (F-UI-02), Inhalt rechts.
  *
- * @var \CentralExchange\View\View $view
+ * @var \Cenx\View\View $view
  * @var string $content
  * @var string $title
  * @var string $appName
  * @var callable(): string $csrfToken
  * @var list<array{path: string, label: string, icon: string, ready: bool}> $navigation
- * @var \CentralExchange\Auth\User $currentUser
+ * @var \Cenx\Auth\User $currentUser
  * @var string $currentPath
  */
 ?><!DOCTYPE html>

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\View\View;
+use Cenx\View\View;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 

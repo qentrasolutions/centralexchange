@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Integration;
+namespace Cenx\Tests\Integration;
 
-use CentralExchange\Auth\Role;
-use CentralExchange\Auth\UserRepository;
-use CentralExchange\Dashboard\SystemMetrics;
-use CentralExchange\Event\EventLog;
-use CentralExchange\Event\Severity;
-use CentralExchange\Http\ArraySession;
-use CentralExchange\Http\Csrf;
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\Kernel;
+use Cenx\Auth\Role;
+use Cenx\Auth\UserRepository;
+use Cenx\Dashboard\SystemMetrics;
+use Cenx\Event\EventLog;
+use Cenx\Event\Severity;
+use Cenx\Http\ArraySession;
+use Cenx\Http\Csrf;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Kernel;
 
 /**
  * Durchstich durch das Admin-Webinterface: Login, Dashboard, API, Aktionen.

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use CentralExchange\Asterisk\AsteriskFactory;
-use CentralExchange\Database\ConnectionFactory;
-use CentralExchange\Http\NativeSession;
-use CentralExchange\Http\Request;
-use CentralExchange\Kernel;
+use Cenx\Asterisk\AsteriskFactory;
+use Cenx\Database\ConnectionFactory;
+use Cenx\Http\NativeSession;
+use Cenx\Http\Request;
+use Cenx\Kernel;
 
 // Eingebauter PHP-Entwicklungsserver: vorhandene Dateien (CSS, JS) direkt ausliefern.
 if (PHP_SAPI === 'cli-server' && is_file(__DIR__ . (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH))) {
@@ -20,7 +20,7 @@ $configFile = $root . '/config/config.php';
 if (!is_file($configFile)) {
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
-    echo 'CentralExchange ist noch nicht eingerichtet: config/config.php fehlt (siehe README).';
+    echo 'CENX ist noch nicht eingerichtet: config/config.php fehlt (siehe README).';
     exit;
 }
 

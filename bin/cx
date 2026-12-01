@@ -15,14 +15,14 @@ declare(strict_types=1);
  *                                       und einmalig angezeigt (NF-SEC-02)
  */
 
-use CentralExchange\Asterisk\AsteriskFactory;
-use CentralExchange\Auth\Role;
-use CentralExchange\Auth\UserRepository;
-use CentralExchange\Database\ConnectionFactory;
-use CentralExchange\Database\Migrator;
-use CentralExchange\Event\EventLog;
-use CentralExchange\Event\Severity;
-use CentralExchange\Security\SecretBox;
+use Cenx\Asterisk\AsteriskFactory;
+use Cenx\Auth\Role;
+use Cenx\Auth\UserRepository;
+use Cenx\Database\ConnectionFactory;
+use Cenx\Database\Migrator;
+use Cenx\Event\EventLog;
+use Cenx\Event\Severity;
+use Cenx\Security\SecretBox;
 
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';

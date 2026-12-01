@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\View;
+namespace Cenx\View;
 
 use RuntimeException;
 

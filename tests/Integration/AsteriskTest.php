@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Integration;
+namespace Cenx\Tests\Integration;
 
-use CentralExchange\Asterisk\AmiClient;
-use CentralExchange\Asterisk\AsteriskConfigurator;
-use CentralExchange\Asterisk\AsteriskEngine;
-use CentralExchange\Asterisk\ConfigGenerator;
-use CentralExchange\Event\EventLog;
-use CentralExchange\Settings\SettingsRepository;
+use Cenx\Asterisk\AmiClient;
+use Cenx\Asterisk\AsteriskConfigurator;
+use Cenx\Asterisk\AsteriskEngine;
+use Cenx\Asterisk\ConfigGenerator;
+use Cenx\Event\EventLog;
+use Cenx\Settings\SettingsRepository;
 
 /**
  * Gegen ein laufendes Asterisk. Nur mit
- *   CX_TEST_AMI_SECRET=…  (AMI-Benutzer centralexchange auf 127.0.0.1:5038)
- *   CX_TEST_ASTERISK_DIR=/etc/asterisk/centralexchange
+ *   CX_TEST_AMI_SECRET=…  (AMI-Benutzer cenx auf 127.0.0.1:5038)
+ *   CX_TEST_ASTERISK_DIR=/etc/asterisk/cenx
  */
 final class AsteriskTest extends DatabaseTestCase
 {
@@ -29,7 +29,7 @@ final class AsteriskTest extends DatabaseTestCase
         if (!$secret || !$dir) {
             self::markTestSkipped('CX_TEST_AMI_SECRET/CX_TEST_ASTERISK_DIR nicht gesetzt.');
         }
-        $this->ami = new AmiClient('127.0.0.1', 5038, 'centralexchange', $secret);
+        $this->ami = new AmiClient('127.0.0.1', 5038, 'cenx', $secret);
         $this->dir = $dir;
     }
 
@@ -69,7 +69,7 @@ final class AsteriskTest extends DatabaseTestCase
 
     public function testWrongSecretMeansNotConnected(): void
     {
-        $status = (new AsteriskEngine(new AmiClient('127.0.0.1', 5038, 'centralexchange', 'falsch')))->status();
+        $status = (new AsteriskEngine(new AmiClient('127.0.0.1', 5038, 'cenx', 'falsch')))->status();
 
         self::assertFalse($status->connected);
     }

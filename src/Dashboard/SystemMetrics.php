@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Dashboard;
+namespace Cenx\Dashboard;
 
 /**
  * Liest Systemkennzahlen direkt aus /proc (F-UI-03). Kein exec(), keine

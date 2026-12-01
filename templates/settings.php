@@ -1,7 +1,7 @@
 <?php
 /**
- * @var \CentralExchange\Auth\TwoFactorMode $mode
- * @var list<\CentralExchange\Auth\TwoFactorMode> $modes
+ * @var \Cenx\Auth\TwoFactorMode $mode
+ * @var list<\Cenx\Auth\TwoFactorMode> $modes
  * @var bool $canEdit
  * @var string|null $notice
  * @var callable(): string $csrfToken

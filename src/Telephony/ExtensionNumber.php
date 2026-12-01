@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Telephony;
+namespace Cenx\Telephony;
 
 use InvalidArgumentException;
 

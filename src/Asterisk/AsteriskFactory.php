@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Asterisk;
+namespace Cenx\Asterisk;
 
-use CentralExchange\Event\EventLog;
-use CentralExchange\Pbx\NullEngine;
-use CentralExchange\Pbx\PbxEngine;
-use CentralExchange\Settings\SettingsRepository;
+use Cenx\Event\EventLog;
+use Cenx\Pbx\NullEngine;
+use Cenx\Pbx\PbxEngine;
+use Cenx\Settings\SettingsRepository;
 use PDO;
 
 /**
@@ -16,7 +16,7 @@ use PDO;
  */
 final class AsteriskFactory
 {
-    public const DEFAULT_CONFIG_DIR = '/etc/asterisk/centralexchange';
+    public const DEFAULT_CONFIG_DIR = '/etc/asterisk/cenx';
 
     /**
      * @param array<string, mixed> $config
@@ -31,7 +31,7 @@ final class AsteriskFactory
         return new AsteriskEngine(new AmiClient(
             (string) ($ami['host'] ?? '127.0.0.1'),
             (int) ($ami['port'] ?? 5038),
-            (string) ($ami['username'] ?? 'centralexchange'),
+            (string) ($ami['username'] ?? 'cenx'),
             (string) $ami['secret'],
         ));
     }

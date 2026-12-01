@@ -6,7 +6,7 @@
  */
 ?>
 <section class="card">
-    <h1 class="page-title">Willkommen bei CentralExchange</h1>
+    <h1 class="page-title">Willkommen bei CENX</h1>
     <p>
         Dieser Assistent richtet die Telefonanlage ein. Zur Sicherheit braucht er das Einrichtungs-Token,
         das <code>install.sh</code> am Ende ausgegeben hat. Wer den Link mit Token geöffnet hat, ist schon fertig

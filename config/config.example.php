@@ -6,7 +6,7 @@
  */
 
 return [
-    'app_name' => 'CentralExchange',
+    'app_name' => 'CENX',
 
     // Nur in der Entwicklung: zeigt Fehlerdetails im Browser.
     'debug' => false,
@@ -25,16 +25,16 @@ return [
         'ami' => [
             'host' => '127.0.0.1',
             'port' => 5038,
-            'username' => 'centralexchange',
+            'username' => 'cenx',
             'secret' => '',
         ],
         // Hierhin schreibt das Webinterface die erzeugten Dateien (www-data braucht Schreibrecht).
-        'config_dir' => '/etc/asterisk/centralexchange',
+        'config_dir' => '/etc/asterisk/cenx',
     ],
 
     'database' => [
-        'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=centralexchange;charset=utf8mb4',
-        'user' => 'centralexchange',
+        'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=cenx;charset=utf8mb4',
+        'user' => 'cenx',
         'password' => 'bitte-aendern',
     ],
 ];

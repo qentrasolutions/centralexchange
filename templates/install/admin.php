@@ -26,7 +26,7 @@ $mode = $input['two_factor_mode'] ?? 'required_admins';
             <input type="password" name="password_confirm" minlength="12" required autocomplete="new-password"></label>
         <fieldset class="radios">
             <legend>Zwei-Faktor-Anmeldung</legend>
-            <?php foreach (\CentralExchange\Auth\TwoFactorMode::cases() as $option) : ?>
+            <?php foreach (\Cenx\Auth\TwoFactorMode::cases() as $option) : ?>
                 <label class="radio">
                     <input type="radio" name="two_factor_mode" value="<?= e($option->value) ?>"
                         <?= $option->value === $mode ? 'checked' : '' ?>>

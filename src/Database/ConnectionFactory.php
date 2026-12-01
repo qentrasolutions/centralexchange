@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Database;
+namespace Cenx\Database;
 
 use PDO;
 

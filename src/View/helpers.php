@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use CentralExchange\View\View;
+use Cenx\View\View;
 
 if (!function_exists('e')) {
     function e(mixed $value): string

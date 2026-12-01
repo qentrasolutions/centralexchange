@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Navigation;
+namespace Cenx\Navigation;
 
 /**
  * Seitennavigation des Admin-Webinterface in der Reihenfolge von F-UI-01.

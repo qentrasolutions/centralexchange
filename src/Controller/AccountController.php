@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Controller;
+namespace Cenx\Controller;
 
-use CentralExchange\Audit\AuditLogger;
-use CentralExchange\Auth\AuthService;
-use CentralExchange\Auth\TwoFactorService;
-use CentralExchange\Auth\User;
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\Http\Session;
-use CentralExchange\Security\QrCode;
-use CentralExchange\Security\Totp;
-use CentralExchange\View\View;
+use Cenx\Audit\AuditLogger;
+use Cenx\Auth\AuthService;
+use Cenx\Auth\TwoFactorService;
+use Cenx\Auth\User;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Http\Session;
+use Cenx\Security\QrCode;
+use Cenx\Security\Totp;
+use Cenx\View\View;
 
 /**
  * Eigenes Konto: zweiten Faktor einrichten, Wiederherstellungscodes, abschalten.

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Asterisk;
+namespace Cenx\Asterisk;
 
-use CentralExchange\Pbx\EngineStatus;
-use CentralExchange\Pbx\PbxEngine;
+use Cenx\Pbx\EngineStatus;
+use Cenx\Pbx\PbxEngine;
 use RuntimeException;
 use Throwable;
 

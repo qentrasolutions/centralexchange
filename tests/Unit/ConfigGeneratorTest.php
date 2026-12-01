@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\Asterisk\ConfigGenerator;
-use CentralExchange\Asterisk\NumberClass;
+use Cenx\Asterisk\ConfigGenerator;
+use Cenx\Asterisk\NumberClass;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\Database\Migrator;
+use Cenx\Database\Migrator;
 use PHPUnit\Framework\TestCase;
 
 final class MigratorTest extends TestCase

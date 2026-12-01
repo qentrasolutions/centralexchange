@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Installer;
+namespace Cenx\Installer;
 
-use CentralExchange\Asterisk\AsteriskConfigurator;
-use CentralExchange\Audit\AuditLogger;
-use CentralExchange\Auth\Role;
-use CentralExchange\Auth\TwoFactorMode;
-use CentralExchange\Auth\UserRepository;
-use CentralExchange\Database\Migrator;
-use CentralExchange\Event\EventLog;
-use CentralExchange\Event\Severity;
-use CentralExchange\Http\Csrf;
-use CentralExchange\Http\Request;
-use CentralExchange\Http\Response;
-use CentralExchange\Http\Session;
-use CentralExchange\Settings\SettingsRepository;
-use CentralExchange\Telephony\ExtensionService;
-use CentralExchange\Telephony\TrunkService;
-use CentralExchange\View\View;
+use Cenx\Asterisk\AsteriskConfigurator;
+use Cenx\Audit\AuditLogger;
+use Cenx\Auth\Role;
+use Cenx\Auth\TwoFactorMode;
+use Cenx\Auth\UserRepository;
+use Cenx\Database\Migrator;
+use Cenx\Event\EventLog;
+use Cenx\Event\Severity;
+use Cenx\Http\Csrf;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Http\Session;
+use Cenx\Settings\SettingsRepository;
+use Cenx\Telephony\ExtensionService;
+use Cenx\Telephony\TrunkService;
+use Cenx\View\View;
 use InvalidArgumentException;
 use PDO;
 use Throwable;

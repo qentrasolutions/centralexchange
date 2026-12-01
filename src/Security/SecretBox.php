@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Security;
+namespace Cenx\Security;
 
 use InvalidArgumentException;
 use RuntimeException;

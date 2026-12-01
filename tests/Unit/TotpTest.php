@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Unit;
+namespace Cenx\Tests\Unit;
 
-use CentralExchange\Security\Totp;
+use Cenx\Security\Totp;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -67,8 +67,8 @@ final class TotpTest extends TestCase
     public function testProvisioningUri(): void
     {
         self::assertSame(
-            'otpauth://totp/CentralExchange%3Aanna?secret=ABC&issuer=CentralExchange&algorithm=SHA1&digits=6&period=30',
-            Totp::provisioningUri('CentralExchange', 'anna', 'ABC'),
+            'otpauth://totp/CENX%3Aanna?secret=ABC&issuer=CENX&algorithm=SHA1&digits=6&period=30',
+            Totp::provisioningUri('CENX', 'anna', 'ABC'),
         );
     }
 }

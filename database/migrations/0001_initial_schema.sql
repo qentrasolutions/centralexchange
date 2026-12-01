@@ -1,4 +1,4 @@
--- CentralExchange – Grundschema (MariaDB 10.6+ / MySQL 8.0+)
+-- CENX – Grundschema (MariaDB 10.6+ / MySQL 8.0+)
 -- Konventionen: InnoDB, utf8mb4, Zeitstempel in UTC, Primärschlüssel BIGINT/INT UNSIGNED.
 
 -- ---------------------------------------------------------------------------

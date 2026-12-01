@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Auth;
+namespace Cenx\Auth;
 
-use CentralExchange\Audit\AuditLogger;
-use CentralExchange\Http\Session;
+use Cenx\Audit\AuditLogger;
+use Cenx\Http\Session;
 
 final class AuthService
 {

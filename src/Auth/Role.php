@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Auth;
+namespace Cenx\Auth;
 
 /**
  * Rollen laut Lastenheft Abschnitt 3 (F-ADM-03).

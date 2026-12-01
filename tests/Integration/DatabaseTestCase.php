@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Tests\Integration;
+namespace Cenx\Tests\Integration;
 
-use CentralExchange\Database\ConnectionFactory;
-use CentralExchange\Database\Migrator;
+use Cenx\Database\ConnectionFactory;
+use Cenx\Database\Migrator;
 use PDO;
 use PHPUnit\Framework\TestCase;
 

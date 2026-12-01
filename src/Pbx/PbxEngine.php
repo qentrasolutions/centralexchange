@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Pbx;
+namespace Cenx\Pbx;
 
 /**
  * Schnittstelle zur SIP-Engine (RB-03/RB-04). Die erste echte Implementierung

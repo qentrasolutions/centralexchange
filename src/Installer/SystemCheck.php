@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CentralExchange\Installer;
+namespace Cenx\Installer;
 
-use CentralExchange\Pbx\PbxEngine;
+use Cenx\Pbx\PbxEngine;
 use PDO;
 use Throwable;
 
