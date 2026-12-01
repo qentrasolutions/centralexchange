@@ -19,6 +19,8 @@ declare(strict_types=1);
  *   bin/cenx backup:restore <archiv>      Sicherung einspielen (Passphrase: Umgebungsvariable
  *                                       CENX_BACKUP_PASSPHRASE oder Abfrage)
  *   bin/cenx backup:list                  Sicherungen auf diesem Server anzeigen
+ *   bin/cenx recordings:cleanup           Aufzeichnungen nach Ablauf der Aufbewahrungsfrist löschen
+ *                                       (täglich per Cron, NF-DS-04)
  */
 
 use Cenx\Asterisk\AsteriskFactory;
@@ -71,6 +73,16 @@ switch ($command) {
     case 'asterisk:apply':
         $changed = AsteriskFactory::configurator($config, $pdo)->apply(in_array('--force', $argv, true));
         echo $changed ? "Asterisk-Konfiguration übernommen und neu geladen.\n" : "Keine Änderungen.\n";
+        exit(0);
+
+    case 'recordings:cleanup':
+        $days = (int) (new \Cenx\Settings\SettingsRepository($pdo))->get('recording_retention_days', '90');
+        $deleted = \Cenx\Controller\ReportsController::cleanup(
+            $pdo,
+            AsteriskFactory::configurator($config, $pdo)->recordingsDirectory(),
+            $days,
+        );
+        echo "Gelöscht: {$deleted} Aufzeichnung(en).\n";
         exit(0);
 
     case 'asterisk:show':

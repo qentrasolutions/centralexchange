@@ -50,3 +50,35 @@ if (!function_exists('t')) {
         return strtr($text, $replace);
     }
 }
+
+if (!function_exists('cenx_duration')) {
+    /**
+     * Dauer in Sekunden als m:ss bzw. h:mm:ss.
+     */
+    function cenx_duration(int $seconds): string
+    {
+        $seconds = max(0, $seconds);
+        $h = intdiv($seconds, 3600);
+        $m = intdiv($seconds % 3600, 60);
+        $s = $seconds % 60;
+
+        return $h > 0 ? sprintf('%d:%02d:%02d', $h, $m, $s) : sprintf('%d:%02d', $m, $s);
+    }
+}
+
+if (!function_exists('cenx_disposition')) {
+    /**
+     * Ergebnis eines Anrufs aus dem CDR, lesbar.
+     */
+    function cenx_disposition(string $disposition): string
+    {
+        return match ($disposition) {
+            'ANSWERED' => t('angenommen'),
+            'NO ANSWER' => t('nicht angenommen'),
+            'BUSY' => t('besetzt'),
+            'FAILED' => t('fehlgeschlagen'),
+            'CONGESTION' => t('überlastet'),
+            default => $disposition,
+        };
+    }
+}

@@ -62,12 +62,15 @@ $ufwLabel = match ($status['ufw'] ?? null) {
 
         <section class="card">
             <div class="card__head">
-                <h2><?= e(t('Firewall')) ?></h2>
+                <h2><?= e(t('Firewall dieses Linux-Servers (ufw)')) ?></h2>
                 <span class="pill pill--<?= e($ufwLabel[0]) ?>">ufw <?= e($ufwLabel[1]) ?></span>
             </div>
+            <p class="muted">
+                <?= e(t('Gemeint ist ausschließlich die Firewall direkt auf dem Server, auf dem CENX läuft (ufw unter Linux). Router, Hardware-Firewalls oder Firewalls beim Provider werden hier nicht verwaltet; dort müssen die Ports bei Bedarf selbst freigegeben werden.')) ?>
+            </p>
             <label class="check">
                 <input type="checkbox" name="firewall_enabled" value="1" <?= $input['firewall_enabled'] === '1' ? 'checked' : '' ?>>
-                <span><?= e(t('Firewall von CENX verwalten lassen')) ?></span>
+                <span><?= e(t('Server-Firewall (ufw) von CENX verwalten lassen')) ?></span>
             </label>
             <p class="muted">
                 <?= e(t('CENX setzt die Firewall dann bei jedem Speichern komplett neu auf und lässt nur die Ports der Telefonanlage zu. Eigene ufw-Regeln gehen dabei verloren. SSH und Port 80 (für Let\'s Encrypt) bleiben immer offen.')) ?>
@@ -124,6 +127,7 @@ $ufwLabel = match ($status['ufw'] ?? null) {
             </div>
             <label><?= e(t('Nie sperren')) ?>
                 <textarea name="ignore_nets" rows="2" placeholder="<?= e(t('z. B. Firmennetz und Provider')) ?>"><?= e($input['ignore_nets']) ?></textarea>
+                <span class="hint"><?= e(t('Eine IP-Adresse oder ein Netz in CIDR-Schreibweise pro Zeile, z. B. 192.0.2.10 oder 10.0.0.0/24 (IPv6 ebenso, z. B. 2001:db8::/48). Diese Adressen werden von fail2ban nie gesperrt.')) ?></span>
             </label>
         </section>
     </fieldset>

@@ -3,6 +3,7 @@
  * - Navigation ein-/ausklappen (F-UI-11)
  * - Dashboard ohne Neuladen aktualisieren (F-UI-08, NF-PER-04)
  * - Sprachauswahl und Übersetzungen (F-ADM-08)
+ * - Formulare der Verwaltung (Ziele), Drucken von Berichten
  * Kein Framework, keine Inline-Skripte (Content-Security-Policy).
  */
 (function () {
@@ -64,6 +65,26 @@
             if (!window.confirm(form.getAttribute('data-confirm'))) {
                 event.preventDefault();
             }
+        });
+    });
+
+    // --- Ziele: Feld für die externe Rufnummer nur bei "Externe Nummer" ----
+    document.querySelectorAll('[data-destination]').forEach(function (box) {
+        var select = box.querySelector('[data-destination-type]');
+        if (!select) {
+            return;
+        }
+        var update = function () {
+            box.setAttribute('data-external', select.value.indexOf('external') === 0 ? '1' : '0');
+        };
+        select.addEventListener('change', update);
+        update();
+    });
+
+    // --- Drucken / PDF (Anrufliste, Berichte) ------------------------------
+    document.querySelectorAll('[data-print]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            window.print();
         });
     });
 

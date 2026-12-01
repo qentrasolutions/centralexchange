@@ -72,5 +72,138 @@ final class AsteriskEngine implements PbxEngine
                 throw new RuntimeException("Asterisk-Reload von {$module} fehlgeschlagen: {$reason}");
             }
         }
+        // Warteschlangen und Wartemusik: fehlt ein Modul, telefoniert die Anlage trotzdem.
+        foreach (['app_queue.so', 'res_musiconhold.so'] as $module) {
+            $this->ami->action('Reload', ['Module' => $module]);
+        }
+    }
+
+    public function trunkStates(): array
+    {
+        try {
+            $this->ami->connect();
+            $endpoints = $this->ami->listAction('PJSIPShowEndpoints');
+            $registrations = $this->ami->listAction('PJSIPShowRegistrationsOutbound');
+        } catch (Throwable) {
+            return [];
+        }
+        $states = [];
+        foreach ($endpoints as $endpoint) {
+            $name = $endpoint['ObjectName'] ?? '';
+            if (str_starts_with($name, 'cenx-trunk-') || str_starts_with($name, 'cenx-site-')) {
+                $states[$name] = ($endpoint['DeviceState'] ?? 'Unavailable') !== 'Unavailable';
+            }
+        }
+        foreach ($registrations as $registration) {
+            $name = preg_replace('/-reg$/', '', $registration['ObjectName'] ?? '') ?? '';
+            if (isset($states[$name])) {
+                $states[$name] = ($registration['Status'] ?? '') === 'Registered';
+            }
+        }
+
+        return $states;
+    }
+
+    public function contacts(): array
+    {
+        try {
+            $this->ami->connect();
+            $items = $this->ami->listAction('PJSIPShowContacts');
+        } catch (Throwable) {
+            return [];
+        }
+        $contacts = [];
+        foreach ($items as $item) {
+            if (($item['Event'] ?? '') !== 'ContactList') {
+                continue;
+            }
+            $rtt = $item['RoundtripUsec'] ?? '';
+            $contacts[] = [
+                'endpoint' => (string) ($item['Endpoint'] ?? ''),
+                'uri' => (string) ($item['Uri'] ?? ''),
+                'address' => trim(
+                    ($item['ViaAddr'] ?? '') . (isset(
+                        $item['ViaPort'],
+                    ) && $item['ViaPort'] !== '0' ? ':' . $item['ViaPort'] : ''),
+                    ':',
+                ),
+                'user_agent' => (string) ($item['UserAgent'] ?? ''),
+                'status' => (string) ($item['Status'] ?? ''),
+                'rtt_ms' => ctype_digit($rtt) && (int) $rtt > 0 ? intdiv((int) $rtt, 1000) : null,
+            ];
+        }
+
+        return $contacts;
+    }
+
+    public function queues(): array
+    {
+        try {
+            $this->ami->connect();
+            $items = $this->ami->listAction('QueueStatus');
+        } catch (Throwable) {
+            return [];
+        }
+        $queues = [];
+        foreach ($items as $item) {
+            $queue = (string) ($item['Queue'] ?? '');
+            if (!str_starts_with($queue, 'cenx-queue-')) {
+                continue;
+            }
+            $queues[$queue] ??= [
+                'waiting' => 0,
+                'longest_wait' => 0,
+                'completed' => 0,
+                'abandoned' => 0,
+                'agents' => [],
+            ];
+            switch ($item['Event'] ?? '') {
+                case 'QueueParams':
+                    $queues[$queue]['waiting'] = (int) ($item['Calls'] ?? 0);
+                    $queues[$queue]['completed'] = (int) ($item['Completed'] ?? 0);
+                    $queues[$queue]['abandoned'] = (int) ($item['Abandoned'] ?? 0);
+                    break;
+                case 'QueueMember':
+                    $queues[$queue]['agents'][] = [
+                        'name' => (string) ($item['Name'] ?? $item['Location'] ?? ''),
+                        'status' => (string) ($item['Status'] ?? ''),
+                        'paused' => ($item['Paused'] ?? '0') === '1',
+                        'calls' => (int) ($item['CallsTaken'] ?? 0),
+                    ];
+                    break;
+                case 'QueueEntry':
+                    $queues[$queue]['longest_wait'] = max($queues[$queue]['longest_wait'], (int) ($item['Wait'] ?? 0));
+                    break;
+            }
+        }
+
+        return $queues;
+    }
+
+    public function databaseGet(string $family, string $key): ?string
+    {
+        $this->ami->connect();
+        foreach ($this->ami->listAction('DBGet', ['Family' => $family, 'Key' => $key]) as $item) {
+            if (isset($item['Val'])) {
+                return (string) $item['Val'];
+            }
+        }
+
+        return null;
+    }
+
+    public function databasePut(string $family, string $key, string $value): void
+    {
+        $this->ami->connect();
+        $response = $this->ami->action('DBPut', ['Family' => $family, 'Key' => $key, 'Val' => $value]);
+        if (($response['Response'] ?? '') !== 'Success') {
+            throw new RuntimeException((string) ($response['Message'] ?? 'DBPut'));
+        }
+    }
+
+    public function databaseDelete(string $family, string $key): void
+    {
+        $this->ami->connect();
+        $this->ami->action('DBDel', ['Family' => $family, 'Key' => $key]);
     }
 }

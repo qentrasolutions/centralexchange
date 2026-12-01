@@ -126,7 +126,8 @@ if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
         asterisk asterisk-modules asterisk-core-sounds-en-gsm \
         unixodbc odbc-mariadb \
         composer git unzip openssl ssl-cert ca-certificates curl \
-        sudo certbot ufw fail2ban cron smbclient openssh-client >>"$LOG" 2>&1
+        sudo certbot ufw fail2ban cron smbclient openssh-client \
+        sox libsox-fmt-mp3 >>"$LOG" 2>&1
     # Deutsche Ansagen, falls im Paketarchiv vorhanden
     apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "$(msg no_german_prompts)"
 fi
@@ -212,7 +213,7 @@ if [ ! -d "$ASTERISK_DIR.dist" ]; then
     cp -a "$ASTERISK_DIR" "$ASTERISK_DIR.dist"   # Original der Distribution aufheben
 fi
 for f in pjsip.conf extensions.conf voicemail.conf cdr.conf cdr_adaptive_odbc.conf modules.conf \
-         rtp.conf http.conf logger.conf; do
+         rtp.conf http.conf logger.conf queues.conf musiconhold.conf; do
     install -m 0640 -o asterisk -g asterisk "deploy/asterisk/$f" "$ASTERISK_DIR/$f"
 done
 render deploy/asterisk/manager.conf.template "$ASTERISK_DIR/manager.conf" AMI_SECRET "$AMI_SECRET"
@@ -223,7 +224,7 @@ render deploy/asterisk/odbc.ini.template /etc/odbc.ini DB_HOST 127.0.0.1 DB_PORT
 
 # Hier schreibt das Webinterface; Asterisk liest über die Gruppe.
 install -d -m 2770 -o "$WEB_USER" -g asterisk "$ASTERISK_DIR/cenx"
-for f in pjsip.conf extensions.conf voicemail.conf; do
+for f in pjsip.conf extensions.conf voicemail.conf queues.conf musiconhold.conf; do
     [ -f "$ASTERISK_DIR/cenx/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk /dev/null "$ASTERISK_DIR/cenx/$f"
 done
 # Startwerte für Transports und RTP, bis das Webinterface sie mit den eigenen Einstellungen ersetzt
@@ -231,6 +232,12 @@ for f in transports.conf rtp.conf; do
     [ -f "$ASTERISK_DIR/cenx/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk "deploy/asterisk/cenx/$f" "$ASTERISK_DIR/cenx/$f"
 done
 rm -f "$ASTERISK_DIR/cenx/transport-tls.conf"   # Vorgänger, jetzt Teil von transports.conf
+# Ansagen und Wartemusik schreibt das Webinterface, Aufzeichnungen schreibt Asterisk;
+# die jeweils andere Seite liest (und löscht abgelaufene Aufzeichnungen) über die Gruppe.
+install -d -m 0755 /var/lib/cenx
+install -d -m 2770 -o "$WEB_USER" -g asterisk /var/lib/cenx/sounds
+install -d -m 0755 -o asterisk -g asterisk /var/spool/asterisk/monitor
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/monitor/cenx
 
 # Zertifikat für Apache und Asterisk. Anfangs selbst signiert, Let's Encrypt im Webinterface.
 [ -f /etc/ssl/certs/ssl-cert-snakeoil.pem ] || make-ssl-cert generate-default-snakeoil --force-overwrite >>"$LOG" 2>&1
@@ -265,6 +272,11 @@ install -d -m 0770 -o root -g "$WEB_USER" "$CENX_DIR/var/backups"
 render deploy/cron/cenx-backup.template /etc/cron.d/cenx-backup APP_DIR "$CENX_DIR"
 chmod 0644 /etc/cron.d/cenx-backup
 touch /var/log/cenx-backup.log && chmod 0640 /var/log/cenx-backup.log
+# Tägliche Wartung der Telefonanlage (Feiertage, Aufbewahrung der Aufzeichnungen)
+render deploy/cron/cenx-telephony.template /etc/cron.d/cenx-telephony APP_DIR "$CENX_DIR" WEB_USER "$WEB_USER"
+chmod 0644 /etc/cron.d/cenx-telephony
+install -m 0640 -o "$WEB_USER" -g adm /dev/null /var/log/cenx-telephony.log 2>/dev/null \
+    || touch /var/log/cenx-telephony.log
 cat > /etc/logrotate.d/cenx-backup <<'ROTATE'
 /var/log/cenx-backup.log {
     weekly

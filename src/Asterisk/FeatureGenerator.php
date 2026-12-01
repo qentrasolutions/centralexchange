@@ -1,0 +1,734 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cenx\Asterisk;
+
+use Cenx\Telephony\BusinessHours;
+use Cenx\Telephony\Destination;
+use Cenx\Telephony\ExtensionNumber;
+
+/**
+ * Wählplan und Konfiguration für Gruppen, Klingelgruppen, Warteschlangen,
+ * Sprachmenüs, Zeitpläne, Standortverbindungen, Sperrliste, Namensanzeige
+ * und Aufzeichnung. Teil von ConfigGenerator, reine Funktion.
+ *
+ * Kontexte:
+ *   cenx-local          interne Ziele (Nebenstellen, Gruppen, Schlangen, Menüs, Durchsagen)
+ *   cenx-rg-<id>        Klingelgruppe
+ *   cenx-queue-<id>     Warteschlange
+ *   cenx-ivr-<id>       Sprachmenü
+ *   cenx-sched-<id>     setzt CENX_OPEN nach Zeitplan und Tag/Nacht-Umschaltung
+ *   cenx-screen         Sperrliste und Namensanzeige für eingehende Anrufe
+ *   cenx-record         Aufzeichnung starten (einmal je Gespräch)
+ *   cenx-from-site-<id> Anrufe von einem anderen Standort
+ */
+final class FeatureGenerator
+{
+    public const DEFAULT_SOUNDS_DIR = '/var/lib/cenx/sounds';
+    public const DEFAULT_RECORDINGS_DIR = '/var/spool/asterisk/monitor/cenx';
+
+    /** @var array<string, array<int, true>> Typ => vorhandene IDs */
+    private array $exists = [];
+
+    /**
+     * @param array<int, array<string, mixed>> $extensionsById nur aktive Nebenstellen
+     * @param array<string, string> $settings
+     */
+    public function __construct(
+        private readonly PbxData $data,
+        private readonly array $extensionsById,
+        private readonly array $settings,
+    ) {
+        foreach (
+            [
+            Destination::RING_GROUP => $data->ringGroups,
+            Destination::QUEUE => $data->queues,
+            Destination::IVR => $data->ivrs,
+            ] as $type => $rows
+        ) {
+            foreach ($rows as $row) {
+                $this->exists[$type][(int) $row['id']] = true;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- Hilfen
+
+    /**
+     * @return list<string>
+     */
+    public function destination(Destination $destination): array
+    {
+        return $destination->dialplan(
+            $this->extensionsById,
+            fn (string $type, int $id): bool => isset($this->exists[$type][$id]),
+        );
+    }
+
+    private function dialString(int $extensionId): ?string
+    {
+        $ext = $this->extensionsById[$extensionId] ?? null;
+        if ($ext === null || (int) ($ext['do_not_disturb'] ?? 0) === 1) {
+            return null;
+        }
+
+        return 'PJSIP/' . ConfigGenerator::endpointName($ext);
+    }
+
+    /**
+     * @param list<int|string> $ids
+     * @return list<string>
+     */
+    private function dialStrings(array $ids): array
+    {
+        return array_values(array_filter(array_map(fn ($id): ?string => $this->dialString((int) $id), $ids)));
+    }
+
+    public function soundPath(?int $promptId): ?string
+    {
+        if ($promptId === null || !isset($this->data->prompts[$promptId])) {
+            return null;
+        }
+
+        return $this->soundsDir() . '/prompt-' . $promptId;
+    }
+
+    public function soundsDir(): string
+    {
+        return $this->path($this->settings['sounds_dir'] ?? self::DEFAULT_SOUNDS_DIR);
+    }
+
+    private function recordingsDir(): string
+    {
+        return $this->path($this->settings['recordings_dir'] ?? self::DEFAULT_RECORDINGS_DIR);
+    }
+
+    private function path(string $path): string
+    {
+        if (!preg_match('#^/[A-Za-z0-9_./-]+$#', $path)) {
+            throw new \InvalidArgumentException("Ungültiger Pfad: {$path}");
+        }
+
+        return rtrim($path, '/');
+    }
+
+    /** Namen für CALLERID(name): nichts, was Ausdrücke oder Argumente bildet. */
+    public static function safeName(string $name): string
+    {
+        $name = (string) preg_replace('/[\x00-\x1F\x7F$\{\}\[\]\(\),;"\\\\|<>`]/u', ' ', $name);
+
+        return trim((string) preg_replace('/\s+/', ' ', $name));
+    }
+
+    /**
+     * Schreibweisen einer Rufnummer, wie sie vom Provider kommen können.
+     *
+     * @return list<string>
+     */
+    public static function numberVariants(string $number): array
+    {
+        $number = (string) preg_replace('/[^0-9+]/', '', $number);
+        if ($number === '' || $number === '+') {
+            return [];
+        }
+        if (str_starts_with($number, '00')) {
+            $number = '+' . substr($number, 2);
+        } elseif (str_starts_with($number, '0')) {
+            $number = '+43' . substr($number, 1);
+        }
+        if (!str_starts_with($number, '+')) {
+            return [$number];
+        }
+        $plain = substr($number, 1);
+        $variants = [$number, $plain, '00' . $plain];
+        if (str_starts_with($plain, '43')) {
+            $variants[] = '0' . substr($plain, 2);
+        }
+
+        return array_values(array_unique($variants));
+    }
+
+    public function recordsAnything(): bool
+    {
+        foreach ($this->extensionsById as $ext) {
+            if ((int) ($ext['recording_enabled'] ?? 0) === 1) {
+                return true;
+            }
+        }
+        foreach ($this->data->queues as $queue) {
+            if ((int) ($queue['record_calls'] ?? 0) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // ------------------------------------------------------------- PJSIP
+
+    /**
+     * Gruppen für Heranholen (F-TEL-09).
+     *
+     * @return array<string, string>
+     */
+    public function pickupOptions(int $extensionId): array
+    {
+        $groups = [];
+        foreach ($this->data->groups as $group) {
+            $members = array_map('intval', $group['members'] ?? []);
+            if ((int) $group['pickup_enabled'] === 1 && in_array($extensionId, $members, true)) {
+                $groups[] = 'cenx-g' . (int) $group['id'];
+            }
+        }
+        if ($groups === []) {
+            return [];
+        }
+
+        return ['named_call_group' => implode(',', $groups), 'named_pickup_group' => implode(',', $groups)];
+    }
+
+    /**
+     * @param callable(string, array<string, string>, list<string>=): string $section
+     */
+    public function pjsipSites(callable $section): string
+    {
+        $out = '';
+        foreach ($this->data->siteLinks as $site) {
+            $name = 'cenx-site-' . (int) $site['id'];
+            $host = ConfigValue::host((string) $site['host']);
+            $port = (int) $site['port'];
+            $transport = in_array($site['transport'], ['udp', 'tcp', 'tls'], true)
+                ? (string) $site['transport']
+                : 'udp';
+            $hasOut = (string) $site['remote_username'] !== '' && (string) $site['remote_secret'] !== '';
+            $endpoint = [
+                'type' => 'endpoint',
+                'transport' => 'cenx-' . $transport,
+                'context' => 'cenx-from-site-' . (int) $site['id'],
+                'disallow' => 'all',
+                'allow' => 'g722,alaw,ulaw',
+                'aors' => $name,
+                'auth' => $name . '-auth',
+                'direct_media' => 'no',
+                'rtp_symmetric' => 'yes',
+                'force_rport' => 'yes',
+                'rewrite_contact' => 'yes',
+                'dtmf_mode' => 'rfc4733',
+                'send_pai' => 'yes',
+            ];
+            if ($hasOut) {
+                $endpoint['outbound_auth'] = $name . '-out';
+            }
+            $out .= '; Standort: ' . ConfigValue::text((string) $site['name']) . "\n";
+            $out .= $section($name, $endpoint);
+            $out .= $section($name . '-auth', [
+                'type' => 'auth',
+                'auth_type' => 'userpass',
+                'username' => $name,
+                'password' => ConfigValue::secret((string) $site['local_secret']),
+            ]);
+            if ($hasOut) {
+                $out .= $section($name . '-out', [
+                    'type' => 'auth',
+                    'auth_type' => 'userpass',
+                    'username' => ConfigValue::identifier((string) $site['remote_username']),
+                    'password' => ConfigValue::secret((string) $site['remote_secret']),
+                ]);
+            }
+            $out .= $section($name, [
+                'type' => 'aor',
+                'contact' => "sip:{$host}:{$port}" . ($transport === 'udp' ? '' : ";transport={$transport}"),
+                'qualify_frequency' => '60',
+            ]);
+            $out .= $section($name . '-identify', ['type' => 'identify', 'endpoint' => $name, 'match' => $host]);
+        }
+
+        return $out;
+    }
+
+    // ---------------------------------------------------------- Wählplan
+
+    /**
+     * Zusätzliche Zeilen in cenx-internal: Kennziffern und andere Standorte.
+     */
+    public function internalLines(): string
+    {
+        $out = "include => cenx-local\n";
+        $out .= "exten => *8,1,Pickup()\n same => n,Hangup()\n";
+        foreach ($this->data->queues as $queue) {
+            $number = ConfigValue::number((string) $queue['number']);
+            $name = 'cenx-queue-' . (int) $queue['id'];
+            $out .= "exten => *45{$number},1,"
+                . "AddQueueMember({$name},PJSIP/\${CHANNEL(endpoint)},,,\${CENX_EXTENSION})\n";
+            $out .= " same => n,Playback(agent-loginok)\n same => n,Hangup()\n";
+            $out .= "exten => *46{$number},1,RemoveQueueMember({$name},PJSIP/\${CHANNEL(endpoint)})\n";
+            $out .= " same => n,Playback(agent-loggedoff)\n same => n,Hangup()\n";
+        }
+        foreach ($this->data->schedules as $schedule) {
+            $id = (int) $schedule['id'];
+            $key = "cenx/sched{$id}";
+            $out .= "exten => *28{$id},1,Answer()\n";
+            $out .= " same => n,GotoIf(\$[\${DB_EXISTS({$key})}]?off)\n";
+            $out .= " same => n,Set(DB({$key})=night)\n";
+            $out .= " same => n,Playback(beep)\n same => n,Hangup()\n";
+            $out .= " same => n(off),NoOp(\${DB_DELETE({$key})})\n";
+            $out .= " same => n,Playback(beep&beep)\n same => n,Hangup()\n";
+        }
+        foreach ($this->data->siteLinks as $site) {
+            $pattern = $this->sitePattern($site);
+            $strip = (int) $site['strip_prefix'] === 1 ? strlen((string) $site['dial_prefix']) : 0;
+            $endpoint = 'cenx-site-' . (int) $site['id'];
+            $number = $strip > 0 ? "\${EXTEN:{$strip}}" : '${EXTEN}';
+            $out .= "exten => {$pattern},1,NoOp(Standort " . ConfigValue::text((string) $site['name']) . ")\n";
+            $out .= " same => n,Dial(PJSIP/{$number}@{$endpoint},,T)\n same => n,Congestion(3)\n";
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $site
+     */
+    private function sitePattern(array $site): string
+    {
+        $prefix = (string) $site['dial_prefix'];
+        $start = (string) $site['number_start'];
+        if (!preg_match('/^[0-9]*$/', $prefix . $start)) {
+            throw new \InvalidArgumentException('Ungültige Vorwahl');
+        }
+        $rest = max(0, (int) $site['number_length'] - strlen($start));
+
+        return '_' . $prefix . $start . str_repeat('X', $rest);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $extensions
+     */
+    public function localContext(array $extensions): string
+    {
+        $out = "[cenx-local]\n";
+        foreach ($extensions as $ext) {
+            $number = ConfigValue::number((string) $ext['number']);
+            $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n same => n,Hangup()\n";
+        }
+        $targets = [
+            ['cenx-rg-', $this->data->ringGroups],
+            ['cenx-queue-', $this->data->queues],
+            ['cenx-ivr-', $this->data->ivrs],
+        ];
+        foreach ($targets as [$context, $rows]) {
+            foreach ($rows as $row) {
+                if (($row['number'] ?? null) === null || $row['number'] === '') {
+                    continue;
+                }
+                $number = ConfigValue::number((string) $row['number']);
+                $out .= "exten => {$number},1,Goto({$context}" . (int) $row['id'] . ",s,1)\n";
+            }
+        }
+        foreach ($this->data->groups as $group) {
+            if (($group['paging_number'] ?? null) === null || $group['paging_number'] === '') {
+                continue;
+            }
+            $targets = $this->dialStrings($group['members'] ?? []);
+            $number = ConfigValue::number((string) $group['paging_number']);
+            $out .= "exten => {$number},1,NoOp(Durchsage " . ConfigValue::text((string) $group['name']) . ")\n";
+            if ($targets === []) {
+                $out .= " same => n,Congestion(3)\n";
+                continue;
+            }
+            $out .= ' same => n,Page(' . implode('&', $targets) . ",db(cenx-autoanswer^s^1),30)\n same => n,Hangup()\n";
+        }
+
+        return $out . "\n";
+    }
+
+    public function contexts(): string
+    {
+        $out = $this->autoAnswer() . $this->recordContext() . $this->screenContext();
+        foreach ($this->data->ringGroups as $group) {
+            $out .= $this->ringGroup($group);
+        }
+        foreach ($this->data->queues as $queue) {
+            $out .= $this->queueContext($queue);
+        }
+        foreach ($this->data->ivrs as $ivr) {
+            $out .= $this->ivr($ivr);
+        }
+        foreach ($this->data->schedules as $schedule) {
+            $out .= $this->schedule($schedule);
+        }
+        foreach ($this->data->siteLinks as $site) {
+            $out .= $this->fromSite($site);
+        }
+
+        return $out;
+    }
+
+    private function autoAnswer(): string
+    {
+        // Durchsage: Telefone nehmen automatisch mit Lautsprecher ab (Snom/Yealink/Grandstream).
+        return "[cenx-autoanswer]\n"
+            . "exten => s,1,Set(PJSIP_HEADER(add,Alert-Info)=<http://localhost>\\;info=alert-autoanswer\\;delay=0)\n"
+            . " same => n,Set(PJSIP_HEADER(add,Call-Info)=<sip:localhost>\\;answer-after=0)\n"
+            . " same => n,Return()\n\n";
+    }
+
+    private function recordContext(): string
+    {
+        $dir = $this->recordingsDir();
+        $announcement = $this->soundPath(
+            ctype_digit($this->settings['recording_announcement_id'] ?? '')
+                ? (int) $this->settings['recording_announcement_id']
+                : null,
+        );
+        $out = "[cenx-record]\n";
+        $out .= "exten => s,1,GotoIf(\$[\"\${CENX_RECORDING}\" = \"1\"]?done)\n";
+        $out .= " same => n,Set(__CENX_RECORDING=1)\n";
+        if ($announcement !== null) {
+            // Hinweis an Anrufer von außen (NF-DS-04)
+            $out .= " same => n,ExecIf(\$[\"\${CENX_FROM_TRUNK}\" = \"1\"]?Answer())\n";
+            $out .= " same => n,ExecIf(\$[\"\${CENX_FROM_TRUNK}\" = \"1\"]?Playback({$announcement}))\n";
+        }
+        $out .= " same => n,Set(CENX_RECFILE=\${STRFTIME(\${EPOCH},,%Y%m%d-%H%M%S)}-\${UNIQUEID}.wav)\n";
+        $out .= " same => n,MixMonitor({$dir}/\${CENX_RECFILE},b)\n";
+        $out .= " same => n,Set(CDR(userfield)=rec:\${CENX_RECFILE})\n";
+        $out .= " same => n(done),Return()\n\n";
+
+        return $out;
+    }
+
+    public function screens(): bool
+    {
+        return $this->data->blockedNumbers !== [] || $this->data->contacts !== [];
+    }
+
+    private function screenContext(): string
+    {
+        $out = "[cenx-screen]\n";
+        $out .= "exten => s,1,NoOp(Pruefung Anrufer \${CALLERID(num)})\n";
+        if (in_array('anonymous', $this->data->blockedNumbers, true)) {
+            $out .= " same => n,GotoIf(\$[\"\${CALLERID(num)}\" = \"\" | \"\${CALLERID(num)}\" = \"anonymous\""
+                . " | \"\${CALLERID(pres):0:7}\" = \"prohib_\"]?block)\n";
+        }
+        $out .= " same => n,GotoIf(\$[\"\${CALLERID(num)}\" = \"\"]?done)\n";
+        $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(cenx-blocked,\${CALLERID(num)},1)}]?block)\n";
+        $out .= " same => n,ExecIf(\$[\${DIALPLAN_EXISTS(cenx-cidname,\${CALLERID(num)},1)}]"
+            . "?Gosub(cenx-cidname,\${CALLERID(num)},1))\n";
+        $out .= " same => n(done),Return()\n";
+        $out .= " same => n(block),NoOp(Gesperrte Nummer)\n same => n,Hangup(21)\n\n";
+
+        $out .= "[cenx-blocked]\n";
+        $seen = [];
+        foreach ($this->data->blockedNumbers as $number) {
+            foreach (self::numberVariants($number) as $variant) {
+                if (!isset($seen[$variant])) {
+                    $seen[$variant] = true;
+                    $out .= "exten => {$variant},1,Hangup(21)\n";
+                }
+            }
+        }
+        $out .= "\n[cenx-cidname]\n";
+        $seen = [];
+        foreach ($this->data->contacts as $contact) {
+            $name = self::safeName(
+                trim($contact['first_name'] . ' ' . $contact['last_name']) ?: (string) $contact['company'],
+            );
+            if ($name === '') {
+                continue;
+            }
+            foreach (['phone_business', 'phone_mobile', 'phone_other'] as $column) {
+                foreach (self::numberVariants((string) ($contact[$column] ?? '')) as $variant) {
+                    if (isset($seen[$variant]) || strlen($variant) < 4) {
+                        continue;
+                    }
+                    $seen[$variant] = true;
+                    $out .= "exten => {$variant},1,Set(CALLERID(name)={$name})\n same => n,Return()\n";
+                }
+            }
+        }
+
+        return $out . "\n";
+    }
+
+    /**
+     * Zeilen für eine eingehende Rufnummer (ohne die erste NoOp-Zeile).
+     *
+     * @param array<string, mixed> $did
+     * @param array<int, array<string, mixed>> $trunksById
+     * @return list<string>
+     */
+    public function inboundLines(array $did, array $trunksById): array
+    {
+        $lines = [];
+        if ($this->screens()) {
+            $lines[] = 'Gosub(cenx-screen,s,1)';
+        }
+        if (($this->settings['recording_announcement_id'] ?? '') !== '') {
+            $lines[] = 'Set(__CENX_FROM_TRUNK=1)';
+        }
+        $prefix = self::safeName((string) ($did['cid_name_prefix'] ?? ''));
+        if ($prefix !== '') {
+            $lines[] = "Set(CALLERID(name)={$prefix} \${CALLERID(name)})";
+        }
+        $trunk = $trunksById[(int) ($did['trunk_id'] ?? 0)] ?? null;
+        if ($trunk !== null && (int) ($trunk['record_calls'] ?? 0) === 1) {
+            $lines[] = 'Gosub(cenx-record,s,1)';
+        }
+        $open = $this->destination(Destination::fromRow($did, 'destination'));
+        $scheduleId = $did['schedule_id'] ?? null;
+        $hasSchedule = false;
+        foreach ($this->data->schedules as $schedule) {
+            $hasSchedule = $hasSchedule || (int) $schedule['id'] === (int) $scheduleId;
+        }
+        if ($scheduleId === null || !$hasSchedule) {
+            return [...$lines, ...$open];
+        }
+        $lines[] = 'Gosub(cenx-sched-' . (int) $scheduleId . ',s,1)';
+        $lines[] = 'GotoIf($["${CENX_OPEN}" = "0"]?closed)';
+        array_push($lines, ...$open);
+        $closed = $this->destination(Destination::fromRow($did, 'closed'));
+        $closed[0] = '(closed)' . $closed[0];
+
+        return [...$lines, ...$closed];
+    }
+
+    /**
+     * @param array<string, mixed> $group
+     */
+    private function ringGroup(array $group): string
+    {
+        $id = (int) $group['id'];
+        $seconds = max(5, min(300, (int) $group['ring_seconds']));
+        $targets = $this->dialStrings($group['members'] ?? []);
+        $out = "[cenx-rg-{$id}] ; " . ConfigValue::text((string) $group['name']) . "\n";
+        $out .= "exten => s,1,NoOp(Klingelgruppe {$id})\n";
+        $prefix = self::safeName((string) ($group['cid_name_prefix'] ?? ''));
+        if ($prefix !== '') {
+            $out .= " same => n,Set(CALLERID(name)={$prefix} \${CALLERID(name)})\n";
+        }
+        if ($targets !== []) {
+            switch ($group['strategy']) {
+                case 'hunt':
+                    foreach ($targets as $target) {
+                        $out .= " same => n,Dial({$target},{$seconds},t)\n";
+                    }
+                    break;
+                case 'rotate':
+                    $count = count($targets);
+                    $var = "CENX_RG{$id}";
+                    $out .= " same => n,Set(CENX_START=\$[0\${{$var}} % {$count}])\n";
+                    $out .= " same => n,Set(GLOBAL({$var})=\$[\${CENX_START} + 1])\n";
+                    $out .= " same => n,Goto(o\${CENX_START})\n";
+                    for ($start = 0; $start < $count; $start++) {
+                        for ($i = 0; $i < $count; $i++) {
+                            $label = $i === 0 ? "(o{$start})" : '';
+                            $out .= " same => n{$label},Dial({$targets[($start + $i) % $count]},{$seconds},t)\n";
+                        }
+                        $out .= " same => n,Goto(fallback)\n";
+                    }
+                    break;
+                default:
+                    $out .= ' same => n,Dial(' . implode('&', $targets) . ",{$seconds},t)\n";
+            }
+        }
+        $lines = $this->destination(Destination::fromRow($group, 'fallback'));
+        $lines[0] = '(fallback)' . $lines[0];
+
+        return $out . self::same($lines) . "\n";
+    }
+
+    /**
+     * Zeilen als "same => n,App()"; eine Zeile "(label)App()" wird zu "same => n(label),App()".
+     *
+     * @param list<string> $lines
+     */
+    public static function same(array $lines): string
+    {
+        $out = '';
+        foreach ($lines as $line) {
+            $out .= preg_match('/^\(([a-z0-9]+)\)(.*)$/', $line, $m)
+                ? " same => n({$m[1]}),{$m[2]}\n"
+                : " same => n,{$line}\n";
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $queue
+     */
+    private function queueContext(array $queue): string
+    {
+        $id = (int) $queue['id'];
+        $wait = max(10, (int) $queue['max_wait_seconds']);
+        $out = "[cenx-queue-{$id}] ; " . ConfigValue::text((string) $queue['name']) . "\n";
+        $out .= "exten => s,1,NoOp(Warteschlange {$id})\n same => n,Answer()\n";
+        if ((int) ($queue['record_calls'] ?? 0) === 1) {
+            $out .= " same => n,Set(__CENX_FROM_TRUNK=1)\n same => n,Gosub(cenx-record,s,1)\n";
+        }
+        $out .= " same => n,Queue(cenx-queue-{$id},t,,,{$wait})\n";
+        foreach ($this->destination(Destination::fromRow($queue, 'fallback')) as $line) {
+            $out .= " same => n,{$line}\n";
+        }
+
+        return $out . "\n";
+    }
+
+    /**
+     * @param array<string, mixed> $ivr
+     */
+    private function ivr(array $ivr): string
+    {
+        $id = (int) $ivr['id'];
+        $timeout = max(1, min(30, (int) $ivr['timeout_seconds']));
+        $repeat = max(0, min(5, (int) $ivr['repeat_count']));
+        $prompt = $this->soundPath($ivr['prompt_id'] === null ? null : (int) $ivr['prompt_id']);
+        $out = "[cenx-ivr-{$id}] ; " . ConfigValue::text((string) $ivr['name']) . "\n";
+        if ((int) $ivr['direct_dial'] === 1) {
+            $out .= "include => cenx-local\n";
+        }
+        $out .= "exten => s,1,Answer()\n same => n,Set(CENX_TRIES=0)\n";
+        $out .= " same => n(start),Set(TIMEOUT(digit)=3)\n";
+        $out .= $prompt !== null ? " same => n,Background({$prompt})\n" : " same => n,NoOp(Keine Ansage)\n";
+        $out .= " same => n,WaitExten({$timeout})\n";
+        foreach ($ivr['options'] ?? [] as $option) {
+            $digit = (string) $option['digit'];
+            if (!preg_match('/^[0-9*#]$/', $digit)) {
+                continue;
+            }
+            $lines = $this->destination(Destination::fromRow($option, 'target'));
+            $out .= "exten => {$digit},1," . array_shift($lines) . "\n";
+            foreach ($lines as $line) {
+                $out .= " same => n,{$line}\n";
+            }
+        }
+        $fallback = $this->destination(Destination::fromRow($ivr, 'timeout'));
+        foreach (['t' => null, 'i' => 'Playback(option-is-invalid)'] as $exten => $first) {
+            $out .= "exten => {$exten},1," . ($first ?? 'NoOp(Keine Eingabe)') . "\n";
+            $out .= " same => n,Set(CENX_TRIES=\$[\${CENX_TRIES} + 1])\n";
+            $out .= " same => n,GotoIf(\$[\${CENX_TRIES} <= {$repeat}]?s,start)\n";
+            foreach ($fallback as $line) {
+                $out .= " same => n,{$line}\n";
+            }
+        }
+
+        return $out . "\n";
+    }
+
+    /**
+     * @param array<string, mixed> $schedule
+     */
+    private function schedule(array $schedule): string
+    {
+        $id = (int) $schedule['id'];
+        $key = "cenx/sched{$id}";
+        $out = "[cenx-sched-{$id}] ; " . ConfigValue::text((string) $schedule['name']) . "\n";
+        $out .= "exten => s,1,Set(CENX_MODE=)\n";
+        $out .= " same => n,ExecIf(\$[\${DB_EXISTS({$key})}]?Set(CENX_MODE=\${DB_RESULT}))\n";
+        $out .= " same => n,GotoIf(\$[\"\${CENX_MODE}\" = \"day\"]?open)\n";
+        $out .= " same => n,GotoIf(\$[\"\${CENX_MODE}\" = \"night\"]?closed)\n";
+        $days = BusinessHours::closedDays(
+            (int) $schedule['austrian_holidays'] === 1,
+            (string) $schedule['closed_dates'],
+            $this->data->year,
+        );
+        if ($days !== []) {
+            $out .= " same => n,Set(CENX_TODAY=\${STRFTIME(\${EPOCH},,%Y-%m-%d)})\n";
+            foreach (array_chunk($days, 20) as $chunk) {
+                $out .= " same => n,GotoIf(\$[\${REGEX(\"^(" . implode(
+                    '|',
+                    $chunk,
+                ) . ")\$\" \${CENX_TODAY})}]?closed)\n";
+            }
+        }
+        foreach (BusinessHours::decode((string) $schedule['hours']) as $day => $ranges) {
+            foreach ($ranges as [$from, $to]) {
+                $out .= " same => n,GotoIfTime({$from}-{$to}," . BusinessHours::DAYS[$day] . ",*,*?open)\n";
+            }
+        }
+        $out .= " same => n(closed),Set(CENX_OPEN=0)\n same => n,Return()\n";
+        $out .= " same => n(open),Set(CENX_OPEN=1)\n same => n,Return()\n\n";
+
+        return $out;
+    }
+
+    /**
+     * Anrufe vom anderen Standort erreichen interne Ziele und den Notruf; nach
+     * außen nur, wenn ausdrücklich erlaubt, und dann höchstens Inland/Mobil.
+     *
+     * @param array<string, mixed> $site
+     */
+    private function fromSite(array $site): string
+    {
+        $id = (int) $site['id'];
+        $prefix = $this->settings['outbound_prefix'] ?? '';
+        $prefix = preg_match('/^[0-9]$/', $prefix) ? $prefix : '0';
+        $out = "[cenx-from-site-{$id}]\ninclude => cenx-local\n";
+        foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
+            $out .= "exten => {$emergency},1,Goto(cenx-emergency,{$emergency},1)\n";
+        }
+        if ((int) $site['allow_outbound'] === 1) {
+            $out .= "exten => _{$prefix}X.,1,Set(CENX_PERM=2)\n";
+            $out .= " same => n,Set(CENX_OUTBOUND_CID=)\n";
+            $out .= " same => n,Goto(cenx-outbound,\${EXTEN:1},1)\n";
+        }
+        $out .= "exten => i,1,Congestion(3)\n\n";
+
+        return $out;
+    }
+
+    // ------------------------------------------------- queues.conf, musiconhold.conf
+
+    public function queuesConf(string $header): string
+    {
+        $out = $header . "\n";
+        foreach ($this->data->queues as $queue) {
+            $id = (int) $queue['id'];
+            $strategy = in_array(
+                $queue['strategy'],
+                ['ringall', 'leastrecent', 'fewestcalls', 'random', 'rrmemory', 'linear'],
+                true,
+            )
+                ? $queue['strategy'] : 'rrmemory';
+            $moh = $queue['moh_prompt_id'] !== null && isset($this->data->prompts[(int) $queue['moh_prompt_id']])
+                ? 'cenx-moh-' . (int) $queue['moh_prompt_id'] : 'default';
+            $out .= "[cenx-queue-{$id}] ; " . ConfigValue::text((string) $queue['name']) . "\n";
+            $out .= "strategy={$strategy}\n";
+            $out .= 'timeout=' . max(5, (int) $queue['agent_ring_seconds']) . "\n";
+            $out .= "retry=5\n";
+            $out .= 'wrapuptime=' . max(0, (int) $queue['wrapup_seconds']) . "\n";
+            $out .= "maxlen=0\njoinempty=yes\nleavewhenempty=no\nringinuse=no\nautofill=yes\n";
+            $out .= "musicclass={$moh}\n";
+            $out .= 'announce-position=' . ((int) $queue['announce_position'] === 1 ? 'yes' : 'no') . "\n";
+            $frequency = (int) $queue['announce_position'] === 1 ? max(15, (int) $queue['announce_frequency']) : 0;
+            $out .= 'announce-frequency=' . $frequency . "\n";
+            $out .= "announce-holdtime=no\n";
+            foreach (array_values($queue['members'] ?? []) as $penalty => $extensionId) {
+                $ext = $this->extensionsById[(int) $extensionId] ?? null;
+                if ($ext === null) {
+                    continue;
+                }
+                $interface = 'PJSIP/' . ConfigGenerator::endpointName($ext);
+                $member = ConfigValue::number((string) $ext['number']);
+                $out .= "member => {$interface},{$penalty},{$member},{$interface}\n";
+            }
+            $out .= "\n";
+        }
+
+        return $out;
+    }
+
+    public function mohConf(string $header): string
+    {
+        $out = $header . "\n";
+        foreach ($this->data->prompts as $id => $prompt) {
+            if ($prompt['kind'] !== 'moh') {
+                continue;
+            }
+            $out .= "[cenx-moh-{$id}]\nmode=files\ndirectory=" . $this->soundsDir() . "/moh-{$id}\n\n";
+        }
+
+        return $out;
+    }
+}

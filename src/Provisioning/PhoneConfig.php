@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cenx\Provisioning;
+
+/**
+ * Konfigurationsdateien je Hersteller (F-END-01, F-END-02): ein Konto,
+ * Mailbox *97, Zeitzone Wien, Telefonbuch der Anlage und Funktionstasten
+ * als Besetztlampenfeld.
+ */
+final class PhoneConfig
+{
+    /**
+     * @param list<array{0: string, 1: string}> $keys Nummer, Beschriftung
+     */
+    public function __construct(
+        public readonly string $mac,
+        public readonly string $host,
+        public readonly string $transport,
+        public readonly string $number,
+        public readonly string $displayName,
+        public readonly string $username,
+        public readonly string $secret,
+        public readonly array $keys,
+        public readonly string $phonebookBase,
+        public readonly string $provisioningHost,
+    ) {
+    }
+
+    private function port(): int
+    {
+        return $this->transport === 'tls' ? 5061 : 5060;
+    }
+
+    public function yealink(): string
+    {
+        $active = $this->username !== '';
+        $lines = [
+            '#!version:1.0.0.1',
+            '## Automatisch erzeugt von CENX',
+            'account.1.enable = ' . ($active ? '1' : '0'),
+            'account.1.label = ' . self::line($this->number),
+            'account.1.display_name = ' . self::line($this->displayName),
+            'account.1.auth_name = ' . self::line($this->username),
+            'account.1.user_name = ' . self::line($this->username),
+            'account.1.password = ' . self::line($this->secret),
+            'account.1.sip_server.1.address = ' . self::line($this->host),
+            'account.1.sip_server.1.port = ' . $this->port(),
+            'account.1.sip_server.1.transport_type = ' . match ($this->transport) {
+                'tcp' => '1',
+                'tls' => '2',
+                default => '0',
+            },
+            'account.1.subscribe_mwi_to_vm = 1',
+            'voice_mail.number.1 = *97',
+            'local_time.time_zone = +1',
+            'local_time.time_zone_name = Austria(Vienna)',
+            'local_time.ntp_server1 = pool.ntp.org',
+            'lang.gui = German',
+            'lang.wui = German',
+            'voice.tone.country = Austria',
+            'remote_phonebook.data.1.url = ' . self::line($this->phonebookBase . 'phonebook-yealink.xml'),
+            'remote_phonebook.data.1.name = CENX',
+            'features.remote_phonebook.enable = 1',
+            'features.remote_phonebook.flash_time = 3600',
+            'features.pickup.group_pickup_enable = 1',
+            'features.pickup.group_pickup_code = *8',
+        ];
+        foreach ($this->keys as $i => [$number, $label]) {
+            $n = $i + 1;
+            $lines[] = "linekey.{$n}.type = 16";
+            $lines[] = "linekey.{$n}.value = " . self::line($number);
+            $lines[] = "linekey.{$n}.line = 1";
+            $lines[] = "linekey.{$n}.label = " . self::line($label);
+        }
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    public function snom(): string
+    {
+        $host = $this->host . ':' . $this->port()
+            . ($this->transport === 'udp' ? '' : ';transport=' . $this->transport);
+        $out = '<?xml version="1.0" encoding="utf-8"?>' . "\n<settings>\n<phone-settings e=\"2\">\n";
+        $settings = [
+            ['user_active', 1, $this->username !== '' ? 'on' : 'off'],
+            ['user_realname', 1, $this->displayName],
+            ['user_name', 1, $this->username],
+            ['user_pname', 1, $this->username],
+            ['user_pass', 1, $this->secret],
+            ['user_host', 1, $host],
+            ['user_mailbox', 1, '*97'],
+            ['language', null, 'Deutsch'],
+            ['web_language', null, 'Deutsch'],
+            ['tone_scheme', null, 'AUT'],
+            ['timezone', null, 'AUT+1'],
+            ['ntp_server', null, 'pool.ntp.org'],
+            ['tbook_url', null, $this->phonebookBase . 'phonebook-snom.xml'],
+        ];
+        foreach ($settings as [$name, $idx, $value]) {
+            $out .= '<' . $name . ($idx !== null ? ' idx="' . $idx . '"' : '') . ' perm="">'
+                . self::xml($value) . '</' . $name . ">\n";
+        }
+        $out .= "</phone-settings>\n<functionKeys e=\"2\">\n";
+        foreach ($this->keys as $i => [$number]) {
+            $out .= '<fkey idx="' . $i . '" context="active" label="" perm="">blf &lt;sip:'
+                . self::xml($number) . '@' . self::xml($this->host) . "&gt;</fkey>\n";
+        }
+
+        return $out . "</functionKeys>\n</settings>\n";
+    }
+
+    public function grandstream(): string
+    {
+        $values = [
+            'P271' => $this->username !== '' ? '1' : '0',
+            'P270' => $this->number,
+            'P47' => $this->host . ':' . $this->port(),
+            'P35' => $this->username,
+            'P36' => $this->username,
+            'P34' => $this->secret,
+            'P3' => $this->displayName,
+            'P33' => '*97',
+            'P130' => match ($this->transport) {
+                'tcp' => '1',
+                'tls' => '2',
+                default => '0',
+            },
+            'P64' => 'CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00',
+            'P30' => 'pool.ntp.org',
+            'P330' => '3',
+            'P331' => $this->provisioningHost . '/provision',
+            'P332' => '60',
+        ];
+        $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n<gs_provision version=\"1\">\n<mac>"
+            . self::xml($this->mac) . "</mac>\n<config version=\"1\">\n";
+        foreach ($values as $p => $value) {
+            $out .= "<{$p}>" . self::xml($value) . "</{$p}>\n";
+        }
+
+        return $out . "</config>\n</gs_provision>\n";
+    }
+
+    /** Eine Zeile im Yealink-Format: keine Zeilenumbrüche. */
+    private static function line(string $value): string
+    {
+        return (string) preg_replace('/[\x00-\x1F\x7F]/', '', $value);
+    }
+
+    public static function xml(string $value): string
+    {
+        return htmlspecialchars(self::line($value), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+}

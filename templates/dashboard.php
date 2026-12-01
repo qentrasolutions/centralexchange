@@ -78,7 +78,7 @@ $severityLabels = ['info' => t('Information'), 'warning' => t('Warnung'), 'error
                     : ($pbx['calls']['max'] > 0 && $pbx['calls']['active'] >= $pbx['calls']['max'] ? 'error' : 'ok'),
             ]) ?>
             <?= $view->partial('partials/status-row', [
-                'key' => 'blocked_ips', 'label' => t('Gesperrte IPs'), 'href' => '/settings',
+                'key' => 'blocked_ips', 'label' => t('Gesperrte IPs'), 'href' => '/settings/network',
                 'value' => (string) $pbx['blocked_ips'], 'state' => 'ok',
             ]) ?>
             <?= $view->partial('partials/status-row', [
@@ -92,10 +92,6 @@ $severityLabels = ['info' => t('Information'), 'warning' => t('Warnung'), 'error
             <?= $view->partial('partials/status-row', [
                 'key' => 'backup', 'label' => t('Automatisches Backup'), 'href' => '/backup',
                 'value' => $pbx['backup']['value'], 'state' => $pbx['backup']['state'],
-            ]) ?>
-            <?= $view->partial('partials/status-row', [
-                'key' => 'firewall_check', 'label' => t('Firewall-Test'), 'href' => '/settings',
-                'value' => t('nicht ausgeführt'), 'state' => 'unknown',
             ]) ?>
             <?php foreach ($pbx['services'] as $service => $running) : ?>
                 <?= $view->partial('partials/status-row', [
@@ -124,10 +120,10 @@ $severityLabels = ['info' => t('Information'), 'warning' => t('Warnung'), 'error
     <?php foreach ([
         ['/trunks', 'trunk', t('Trunks')],
         ['/phones', 'phone', t('Telefone')],
-        ['/settings', 'shield', t('IP-Sperrliste')],
+        ['/settings/network', 'shield', t('Server-Firewall')],
         ['#events', 'events', t('Ereignisse')],
-        ['/settings', 'activity', t('Aktivitätsprotokoll')],
-        ['/settings', 'update', t('Updates')],
+        ['/call-log', 'calllog', t('Anrufliste')],
+        ['/backup', 'backup', t('Backup')],
     ] as [$href, $icon, $label]) : ?>
         <a class="quicklink" href="<?= e($href) ?>">
             <?= $view->partial('partials/icon', ['name' => $icon]) ?>

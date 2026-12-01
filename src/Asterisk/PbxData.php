@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cenx\Asterisk;
+
+/**
+ * Alles aus der Datenbank, was über Nebenstellen, Trunks und Durchwahlen
+ * hinaus in die Asterisk-Konfiguration einfließt. Zeilen wie aus PDO, mit
+ * zusätzlich geladenen Mitgliedern (members: Liste von Nebenstellen-IDs)
+ * bzw. Tasten (options).
+ */
+final class PbxData
+{
+    /**
+     * @param list<array<string, mixed>> $groups
+     * @param list<array<string, mixed>> $ringGroups
+     * @param list<array<string, mixed>> $queues
+     * @param list<array<string, mixed>> $ivrs
+     * @param list<array<string, mixed>> $schedules
+     * @param list<array<string, mixed>> $outboundRules nur aktive, sortiert
+     * @param list<array<string, mixed>> $siteLinks nur aktive
+     * @param list<array<string, mixed>> $contacts Firmentelefonbuch
+     * @param list<string> $blockedNumbers
+     * @param array<int, array{kind: string, rate: int}> $prompts
+     */
+    public function __construct(
+        public readonly array $groups = [],
+        public readonly array $ringGroups = [],
+        public readonly array $queues = [],
+        public readonly array $ivrs = [],
+        public readonly array $schedules = [],
+        public readonly array $outboundRules = [],
+        public readonly array $siteLinks = [],
+        public readonly array $contacts = [],
+        public readonly array $blockedNumbers = [],
+        public readonly array $prompts = [],
+        public readonly int $year = 2026,
+    ) {
+    }
+}

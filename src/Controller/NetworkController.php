@@ -56,7 +56,7 @@ final class NetworkController
         }
 
         return new Response($this->view->render('settings/network', [
-            'title' => t('Netzwerk und Firewall'),
+            'title' => t('Netzwerk und Server-Firewall'),
             'input' => $input ?? self::formValues($current),
             'canEdit' => $user->role === Role::SystemAdmin,
             'error' => $error,
