@@ -19,7 +19,7 @@ namespace Cenx\I18n;
 final class Translator
 {
     public const SOURCE = 'de';
-    public const COOKIE = 'cx_lang';
+    public const COOKIE = 'cenx_lang';
 
     private static ?self $current = null;
 

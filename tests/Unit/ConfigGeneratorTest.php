@@ -87,7 +87,7 @@ final class ConfigGeneratorTest extends TestCase
         self::assertStringContainsString("[ext100-auth]\ntype=auth\nauth_type=userpass\nusername=ext100\npassword=GeheimGeheimGeheim1234\n", $pjsip);
         self::assertStringContainsString("[ext100]\ntype=aor\nmax_contacts=3\n", $pjsip);
         self::assertStringContainsString('callerid="Empfang" <100>', $pjsip);
-        self::assertStringContainsString('set_var=CX_PERM=' . NumberClass::Mobile->level(), $pjsip);
+        self::assertStringContainsString('set_var=CENX_PERM=' . NumberClass::Mobile->level(), $pjsip);
         self::assertStringContainsString('mailboxes=100@default', $pjsip);
     }
 
@@ -109,11 +109,11 @@ final class ConfigGeneratorTest extends TestCase
     {
         $pjsip = $this->generate(trunks: [self::trunk()])['pjsip.conf'];
 
-        self::assertStringContainsString("[cx-trunk-1-reg]\ntype=registration\n", $pjsip);
+        self::assertStringContainsString("[cenx-trunk-1-reg]\ntype=registration\n", $pjsip);
         self::assertStringContainsString('server_uri=sip:sip.provider.at:5060', $pjsip);
         self::assertStringContainsString('client_uri=sip:4312345@sip.provider.at:5060', $pjsip);
-        self::assertStringContainsString("[cx-trunk-1-identify]\ntype=identify\nendpoint=cx-trunk-1\nmatch=sip.provider.at\n", $pjsip);
-        self::assertStringContainsString('context=cx-inbound', $pjsip);
+        self::assertStringContainsString("[cenx-trunk-1-identify]\ntype=identify\nendpoint=cenx-trunk-1\nmatch=sip.provider.at\n", $pjsip);
+        self::assertStringContainsString('context=cenx-inbound', $pjsip);
     }
 
     public function testIpTrunkHasNoRegistration(): void
@@ -131,20 +131,20 @@ final class ConfigGeneratorTest extends TestCase
             self::trunk(['id' => 3, 'is_emergency_trunk' => 1, 'host' => 'notruf.provider.at']),
         ])['extensions.conf'];
 
-        self::assertStringContainsString("exten => 100,1,Gosub(cx-ext-100,s,1)\n", $plan);
-        self::assertStringContainsString("exten => 112,1,Goto(cx-emergency,112,1)\n", $plan);
-        self::assertStringContainsString("exten => 0112,1,Goto(cx-emergency,112,1)\n", $plan);
-        self::assertStringContainsString('exten => _0X.,1,Goto(cx-outbound,${EXTEN:1},1)', $plan);
-        self::assertStringContainsString('exten => _00X.,1,Set(CX_NEED=3)', $plan);
-        self::assertStringContainsString('exten => _0900X.,1,Set(CX_NEED=4)', $plan);
-        self::assertStringContainsString('GotoIf($[0${CX_PERM} < ${CX_NEED}]?denied)', $plan);
-        self::assertStringContainsString('GotoIf($[${GROUP_COUNT(cx-outbound)} > 15]?limit)', $plan);
+        self::assertStringContainsString("exten => 100,1,Gosub(cenx-ext-100,s,1)\n", $plan);
+        self::assertStringContainsString("exten => 112,1,Goto(cenx-emergency,112,1)\n", $plan);
+        self::assertStringContainsString("exten => 0112,1,Goto(cenx-emergency,112,1)\n", $plan);
+        self::assertStringContainsString('exten => _0X.,1,Goto(cenx-outbound,${EXTEN:1},1)', $plan);
+        self::assertStringContainsString('exten => _00X.,1,Set(CENX_NEED=3)', $plan);
+        self::assertStringContainsString('exten => _0900X.,1,Set(CENX_NEED=4)', $plan);
+        self::assertStringContainsString('GotoIf($[0${CENX_PERM} < ${CENX_NEED}]?denied)', $plan);
+        self::assertStringContainsString('GotoIf($[${GROUP_COUNT(cenx-outbound)} > 15]?limit)', $plan);
 
         // Normale Gespräche in Prioritätsreihenfolge, Notruf über den Notruf-Trunk zuerst
-        $route = substr($plan, (int) strpos($plan, '[cx-route]'), (int) strpos($plan, '[cx-emergency]') - (int) strpos($plan, '[cx-route]'));
-        self::assertLessThan(strpos($route, 'cx-trunk-3'), strpos($route, 'cx-trunk-2'));
-        $emergency = substr($plan, (int) strpos($plan, '[cx-emergency]'), (int) strpos($plan, '[cx-inbound]') - (int) strpos($plan, '[cx-emergency]'));
-        self::assertLessThan(strpos($emergency, 'cx-trunk-2'), strpos($emergency, 'cx-trunk-3'));
+        $route = substr($plan, (int) strpos($plan, '[cenx-route]'), (int) strpos($plan, '[cenx-emergency]') - (int) strpos($plan, '[cenx-route]'));
+        self::assertLessThan(strpos($route, 'cenx-trunk-3'), strpos($route, 'cenx-trunk-2'));
+        $emergency = substr($plan, (int) strpos($plan, '[cenx-emergency]'), (int) strpos($plan, '[cenx-inbound]') - (int) strpos($plan, '[cenx-emergency]'));
+        self::assertLessThan(strpos($emergency, 'cenx-trunk-2'), strpos($emergency, 'cenx-trunk-3'));
     }
 
     public function testWithoutTrunksOutboundCallsAreRejectedCleanly(): void
@@ -166,7 +166,7 @@ final class ConfigGeneratorTest extends TestCase
         )['extensions.conf'];
 
         foreach (['+4312345678', '4312345678', '012345678'] as $variant) {
-            self::assertStringContainsString("exten => {$variant},1,NoOp(Durchwahl Zentrale)\n same => n,Gosub(cx-ext-100,s,1)", $plan);
+            self::assertStringContainsString("exten => {$variant},1,NoOp(Durchwahl Zentrale)\n same => n,Gosub(cenx-ext-100,s,1)", $plan);
         }
         self::assertStringContainsString("exten => 012345679,1,NoOp(Durchwahl Mailbox)\n same => n,Answer()\n same => n,VoiceMail(101@default,u)", $plan);
     }
@@ -178,11 +178,11 @@ final class ConfigGeneratorTest extends TestCase
             self::extension(['id' => 2, 'number' => '101', 'sip_username' => 'ext101', 'do_not_disturb' => 1, 'voicemail_enabled' => 0]),
         ])['extensions.conf'];
 
-        self::assertStringContainsString('Dial(Local/101@cx-forward-100/n,,T) ; Umleitung bei besetzt', $plan);
-        self::assertStringContainsString('Dial(Local/00664123456@cx-forward-100/n,,T) ; Umleitung bei Nichtmelden', $plan);
-        self::assertStringContainsString("[cx-forward-100]\nexten => _X.,1,Set(CX_PERM=2)", $plan);
+        self::assertStringContainsString('Dial(Local/101@cenx-forward-100/n,,T) ; Umleitung bei besetzt', $plan);
+        self::assertStringContainsString('Dial(Local/00664123456@cenx-forward-100/n,,T) ; Umleitung bei Nichtmelden', $plan);
+        self::assertStringContainsString("[cenx-forward-100]\nexten => _X.,1,Set(CENX_PERM=2)", $plan);
         // Nicht stören ohne Mailbox: besetzt
-        $ext101 = substr($plan, (int) strpos($plan, '[cx-ext-101]'));
+        $ext101 = substr($plan, (int) strpos($plan, '[cenx-ext-101]'));
         self::assertStringContainsString(" same => n,Goto(busy)\n", $ext101);
         self::assertStringContainsString(' same => n,Busy(10)', $ext101);
     }
@@ -209,12 +209,12 @@ final class ConfigGeneratorTest extends TestCase
         $files = $this->generate();
         $transports = $files['transports.conf'];
 
-        self::assertStringContainsString("[cx-udp]\ntype=transport\nallow_reload=yes\nprotocol=udp\nbind=0.0.0.0:5060\n\n", $transports);
-        self::assertStringContainsString("[cx-tcp]\n", $transports);
-        self::assertStringContainsString("[cx-ws]\n", $transports);
-        self::assertStringNotContainsString('[cx-tls]', $transports);
+        self::assertStringContainsString("[cenx-udp]\ntype=transport\nallow_reload=yes\nprotocol=udp\nbind=0.0.0.0:5060\n\n", $transports);
+        self::assertStringContainsString("[cenx-tcp]\n", $transports);
+        self::assertStringContainsString("[cenx-ws]\n", $transports);
+        self::assertStringNotContainsString('[cenx-tls]', $transports);
         self::assertStringNotContainsString('external_', $transports);
-        self::assertStringNotContainsString('transport=cx-udp', $files['pjsip.conf']);
+        self::assertStringNotContainsString('transport=cenx-udp', $files['pjsip.conf']);
         self::assertStringContainsString("rtpstart=10000\nrtpend=20000\n", $files['rtp.conf']);
     }
 
@@ -236,7 +236,7 @@ final class ConfigGeneratorTest extends TestCase
             $transports,
         );
         self::assertStringContainsString(
-            "[cx-tls]\ntype=transport\nallow_reload=yes\nprotocol=tls\nbind=0.0.0.0:5061\n"
+            "[cenx-tls]\ntype=transport\nallow_reload=yes\nprotocol=tls\nbind=0.0.0.0:5061\n"
             . "cert_file=/etc/cenx/tls/fullchain.pem\npriv_key_file=/etc/cenx/tls/privkey.pem\n",
             $transports,
         );

@@ -74,13 +74,13 @@ final class AsteriskConfigurator
             $this->engine->reload();
         } catch (RuntimeException $e) {
             $message = 'Neu laden fehlgeschlagen: ' . $e->getMessage();
-            $this->events->record(Severity::Error, 'Asterisk', 'CX-4002', $message);
+            $this->events->record(Severity::Error, 'Asterisk', 'CENX-4002', $message);
             throw $e;
         }
 
         $this->settings->set('asterisk_config_hash', $hash);
         $this->settings->set('asterisk_applied_at', gmdate('Y-m-d H:i:s'));
-        $this->events->record(Severity::Info, 'Asterisk', 'CX-4001', 'Konfiguration übernommen und neu geladen.');
+        $this->events->record(Severity::Info, 'Asterisk', 'CENX-4001', 'Konfiguration übernommen und neu geladen.');
 
         return true;
     }

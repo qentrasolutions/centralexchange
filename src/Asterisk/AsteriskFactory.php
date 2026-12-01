@@ -17,7 +17,7 @@ use PDO;
 final class AsteriskFactory
 {
     public const DEFAULT_CONFIG_DIR = '/etc/asterisk/cenx';
-    /** Zertifikat für Apache und Asterisk, gepflegt vom Helfer bin/cx-system */
+    /** Zertifikat für Apache und Asterisk, gepflegt vom Helfer bin/cenx-system */
     public const DEFAULT_TLS_DIR = '/etc/cenx/tls';
 
     /**

@@ -15,7 +15,7 @@ final class ArchiveCipherTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir() . '/cx-cipher-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/cenx-cipher-' . bin2hex(random_bytes(4));
         mkdir($this->dir);
         // Schnelle Parameter für Tests; der Dienst nutzt die libsodium-Vorgaben.
         $this->cipher = new ArchiveCipher(1, 8192);

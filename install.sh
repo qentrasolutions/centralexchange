@@ -9,14 +9,14 @@
 #   sudo ./install.sh
 #
 # Optionen über Umgebungsvariablen:
-#   CX_DIR=/opt/cenx   Zielverzeichnis
-#   CX_SKIP_APT=1      Pakete nicht installieren (schon vorhanden)
-#   CX_LANG=de|en      Sprache der Ausgabe und des Web-Installers (auch: --lang=en).
+#   CENX_DIR=/opt/cenx   Zielverzeichnis
+#   CENX_SKIP_APT=1      Pakete nicht installieren (schon vorhanden)
+#   CENX_LANG=de|en      Sprache der Ausgabe und des Web-Installers (auch: --lang=en).
 #                      Ohne Angabe wird im Terminal gefragt, sonst gilt $LANG.
 
 set -Eeuo pipefail
 
-CX_DIR="${CX_DIR:-/opt/cenx}"
+CENX_DIR="${CENX_DIR:-/opt/cenx}"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DB_NAME="cenx"
 DB_USER="cenx"
@@ -30,7 +30,7 @@ LOG="/var/log/cenx-install.log"
 # Sprache (Texte in lang/install/<code>.sh)
 for arg in "$@"; do
     case "$arg" in
-        --lang=*) CX_LANG="${arg#--lang=}" ;;
+        --lang=*) CENX_LANG="${arg#--lang=}" ;;
     esac
 done
 available_langs() {
@@ -39,7 +39,7 @@ available_langs() {
         [ -f "$f" ] && basename "$f" .sh
     done
 }
-if [ -z "${CX_LANG:-}" ] && [ -t 0 ] && [ -t 1 ]; then
+if [ -z "${CENX_LANG:-}" ] && [ -t 0 ] && [ -t 1 ]; then
     mapfile -t langs < <(available_langs)
     if [ "${#langs[@]}" -gt 1 ]; then
         printf '\nSprache / Language:\n'
@@ -49,20 +49,20 @@ if [ -z "${CX_LANG:-}" ] && [ -t 0 ] && [ -t 1 ]; then
         done
         read -r -p '[1]: ' choice || choice=""
         if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#langs[@]}" ]; then
-            CX_LANG="${langs[$((choice - 1))]}"
+            CENX_LANG="${langs[$((choice - 1))]}"
         else
-            CX_LANG="${langs[0]}"
+            CENX_LANG="${langs[0]}"
         fi
     fi
 fi
-if [ -z "${CX_LANG:-}" ]; then
+if [ -z "${CENX_LANG:-}" ]; then
     locale_name="${LC_ALL:-${LANG:-}}"
-    CX_LANG="${locale_name%%[_.]*}"
+    CENX_LANG="${locale_name%%[_.]*}"
 fi
-[[ "$CX_LANG" =~ ^[a-z]{2}$ ]] && [ -f "$SRC_DIR/lang/install/$CX_LANG.sh" ] || CX_LANG=de
+[[ "$CENX_LANG" =~ ^[a-z]{2}$ ]] && [ -f "$SRC_DIR/lang/install/$CENX_LANG.sh" ] || CENX_LANG=de
 # shellcheck source=lang/install/de.sh
-. "$SRC_DIR/lang/install/$CX_LANG.sh"
-export CX_LANG
+. "$SRC_DIR/lang/install/$CENX_LANG.sh"
+export CENX_LANG
 
 # Text in der gewählten Sprache; weitere Argumente füllen die %s-Platzhalter
 msg() {
@@ -113,7 +113,7 @@ esac
 
 # ---------------------------------------------------------------------------
 say "$(msg step_packages)"
-if [ "${CX_SKIP_APT:-0}" != "1" ]; then
+if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q >>"$LOG" 2>&1
     # Erst in eine Variable: grep -q würde apt-cache per SIGPIPE beenden (pipefail)
@@ -132,17 +132,17 @@ if [ "${CX_SKIP_APT:-0}" != "1" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-say "$(msg step_copy "$CX_DIR")"
-mkdir -p "$CX_DIR"
-if [ "$SRC_DIR" != "$CX_DIR" ]; then
+say "$(msg step_copy "$CENX_DIR")"
+mkdir -p "$CENX_DIR"
+if [ "$SRC_DIR" != "$CENX_DIR" ]; then
     # config/ und var/ einer bestehenden Installation bleiben erhalten
     tar -C "$SRC_DIR" --exclude=./vendor --exclude=./config/config.php --exclude=./var --exclude=./.git -cf - . \
-        | tar -C "$CX_DIR" -xf -
+        | tar -C "$CENX_DIR" -xf -
 fi
-cd "$CX_DIR"
+cd "$CENX_DIR"
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --optimize-autoloader >>"$LOG" 2>&1
 mkdir -p var
-chown -R root:root "$CX_DIR"
+chown -R root:root "$CENX_DIR"
 chown -R "$WEB_USER":"$WEB_USER" var
 chmod 0750 var
 
@@ -150,7 +150,7 @@ chmod 0750 var
 say "$(msg step_mariadb)"
 svc enable mariadb || true
 svc start mariadb
-CONFIG="$CX_DIR/config/config.php"
+CONFIG="$CENX_DIR/config/config.php"
 if [ -f "$CONFIG" ]; then
     warn "$(msg config_exists)"
     DB_PASS="$(php -r '$c = require $argv[1]; echo $c["database"]["password"];' "$CONFIG")"
@@ -159,10 +159,10 @@ if [ -f "$CONFIG" ]; then
 else
     DB_PASS="$(random 32)"
     AMI_SECRET="$(random 32)"
-    APP_KEY="$(php "$CX_DIR/bin/cx" key:generate)"
+    APP_KEY="$(php "$CENX_DIR/bin/cenx" key:generate)"
 fi
 [ -n "$AMI_SECRET" ] || AMI_SECRET="$(random 32)"
-[ -n "$APP_KEY" ] || APP_KEY="$(php "$CX_DIR/bin/cx" key:generate)"
+[ -n "$APP_KEY" ] || APP_KEY="$(php "$CENX_DIR/bin/cenx" key:generate)"
 
 mysql --protocol=socket -uroot <<SQL >>"$LOG" 2>&1
 CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -186,7 +186,7 @@ return [
     'debug' => false,
     'force_secure_cookie' => true,
     'app_key' => '$APP_KEY',
-    'var_dir' => '$CX_DIR/var',
+    'var_dir' => '$CENX_DIR/var',
     'asterisk' => [
         'ami' => [
             'host' => '127.0.0.1',
@@ -250,7 +250,7 @@ asterisk -rx 'core show version' >/dev/null 2>&1 || warn "$(msg asterisk_not_rea
 
 # ---------------------------------------------------------------------------
 say "$(msg step_apache)"
-render deploy/apache/cenx.conf.template /etc/apache2/sites-available/cenx.conf APP_DIR "$CX_DIR"
+render deploy/apache/cenx.conf.template /etc/apache2/sites-available/cenx.conf APP_DIR "$CENX_DIR"
 a2enmod -q ssl rewrite headers proxy proxy_http proxy_wstunnel >>"$LOG" 2>&1
 a2dissite -q 000-default >>"$LOG" 2>&1 || true
 a2ensite -q cenx >>"$LOG" 2>&1
@@ -261,8 +261,8 @@ svc restart apache2 || svc start apache2
 # ---------------------------------------------------------------------------
 say "$(msg step_backup)"
 # Sicherungen liegen in var/backups; Apache darf lesen (Herunterladen) und schreiben (Hochladen).
-install -d -m 0770 -o root -g "$WEB_USER" "$CX_DIR/var/backups"
-render deploy/cron/cenx-backup.template /etc/cron.d/cenx-backup APP_DIR "$CX_DIR"
+install -d -m 0770 -o root -g "$WEB_USER" "$CENX_DIR/var/backups"
+render deploy/cron/cenx-backup.template /etc/cron.d/cenx-backup APP_DIR "$CENX_DIR"
 chmod 0644 /etc/cron.d/cenx-backup
 touch /var/log/cenx-backup.log && chmod 0640 /var/log/cenx-backup.log
 cat > /etc/logrotate.d/cenx-backup <<'ROTATE'
@@ -284,10 +284,10 @@ svc reload apache2 || true
 # ---------------------------------------------------------------------------
 say "$(msg step_helper)"
 # Das Webinterface (www-data) darf über sudo genau drei feste Befehle als root starten.
-render deploy/system/cenx-system.template /usr/local/sbin/cenx-system APP_DIR "$CX_DIR"
+render deploy/system/cenx-system.template /usr/local/sbin/cenx-system APP_DIR "$CENX_DIR"
 chown root:root /usr/local/sbin/cenx-system
 chmod 0755 /usr/local/sbin/cenx-system
-chmod 0755 "$CX_DIR/bin/cx-system"
+chmod 0755 "$CENX_DIR/bin/cenx-system"
 install -m 0440 -o root -g root deploy/system/sudoers /etc/sudoers.d/cenx.tmp
 if visudo -cf /etc/sudoers.d/cenx.tmp >>"$LOG" 2>&1; then
     mv /etc/sudoers.d/cenx.tmp /etc/sudoers.d/cenx
@@ -304,11 +304,11 @@ TOKEN="$(runuser -u "$WEB_USER" -- php -r '
     require $argv[1] . "/vendor/autoload.php";
     if (is_file($argv[1] . "/var/installed.lock")) { exit(3); }
     echo (new Cenx\Installer\InstallState($argv[1] . "/var"))->createToken();
-' "$CX_DIR")" || {
+' "$CENX_DIR")" || {
     say "$(msg already_installed)"
-    runuser -u "$WEB_USER" -- php "$CX_DIR/bin/cx" migrate
+    runuser -u "$WEB_USER" -- php "$CENX_DIR/bin/cenx" migrate
     # Transports, NAT und RTP aus den gespeicherten Einstellungen neu erzeugen
-    runuser -u "$WEB_USER" -- php "$CX_DIR/bin/cx" asterisk:apply --force \
+    runuser -u "$WEB_USER" -- php "$CENX_DIR/bin/cenx" asterisk:apply --force \
         || warn "$(msg apply_failed)"
     svc restart asterisk || true
     exit 0
@@ -321,7 +321,7 @@ $(printf '\033[1;32m')$(msg done_title)$(printf '\033[0m')
 
 $(msg done_open)
 
-    https://${IP:-<server-ip>}/install?token=$TOKEN&lang=$CX_LANG
+    https://${IP:-<server-ip>}/install?token=$TOKEN&lang=$CENX_LANG
 
 $(msg done_cert)
 

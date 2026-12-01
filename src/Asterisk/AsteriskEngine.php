@@ -36,7 +36,7 @@ final class AsteriskEngine implements PbxEngine
         foreach ($endpoints as $endpoint) {
             $name = $endpoint['ObjectName'] ?? '';
             $online = ($endpoint['DeviceState'] ?? 'Unavailable') !== 'Unavailable';
-            if (str_starts_with($name, 'cx-trunk-')) {
+            if (str_starts_with($name, 'cenx-trunk-')) {
                 $reachableTrunks[$name] = $online;
             } elseif ($online) {
                 $registeredExtensions++;

@@ -29,15 +29,15 @@ use Cenx\System\FirewallPlan;
 use Cenx\System\Process;
 use Cenx\System\SystemResult;
 
-const CX_WEBROOT = '/var/lib/cenx/acme';
-const CX_TLS_DIR = '/etc/cenx/tls';
-const CX_CERT_NAME = 'cenx';
-const CX_LIVE_DIR = '/etc/letsencrypt/live/' . CX_CERT_NAME;
-const CX_HELPER = '/usr/local/sbin/cenx-system';
-const CX_FAIL2BAN_JAIL = '/etc/fail2ban/jail.d/cenx.conf';
+const CENX_WEBROOT = '/var/lib/cenx/acme';
+const CENX_TLS_DIR = '/etc/cenx/tls';
+const CENX_CERT_NAME = 'cenx';
+const CENX_LIVE_DIR = '/etc/letsencrypt/live/' . CENX_CERT_NAME;
+const CENX_HELPER = '/usr/local/sbin/cenx-system';
+const CENX_FAIL2BAN_JAIL = '/etc/fail2ban/jail.d/cenx.conf';
 /** Merkt sich, dass CENX die Firewall eingeschaltet hat. Eine von Hand gepflegte ufw bleibt sonst unberührt. */
-const CX_FIREWALL_MARKER = '/etc/cenx/firewall-managed';
-const CX_WEB_USER = 'www-data';
+const CENX_FIREWALL_MARKER = '/etc/cenx/firewall-managed';
+const CENX_WEB_USER = 'www-data';
 
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
@@ -59,7 +59,7 @@ $events = new EventLog($pdo);
 /**
  * @param list<string> $command
  */
-function cx_run(array $command, int $timeout = 120): SystemResult
+function cenx_run(array $command, int $timeout = 120): SystemResult
 {
     echo '$ ' . implode(' ', $command) . "\n";
     $result = Process::run($command, $timeout, ['PATH' => '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'LANG' => 'C.UTF-8']);
@@ -70,37 +70,37 @@ function cx_run(array $command, int $timeout = 120): SystemResult
     return $result;
 }
 
-function cx_service(string $action, string $name): SystemResult
+function cenx_service(string $action, string $name): SystemResult
 {
     if (is_dir('/run/systemd/system')) {
-        return cx_run(['systemctl', $action, $name]);
+        return cenx_run(['systemctl', $action, $name]);
     }
     // Ohne systemd (Container): init-Skripte kennen weder enable noch Timer
     if ($action === 'enable' || str_ends_with($name, '.timer')) {
         return new SystemResult(0, '');
     }
 
-    return cx_run(['service', $name, $action]);
+    return cenx_run(['service', $name, $action]);
 }
 
-function cx_fail(string $message): never
+function cenx_fail(string $message): never
 {
     fwrite(STDERR, $message . "\n");
     exit(1);
 }
 
 /** Datei atomar schreiben (Inhalt zuerst, dann umbenennen). */
-function cx_write(string $path, string $content, int $mode, string $group = 'root'): void
+function cenx_write(string $path, string $content, int $mode, string $group = 'root'): void
 {
     $tmp = $path . '.tmp-' . bin2hex(random_bytes(4));
     if (file_put_contents($tmp, $content) === false) {
-        cx_fail("Konnte {$path} nicht schreiben.");
+        cenx_fail("Konnte {$path} nicht schreiben.");
     }
     chmod($tmp, $mode);
     chgrp($tmp, $group);
     if (!rename($tmp, $path)) {
         @unlink($tmp);
-        cx_fail("Konnte {$path} nicht ersetzen.");
+        cenx_fail("Konnte {$path} nicht ersetzen.");
     }
 }
 
@@ -110,17 +110,17 @@ function cx_write(string $path, string $content, int $mode, string $group = 'roo
  *
  * @return bool true, wenn sich das Zertifikat geändert hat
  */
-function cx_deploy(string $root, EventLog $events): bool
+function cenx_deploy(string $root, EventLog $events): bool
 {
-    $chain = @file_get_contents(CX_LIVE_DIR . '/fullchain.pem');
-    $key = @file_get_contents(CX_LIVE_DIR . '/privkey.pem');
+    $chain = @file_get_contents(CENX_LIVE_DIR . '/fullchain.pem');
+    $key = @file_get_contents(CENX_LIVE_DIR . '/privkey.pem');
     if ($chain === false || $key === false || CertificateInfo::fromPem($chain) === null) {
-        cx_fail('Kein gültiges Zertifikat unter ' . CX_LIVE_DIR . '.');
+        cenx_fail('Kein gültiges Zertifikat unter ' . CENX_LIVE_DIR . '.');
     }
-    if (!is_dir(CX_TLS_DIR)) {
-        mkdir(CX_TLS_DIR, 0755, true);
+    if (!is_dir(CENX_TLS_DIR)) {
+        mkdir(CENX_TLS_DIR, 0755, true);
     }
-    $before = (string) @file_get_contents(CX_TLS_DIR . '/fullchain.pem');
+    $before = (string) @file_get_contents(CENX_TLS_DIR . '/fullchain.pem');
     if ($before === $chain) {
         echo "Zertifikat ist bereits eingesetzt.\n";
 
@@ -129,19 +129,19 @@ function cx_deploy(string $root, EventLog $events): bool
 
     // Asterisk läuft als eigener Benutzer und liest den Schlüssel über die Gruppe.
     $group = posix_getgrnam('asterisk') !== false ? 'asterisk' : 'root';
-    cx_write(CX_TLS_DIR . '/privkey.pem', $key, 0640, $group);
-    cx_write(CX_TLS_DIR . '/fullchain.pem', $chain, 0644);
+    cenx_write(CENX_TLS_DIR . '/privkey.pem', $key, 0640, $group);
+    cenx_write(CENX_TLS_DIR . '/fullchain.pem', $chain, 0644);
 
     $info = CertificateInfo::fromPem($chain);
-    cx_service('reload', 'apache2');
+    cenx_service('reload', 'apache2');
     // TLS-Transport in Asterisk anlegen bzw. aktualisieren (als Webbenutzer, dem die Dateien gehören).
-    cx_run(['runuser', '-u', CX_WEB_USER, '--', PHP_BINARY, $root . '/bin/cx', 'asterisk:apply']);
+    cenx_run(['runuser', '-u', CENX_WEB_USER, '--', PHP_BINARY, $root . '/bin/cenx', 'asterisk:apply']);
     // Asterisk liest Zertifikate nur beim Anlegen des Transports. Neustart erst, wenn kein Gespräch läuft.
-    cx_run(['asterisk', '-rx', 'core restart when convenient']);
+    cenx_run(['asterisk', '-rx', 'core restart when convenient']);
     $events->record(
         Severity::Info,
         'Zertifikat',
-        'CX-5001',
+        'CENX-5001',
         sprintf(
             'Zertifikat für %s eingesetzt, gültig bis %s.',
             implode(', ', $info->names),
@@ -160,71 +160,71 @@ switch ($command) {
             $domain = Domain::normalize($settings->get('fqdn'));
             $email = Domain::email($settings->get('acme_email'));
         } catch (InvalidArgumentException $e) {
-            cx_fail($e->getMessage());
+            cenx_fail($e->getMessage());
         }
-        if (!is_dir(CX_WEBROOT)) {
-            mkdir(CX_WEBROOT, 0755, true);
+        if (!is_dir(CENX_WEBROOT)) {
+            mkdir(CENX_WEBROOT, 0755, true);
         }
 
         // Neue Domain: alte Zertifikatsreihe löschen, sonst fragt certbot interaktiv nach.
-        $current = CertificateInfo::fromFile(CX_LIVE_DIR . '/cert.pem');
+        $current = CertificateInfo::fromFile(CENX_LIVE_DIR . '/cert.pem');
         if ($current !== null && !$current->covers($domain)) {
-            cx_run(['certbot', 'delete', '--non-interactive', '--cert-name', CX_CERT_NAME]);
+            cenx_run(['certbot', 'delete', '--non-interactive', '--cert-name', CENX_CERT_NAME]);
         }
 
         $certbot = [
             'certbot', 'certonly', '--non-interactive', '--agree-tos',
-            '--webroot', '--webroot-path', CX_WEBROOT,
-            '--cert-name', CX_CERT_NAME,
+            '--webroot', '--webroot-path', CENX_WEBROOT,
+            '--cert-name', CENX_CERT_NAME,
             '--domain', $domain,
             '--keep-until-expiring',
             // Bei jeder automatischen Erneuerung (certbot.timer) wird neu eingesetzt.
-            '--deploy-hook', CX_HELPER . ' certificate-deploy',
+            '--deploy-hook', CENX_HELPER . ' certificate-deploy',
         ];
         array_push($certbot, ...($email === '' ? ['--register-unsafely-without-email'] : ['--email', $email]));
-        $result = cx_run($certbot, 300);
+        $result = cenx_run($certbot, 300);
         if (!$result->ok()) {
-            $events->record(Severity::Error, 'Zertifikat', 'CX-5002', "Let's Encrypt für {$domain} fehlgeschlagen.");
-            cx_fail("certbot ist fehlgeschlagen (Exit-Code {$result->exitCode}).");
+            $events->record(Severity::Error, 'Zertifikat', 'CENX-5002', "Let's Encrypt für {$domain} fehlgeschlagen.");
+            cenx_fail("certbot ist fehlgeschlagen (Exit-Code {$result->exitCode}).");
         }
-        cx_deploy($root, $events);
-        cx_service('enable', 'certbot.timer');
-        cx_service('start', 'certbot.timer');
+        cenx_deploy($root, $events);
+        cenx_service('enable', 'certbot.timer');
+        cenx_service('start', 'certbot.timer');
         echo "Fertig.\n";
         exit(0);
 
     case 'certificate-deploy':
         // certbot setzt RENEWED_LINEAGE; andere Zertifikate auf dem Server ignorieren.
         $lineage = getenv('RENEWED_LINEAGE');
-        if (is_string($lineage) && $lineage !== '' && rtrim($lineage, '/') !== CX_LIVE_DIR) {
+        if (is_string($lineage) && $lineage !== '' && rtrim($lineage, '/') !== CENX_LIVE_DIR) {
             exit(0);
         }
-        cx_deploy($root, $events);
+        cenx_deploy($root, $events);
         exit(0);
 
     case 'network-apply':
         try {
             $network = NetworkSettings::fromSettings($settings->all());
         } catch (InvalidArgumentException $e) {
-            cx_fail('Netzwerk-Einstellungen ungültig: ' . $e->getMessage());
+            cenx_fail('Netzwerk-Einstellungen ungültig: ' . $e->getMessage());
         }
 
         $failed = false;
-        $managed = is_file(CX_FIREWALL_MARKER);
+        $managed = is_file(CENX_FIREWALL_MARKER);
         if (!$network->firewallEnabled && !$managed) {
             echo "Firewall wird nicht von CENX verwaltet, keine Änderung.\n";
         } elseif (is_executable('/usr/sbin/ufw')) {
             foreach (FirewallPlan::commands($network) as $ufw) {
-                if (!cx_run($ufw)->ok()) {
+                if (!cenx_run($ufw)->ok()) {
                     $failed = true;
                     break;
                 }
             }
             if (!$failed && $network->firewallEnabled) {
-                @mkdir(dirname(CX_FIREWALL_MARKER), 0755, true);
-                touch(CX_FIREWALL_MARKER);
+                @mkdir(dirname(CENX_FIREWALL_MARKER), 0755, true);
+                touch(CENX_FIREWALL_MARKER);
             } elseif (!$failed) {
-                @unlink(CX_FIREWALL_MARKER);
+                @unlink(CENX_FIREWALL_MARKER);
             }
         } elseif ($network->firewallEnabled) {
             echo "ufw ist nicht installiert.\n";
@@ -241,12 +241,12 @@ switch ($command) {
                         @chgrp($log, 'asterisk');
                     }
                 }
-                cx_write(CX_FAIL2BAN_JAIL, Fail2banConfig::render($network), 0644);
-                cx_service('enable', 'fail2ban');
-                $failed = !cx_service('restart', 'fail2ban')->ok() || $failed;
-            } elseif (is_file(CX_FAIL2BAN_JAIL)) {
-                unlink(CX_FAIL2BAN_JAIL);
-                cx_service('restart', 'fail2ban');
+                cenx_write(CENX_FAIL2BAN_JAIL, Fail2banConfig::render($network), 0644);
+                cenx_service('enable', 'fail2ban');
+                $failed = !cenx_service('restart', 'fail2ban')->ok() || $failed;
+            } elseif (is_file(CENX_FAIL2BAN_JAIL)) {
+                unlink(CENX_FAIL2BAN_JAIL);
+                cenx_service('restart', 'fail2ban');
             }
         } elseif ($network->fail2banEnabled) {
             echo "fail2ban ist nicht installiert.\n";
@@ -256,7 +256,7 @@ switch ($command) {
         $events->record(
             $failed ? Severity::Error : Severity::Info,
             'Firewall',
-            $failed ? 'CX-5102' : 'CX-5101',
+            $failed ? 'CENX-5102' : 'CENX-5101',
             $failed ? 'Firewall-Einstellungen konnten nicht vollständig angewendet werden.'
                 : sprintf(
                     'Firewall %s, fail2ban %s.',

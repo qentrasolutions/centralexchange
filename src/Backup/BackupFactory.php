@@ -13,7 +13,7 @@ use Cenx\Settings\SettingsRepository;
 use PDO;
 
 /**
- * Verdrahtet die Backup-Dienste aus config/config.php für Webinterface und bin/cx.
+ * Verdrahtet die Backup-Dienste aus config/config.php für Webinterface und bin/cenx.
  */
 final class BackupFactory
 {

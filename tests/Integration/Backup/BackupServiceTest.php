@@ -44,7 +44,7 @@ final class BackupServiceTest extends DatabaseTestCase
         $this->pdo()->exec("UPDATE settings SET value = 'off' WHERE name = 'backup_schedule'");
         $this->pdo()->exec("UPDATE settings SET value = '7' WHERE name = 'backup_keep_local'");
 
-        $this->root = sys_get_temp_dir() . '/cx-backup-' . bin2hex(random_bytes(4));
+        $this->root = sys_get_temp_dir() . '/cenx-backup-' . bin2hex(random_bytes(4));
         mkdir($this->root . '/etc/asterisk/cenx', 0777, true);
         mkdir($this->root . '/etc/cenx/tls', 0777, true);
         mkdir($this->root . '/spool/voicemail/default/100/INBOX', 0777, true);
@@ -261,7 +261,7 @@ final class BackupServiceTest extends DatabaseTestCase
         self::assertSame([$job['archive'], 'fremd.txt'], $nas);
         self::assertSame('error', $this->pdo()->query("SELECT last_status FROM backup_targets WHERE name = 'Kaputt'")->fetchColumn());
         self::assertSame(
-            'CX-5003',
+            'CENX-5003',
             $this->pdo()->query('SELECT event_code FROM event_log ORDER BY id DESC LIMIT 1')->fetchColumn(),
         );
         // Gleicher Zeitpunkt: keine zweite geplante Sicherung

@@ -12,9 +12,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Basis für Tests gegen eine echte MariaDB/MySQL. Läuft nur, wenn
- * CX_TEST_DSN gesetzt ist; die Datenbank wird dabei komplett geleert.
+ * CENX_TEST_DSN gesetzt ist; die Datenbank wird dabei komplett geleert.
  *
- *   CX_TEST_DSN="mysql:host=127.0.0.1;dbname=cx_test" CX_TEST_USER=cx CX_TEST_PASSWORD=… vendor/bin/phpunit
+ *   CENX_TEST_DSN="mysql:host=127.0.0.1;dbname=cenx_test" CENX_TEST_USER=cenx CENX_TEST_PASSWORD=… vendor/bin/phpunit
  */
 abstract class DatabaseTestCase extends TestCase
 {
@@ -22,15 +22,15 @@ abstract class DatabaseTestCase extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        $dsn = getenv('CX_TEST_DSN');
+        $dsn = getenv('CENX_TEST_DSN');
         if ($dsn === false || $dsn === '') {
             return;
         }
 
         self::$pdo = ConnectionFactory::create([
             'dsn' => $dsn,
-            'user' => getenv('CX_TEST_USER') ?: 'root',
-            'password' => getenv('CX_TEST_PASSWORD') ?: '',
+            'user' => getenv('CENX_TEST_USER') ?: 'root',
+            'password' => getenv('CENX_TEST_PASSWORD') ?: '',
         ]);
         self::resetSchema(self::$pdo);
         (new Migrator(self::$pdo, dirname(__DIR__, 2) . '/database/migrations'))->migrate();
@@ -39,7 +39,7 @@ abstract class DatabaseTestCase extends TestCase
     protected function setUp(): void
     {
         if (self::$pdo === null) {
-            self::markTestSkipped('CX_TEST_DSN ist nicht gesetzt.');
+            self::markTestSkipped('CENX_TEST_DSN ist nicht gesetzt.');
         }
         $tables = [
             'login_attempts', 'audit_log', 'event_log', 'dids', 'extensions', 'trunks', 'cdr', 'blocked_ips', 'users',

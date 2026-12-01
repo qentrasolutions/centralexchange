@@ -304,7 +304,7 @@ final class InstallerController
         // Die Sprache der Einrichtung wird Standardsprache der Anlage (F-ADM-08)
         (new SettingsRepository($this->pdo))->set('default_language', $this->translator->locale());
         $this->state->complete();
-        (new EventLog($this->pdo))->record(Severity::Info, 'Installer', 'CX-0002', 'Ersteinrichtung abgeschlossen.');
+        (new EventLog($this->pdo))->record(Severity::Info, 'Installer', 'CENX-0002', 'Ersteinrichtung abgeschlossen.');
 
         // Zugangsdaten noch einmal zeigen, dann ist der Installer weg.
         $response = $this->page('install/finish', [

@@ -58,16 +58,16 @@ final class TargetsTest extends TestCase
     {
         $http = new RecordingHttpClient([
             ['status' => 200, 'body' => '<ListBucketResult><IsTruncated>false</IsTruncated>'
-                . '<Contents><Key>cx/cenx-backup-20261201-023000.tar.gz.enc</Key></Contents>'
-                . '<Contents><Key>cx/sonstiges.txt</Key></Contents></ListBucketResult>'],
+                . '<Contents><Key>cenx/cenx-backup-20261201-023000.tar.gz.enc</Key></Contents>'
+                . '<Contents><Key>cenx/sonstiges.txt</Key></Contents></ListBucketResult>'],
         ]);
-        $target = new S3Target('https://fsn1.your-objectstorage.com', 'fsn1', 'firma', '/cx/', 'AK', 'SK', true, $http);
+        $target = new S3Target('https://fsn1.your-objectstorage.com', 'fsn1', 'firma', '/cenx/', 'AK', 'SK', true, $http);
 
         self::assertSame(['cenx-backup-20261201-023000.tar.gz.enc'], $target->list());
         $request = $http->requests[0];
         self::assertSame('GET', $request['method']);
         self::assertSame(
-            'https://fsn1.your-objectstorage.com/firma/?list-type=2&prefix=cx%2Fcenx-backup-',
+            'https://fsn1.your-objectstorage.com/firma/?list-type=2&prefix=cenx%2Fcenx-backup-',
             $request['url'],
         );
         self::assertStringStartsWith('AWS4-HMAC-SHA256 Credential=AK/', $request['headers']['Authorization']);
@@ -106,7 +106,7 @@ final class TargetsTest extends TestCase
 
     public function testWebDavCreatesMissingFolderAndUploads(): void
     {
-        $file = tempnam(sys_get_temp_dir(), 'cx');
+        $file = tempnam(sys_get_temp_dir(), 'cenx');
         file_put_contents((string) $file, 'daten');
         $http = new RecordingHttpClient([
             ['status' => 404, 'body' => ''],
@@ -138,7 +138,7 @@ final class TargetsTest extends TestCase
 
     public function testDirectoryTargetUploadListAndRetention(): void
     {
-        $root = sys_get_temp_dir() . '/cx-dir-' . bin2hex(random_bytes(4));
+        $root = sys_get_temp_dir() . '/cenx-dir-' . bin2hex(random_bytes(4));
         mkdir($root . '/nas', 0700, true);
         $target = new DirectoryTarget($root . '/nas', [$root . '/']);
         $file = $root . '/archiv';
