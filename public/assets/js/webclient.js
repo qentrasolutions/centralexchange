@@ -521,13 +521,22 @@
                 if (c.email) {
                     phones.appendChild(h('a', { class: 'wc-icon-button', href: 'mailto:' + c.email, title: c.email }, icon('mail')));
                 }
-                if (c.personal) {
+                // Firmeneinträge nur mit Recht „Firmentelefonbuch bearbeiten“
+                if (c.editable) {
                     phones.appendChild(iconButton('edit', t('Bearbeiten'), function () {
                         contactDialog(c);
                     }));
                     phones.appendChild(iconButton('trash', t('Löschen'), function () {
-                        if (window.confirm(t('Kontakt {name} löschen?', { name: c.name }))) {
-                            api('contacts/delete', { id: c.id }).then(loadContacts).catch(failed);
+                        var question = c.personal
+                            ? t('Kontakt {name} löschen?', { name: c.name })
+                            : t('{name} aus dem Firmentelefonbuch löschen? Das betrifft alle Benutzer.', { name: c.name });
+                        if (window.confirm(question)) {
+                            api('contacts/delete', { id: c.id }).then(function (result) {
+                                if (result.warning) {
+                                    toast(result.warning, true);
+                                }
+                                loadContacts();
+                            }).catch(failed);
                         }
                     }));
                 }
@@ -559,6 +568,15 @@
     function contactDialog(contact) {
         var fields = {};
         var grid = h('div', { class: 'wc-form' });
+        // Neuer Eintrag: Wer das Firmentelefonbuch pflegen darf, wählt das Telefonbuch
+        var bookSelect = null;
+        if (!contact.id && state.boot.user.can_edit_phonebook) {
+            bookSelect = h('select', { name: 'book' },
+                h('option', { value: 'personal', text: t('Persönliches Telefonbuch') }),
+                h('option', { value: 'company', text: t('Firmentelefonbuch (für alle sichtbar)') }));
+            bookSelect.value = contactBook === 'company' ? 'company' : 'personal';
+            grid.appendChild(h('label', null, h('span', { text: t('Telefonbuch') }), bookSelect));
+        }
         CONTACT_FIELDS.forEach(function (f) {
             fields[f[0]] = f[0] === 'notes'
                 ? h('textarea', { name: f[0] })
@@ -567,12 +585,12 @@
             grid.appendChild(h('label', null, h('span', { text: f[1] }), fields[f[0]]));
         });
         dialog(contact.id ? t('Kontakt bearbeiten') : t('Neuer Kontakt'), grid, t('Speichern'), function () {
-            var data = { id: contact.id || '' };
+            var data = { id: contact.id || '', book: bookSelect ? bookSelect.value : 'personal' };
             Object.keys(fields).forEach(function (key) {
                 data[key] = fields[key].value;
             });
-            return api('contacts/save', data).then(function () {
-                toast(t('Kontakt gespeichert.'));
+            return api('contacts/save', data).then(function (result) {
+                toast(result.warning || t('Kontakt gespeichert.'), Boolean(result.warning));
                 if (state.view === 'contacts') {
                     loadContacts();
                 }

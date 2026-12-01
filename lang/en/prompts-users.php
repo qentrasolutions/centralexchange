@@ -112,4 +112,7 @@ return [
     'JPEG, PNG, GIF oder WebP, höchstens 5 MB. Wird quadratisch auf 256 × 256 Pixel zugeschnitten.'
         => 'JPEG, PNG, GIF or WebP, 5 MB at most. Cropped to a 256 × 256 pixel square.',
     'Bild entfernen' => 'Remove picture',
+    'Firmentelefonbuch bearbeiten' => 'Edit company phone book',
+    'Darf im Webclient Einträge im Firmentelefonbuch anlegen, ändern und löschen. Admin-Rollen dürfen das immer.'
+        => 'May add, change and delete company phone book entries in the web client. Admin roles always may.',
 ];

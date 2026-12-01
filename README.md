@@ -19,6 +19,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Ansagen-Bibliothek: Hochladen, Aufnahme im Browser und per Telefon (`*77`), Einsatz in Sprachmenüs, eingehenden Regeln (Begrüßung, Tag/Nacht), Klingelgruppen, Warteschlangen und als Ziel | fertig |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
+| Telefonbuch: Firmentelefonbuch und persönliches Telefonbuch je Konto, am Tischtelefon (Yealink, Snom, Grandstream), im Webclient und über `/app/api/contacts` für die spätere App; Recht „Firmentelefonbuch bearbeiten“ je Konto | fertig |
 | Webclient Ausbaustufe 2 und 3: Chat, Audio- und Videokonferenzen bis 12 Personen | geplant |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
@@ -86,7 +87,7 @@ Unter `https://<domain>/app` melden sich alle Benutzerkonten an, mit Benutzernam
 | Präsenz | Status Verfügbar, Abwesend, Nicht stören, Mittagspause, Dienstreise, mit Nachricht und Ablaufzeit. Dazu der Telefonzustand aus den Hints von Asterisk (im Gespräch, klingelt, gehalten, nicht angemeldet). „Nicht stören“ gilt sofort auch für Anrufe aufs Tischtelefon; für die anderen Status lässt sich ein eigenes Umleitungsziel setzen. Asterisk liest beides ohne Neuladen aus seiner Datenbank. |
 | Team | Kacheln mit Bild, Abteilung und Status, Favoriten, Gruppierung nach Abteilung, kompakte Ansicht, Suche über Personen und Kontakte, direkt wählen. |
 | Anrufliste | Eigene Gespräche aus der CDR, verpasste Anrufe mit Zähler, Rückruf, als Kontakt speichern. |
-| Kontakte | Firmenkontakte (nur lesen) und eigene persönliche Kontakte. |
+| Kontakte | Firmentelefonbuch und eigenes persönliches Telefonbuch. Firmeneinträge anlegen, ändern und löschen dürfen Admin-Rollen und Konten mit dem Recht „Firmentelefonbuch bearbeiten“. |
 | Voicemail | Nachrichten anhören, als gehört markieren, löschen. Die eigene Ansage nimmt man am Telefon über `*97` auf. |
 | Warteschlangen | An- und Abmelden je Warteschlange; Agenten klingeln auf Tischtelefon und Browser. |
 | Einstellungen | Umleitungen der eigenen Nebenstelle, Lautsprecher, Klingelton, helle/dunkle Darstellung, Desktop-Benachrichtigungen. |
@@ -152,7 +153,21 @@ Eine Ansage, die noch verwendet wird, lässt sich nicht löschen.
 
 ## Benutzerkonten
 
-Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Cenx\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
+Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Cenx\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Mit **Firmentelefonbuch bearbeiten** darf ein Konto ohne Admin-Rolle im Webclient Einträge im Firmentelefonbuch anlegen, ändern und löschen (jede Änderung steht im Revisionsprotokoll). Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
+
+## Telefonbuch
+
+Firmentelefonbuch und persönliche Telefonbücher liegen gemeinsam in `contacts` (`owner_user_id` leer = Firma). Das Firmentelefonbuch pflegen Admin-Rollen unter **Kontakte** (auch per CSV) und Konten mit dem Recht **Firmentelefonbuch bearbeiten** im Webclient; das persönliche Telefonbuch pflegt jede Person im Webclient selbst. Firmeneinträge zeigen die Telefone auch als Namen bei eingehenden Anrufen an.
+
+Tischtelefone bekommen bei der Provisionierung beide Telefonbücher. „Persönlich“ sind die Kontakte des Kontos, dem die Nebenstelle des Telefons zugeordnet ist.
+
+| Hersteller | Firmentelefonbuch | Persönliches Telefonbuch |
+| --- | --- | --- |
+| Yealink | Fernes Telefonbuch „CENX“ (`phonebook-yealink.xml`) | zweites fernes Telefonbuch „Persönlich“ (`phonebook-yealink-<mac>.xml`) |
+| Snom | gemeinsam in `phonebook-snom-<mac>.xml` (Snom kennt nur ein Telefonbuch) | |
+| Grandstream | gemeinsam in `pb-<mac>/phonebook.xml` (Phonebook-XML-Download, P331) | |
+
+Webclient und spätere App lesen und schreiben über dieselbe Schnittstelle: `GET /app/api/contacts?book=all|company|personal&q=…` liefert je Eintrag `personal` und `editable`, `POST /app/api/contacts/save` (mit `book=company` für einen neuen Firmeneintrag) und `POST /app/api/contacts/delete`. `GET /app/api/bootstrap` meldet unter `user.can_edit_phonebook`, ob das Konto das Firmentelefonbuch ändern darf.
 
 ## Backup und Wiederherstellung
 

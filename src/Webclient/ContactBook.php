@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Cenx\Webclient;
 
+use Cenx\Auth\User;
 use InvalidArgumentException;
 use PDO;
 
 /**
- * Kontakte im Webclient (F-WC-16): Firmentelefonbuch (pflegen Admins, hier
- * nur lesbar) und persönliche Kontakte (jede Person pflegt ihre eigenen).
+ * Kontakte im Webclient (F-WC-16, F-USR-02): Firmentelefonbuch und persönliche
+ * Kontakte. Persönliche Kontakte pflegt jede Person selbst; das
+ * Firmentelefonbuch pflegen Admin-Rollen und Konten, denen ein
+ * Systemadministrator das Recht dazu gegeben hat (users.can_edit_phonebook).
  */
 final class ContactBook
 {
@@ -32,11 +35,31 @@ final class ContactBook
     }
 
     /**
+     * Darf Einträge im Firmentelefonbuch anlegen, ändern und löschen: alle
+     * Rollen des Admin-Webinterface und Konten mit ausdrücklichem Recht.
+     */
+    public function canEditCompany(User $user): bool
+    {
+        if ($user->role->canAccessAdmin()) {
+            return true;
+        }
+        $stmt = $this->pdo->prepare('SELECT can_edit_phonebook FROM users WHERE id = ? AND is_active = 1');
+        $stmt->execute([$user->id]);
+
+        return (int) $stmt->fetchColumn() === 1;
+    }
+
+    /**
      * @param string $book all|company|personal
      * @return list<array<string, mixed>>
      */
-    public function search(int $userId, string $query = '', string $book = 'all', int $limit = 500): array
-    {
+    public function search(
+        int $userId,
+        string $query = '',
+        string $book = 'all',
+        int $limit = 500,
+        bool $companyEditable = false,
+    ): array {
         $where = [];
         $params = [];
         $where[] = match ($book) {
@@ -67,9 +90,10 @@ final class ContactBook
         );
         $stmt->execute($params);
 
-        return array_map(static function (array $row): array {
+        return array_map(static function (array $row) use ($companyEditable): array {
             $row['id'] = (int) $row['id'];
             $row['personal'] = $row['owner_user_id'] !== null;
+            $row['editable'] = $row['personal'] || $companyEditable;
             unset($row['owner_user_id']);
             $row['name'] = trim($row['first_name'] . ' ' . $row['last_name']) ?: (string) $row['company'];
 
@@ -78,11 +102,14 @@ final class ContactBook
     }
 
     /**
-     * Legt einen persönlichen Kontakt an oder ändert ihn.
+     * Legt einen Kontakt an oder ändert ihn: einen persönlichen Kontakt von
+     * $userId oder, mit $company, einen Eintrag im Firmentelefonbuch. Ob das
+     * Konto das Firmentelefonbuch ändern darf, prüft der Aufrufer
+     * ({@see canEditCompany()}).
      *
      * @param array<string, string> $input
      */
-    public function save(int $userId, ?int $id, array $input): int
+    public function save(int $userId, ?int $id, array $input, bool $company = false): int
     {
         $values = [];
         foreach (self::FIELDS as $field => $max) {
@@ -105,34 +132,57 @@ final class ContactBook
             throw new InvalidArgumentException(t('Bitte mindestens eine Rufnummer angeben.'));
         }
 
+        $owner = $company ? null : $userId;
         if ($id === null) {
             $columns = array_keys($values);
             $this->pdo->prepare(
                 'INSERT INTO contacts (owner_user_id, ' . implode(', ', $columns) . ') VALUES (?'
                 . str_repeat(', ?', count($columns)) . ')',
-            )->execute([$userId, ...array_values($values)]);
+            )->execute([$owner, ...array_values($values)]);
 
             return (int) $this->pdo->lastInsertId();
         }
 
-        $this->assertOwn($userId, $id);
+        $this->assertWritable($userId, $id, $company);
         $set = implode(', ', array_map(static fn (string $c): string => "{$c} = ?", array_keys($values)));
-        $this->pdo->prepare("UPDATE contacts SET {$set} WHERE id = ? AND owner_user_id = ?")
-            ->execute([...array_values($values), $id, $userId]);
+        $this->pdo->prepare("UPDATE contacts SET {$set} WHERE id = ? AND " . self::ownerCondition($company))
+            ->execute([...array_values($values), $id, ...($company ? [] : [$userId])]);
 
         return $id;
     }
 
-    public function delete(int $userId, int $id): void
+    /**
+     * Löscht einen eigenen Kontakt oder, mit $mayEditCompany, auch einen
+     * Eintrag im Firmentelefonbuch. Gibt zurück, ob es ein Firmeneintrag war.
+     */
+    public function delete(int $userId, int $id, bool $mayEditCompany = false): bool
     {
-        $this->assertOwn($userId, $id);
-        $this->pdo->prepare('DELETE FROM contacts WHERE id = ? AND owner_user_id = ?')->execute([$id, $userId]);
+        $company = $mayEditCompany && $this->isCompany($id);
+        $this->assertWritable($userId, $id, $company);
+        $this->pdo->prepare('DELETE FROM contacts WHERE id = ? AND ' . self::ownerCondition($company))
+            ->execute([$id, ...($company ? [] : [$userId])]);
+
+        return $company;
     }
 
-    private function assertOwn(int $userId, int $id): void
+    /** Gehört der Kontakt zum Firmentelefonbuch? */
+    public function isCompany(int $id): bool
     {
-        $stmt = $this->pdo->prepare('SELECT 1 FROM contacts WHERE id = ? AND owner_user_id = ?');
-        $stmt->execute([$id, $userId]);
+        $stmt = $this->pdo->prepare('SELECT 1 FROM contacts WHERE id = ? AND owner_user_id IS NULL');
+        $stmt->execute([$id]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    private static function ownerCondition(bool $company): string
+    {
+        return $company ? 'owner_user_id IS NULL' : 'owner_user_id = ?';
+    }
+
+    private function assertWritable(int $userId, int $id, bool $company): void
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM contacts WHERE id = ? AND ' . self::ownerCondition($company));
+        $stmt->execute([$id, ...($company ? [] : [$userId])]);
         if ($stmt->fetchColumn() === false) {
             throw new InvalidArgumentException(t('Nur eigene Kontakte können geändert werden.'));
         }

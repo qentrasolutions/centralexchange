@@ -22,6 +22,13 @@ use PDO;
  *   /provision/snom<mac>.xml      Snom
  *   /provision/cfg<mac>.xml       Grandstream
  *   /provision/phonebook-yealink.xml, phonebook-snom.xml, phonebook.xml (Grandstream)
+ *                                 Firmentelefonbuch und Nebenstellen
+ *   /provision/phonebook-yealink-<mac>.xml   persönliches Telefonbuch (Yealink, zweites Telefonbuch)
+ *   /provision/phonebook-snom-<mac>.xml      Firma und persönlich (Snom kennt nur eines)
+ *   /provision/pb-<mac>/phonebook.xml        Firma und persönlich (Grandstream)
+ *
+ * Persönlich heißt: die Kontakte des Kontos, dem die Nebenstelle des Telefons
+ * gehört (extensions.user_id).
  */
 final class Provisioning
 {
@@ -86,6 +93,12 @@ final class Provisioning
             $file === 'phonebook-yealink.xml' => self::xml(Phonebook::yealink($this->entries())),
             $file === 'phonebook-snom.xml' => self::xml(Phonebook::snom($this->entries())),
             $file === 'phonebook.xml' => self::xml(Phonebook::grandstream($this->entries())),
+            (bool) preg_match('/^phonebook-yealink-([0-9a-f]{12})\.xml$/i', $file, $m)
+                => self::xml(Phonebook::yealink($this->personalEntries($m[1]))),
+            (bool) preg_match('/^phonebook-snom-([0-9a-f]{12})\.xml$/i', $file, $m)
+                => self::xml(Phonebook::snom([...$this->entries(), ...$this->personalEntries($m[1])])),
+            (bool) preg_match('/^pb-([0-9a-f]{12})\/phonebook\.xml$/i', $file, $m)
+                => self::xml(Phonebook::grandstream([...$this->entries(), ...$this->personalEntries($m[1])])),
             (bool) preg_match('/^y0{12}\.cfg$/', $file) => self::text("#!version:1.0.0.1\n"),
             (bool) preg_match('/^([0-9a-f]{12})\.cfg$/i', $file, $m) => $this->phone(
                 $m[1],
@@ -195,6 +208,35 @@ final class Provisioning
         $contacts = $this->pdo->query(
             'SELECT * FROM contacts WHERE owner_user_id IS NULL ORDER BY last_name, first_name LIMIT 5000',
         );
+
+        return [...$entries, ...self::contactEntries($contacts->fetchAll())];
+    }
+
+    /**
+     * Persönliche Kontakte des Kontos, dem die Nebenstelle des Telefons gehört.
+     * Unbekanntes Telefon oder Nebenstelle ohne Konto: leeres Telefonbuch.
+     *
+     * @return list<array{name: string, numbers: array<string, string>}>
+     */
+    private function personalEntries(string $mac): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT c.* FROM phones p JOIN extensions e ON e.id = p.extension_id'
+            . ' JOIN contacts c ON c.owner_user_id = e.user_id'
+            . ' WHERE p.mac = ? ORDER BY c.last_name, c.first_name LIMIT 2000',
+        );
+        $stmt->execute([strtolower($mac)]);
+
+        return self::contactEntries($stmt->fetchAll());
+    }
+
+    /**
+     * @param list<array<string, mixed>> $contacts
+     * @return list<array{name: string, numbers: array<string, string>}>
+     */
+    private static function contactEntries(array $contacts): array
+    {
+        $entries = [];
         foreach ($contacts as $c) {
             $numbers = array_filter([
                 'work' => (string) $c['phone_business'],

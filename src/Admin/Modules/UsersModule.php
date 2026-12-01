@@ -140,6 +140,16 @@ final class UsersModule extends Module
                 hint: t('Mit dieser Nebenstelle telefoniert das Konto im Webclient.')
             ),
             new Field('is_active', t('Aktiv'), 'checkbox', default: '1', section: $account),
+            new Field(
+                'can_edit_phonebook',
+                t('Firmentelefonbuch bearbeiten'),
+                'checkbox',
+                section: $account,
+                hint: t(
+                    'Darf im Webclient Einträge im Firmentelefonbuch anlegen, ändern und löschen. Admin-Rollen '
+                        . 'dürfen das immer.',
+                ),
+            ),
             new Field('avatar', t('Profilbild'), 'custom', partial: 'avatar', section: $profile),
             new Field('first_name', t('Vorname'), max: 64, section: $profile),
             new Field('last_name', t('Nachname'), max: 64, section: $profile),
