@@ -1,10 +1,21 @@
 # CENX – Apache 2.4 (RB-02, NF-SEC-01)
-# Vorlage für install.sh. Platzhalter: @@APP_DIR@@, @@CERT@@, @@KEY@@
-# Für ein echtes Zertifikat danach z. B.: certbot --apache -d pbx.firma.at
+# Vorlage für install.sh. Platzhalter: @@APP_DIR@@
+# Das Zertifikat unter /etc/cenx/tls pflegt CENX selbst (Einstellungen > Zertifikat):
+# anfangs selbst signiert, nach dem Anfordern von Let's Encrypt.
 
 <VirtualHost *:80>
-    # Alles auf HTTPS umleiten
+    # Let's Encrypt prüft die Domain über HTTP (certbot --webroot)
+    Alias /.well-known/acme-challenge/ /var/lib/cenx/acme/.well-known/acme-challenge/
+    <Directory /var/lib/cenx/acme/.well-known/acme-challenge>
+        Require all granted
+        Options None
+        AllowOverride None
+        ForceType text/plain
+    </Directory>
+
+    # Alles andere auf HTTPS umleiten
     RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 </VirtualHost>
 
@@ -13,8 +24,12 @@
 
     SSLEngine on
     SSLProtocol -all +TLSv1.2 +TLSv1.3
-    SSLCertificateFile    @@CERT@@
-    SSLCertificateKeyFile @@KEY@@
+    SSLCertificateFile    /etc/cenx/tls/fullchain.pem
+    SSLCertificateKeyFile /etc/cenx/tls/privkey.pem
+
+    # WebRTC: SIP über WebSocket an Asterisk (nur lokal erreichbar, siehe http.conf)
+    ProxyPass        /ws ws://127.0.0.1:8088/ws
+    ProxyPassReverse /ws ws://127.0.0.1:8088/ws
 
     <Directory @@APP_DIR@@/public>
         AllowOverride None

@@ -65,7 +65,7 @@ final class AsteriskEngine implements PbxEngine
     public function reload(): void
     {
         $this->ami->connect();
-        foreach (['res_pjsip.so', 'pbx_config.so', 'app_voicemail.so'] as $module) {
+        foreach (['res_pjsip.so', 'res_rtp_asterisk.so', 'pbx_config.so', 'app_voicemail.so'] as $module) {
             $response = $this->ami->action('Reload', ['Module' => $module]);
             if (($response['Response'] ?? '') !== 'Success') {
                 $reason = $response['Message'] ?? '';
