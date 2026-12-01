@@ -2,10 +2,39 @@
  * CENX Admin-Webinterface
  * - Navigation ein-/ausklappen (F-UI-11)
  * - Dashboard ohne Neuladen aktualisieren (F-UI-08, NF-PER-04)
+ * - Sprachauswahl und Übersetzungen (F-ADM-08)
  * Kein Framework, keine Inline-Skripte (Content-Security-Policy).
  */
 (function () {
     'use strict';
+
+    // --- Übersetzungen ----------------------------------------------------
+    // Das Layout legt die Texte der aktuellen Sprache als JSON in #cx-i18n ab
+    // (deutsch => übersetzt, wie lang/<code>.php). window.cxT('Text', {name: 'x'}).
+    var messages = {};
+    var catalog = document.getElementById('cx-i18n');
+    if (catalog) {
+        try {
+            messages = JSON.parse(catalog.textContent) || {};
+        } catch (e) {
+            messages = {};
+        }
+    }
+    var t = function (text, params) {
+        var result = Object.prototype.hasOwnProperty.call(messages, text) ? messages[text] : text;
+        Object.keys(params || {}).forEach(function (key) {
+            result = result.split('{' + key + '}').join(String(params[key]));
+        });
+        return result;
+    };
+    window.cxT = t;
+    window.cxLocale = document.documentElement.lang || 'de';
+
+    document.querySelectorAll('form[data-lang-switch] select').forEach(function (select) {
+        select.addEventListener('change', function () {
+            select.form.submit();
+        });
+    });
 
     var POLL_MS = 5000;
     var HISTORY = 60;

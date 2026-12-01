@@ -27,19 +27,21 @@ final class ExtensionService
     {
         $length = (int) $this->settings->get('extension_length', '3');
         $number = ExtensionNumber::validate(trim($number), $length);
-        $displayName = trim($displayName) !== '' ? trim($displayName) : "Nebenstelle {$number}";
+        $displayName = trim($displayName) !== ''
+            ? trim($displayName)
+            : t('Nebenstelle {number}', ['number' => $number]);
         if (mb_strlen($displayName) > 128) {
-            throw new InvalidArgumentException('Der Name ist zu lang (höchstens 128 Zeichen).');
+            throw new InvalidArgumentException(t('Der Name ist zu lang (höchstens 128 Zeichen).'));
         }
         $email = trim($email);
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            throw new InvalidArgumentException("Ungültige E-Mail-Adresse: {$email}");
+            throw new InvalidArgumentException(t('Ungültige E-Mail-Adresse: {email}', ['email' => $email]));
         }
 
         $exists = $this->pdo->prepare('SELECT COUNT(*) FROM extensions WHERE number = ?');
         $exists->execute([$number]);
         if ((int) $exists->fetchColumn() > 0) {
-            throw new InvalidArgumentException("Nebenstelle {$number} gibt es schon.");
+            throw new InvalidArgumentException(t('Nebenstelle {number} gibt es schon.', ['number' => $number]));
         }
 
         // Zufälliger Benutzername statt der Kurzwahl: SIP-Scanner probieren zuerst 100, 101 …

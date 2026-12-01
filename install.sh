@@ -10,7 +10,9 @@
 #
 # Optionen über Umgebungsvariablen:
 #   CX_DIR=/opt/cenx   Zielverzeichnis
-#   CX_SKIP_APT=1                 Pakete nicht installieren (schon vorhanden)
+#   CX_SKIP_APT=1      Pakete nicht installieren (schon vorhanden)
+#   CX_LANG=de|en      Sprache der Ausgabe und des Web-Installers (auch: --lang=en).
+#                      Ohne Angabe wird im Terminal gefragt, sonst gilt $LANG.
 
 set -Eeuo pipefail
 
@@ -24,10 +26,55 @@ TLS_DIR="/etc/cenx/tls"
 ACME_DIR="/var/lib/cenx/acme"
 LOG="/var/log/cenx-install.log"
 
+# ---------------------------------------------------------------------------
+# Sprache (Texte in lang/install/<code>.sh)
+for arg in "$@"; do
+    case "$arg" in
+        --lang=*) CX_LANG="${arg#--lang=}" ;;
+    esac
+done
+available_langs() {
+    local f
+    for f in "$SRC_DIR"/lang/install/*.sh; do
+        [ -f "$f" ] && basename "$f" .sh
+    done
+}
+if [ -z "${CX_LANG:-}" ] && [ -t 0 ] && [ -t 1 ]; then
+    mapfile -t langs < <(available_langs)
+    if [ "${#langs[@]}" -gt 1 ]; then
+        printf '\nSprache / Language:\n'
+        for i in "${!langs[@]}"; do
+            name="$(sed -n 's/^LANG_NAME="\(.*\)"$/\1/p' "$SRC_DIR/lang/install/${langs[$i]}.sh")"
+            printf '  %d) %s\n' "$((i + 1))" "$name"
+        done
+        read -r -p '[1]: ' choice || choice=""
+        if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#langs[@]}" ]; then
+            CX_LANG="${langs[$((choice - 1))]}"
+        else
+            CX_LANG="${langs[0]}"
+        fi
+    fi
+fi
+if [ -z "${CX_LANG:-}" ]; then
+    locale_name="${LC_ALL:-${LANG:-}}"
+    CX_LANG="${locale_name%%[_.]*}"
+fi
+[[ "$CX_LANG" =~ ^[a-z]{2}$ ]] && [ -f "$SRC_DIR/lang/install/$CX_LANG.sh" ] || CX_LANG=de
+# shellcheck source=lang/install/de.sh
+. "$SRC_DIR/lang/install/$CX_LANG.sh"
+export CX_LANG
+
+# Text in der gewählten Sprache; weitere Argumente füllen die %s-Platzhalter
+msg() {
+    local key="$1"; shift
+    # shellcheck disable=SC2059
+    printf "${MSG[$key]:-$key}" "$@"
+}
+
 say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m!!  %s\033[0m\n' "$*" >&2; }
-die()  { printf '\033[1;31mFehler: %s\033[0m\n' "$*" >&2; exit 1; }
-trap 'die "Abbruch in Zeile $LINENO. Details: $LOG"' ERR
+die()  { printf '\033[1;31m%s\033[0m\n' "$*" >&2; exit 1; }
+trap 'die "$(msg abort "$LINENO" "$LOG")"' ERR
 
 shopt -u patsub_replacement 2>/dev/null || true   # "&" in Ersetzungen wörtlich nehmen
 
@@ -55,24 +102,24 @@ render() {
     printf '%s\n' "$content" > "$target"
 }
 
-[ "$(id -u)" -eq 0 ] || die "Bitte als root ausführen (sudo ./install.sh)."
-[ -f "$SRC_DIR/composer.json" ] || die "install.sh muss im CENX-Verzeichnis liegen."
+[ "$(id -u)" -eq 0 ] || die "$(msg need_root)"
+[ -f "$SRC_DIR/composer.json" ] || die "$(msg wrong_dir)"
 . /etc/os-release
 case "${ID}:${VERSION_ID}" in
     ubuntu:24.04|debian:13) ;;
-    *) warn "Getestet ist Ubuntu 24.04 LTS. ${PRETTY_NAME} kann funktionieren, ist aber nicht geprüft." ;;
+    *) warn "$(msg untested_os "$PRETTY_NAME")" ;;
 esac
 : > "$LOG"
 
 # ---------------------------------------------------------------------------
-say "Pakete installieren (Apache, PHP, MariaDB, Asterisk, certbot, Firewall) – das dauert ein paar Minuten"
+say "$(msg step_packages)"
 if [ "${CX_SKIP_APT:-0}" != "1" ]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q >>"$LOG" 2>&1
     # Erst in eine Variable: grep -q würde apt-cache per SIGPIPE beenden (pipefail)
     candidate="$(apt-cache policy asterisk 2>/dev/null | awk '/Candidate:/ {print $2}')"
     [ -n "$candidate" ] && [ "$candidate" != "(none)" ] \
-        || die "Asterisk ist in den Paketquellen nicht verfügbar. Bei Ubuntu bitte 'universe' aktivieren."
+        || die "$(msg no_asterisk)"
     apt-get install -y -q --no-install-recommends \
         apache2 libapache2-mod-php php-cli php-mysql php-mbstring php-xml php-curl \
         mariadb-server \
@@ -81,11 +128,11 @@ if [ "${CX_SKIP_APT:-0}" != "1" ]; then
         composer git unzip openssl ssl-cert ca-certificates curl \
         sudo certbot ufw fail2ban cron smbclient openssh-client >>"$LOG" 2>&1
     # Deutsche Ansagen, falls im Paketarchiv vorhanden
-    apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "Deutsche Ansagen nicht verfügbar, Asterisk spricht Englisch."
+    apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "$(msg no_german_prompts)"
 fi
 
 # ---------------------------------------------------------------------------
-say "Anwendung nach $CX_DIR kopieren"
+say "$(msg step_copy "$CX_DIR")"
 mkdir -p "$CX_DIR"
 if [ "$SRC_DIR" != "$CX_DIR" ]; then
     # config/ und var/ einer bestehenden Installation bleiben erhalten
@@ -100,12 +147,12 @@ chown -R "$WEB_USER":"$WEB_USER" var
 chmod 0750 var
 
 # ---------------------------------------------------------------------------
-say "MariaDB einrichten"
+say "$(msg step_mariadb)"
 svc enable mariadb || true
 svc start mariadb
 CONFIG="$CX_DIR/config/config.php"
 if [ -f "$CONFIG" ]; then
-    warn "config/config.php existiert bereits – Zugangsdaten werden übernommen."
+    warn "$(msg config_exists)"
     DB_PASS="$(php -r '$c = require $argv[1]; echo $c["database"]["password"];' "$CONFIG")"
     AMI_SECRET="$(php -r '$c = require $argv[1]; echo $c["asterisk"]["ami"]["secret"] ?? "";' "$CONFIG")"
     APP_KEY="$(php -r '$c = require $argv[1]; echo $c["app_key"] ?? "";' "$CONFIG")"
@@ -129,7 +176,7 @@ FLUSH PRIVILEGES;
 SQL
 
 # ---------------------------------------------------------------------------
-say "Konfiguration schreiben"
+say "$(msg step_config)"
 cat > "$CONFIG" <<PHP
 <?php
 
@@ -160,7 +207,7 @@ chown root:"$WEB_USER" "$CONFIG"
 chmod 0640 "$CONFIG"
 
 # ---------------------------------------------------------------------------
-say "Asterisk einrichten"
+say "$(msg step_asterisk)"
 if [ ! -d "$ASTERISK_DIR.dist" ]; then
     cp -a "$ASTERISK_DIR" "$ASTERISK_DIR.dist"   # Original der Distribution aufheben
 fi
@@ -199,20 +246,20 @@ for _ in $(seq 1 20); do
     asterisk -rx 'core show version' >/dev/null 2>&1 && break
     sleep 1
 done
-asterisk -rx 'core show version' >/dev/null 2>&1 || warn "Asterisk antwortet noch nicht. Der Installer prüft das noch einmal."
+asterisk -rx 'core show version' >/dev/null 2>&1 || warn "$(msg asterisk_not_ready)"
 
 # ---------------------------------------------------------------------------
-say "Apache mit HTTPS einrichten"
+say "$(msg step_apache)"
 render deploy/apache/cenx.conf.template /etc/apache2/sites-available/cenx.conf APP_DIR "$CX_DIR"
 a2enmod -q ssl rewrite headers proxy proxy_http proxy_wstunnel >>"$LOG" 2>&1
 a2dissite -q 000-default >>"$LOG" 2>&1 || true
 a2ensite -q cenx >>"$LOG" 2>&1
-apache2ctl configtest >>"$LOG" 2>&1 || die "Apache-Konfiguration fehlerhaft, siehe $LOG"
+apache2ctl configtest >>"$LOG" 2>&1 || die "$(msg apache_broken "$LOG")"
 svc enable apache2 || true
 svc restart apache2 || svc start apache2
 
 # ---------------------------------------------------------------------------
-say "Backup-Dienst einrichten"
+say "$(msg step_backup)"
 # Sicherungen liegen in var/backups; Apache darf lesen (Herunterladen) und schreiben (Hochladen).
 install -d -m 0770 -o root -g "$WEB_USER" "$CX_DIR/var/backups"
 render deploy/cron/cenx-backup.template /etc/cron.d/cenx-backup APP_DIR "$CX_DIR"
@@ -235,7 +282,7 @@ svc start cron || true
 svc reload apache2 || true
 
 # ---------------------------------------------------------------------------
-say "Systemhelfer für Zertifikat und Firewall einrichten"
+say "$(msg step_helper)"
 # Das Webinterface (www-data) darf über sudo genau drei feste Befehle als root starten.
 render deploy/system/cenx-system.template /usr/local/sbin/cenx-system APP_DIR "$CX_DIR"
 chown root:root /usr/local/sbin/cenx-system
@@ -246,23 +293,23 @@ if visudo -cf /etc/sudoers.d/cenx.tmp >>"$LOG" 2>&1; then
     mv /etc/sudoers.d/cenx.tmp /etc/sudoers.d/cenx
 else
     rm -f /etc/sudoers.d/cenx.tmp
-    warn "sudoers-Regel für CENX ungültig – Zertifikat und Firewall lassen sich nicht im Webinterface verwalten."
+    warn "$(msg sudoers_invalid)"
 fi
 # Erneuerung der Zertifikate: certbot bringt einen systemd-Timer mit
 svc enable certbot.timer || true
 
 # ---------------------------------------------------------------------------
-say "Web-Installer freischalten"
+say "$(msg step_unlock)"
 TOKEN="$(runuser -u "$WEB_USER" -- php -r '
     require $argv[1] . "/vendor/autoload.php";
     if (is_file($argv[1] . "/var/installed.lock")) { exit(3); }
     echo (new Cenx\Installer\InstallState($argv[1] . "/var"))->createToken();
 ' "$CX_DIR")" || {
-    say "CENX ist bereits eingerichtet – Update abgeschlossen."
+    say "$(msg already_installed)"
     runuser -u "$WEB_USER" -- php "$CX_DIR/bin/cx" migrate
     # Transports, NAT und RTP aus den gespeicherten Einstellungen neu erzeugen
     runuser -u "$WEB_USER" -- php "$CX_DIR/bin/cx" asterisk:apply --force \
-        || warn "Asterisk-Konfiguration konnte nicht neu erzeugt werden, siehe Dashboard."
+        || warn "$(msg apply_failed)"
     svc restart asterisk || true
     exit 0
 }
@@ -270,22 +317,20 @@ TOKEN="$(runuser -u "$WEB_USER" -- php -r '
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 cat <<DONE
 
-$(printf '\033[1;32m')CENX ist installiert.$(printf '\033[0m')
+$(printf '\033[1;32m')$(msg done_title)$(printf '\033[0m')
 
-Jetzt im Browser öffnen und die Einrichtung abschließen:
+$(msg done_open)
 
-    https://${IP:-<server-ip>}/install?token=$TOKEN
+    https://${IP:-<server-ip>}/install?token=$TOKEN&lang=$CX_LANG
 
-Der Browser warnt beim ersten Aufruf vor dem selbst signierten Zertifikat.
-Ein echtes Zertifikat (Let's Encrypt) gibt es danach im Webinterface unter
-Einstellungen > Zertifikat, NAT und Firewall unter Einstellungen > Netzwerk.
+$(msg done_cert)
 
-Im Router auf diesen Server weiterleiten (für Telefone von außen):
-    80/tcp             Let's Encrypt
-    443/tcp            Webinterface, WebRTC
-    5060/udp, 5060/tcp SIP (Telefone, Provider)
-    5061/tcp           SIP über TLS
-    10000-20000/udp    Sprache (RTP)
+$(msg done_ports)
+    80/tcp             $(msg port_acme)
+    443/tcp            $(msg port_web)
+    5060/udp, 5060/tcp $(msg port_sip)
+    5061/tcp           $(msg port_sips)
+    10000-20000/udp    $(msg port_rtp)
 
-Protokoll dieser Installation: $LOG
+$(msg done_log "$LOG")
 DONE

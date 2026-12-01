@@ -30,21 +30,25 @@ final class SystemCheck
     {
         $checks = [];
         $checks[] = $this->check(
-            'PHP 8.2 oder neuer',
+            t('PHP 8.2 oder neuer'),
             version_compare(PHP_VERSION, '8.2.0', '>='),
-            'Version ' . PHP_VERSION,
+            t('Version {version}', ['version' => PHP_VERSION]),
         );
         foreach (['pdo_mysql', 'mbstring', 'sodium'] as $extension) {
-            $checks[] = $this->check("PHP-Erweiterung {$extension}", extension_loaded($extension), '');
+            $checks[] = $this->check(
+                t('PHP-Erweiterung {name}', ['name' => $extension]),
+                extension_loaded($extension),
+                '',
+            );
         }
         $checks[] = $this->check(
-            'Anwendungsschlüssel (app_key)',
+            t('Anwendungsschlüssel (app_key)'),
             strlen((string) base64_decode((string) ($this->config['app_key'] ?? ''), true)) === 32,
-            'wird von install.sh erzeugt',
+            t('wird von install.sh erzeugt'),
         );
 
         $dbOk = false;
-        $dbDetail = 'keine Verbindung';
+        $dbDetail = t('keine Verbindung');
         if ($this->pdo !== null) {
             try {
                 $dbDetail = 'MariaDB/MySQL ' . $this->pdo->query('SELECT VERSION()')->fetchColumn();
@@ -53,18 +57,18 @@ final class SystemCheck
                 $dbDetail = $e->getMessage();
             }
         }
-        $checks[] = $this->check('Datenbank erreichbar', $dbOk, $dbDetail);
+        $checks[] = $this->check(t('Datenbank erreichbar'), $dbOk, $dbDetail);
 
         $status = $this->engine->status();
         $checks[] = $this->check(
-            'Asterisk erreichbar (AMI)',
+            t('Asterisk erreichbar (AMI)'),
             $status->connected,
-            $status->connected ? $status->version : 'Asterisk läuft nicht oder AMI-Zugang falsch',
+            $status->connected ? $status->version : t('Asterisk läuft nicht oder AMI-Zugang falsch'),
         );
 
         $dir = (string) ($this->config['asterisk']['config_dir'] ?? '');
         $checks[] = $this->check(
-            'Asterisk-Konfigurationsverzeichnis beschreibbar',
+            t('Asterisk-Konfigurationsverzeichnis beschreibbar'),
             $dir !== '' && is_dir($dir) && is_writable($dir),
             $dir,
         );

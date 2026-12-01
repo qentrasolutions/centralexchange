@@ -18,16 +18,20 @@ final class ExtensionNumber
     public static function validate(string $number, int $length): string
     {
         if ($length < 2 || $length > 6) {
-            throw new InvalidArgumentException('Die Länge der Kurzwahl muss zwischen 2 und 6 Ziffern liegen.');
+            throw new InvalidArgumentException(t('Die Länge der Kurzwahl muss zwischen 2 und 6 Ziffern liegen.'));
         }
         if (!preg_match('/^[1-9][0-9]*$/', $number)) {
-            throw new InvalidArgumentException('Eine Nebenstelle besteht nur aus Ziffern und beginnt nicht mit 0.');
+            throw new InvalidArgumentException(t('Eine Nebenstelle besteht nur aus Ziffern und beginnt nicht mit 0.'));
         }
         if (strlen($number) !== $length) {
-            throw new InvalidArgumentException("Eine Nebenstelle hat genau {$length} Ziffern.");
+            throw new InvalidArgumentException(
+                t('Eine Nebenstelle hat genau {length} Ziffern.', ['length' => $length]),
+            );
         }
         if (in_array($number, self::EMERGENCY_NUMBERS, true)) {
-            throw new InvalidArgumentException("{$number} ist eine Notrufnummer und kann keine Nebenstelle sein.");
+            throw new InvalidArgumentException(
+                t('{number} ist eine Notrufnummer und kann keine Nebenstelle sein.', ['number' => $number]),
+            );
         }
 
         return $number;

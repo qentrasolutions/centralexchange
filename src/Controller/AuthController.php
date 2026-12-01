@@ -33,7 +33,7 @@ final class AuthController
     {
         if (!$this->csrf->isValid($request->input('_csrf'))) {
             return new Response($this->view->render('login', [
-                'error' => 'Die Sitzung ist abgelaufen. Bitte erneut anmelden.',
+                'error' => t('Die Sitzung ist abgelaufen. Bitte erneut anmelden.'),
                 'login' => $request->input('login'),
             ]), 400);
         }

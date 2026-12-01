@@ -13,9 +13,9 @@ enum TwoFactorMode: string
     public function label(): string
     {
         return match ($this) {
-            self::Disabled => 'Aus (nur Passwort)',
-            self::Optional => 'Freiwillig (jedes Konto entscheidet selbst)',
-            self::RequiredForAdmins => 'Pflicht für Admin-Rollen, freiwillig für alle anderen',
+            self::Disabled => t('Aus (nur Passwort)'),
+            self::Optional => t('Freiwillig (jedes Konto entscheidet selbst)'),
+            self::RequiredForAdmins => t('Pflicht für Admin-Rollen, freiwillig für alle anderen'),
         };
     }
 }

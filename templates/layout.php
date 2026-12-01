@@ -11,9 +11,10 @@
  * @var list<array{path: string, label: string, icon: string, ready: bool}> $navigation
  * @var \Cenx\Auth\User $currentUser
  * @var string $currentPath
+ * @var \Cenx\I18n\Translator $translator
  */
 ?><!DOCTYPE html>
-<html lang="de">
+<html lang="<?= e($translator->locale()) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,11 +23,17 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/assets/css/admin.css">
     <script src="/assets/js/admin.js" defer></script>
+    <?php if ($translator->messages() !== []) : ?>
+        <script type="application/json" id="cx-i18n"><?= json_encode(
+            $translator->messages(),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        ) ?></script>
+    <?php endif; ?>
 </head>
 <body class="admin">
 <header class="topbar">
     <button type="button" class="topbar__toggle" data-nav-toggle aria-controls="sidebar" aria-expanded="true"
-            title="Menü ein- oder ausblenden">
+            title="<?= e(t('Menü ein- oder ausblenden')) ?>">
         <?= $view->partial('partials/icon', ['name' => 'menu']) ?>
     </button>
     <a class="topbar__brand" href="/">
@@ -34,32 +41,26 @@
         <span><?= e($appName) ?></span>
     </a>
     <div class="topbar__spacer"></div>
-    <a class="topbar__item" href="/settings" title="Verfügbare Updates">
+    <a class="topbar__item" href="/settings" title="<?= e(t('Verfügbare Updates')) ?>">
         <?= $view->partial('partials/icon', ['name' => 'update']) ?>
         <span class="badge" data-updates-count>0</span>
     </a>
-    <label class="topbar__item">
-        <span class="visually-hidden">Sprache</span>
-        <select class="topbar__lang" disabled title="Englisch folgt (F-ADM-08)">
-            <option value="de" selected>DE</option>
-            <option value="en">EN</option>
-        </select>
-    </label>
-    <a class="topbar__item" href="https://github.com/qentrasolutions/centralexchange#readme" title="Hilfe"
+    <?= $view->partial('partials/language-switch', ['class' => 'topbar__item']) ?>
+    <a class="topbar__item" href="https://github.com/qentrasolutions/centralexchange#readme" title="<?= e(t('Hilfe')) ?>"
        rel="noopener" target="_blank">
         <?= $view->partial('partials/icon', ['name' => 'help']) ?>
     </a>
-    <a class="topbar__user" href="/account" title="Mein Konto · <?= e($currentUser->role->label()) ?>"><?= e($currentUser->name()) ?></a>
+    <a class="topbar__user" href="/account" title="<?= e(t('Mein Konto')) ?> · <?= e($currentUser->role->label()) ?>"><?= e($currentUser->name()) ?></a>
     <form method="post" action="/logout" class="topbar__logout">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
-        <button type="submit" class="topbar__item" title="Abmelden">
+        <button type="submit" class="topbar__item" title="<?= e(t('Abmelden')) ?>">
             <?= $view->partial('partials/icon', ['name' => 'logout']) ?>
-            <span class="visually-hidden">Abmelden</span>
+            <span class="visually-hidden"><?= e(t('Abmelden')) ?></span>
         </button>
     </form>
 </header>
 <div class="shell">
-    <nav class="sidebar" id="sidebar" aria-label="Hauptnavigation">
+    <nav class="sidebar" id="sidebar" aria-label="<?= e(t('Hauptnavigation')) ?>">
         <ul>
             <?php foreach ($navigation as $item) : ?>
                 <?php $active = $item['path'] === $currentPath
@@ -68,7 +69,7 @@
                     <a href="<?= e($item['path']) ?>" class="<?= $active ? 'is-active' : '' ?>"
                         <?= $active ? 'aria-current="page"' : '' ?>>
                         <?= $view->partial('partials/icon', ['name' => $item['icon']]) ?>
-                        <span><?= e($item['label']) ?></span>
+                        <span><?= e(t($item['label'])) ?></span>
                     </a>
                 </li>
             <?php endforeach; ?>

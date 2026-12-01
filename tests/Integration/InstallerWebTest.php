@@ -120,6 +120,51 @@ final class InstallerWebTest extends DatabaseTestCase
         )->fetchColumn());
     }
 
+    public function testInstallerSpeaksTheChosenLanguage(): void
+    {
+        // Link aus install.sh: Token und Sprache in der Adresse
+        $page = $this->get('/install', ['token' => $this->token, 'lang' => 'en']);
+        self::assertStringContainsString('<html lang="en">', $page->body);
+        self::assertStringContainsString('Setup token', $page->body);
+        self::assertStringContainsString('value="' . $this->token . '"', $page->body);
+        self::assertStringStartsWith('cx_lang=en;', (string) $page->header('Set-Cookie'));
+
+        // Die Wahl bleibt in der Sitzung, auch Fehlermeldungen kommen auf Englisch
+        $this->post('/install/token', ['token' => $this->token]);
+        self::assertStringContainsString('System check', $this->get('/install')->body);
+        $this->post('/install/check');
+        $short = $this->post('/install/admin', $this->adminInput(['password' => 'kurz', 'password_confirm' => 'kurz']));
+        self::assertStringContainsString('The password needs at least 12 characters.', $short->body);
+        $this->post('/install/admin', $this->adminInput());
+        $this->post('/install/telephony', [
+            'extension_length' => '3', 'first_extension' => '200', 'extension_count' => '1', 'max_concurrent_calls' => '5',
+        ]);
+        self::assertSame('Extension 200', (string) $this->pdo()->query(
+            "SELECT display_name FROM extensions WHERE number = '200'",
+        )->fetchColumn());
+        $this->post('/install/trunk', ['skip' => '1']);
+        self::assertStringContainsString('Finish setup', $this->get('/install')->body);
+        self::assertSame(200, $this->post('/install/finish')->status);
+
+        // Die Sprache der Einrichtung wird Standard der Anlage
+        self::assertSame('en', (string) $this->pdo()->query(
+            "SELECT value FROM settings WHERE name = 'default_language'",
+        )->fetchColumn());
+        $this->session = new ArraySession();
+        $this->boot();
+        self::assertStringContainsString('Sign in', $this->get('/login')->body);
+    }
+
+    public function testBrowserLanguageIsUsedWithoutChoice(): void
+    {
+        $page = $this->kernel->handle(new Request('GET', '/install', [], [], ['HTTP_ACCEPT_LANGUAGE' => 'en-US,en;q=0.9']));
+        self::assertStringContainsString('Setup token', $page->body);
+        self::assertNull($page->header('Set-Cookie'));
+
+        $german = $this->kernel->handle(new Request('GET', '/install', [], [], ['HTTP_ACCEPT_LANGUAGE' => 'de-AT,en;q=0.5']));
+        self::assertStringContainsString('Einrichtungs-Token', $german->body);
+    }
+
     public function testStepsCannotBeSkipped(): void
     {
         $this->post('/install/token', ['token' => $this->token]);
@@ -175,9 +220,12 @@ final class InstallerWebTest extends DatabaseTestCase
         );
     }
 
-    private function get(string $path): Response
+    /**
+     * @param array<string, string> $query
+     */
+    private function get(string $path, array $query = []): Response
     {
-        return $this->kernel->handle(new Request('GET', $path));
+        return $this->kernel->handle(new Request('GET', $path, $query));
     }
 
     /**

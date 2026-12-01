@@ -7,28 +7,35 @@
  */
 ?>
 <section class="card">
-    <h1 class="page-title"><?= $done ? 'Fertig' : 'Abschluss' ?></h1>
+    <h1 class="page-title"><?= e($done ? t('Fertig') : t('Abschluss')) ?></h1>
     <?php if ($error !== null) : ?>
         <p class="alert alert--error" role="alert"><?= e($error) ?></p>
     <?php endif; ?>
 
     <?php if ($done) : ?>
         <p class="alert alert--ok">
-            CENX ist eingerichtet und Asterisk hat die Konfiguration übernommen.
-            Der Einrichtungsassistent ist ab jetzt gesperrt.
+            <?= e(t(
+                'CENX ist eingerichtet und Asterisk hat die Konfiguration übernommen. '
+                . 'Der Einrichtungsassistent ist ab jetzt gesperrt.',
+            )) ?>
         </p>
     <?php else : ?>
-        <p>Mit „Einrichtung abschließen“ schreibt der Assistent die Konfiguration für Asterisk und lädt sie.</p>
+        <p><?= e(t('Mit „Einrichtung abschließen“ schreibt der Assistent die Konfiguration für Asterisk und lädt sie.')) ?></p>
     <?php endif; ?>
 
     <?php if ($extensions !== []) : ?>
-        <h2>Zugangsdaten der Nebenstellen</h2>
+        <h2><?= e(t('Zugangsdaten der Nebenstellen')) ?></h2>
         <p class="muted">
-            Diese Daten jetzt sichern oder ausdrucken. Sie lassen sich später in der Verwaltung neu erzeugen,
-            werden hier aber nur einmal angezeigt.
+            <?= e(t(
+                'Diese Daten jetzt sichern oder ausdrucken. Sie lassen sich später in der Verwaltung neu erzeugen, '
+                . 'werden hier aber nur einmal angezeigt.',
+            )) ?>
         </p>
         <table class="table">
-            <thead><tr><th>Nebenstelle</th><th>SIP-Benutzer</th><th>SIP-Passwort</th><th>Voicemail-PIN</th></tr></thead>
+            <thead><tr>
+                <th><?= e(t('Nebenstelle')) ?></th><th><?= e(t('SIP-Benutzer')) ?></th>
+                <th><?= e(t('SIP-Passwort')) ?></th><th><?= e(t('Voicemail-PIN')) ?></th>
+            </tr></thead>
             <tbody>
             <?php foreach ($extensions as $ext) : ?>
                 <tr>
@@ -40,15 +47,15 @@
             <?php endforeach; ?>
             </tbody>
         </table>
-        <p class="muted">SIP-Server für die Telefone: diese Adresse, Port 5060 (UDP oder TCP).</p>
+        <p class="muted"><?= e(t('SIP-Server für die Telefone: diese Adresse, Port 5060 (UDP oder TCP).')) ?></p>
     <?php endif; ?>
 
     <?php if ($done) : ?>
-        <a class="button button--primary" href="/login">Zur Anmeldung</a>
+        <a class="button button--primary" href="/login"><?= e(t('Zur Anmeldung')) ?></a>
     <?php else : ?>
         <form method="post" action="/install/finish">
             <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
-            <button type="submit" class="button button--primary">Einrichtung abschließen</button>
+            <button type="submit" class="button button--primary"><?= e(t('Einrichtung abschließen')) ?></button>
         </form>
     <?php endif; ?>
 </section>

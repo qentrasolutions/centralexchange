@@ -26,7 +26,7 @@ final class ConfigValue
     public static function identifier(string $value): string
     {
         if (!preg_match('/^[A-Za-z0-9_.+-]{1,64}$/', $value)) {
-            throw new InvalidArgumentException("Ungültiger Bezeichner für Asterisk: {$value}");
+            throw new InvalidArgumentException(t('Ungültiger Bezeichner für Asterisk: {value}', ['value' => $value]));
         }
 
         return $value;
@@ -36,7 +36,7 @@ final class ConfigValue
     public static function number(string $value): string
     {
         if (!preg_match('/^\+?[0-9]{1,32}$/', $value)) {
-            throw new InvalidArgumentException("Ungültige Rufnummer: {$value}");
+            throw new InvalidArgumentException(t('Ungültige Rufnummer: {value}', ['value' => $value]));
         }
 
         return $value;
@@ -48,7 +48,7 @@ final class ConfigValue
         $label = '[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
         $isHost = (bool) preg_match('/^(?=.{1,253}$)(' . $label . '\.)*' . $label . '$/', $value);
         if (!$isHost && filter_var($value, FILTER_VALIDATE_IP) === false) {
-            throw new InvalidArgumentException("Ungültiger Host: {$value}");
+            throw new InvalidArgumentException(t('Ungültiger Host: {value}', ['value' => $value]));
         }
 
         return $value;
@@ -58,7 +58,7 @@ final class ConfigValue
     public static function secret(string $value): string
     {
         if ($value === '' || preg_match('/[\x00-\x1F\x7F;\s]/', $value)) {
-            throw new InvalidArgumentException('Passwort enthält Zeichen, die Asterisk nicht verarbeiten kann.');
+            throw new InvalidArgumentException(t('Passwort enthält Zeichen, die Asterisk nicht verarbeiten kann.'));
         }
 
         return $value;
@@ -70,7 +70,7 @@ final class ConfigValue
         $codecs = array_filter(array_map('trim', explode(',', strtolower($value))));
         foreach ($codecs as $codec) {
             if (!preg_match('/^[a-z0-9_]{2,16}$/', $codec)) {
-                throw new InvalidArgumentException("Ungültiger Codec: {$codec}");
+                throw new InvalidArgumentException(t('Ungültiger Codec: {codec}', ['codec' => $codec]));
             }
         }
 

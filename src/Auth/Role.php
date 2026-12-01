@@ -18,11 +18,11 @@ enum Role: string
     public function label(): string
     {
         return match ($this) {
-            self::SystemAdmin => 'Systemadministrator',
-            self::TelephonyAdmin => 'Telefonie-Administrator',
-            self::Supervisor => 'Supervisor / Teamleitung',
-            self::Reception => 'Empfang / Vermittlung',
-            self::User => 'Benutzer',
+            self::SystemAdmin => t('Systemadministrator'),
+            self::TelephonyAdmin => t('Telefonie-Administrator'),
+            self::Supervisor => t('Supervisor / Teamleitung'),
+            self::Reception => t('Empfang / Vermittlung'),
+            self::User => t('Benutzer'),
         };
     }
 
