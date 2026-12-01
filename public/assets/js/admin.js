@@ -10,7 +10,7 @@
 
     // --- Übersetzungen ----------------------------------------------------
     // Das Layout legt die Texte der aktuellen Sprache als JSON in #cenx-i18n ab
-    // (deutsch => übersetzt, wie lang/<code>.php). window.cxT('Text', {name: 'x'}).
+    // (deutsch => übersetzt, wie lang/<code>.php). window.cenxT('Text', {name: 'x'}).
     var messages = {};
     var catalog = document.getElementById('cenx-i18n');
     if (catalog) {
@@ -27,8 +27,8 @@
         });
         return result;
     };
-    window.cxT = t;
-    window.cxLocale = document.documentElement.lang || 'de';
+    window.cenxT = t;
+    window.cenxLocale = document.documentElement.lang || 'de';
 
     document.querySelectorAll('form[data-lang-switch] select').forEach(function (select) {
         select.addEventListener('change', function () {
@@ -86,7 +86,7 @@
             bytes /= 1024;
             i++;
         }
-        return bytes.toLocaleString(window.cxLocale === 'de' ? 'de-AT' : window.cxLocale, { maximumFractionDigits: i === 0 ? 0 : 1 }) + ' ' + units[i];
+        return bytes.toLocaleString(window.cenxLocale === 'de' ? 'de-AT' : window.cenxLocale, { maximumFractionDigits: i === 0 ? 0 : 1 }) + ' ' + units[i];
     }
 
     function level(percent) {

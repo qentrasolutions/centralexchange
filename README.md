@@ -159,7 +159,7 @@ CENX ist auf **Deutsch** und **Englisch** verfügbar (F-ADM-08). Deutsch ist die
 t('Nebenstelle {number} gibt es schon.', ['number' => $number])
 ```
 
-Die Übersetzungen liegen in `lang/<code>.php` als Array deutsch => übersetzt; größere Bereiche dürfen eigene Dateien unter `lang/<code>/*.php` haben (z. B. `lang/en/backup.php`), die automatisch dazugeladen werden. Fehlt ein Eintrag, erscheint der deutsche Text. Ein Test (`tests/Unit/I18n/CatalogTest.php`) sammelt alle `t('…')` aus `src/` und `templates/` und schlägt fehl, wenn eine Sprachdatei einen Text nicht übersetzt oder Platzhalter verliert. JavaScript bekommt die Texte der aktuellen Sprache über das Layout und übersetzt mit `window.cxT('Text', {name: …})`.
+Die Übersetzungen liegen in `lang/<code>.php` als Array deutsch => übersetzt; größere Bereiche dürfen eigene Dateien unter `lang/<code>/*.php` haben (z. B. `lang/en/backup.php`), die automatisch dazugeladen werden. Fehlt ein Eintrag, erscheint der deutsche Text. Ein Test (`tests/Unit/I18n/CatalogTest.php`) sammelt alle `t('…')` aus `src/` und `templates/` und schlägt fehl, wenn eine Sprachdatei einen Text nicht übersetzt oder Platzhalter verliert. JavaScript bekommt die Texte der aktuellen Sprache über das Layout und übersetzt mit `window.cenxT('Text', {name: …})`.
 
 Welche Sprache gilt: ausdrücklich gewählt (Auswahl in der Kopfleiste oder `?lang=en`, gemerkt in Sitzung und Cookie), sonst die Standardsprache der Anlage (die Sprache, in der der Web-Installer durchlaufen wurde), sonst die Browsersprache, sonst Deutsch.
 
