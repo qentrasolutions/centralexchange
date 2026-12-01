@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/assets/css/admin.css">
     <script src="/assets/js/admin.js" defer></script>
     <?php if ($translator->messages() !== []) : ?>
-        <script type="application/json" id="cx-i18n"><?= json_encode(
+        <script type="application/json" id="cenx-i18n"><?= json_encode(
             $translator->messages(),
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
         ) ?></script>
@@ -37,7 +37,7 @@
         <?= $view->partial('partials/icon', ['name' => 'menu']) ?>
     </button>
     <a class="topbar__brand" href="/">
-        <span class="brand-mark" aria-hidden="true">cx</span>
+        <span class="brand-mark" aria-hidden="true">CENX</span>
         <span><?= e($appName) ?></span>
     </a>
     <div class="topbar__spacer"></div>

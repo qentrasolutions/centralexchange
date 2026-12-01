@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cenx\System;
 
 /**
- * Befehle, die das Webinterface über sudo beim Helfer bin/cx-system auslösen darf.
+ * Befehle, die das Webinterface über sudo beim Helfer bin/cenx-system auslösen darf.
  * Keine Argumente: Der Helfer liest alle Werte selbst aus der Datenbank und
  * prüft sie. So kann www-data über sudo nichts Beliebiges als root ausführen.
  */

@@ -16,12 +16,12 @@ use InvalidArgumentException;
  * Verzeichnis, das die Grundkonfiguration per #include einbindet.
  *
  * Kontexte im Wählplan:
- *   cx-internal   Nebenstellen wählen hier (Kurzwahl, Notruf, Amtsholung)
- *   cx-outbound   ordnet externe Nummern einer Berechtigungsstufe zu
- *   cx-route      prüft Berechtigung und Limit, wählt über Trunks mit Ausfallroute
- *   cx-emergency  Notrufe, immer erlaubt, Notruf-Trunk zuerst (F-TEL-07)
- *   cx-inbound    Anrufe von Trunks, Zuordnung der Durchwahlen (F-TEL-03)
- *   cx-ext-<nr>   Klingeln, Umleitungen und Voicemail je Nebenstelle (F-TEL-05)
+ *   cenx-internal   Nebenstellen wählen hier (Kurzwahl, Notruf, Amtsholung)
+ *   cenx-outbound   ordnet externe Nummern einer Berechtigungsstufe zu
+ *   cenx-route      prüft Berechtigung und Limit, wählt über Trunks mit Ausfallroute
+ *   cenx-emergency  Notrufe, immer erlaubt, Notruf-Trunk zuerst (F-TEL-07)
+ *   cenx-inbound    Anrufe von Trunks, Zuordnung der Durchwahlen (F-TEL-03)
+ *   cenx-ext-<nr>   Klingeln, Umleitungen und Voicemail je Nebenstelle (F-TEL-05)
  */
 final class ConfigGenerator
 {
@@ -58,7 +58,7 @@ final class ConfigGenerator
 
     public static function trunkName(array $trunk): string
     {
-        return 'cx-trunk-' . (int) $trunk['id'];
+        return 'cenx-trunk-' . (int) $trunk['id'];
     }
 
     // ------------------------------------------------------------------ PJSIP
@@ -81,7 +81,7 @@ final class ConfigGenerator
             // TLS an, Asterisk antwortet über den Transport, mit dem der Kontakt registriert ist.
             $endpoint = [
                 'type' => 'endpoint',
-                'context' => 'cx-internal',
+                'context' => 'cenx-internal',
                 'disallow' => 'all',
                 'allow' => 'g722,alaw,ulaw',
                 'auth' => $name . '-auth',
@@ -98,10 +98,10 @@ final class ConfigGenerator
                 $endpoint['mailboxes'] = $number . '@default';
             }
             $out .= $this->section($name, $endpoint, [
-                'CX_EXTENSION=' . $number,
-                'CX_PERM=' . $permission->level(),
-                'CX_OUTBOUND_CID=' . $this->optionalNumber($ext['outbound_caller_id'] ?? null),
-                'CX_CLIR=' . ((int) ($ext['caller_id_restricted'] ?? 0) === 1 ? '1' : '0'),
+                'CENX_EXTENSION=' . $number,
+                'CENX_PERM=' . $permission->level(),
+                'CENX_OUTBOUND_CID=' . $this->optionalNumber($ext['outbound_caller_id'] ?? null),
+                'CENX_CLIR=' . ((int) ($ext['caller_id_restricted'] ?? 0) === 1 ? '1' : '0'),
             ]);
             $out .= $this->section($name . '-auth', [
                 'type' => 'auth',
@@ -130,8 +130,8 @@ final class ConfigGenerator
 
             $endpoint = [
                 'type' => 'endpoint',
-                'transport' => 'cx-' . $transport,
-                'context' => 'cx-inbound',
+                'transport' => 'cenx-' . $transport,
+                'context' => 'cenx-inbound',
                 'disallow' => 'all',
                 'allow' => ConfigValue::codecs((string) ($trunk['codecs'] ?? 'alaw')) ?: 'alaw',
                 'aors' => $name,
@@ -175,7 +175,7 @@ final class ConfigGenerator
             if (($trunk['auth_mode'] ?? 'register') === 'register' && $hasAuth) {
                 $out .= $this->section($name . '-reg', [
                     'type' => 'registration',
-                    'transport' => 'cx-' . $transport,
+                    'transport' => 'cenx-' . $transport,
                     'outbound_auth' => $name . '-auth',
                     'server_uri' => $uri,
                     'client_uri' => 'sip:' . ConfigValue::identifier($username) . "@{$host}:{$port}",
@@ -222,13 +222,21 @@ final class ConfigGenerator
 
         $out = self::HEADER . "\n";
         $base = ['type' => 'transport', 'allow_reload' => 'yes'];
-        $out .= $this->transport('cx-udp', $base + ['protocol' => 'udp', 'bind' => '0.0.0.0:5060'] + $nat, $localNets);
-        $out .= $this->transport('cx-tcp', $base + ['protocol' => 'tcp', 'bind' => '0.0.0.0:5060'] + $nat, $localNets);
+        $out .= $this->transport(
+            'cenx-udp',
+            $base + ['protocol' => 'udp', 'bind' => '0.0.0.0:5060'] + $nat,
+            $localNets
+        );
+        $out .= $this->transport(
+            'cenx-tcp',
+            $base + ['protocol' => 'tcp', 'bind' => '0.0.0.0:5060'] + $nat,
+            $localNets
+        );
 
         $cert = $settings['tls_cert_file'] ?? '';
         $key = $settings['tls_key_file'] ?? '';
         if ($cert !== '' && $key !== '') {
-            $out .= $this->transport('cx-tls', $base + [
+            $out .= $this->transport('cenx-tls', $base + [
                 'protocol' => 'tls',
                 'bind' => '0.0.0.0:5061',
                 'cert_file' => $this->path($cert),
@@ -238,7 +246,7 @@ final class ConfigGenerator
                 'verify_server' => 'no',
             ] + $nat, $localNets);
         }
-        $out .= $this->transport('cx-ws', $base + ['protocol' => 'ws', 'bind' => '0.0.0.0'], []);
+        $out .= $this->transport('cenx-ws', $base + ['protocol' => 'ws', 'bind' => '0.0.0.0'], []);
 
         return $out;
     }
@@ -305,41 +313,41 @@ final class ConfigGenerator
         $out = self::HEADER . "\n";
 
         // --- Interne Wahl
-        $out .= "[cx-internal]\n";
+        $out .= "[cenx-internal]\n";
         foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
-            $out .= "exten => {$emergency},1,Goto(cx-emergency,{$emergency},1)\n";
-            $out .= "exten => {$prefix}{$emergency},1,Goto(cx-emergency,{$emergency},1)\n";
+            $out .= "exten => {$emergency},1,Goto(cenx-emergency,{$emergency},1)\n";
+            $out .= "exten => {$prefix}{$emergency},1,Goto(cenx-emergency,{$emergency},1)\n";
         }
         foreach ($extensions as $ext) {
             $number = ConfigValue::number((string) $ext['number']);
-            $out .= "exten => {$number},1,Gosub(cx-ext-{$number},s,1)\n";
+            $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n";
             $out .= " same => n,Hangup()\n";
         }
-        $out .= "exten => *97,1,GotoIf(\$[\"\${CX_EXTENSION}\" = \"\"]?nomailbox)\n";
-        $out .= " same => n,VoiceMailMain(\${CX_EXTENSION}@default)\n";
+        $out .= "exten => *97,1,GotoIf(\$[\"\${CENX_EXTENSION}\" = \"\"]?nomailbox)\n";
+        $out .= " same => n,VoiceMailMain(\${CENX_EXTENSION}@default)\n";
         $out .= " same => n,Hangup()\n";
         $out .= " same => n(nomailbox),Congestion(3)\n";
-        $out .= "exten => _{$prefix}X.,1,Goto(cx-outbound,\${EXTEN:1},1)\n";
+        $out .= "exten => _{$prefix}X.,1,Goto(cenx-outbound,\${EXTEN:1},1)\n";
         $out .= "exten => i,1,Congestion(3)\n\n";
 
         // --- Ausgehend: Einordnung
-        $out .= "[cx-outbound]\n";
+        $out .= "[cenx-outbound]\n";
         foreach (NumberClass::austrianPatterns() as $pattern => $class) {
-            $out .= "exten => {$pattern},1,Set(CX_NEED={$class->level()}) ; {$class->label()}\n";
-            $out .= " same => n,Goto(cx-route,\${EXTEN},1)\n";
+            $out .= "exten => {$pattern},1,Set(CENX_NEED={$class->level()}) ; {$class->label()}\n";
+            $out .= " same => n,Goto(cenx-route,\${EXTEN},1)\n";
         }
         $out .= "\n";
 
         // --- Ausgehend: Berechtigung, Limit, Trunks
-        $out .= "[cx-route]\n";
-        $out .= "exten => _X.,1,GotoIf(\$[0\${CX_PERM} < \${CX_NEED}]?denied)\n";
+        $out .= "[cenx-route]\n";
+        $out .= "exten => _X.,1,GotoIf(\$[0\${CENX_PERM} < \${CENX_NEED}]?denied)\n";
         if ($maxCalls > 0) {
             // NF-SEC-05: Obergrenze gleichzeitiger externer Gespräche
-            $out .= " same => n,Set(GROUP()=cx-outbound)\n";
-            $out .= " same => n,GotoIf(\$[\${GROUP_COUNT(cx-outbound)} > {$maxCalls}]?limit)\n";
+            $out .= " same => n,Set(GROUP()=cenx-outbound)\n";
+            $out .= " same => n,GotoIf(\$[\${GROUP_COUNT(cenx-outbound)} > {$maxCalls}]?limit)\n";
         }
-        $out .= " same => n,ExecIf(\$[\"\${CX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CX_OUTBOUND_CID}))\n";
-        $out .= " same => n,ExecIf(\$[\"\${CX_CLIR}\" = \"1\"]?Set(CALLERID(pres)=prohib))\n";
+        $out .= " same => n,ExecIf(\$[\"\${CENX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CENX_OUTBOUND_CID}))\n";
+        $out .= " same => n,ExecIf(\$[\"\${CENX_CLIR}\" = \"1\"]?Set(CALLERID(pres)=prohib))\n";
         $out .= $this->dialTrunks($trunks);
         $out .= " same => n(denied),NoOp(Keine Berechtigung fuer \${EXTEN})\n";
         $out .= " same => n,Congestion(3)\n";
@@ -347,15 +355,15 @@ final class ConfigGenerator
         $out .= " same => n,Congestion(3)\n\n";
 
         // --- Notruf
-        $out .= "[cx-emergency]\n";
+        $out .= "[cenx-emergency]\n";
         $out .= "exten => _X.,1,NoOp(NOTRUF \${EXTEN} von \${CALLERID(num)})\n";
-        $out .= " same => n,ExecIf(\$[\"\${CX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CX_OUTBOUND_CID}))\n";
+        $out .= " same => n,ExecIf(\$[\"\${CENX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CENX_OUTBOUND_CID}))\n";
         $out .= " same => n,Set(CALLERID(pres)=allowed)\n";
         $out .= $this->dialTrunks($this->emergencyFirst($trunks));
         $out .= "\n";
 
         // --- Eingehend
-        $out .= "[cx-inbound]\n";
+        $out .= "[cenx-inbound]\n";
         $seen = [];
         foreach ($dids as $did) {
             $target = $this->didTarget($did, $byId);
@@ -373,7 +381,7 @@ final class ConfigGenerator
         }
         $out .= "exten => _X.,1,NoOp(Unbekannte Durchwahl \${EXTEN})\n";
         $out .= " same => n,Hangup(1)\n";
-        $out .= "exten => _+X.,1,Goto(cx-inbound,\${EXTEN:1},1)\n";
+        $out .= "exten => _+X.,1,Goto(cenx-inbound,\${EXTEN:1},1)\n";
         $out .= "exten => s,1,NoOp(Anruf ohne Zielnummer)\n";
         $out .= " same => n,Hangup(1)\n\n";
 
@@ -401,7 +409,7 @@ final class ConfigGenerator
             $cid = $this->optionalNumber($trunk['caller_id_number'] ?? null);
             if ($cid !== '') {
                 // Standard-Anrufer-ID des Trunks, wenn die Nebenstelle keine eigene hat (F-TEL-06)
-                $out .= " same => n,ExecIf(\$[\"\${CX_OUTBOUND_CID}\" = \"\"]?Set(CALLERID(num)={$cid}))\n";
+                $out .= " same => n,ExecIf(\$[\"\${CENX_OUTBOUND_CID}\" = \"\"]?Set(CALLERID(num)={$cid}))\n";
             }
             $out .= " same => n,Dial(PJSIP/\${EXTEN}@{$name},,T)\n";
             if ($i < $last) {
@@ -462,7 +470,7 @@ final class ConfigGenerator
         return match ($did['destination_type']) {
             'extension' => $target === null
                 ? ['NoOp(Ziel-Nebenstelle fehlt)', 'Hangup(1)']
-                : ["Gosub(cx-ext-{$targetNumber},s,1)", 'Hangup()'],
+                : ["Gosub(cenx-ext-{$targetNumber},s,1)", 'Hangup()'],
             'voicemail' => $target === null || !$this->hasMailbox($target)
                 ? ['NoOp(Ziel-Mailbox fehlt)', 'Hangup(1)']
                 : ['Answer()', "VoiceMail({$targetNumber}@default,u)", 'Hangup()'],
@@ -489,14 +497,14 @@ final class ConfigGenerator
             }
             ConfigValue::number($target);
 
-            return "Dial(Local/{$target}@cx-forward-{$number}/n,,T) ; {$label}";
+            return "Dial(Local/{$target}@cenx-forward-{$number}/n,,T) ; {$label}";
         };
         $always = $forward($ext['forward_always'] ?? null, 'Umleitung sofort');
         $busy = $forward($ext['forward_busy'] ?? null, 'Umleitung bei besetzt');
         $noAnswer = $forward($ext['forward_no_answer'] ?? null, 'Umleitung bei Nichtmelden');
         $unavailable = $forward($ext['forward_unavailable'] ?? null, 'Umleitung bei Nichterreichbarkeit');
 
-        $out = "[cx-ext-{$number}] ; " . ConfigValue::text((string) $ext['display_name']) . "\n";
+        $out = "[cenx-ext-{$number}] ; " . ConfigValue::text((string) $ext['display_name']) . "\n";
         $out .= "exten => s,1,NoOp(Nebenstelle {$number})\n";
         if ((int) ($ext['do_not_disturb'] ?? 0) === 1) {
             $out .= " same => n,Goto(busy)\n";
@@ -515,10 +523,10 @@ final class ConfigGenerator
         $out .= "\n";
 
         // Umleitungen nach außen wählen mit der Berechtigung des Umleitenden.
-        $out .= "[cx-forward-{$number}]\n";
-        $out .= "exten => _X.,1,Set(CX_PERM={$permission->level()})\n";
-        $out .= " same => n,Set(CX_OUTBOUND_CID=" . $this->optionalNumber($ext['outbound_caller_id'] ?? null) . ")\n";
-        $out .= " same => n,Goto(cx-internal,\${EXTEN},1)\n\n";
+        $out .= "[cenx-forward-{$number}]\n";
+        $out .= "exten => _X.,1,Set(CENX_PERM={$permission->level()})\n";
+        $out .= " same => n,Set(CENX_OUTBOUND_CID=" . $this->optionalNumber($ext['outbound_caller_id'] ?? null) . ")\n";
+        $out .= " same => n,Goto(cenx-internal,\${EXTEN},1)\n\n";
 
         return $out;
     }

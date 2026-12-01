@@ -50,7 +50,7 @@ $triggers = ['manual' => 'manuell', 'schedule' => 'Zeitplan', 'pre_restore' => '
     <p class="alert alert--warning">
         Der Backup-Dienst meldet sich nicht<?= $workerSeen !== null ? ' (zuletzt ' . e($local($workerSeen->format('Y-m-d H:i:s'))) . ')' : '' ?>.
         Ohne ihn werden keine Sicherungen erstellt oder eingespielt. Er wird von <code>install.sh</code> als Cron-Eintrag
-        <code>/etc/cron.d/cenx-backup</code> eingerichtet; zum Prüfen auf dem Server <code>sudo bin/cx backup:worker</code> ausführen.
+        <code>/etc/cron.d/cenx-backup</code> eingerichtet; zum Prüfen auf dem Server <code>sudo bin/cenx backup:worker</code> ausführen.
     </p>
 <?php endif; ?>
 <?php if (!$canEdit) : ?>
@@ -298,7 +298,7 @@ $triggers = ['manual' => 'manuell', 'schedule' => 'Zeitplan', 'pre_restore' => '
     <p class="muted">
         Ersetzt Datenbank, Voicemails und Aufzeichnungen durch den Stand der Sicherung. Vorher wird automatisch eine
         Sicherheitskopie des aktuellen Stands erstellt. Größte Datei: <?= e($uploadLimit) ?>; größere Sicherungen auf den
-        Server kopieren und mit <code>sudo bin/cx backup:restore &lt;datei&gt;</code> einspielen.
+        Server kopieren und mit <code>sudo bin/cenx backup:restore &lt;datei&gt;</code> einspielen.
     </p>
     <form method="post" action="/backup/upload" enctype="multipart/form-data" class="form form--narrow">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">

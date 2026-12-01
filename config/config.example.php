@@ -16,7 +16,7 @@ return [
     'force_secure_cookie' => true,
 
     // Schlüssel für verschlüsselte Geheimnisse (z. B. zweiter Faktor). Erzeugen mit:
-    //   bin/cx key:generate
+    //   bin/cenx key:generate
     // Nach dem ersten Einsatz nicht mehr ändern, sonst sind eingerichtete zweite Faktoren ungültig.
     'app_key' => '',
 

@@ -3,4 +3,4 @@
 # beim Einspielen geschrieben werden. Eingerichtet von install.sh.
 SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-* * * * * root /usr/bin/php @@APP_DIR@@/bin/cx backup:worker >>/var/log/cenx-backup.log 2>&1
+* * * * * root /usr/bin/php @@APP_DIR@@/bin/cenx backup:worker >>/var/log/cenx-backup.log 2>&1

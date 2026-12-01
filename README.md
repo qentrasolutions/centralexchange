@@ -60,7 +60,7 @@ Die Aufteilung folgt RB-02 bis RB-04 des Lastenhefts:
 | Entscheidung | Begründung |
 | --- | --- |
 | **Asterisk** als SIP-Engine (statt FreeSWITCH) | In Ubuntu 24.04 LTS als Paket enthalten (Asterisk 20 LTS), AMI ist gut dokumentiert, `cdr_adaptive_odbc` schreibt Gesprächsdaten direkt in die Anwendungsdatenbank. Große Community im DACH-Raum. |
-| **Erzeugte Konfigurationsdateien statt PJSIP Realtime** | Ursprünglich waren Realtime-Views geplant. Dateien haben im Test überzeugt: Asterisk telefoniert weiter, auch wenn die Datenbank ausfällt (NF-VER-03), die erzeugte Konfiguration ist mit `bin/cx asterisk:show` lesbar, der Generator ist eine reine Funktion und vollständig unit-getestet, und es braucht kein ODBC für die Konfiguration. Jeder Wert wird vor dem Schreiben geprüft, damit kein Name Optionen einschleusen kann. |
+| **Erzeugte Konfigurationsdateien statt PJSIP Realtime** | Ursprünglich waren Realtime-Views geplant. Dateien haben im Test überzeugt: Asterisk telefoniert weiter, auch wenn die Datenbank ausfällt (NF-VER-03), die erzeugte Konfiguration ist mit `bin/cenx asterisk:show` lesbar, der Generator ist eine reine Funktion und vollständig unit-getestet, und es braucht kein ODBC für die Konfiguration. Jeder Wert wird vor dem Schreiben geprüft, damit kein Name Optionen einschleusen kann. |
 | **PHP 8.2+ ohne Framework**, Composer für Autoload, Entwicklungswerkzeuge und eine einzige Laufzeitbibliothek (`bacon/bacon-qr-code` für den QR-Code beim zweiten Faktor) | Möglichst wenige Abhängigkeiten, die gepflegt oder sicherheitsgeprüft werden müssen; leicht auf jedem LAMP-Server installierbar. Router, Session, CSRF und Templates sind klein und vollständig getestet. Wächst der Umfang stark, ist ein späterer Umstieg auf Symfony-Komponenten möglich. |
 | **Eigene Tabellen statt Asterisk-Originaltabellen** | Das Schema bildet die Fachsicht ab (Nebenstelle, Trunk, Durchwahl). Ausnahme ist `cdr`, das bewusst dem Asterisk-Standard folgt. |
 | **Eine Benutzertabelle für Admin und Webclient** | Rollen aus Lastenheft Abschnitt 3 (`system_admin`, `telephony_admin`, `supervisor`, `reception`, `user`). Nur die ersten drei dürfen ins Admin-Webinterface. |
@@ -96,8 +96,8 @@ Verwendet wird TOTP nach RFC 6238 (jede Authenticator-App). Das Geheimnis liegt 
 Geprüft mit SIP-Testclients (SIPp) gegen Asterisk 20.6: Registrierung, interner Anruf mit Voicemail, Mobilfunk über Trunk mit Anrufer-ID, Sperre von Ausland, Mehrwert und Festnetz je Berechtigung, Notruf aus einer Nebenstelle ohne Amtsberechtigung, eingehende Durchwahl in zwei Schreibweisen, unbekannte Durchwahl, CDR-Einträge.
 
 ```bash
-bin/cx asterisk:show extensions.conf   # erzeugte Datei ansehen
-bin/cx asterisk:apply                  # schreiben und Asterisk neu laden (nur bei Änderungen)
+bin/cenx asterisk:show extensions.conf   # erzeugte Datei ansehen
+bin/cenx asterisk:apply                  # schreiben und Asterisk neu laden (nur bei Änderungen)
 ```
 
 ## Backup und Wiederherstellung
@@ -115,16 +115,16 @@ Unter **Backup und Wiederherstellung** (nur Systemadministratoren) wird die ganz
 - **Speicherziele:** S3-kompatibler Cloudspeicher (AWS, Hetzner, Wasabi, IONOS, MinIO …), WebDAV/Nextcloud, SFTP, Windows-Freigabe oder NAS per SMB 2/3 und ein eingehängtes Verzeichnis (z. B. NFS per `/etc/fstab`, erlaubt unter `/mnt`, `/media`, `/srv`, `/backup`, `/var/backups`). Mehrere Ziele gleichzeitig sind möglich, jedes mit eigener Aufbewahrung. Gelöscht werden dort nur Dateien `cenx-backup-*`. Zugangsdaten liegen mit dem `app_key` verschlüsselt in der Datenbank; „Testen“ prüft die Verbindung sofort. Bei SFTP wird der Host-Schlüssel beim Speichern abgerufen (optional gegen einen angegebenen SHA256-Fingerabdruck geprüft) und danach bei jeder Verbindung verlangt.
 - **Verschlüsselung:** mit einer Passphrase (Argon2id, XChaCha20-Poly1305 von libsodium, blockweise authentisiert). Pflicht, sobald ein Speicherziel eingerichtet ist, weil Sicherungen alle SIP-Passwörter enthalten. Die Passphrase getrennt vom Server aufbewahren.
 - **Einspielen:** eine Sicherung vom Server auswählen oder hochladen. Vorher entsteht automatisch eine Sicherheitskopie des aktuellen Stands; danach werden die Asterisk-Dateien neu erzeugt und alle Anmeldungen beendet. Archive werden vor dem Entpacken geprüft (keine Verknüpfungen, keine Pfade außerhalb, Prüfsumme der Datenbank).
-- **Backup-Dienst:** Sichern und Einspielen braucht Zugriff auf Voicemails und `/etc/asterisk`, den der Webserver nicht hat. `install.sh` richtet deshalb `/etc/cron.d/cenx-backup` ein, das `bin/cx backup:worker` minütlich als root startet; das Webinterface legt nur Aufträge an. Protokoll: `/var/log/cenx-backup.log`.
+- **Backup-Dienst:** Sichern und Einspielen braucht Zugriff auf Voicemails und `/etc/asterisk`, den der Webserver nicht hat. `install.sh` richtet deshalb `/etc/cron.d/cenx-backup` ein, das `bin/cenx backup:worker` minütlich als root startet; das Webinterface legt nur Aufträge an. Protokoll: `/var/log/cenx-backup.log`.
 
 Umzug auf einen neuen Server oder Wiederherstellung nach einem Totalausfall:
 
 ```bash
 sudo ./install.sh                                   # neuer Server, Web-Installer nicht nötig
-sudo /opt/cenx/bin/cx backup:restore /pfad/cenx-backup-20261201-023000.tar.gz.enc
+sudo /opt/cenx/bin/cenx backup:restore /pfad/cenx-backup-20261201-023000.tar.gz.enc
 ```
 
-Weitere Befehle: `sudo bin/cx backup:create [--no-upload]` (sofort sichern), `bin/cx backup:list`.
+Weitere Befehle: `sudo bin/cenx backup:create [--no-upload]` (sofort sichern), `bin/cenx backup:list`.
 
 ## Zertifikat, NAT und Firewall
 
@@ -141,7 +141,7 @@ Unter **Einstellungen > Zertifikat** und **Einstellungen > Netzwerk und Firewall
 | Firewall | Auf Wunsch verwaltet CENX ufw komplett: nur SSH, 80, 443, SIP und RTP offen, Webinterface und SIP optional nur aus bestimmten Netzen. CENX verhindert, dass man die eigene Adresse aussperrt. |
 | fail2ban | Sperrt Adressen nach fehlgeschlagenen SIP-Anmeldungen (Fehlversuche, Sperrdauer, Ausnahmen einstellbar). SSH schützt die von Ubuntu eingeschaltete Jail `sshd`. |
 
-Das Webinterface läuft als `www-data` und darf nichts als root. Für Zertifikat und Firewall gibt es den Helfer `bin/cx-system` (installiert als `/usr/local/sbin/cenx-system`), den `www-data` über sudo nur mit drei festen Befehlen ohne Argumente aufrufen darf (`/etc/sudoers.d/cenx`). Alle Werte liest der Helfer selbst aus der Datenbank und prüft sie erneut.
+Das Webinterface läuft als `www-data` und darf nichts als root. Für Zertifikat und Firewall gibt es den Helfer `bin/cenx-system` (installiert als `/usr/local/sbin/cenx-system`), den `www-data` über sudo nur mit drei festen Befehlen ohne Argumente aufrufen darf (`/etc/sudoers.d/cenx`). Alle Werte liest der Helfer selbst aus der Datenbank und prüft sie erneut.
 
 ```bash
 sudo cenx-system status              # Firewall, fail2ban, Erneuerungs-Timer als JSON
@@ -163,15 +163,15 @@ Die Übersetzungen liegen in `lang/<code>.php` als Array deutsch => übersetzt. 
 
 Welche Sprache gilt: ausdrücklich gewählt (Auswahl in der Kopfleiste oder `?lang=en`, gemerkt in Sitzung und Cookie), sonst die Standardsprache der Anlage (die Sprache, in der der Web-Installer durchlaufen wurde), sonst die Browsersprache, sonst Deutsch.
 
-`install.sh` fragt die Sprache im Terminal ab; ohne Terminal gilt `CX_LANG=en`, `--lang=en` oder `$LANG`. Der ausgegebene Link öffnet den Web-Installer in derselben Sprache. Die Texte des Skripts liegen in `lang/install/<code>.sh`.
+`install.sh` fragt die Sprache im Terminal ab; ohne Terminal gilt `CENX_LANG=en`, `--lang=en` oder `$LANG`. Der ausgegebene Link öffnet den Web-Installer in derselben Sprache. Die Texte des Skripts liegen in `lang/install/<code>.sh`.
 
 **Neue Sprache hinzufügen:** `lang/en.php` nach z. B. `lang/fr.php` kopieren, `'@name' => 'Français'` setzen und die Werte übersetzen; für das Installationsskript ebenso `lang/install/en.sh` nach `lang/install/fr.sh`. Die Sprache erscheint danach automatisch in allen Auswahllisten.
 
 ## Projektstruktur
 
 ```
-bin/cx                      Kommandozeile: Migration, Konten anlegen
-bin/cx-system               Privilegierter Helfer (root, über sudo): Zertifikat, Firewall, fail2ban
+bin/cenx                      Kommandozeile: Migration, Konten anlegen
+bin/cenx-system               Privilegierter Helfer (root, über sudo): Zertifikat, Firewall, fail2ban
 config/config.example.php   Vorlage für config/config.php (nicht im Repository)
 database/migrations/        SQL-Migrationen, in Dateinamen-Reihenfolge
 install.sh                  Installation auf frischem Ubuntu 24.04
@@ -215,7 +215,7 @@ cd centralexchange
 sudo ./install.sh
 ```
 
-Das Skript installiert Apache, PHP, MariaDB und Asterisk aus den Paketquellen, legt Datenbank, AMI-Zugang und Anwendungsschlüssel mit Zufallspasswörtern an, richtet Asterisk mit der Grundkonfiguration aus `deploy/asterisk/` und Apache mit HTTPS ein. Zu Beginn fragt es nach der Sprache (Deutsch oder Englisch, ohne Rückfrage: `sudo CX_LANG=en ./install.sh`). Am Ende gibt es einen Link mit Einrichtungs-Token aus:
+Das Skript installiert Apache, PHP, MariaDB und Asterisk aus den Paketquellen, legt Datenbank, AMI-Zugang und Anwendungsschlüssel mit Zufallspasswörtern an, richtet Asterisk mit der Grundkonfiguration aus `deploy/asterisk/` und Apache mit HTTPS ein. Zu Beginn fragt es nach der Sprache (Deutsch oder Englisch, ohne Rückfrage: `sudo CENX_LANG=en ./install.sh`). Am Ende gibt es einen Link mit Einrichtungs-Token aus:
 
 ```
 https://<server-ip>/install?token=…&lang=de
@@ -244,9 +244,9 @@ Voraussetzungen: PHP 8.2+ mit `pdo_mysql`, `mbstring` und `sodium`, Composer, Ma
 ```bash
 composer install
 cp config/config.example.php config/config.php     # Datenbankzugang eintragen
-bin/cx key:generate                                  # Ausgabe als app_key in config/config.php eintragen
-bin/cx migrate
-bin/cx user:create admin admin@example.at system_admin   # zeigt das Passwort einmalig an
+bin/cenx key:generate                                  # Ausgabe als app_key in config/config.php eintragen
+bin/cenx migrate
+bin/cenx user:create admin admin@example.at system_admin   # zeigt das Passwort einmalig an
 php -S 127.0.0.1:8080 -t public public/index.php           # nur Entwicklung
 ```
 
@@ -257,7 +257,7 @@ vendor/bin/phpcs      # PSR-12
 vendor/bin/phpunit    # Unit-Tests
 
 # Integrationstests gegen eine leere Test-Datenbank (wird dabei komplett geleert!)
-CX_TEST_DSN="mysql:host=127.0.0.1;dbname=cx_test" CX_TEST_USER=cx CX_TEST_PASSWORD=… vendor/bin/phpunit
+CENX_TEST_DSN="mysql:host=127.0.0.1;dbname=cenx_test" CENX_TEST_USER=cenx CENX_TEST_PASSWORD=… vendor/bin/phpunit
 ```
 
 Die GitHub-Action in `.github/workflows/ci.yml` führt beides mit PHP 8.2 und 8.3 gegen MariaDB 11.4 aus.

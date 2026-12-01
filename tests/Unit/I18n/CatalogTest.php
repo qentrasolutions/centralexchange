@@ -60,7 +60,7 @@ final class CatalogTest extends TestCase
 
     public function testExtractorReadsConcatenatedLiterals(): void
     {
-        $file = tempnam(sys_get_temp_dir(), 'cx-i18n');
+        $file = tempnam(sys_get_temp_dir(), 'cenx-i18n');
         file_put_contents($file, "<?php t('Eins'); t(\n 'Zwei, '\n . 'drei', ['a' => 1]); t(\$dynamisch); \$x->t('nicht');");
         $texts = self::extract($file);
         unlink($file);
