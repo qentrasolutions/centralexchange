@@ -16,6 +16,7 @@ use Cenx\Http\Request;
 use Cenx\Http\Response;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Settings\SettingsRepository;
+use Cenx\Telephony\FeatureCodes;
 use Cenx\View\View;
 use DateTimeImmutable;
 use InvalidArgumentException;
@@ -160,6 +161,8 @@ final class WebclientController
             'profile' => UserProfile::find($this->pdo, $user->id),
             'extension' => $this->extension($user),
             'statuses' => PresenceStatus::options(),
+            'voicemailCode' => FeatureCodes::fromSettings((new SettingsRepository($this->pdo))->all())
+                ->get(FeatureCodes::VOICEMAIL),
         ]);
 
         // Eigene CSP: der Webclient verbindet sich per WebSocket mit Asterisk (SIP über WSS).

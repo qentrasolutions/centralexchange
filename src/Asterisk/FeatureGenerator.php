@@ -7,6 +7,7 @@ namespace Cenx\Asterisk;
 use Cenx\Telephony\BusinessHours;
 use Cenx\Telephony\Destination;
 use Cenx\Telephony\ExtensionNumber;
+use Cenx\Telephony\FeatureCodes;
 
 /**
  * Wählplan und Konfiguration für Gruppen, Klingelgruppen, Warteschlangen,
@@ -21,7 +22,9 @@ use Cenx\Telephony\ExtensionNumber;
  *   cenx-sched-<id>     setzt CENX_OPEN nach Zeitplan und Tag/Nacht-Umschaltung
  *   cenx-screen         Sperrliste und Namensanzeige für eingehende Anrufe
  *   cenx-record         Aufzeichnung starten (einmal je Gespräch)
- *   cenx-promptrec      Ansage per Telefon aufnehmen (Kennziffer *77)
+ *   cenx-promptrec      Ansage per Telefon aufnehmen (Funktionscode, Standard *77)
+ *
+ * Alle Kennziffern kommen aus FeatureCodes (Einstellungen > Funktionscodes).
  *   cenx-from-site-<id> Anrufe von einem anderen Standort
  */
 final class FeatureGenerator
@@ -30,11 +33,10 @@ final class FeatureGenerator
     public const DEFAULT_RECORDINGS_DIR = '/var/spool/asterisk/monitor/cenx';
     /** Hier legt Asterisk per Telefon aufgenommene Ansagen ab, CENX übernimmt sie in die Datenbank. */
     public const DEFAULT_PROMPT_INBOX_DIR = '/var/spool/asterisk/cenx-prompts';
-    /** Kennziffer: *77 nimmt eine neue Ansage auf, *77<Nr> ersetzt Ansage Nr. */
-    public const PROMPT_RECORD_CODE = '*77';
-
     /** @var array<string, array<int, true>> Typ => vorhandene IDs */
     private array $exists = [];
+
+    private readonly FeatureCodes $codes;
 
     /**
      * @param array<int, array<string, mixed>> $extensionsById nur aktive Nebenstellen
@@ -45,6 +47,7 @@ final class FeatureGenerator
         private readonly array $extensionsById,
         private readonly array $settings,
     ) {
+        $this->codes = FeatureCodes::fromSettings($settings);
         foreach (
             [
             Destination::RING_GROUP => $data->ringGroups,
@@ -286,25 +289,30 @@ final class FeatureGenerator
     public function internalLines(): string
     {
         $out = "include => cenx-local\n";
-        $out .= "exten => *8,1,Pickup()\n same => n,Hangup()\n";
-        $code = self::PROMPT_RECORD_CODE;
+        $out .= "exten => {$this->code(FeatureCodes::PICKUP)},1,Pickup()\n same => n,Hangup()\n";
+        $out .= $this->selfServiceLines();
+        $code = $this->code(FeatureCodes::PROMPT_RECORD);
+        $skip = strlen($code);
         $out .= "exten => {$code},1,Set(CENX_PROMPT_TARGET=0)\n same => n,Goto(cenx-promptrec,s,1)\n";
-        $out .= "exten => _{$code}.,1,Set(CENX_PROMPT_TARGET=\${FILTER(0123456789,\${EXTEN:3})})\n";
+        $out .= "exten => _{$code}.,1,Set(CENX_PROMPT_TARGET=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
         $out .= " same => n,Goto(cenx-promptrec,s,1)\n";
+        $login = $this->code(FeatureCodes::QUEUE_LOGIN);
+        $logout = $this->code(FeatureCodes::QUEUE_LOGOUT);
         foreach ($this->data->queues as $queue) {
             $number = ConfigValue::number((string) $queue['number']);
             $name = 'cenx-queue-' . (int) $queue['id'];
             // Agenten klingeln auf allen Geräten der Nebenstelle (Telefon und Webclient)
-            $out .= "exten => *45{$number},1,AddQueueMember({$name},Local/\${CENX_EXTENSION}@cenx-agent/n,,,"
+            $out .= "exten => {$login}{$number},1,AddQueueMember({$name},Local/\${CENX_EXTENSION}@cenx-agent/n,,,"
                 . "\${CENX_EXTENSION},hint:\${CENX_EXTENSION}@cenx-local)\n";
             $out .= " same => n,Playback(agent-loginok)\n same => n,Hangup()\n";
-            $out .= "exten => *46{$number},1,RemoveQueueMember({$name},Local/\${CENX_EXTENSION}@cenx-agent/n)\n";
+            $out .= "exten => {$logout}{$number},1,RemoveQueueMember({$name},Local/\${CENX_EXTENSION}@cenx-agent/n)\n";
             $out .= " same => n,Playback(agent-loggedoff)\n same => n,Hangup()\n";
         }
+        $dayNight = $this->code(FeatureCodes::DAY_NIGHT);
         foreach ($this->data->schedules as $schedule) {
             $id = (int) $schedule['id'];
             $key = "cenx/sched{$id}";
-            $out .= "exten => *28{$id},1,Answer()\n";
+            $out .= "exten => {$dayNight}{$id},1,Answer()\n";
             $out .= " same => n,GotoIf(\$[\${DB_EXISTS({$key})}]?off)\n";
             $out .= " same => n,Set(DB({$key})=night)\n";
             $out .= " same => n,Playback(beep)\n same => n,Hangup()\n";
@@ -319,6 +327,61 @@ final class FeatureGenerator
             $out .= "exten => {$pattern},1,NoOp(Standort " . ConfigValue::text((string) $site['name']) . ")\n";
             $out .= " same => n,Dial(PJSIP/{$number}@{$endpoint},,T)\n same => n,Congestion(3)\n";
         }
+
+        return $out;
+    }
+
+    /**
+     * Eingestellter Funktionscode, für Wählplan-Muster gesichert.
+     */
+    public function code(string $key): string
+    {
+        $code = $this->codes->get($key);
+        if (preg_match('/^[*#][0-9*#]+$/', $code) !== 1) {
+            throw new \InvalidArgumentException("Ungültiger Funktionscode: {$code}");
+        }
+
+        return $code;
+    }
+
+    /**
+     * Heranholen von einer bestimmten Nebenstelle, Nicht stören und Rufumleitung
+     * per Telefon. Nicht stören und Umleitung liegen in der Asterisk-Datenbank
+     * (cenx/dnd/<Nebenstelle>, cenx/cf/<Nebenstelle>) und wirken zusätzlich zu den
+     * Einstellungen der Nebenstelle im Webinterface.
+     */
+    private function selfServiceLines(): string
+    {
+        $out = '';
+        $pickup = $this->code(FeatureCodes::DIRECTED_PICKUP);
+        foreach ($this->extensionsById as $ext) {
+            $number = ConfigValue::number((string) $ext['number']);
+            $endpoint = ConfigGenerator::endpointName($ext);
+            $out .= "exten => {$pickup}{$number},1,PickupChan(PJSIP/{$endpoint},p)\n same => n,Hangup()\n";
+        }
+        $own = '${FILTER(0123456789,${CENX_EXTENSION})}';
+        $guard = " same => n,GotoIf(\$[\"{$own}\" = \"\"]?denied)\n";
+        $denied = " same => n,Hangup()\n same => n(denied),Playback(access-denied)\n same => n,Hangup()\n";
+
+        $on = $this->code(FeatureCodes::DND_ON);
+        $out .= "exten => {$on},1,Answer()\n" . $guard;
+        $out .= " same => n,Set(DB(cenx/dnd/{$own})=1)\n same => n,Playback(beep)\n" . $denied;
+        $off = $this->code(FeatureCodes::DND_OFF);
+        $out .= "exten => {$off},1,Answer()\n" . $guard;
+        $out .= " same => n,NoOp(\${DB_DELETE(cenx/dnd/{$own})})\n";
+        $out .= " same => n,Playback(beep&beep)\n" . $denied;
+
+        $forward = $this->code(FeatureCodes::FORWARD_ON);
+        $skip = strlen($forward);
+        $out .= "exten => _{$forward}X.,1,Answer()\n" . $guard;
+        $out .= " same => n,Set(DB(cenx/cf/{$own})=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
+        $out .= " same => n,Playback(call-fwd-unconditional)\n";
+        $out .= " same => n,SayDigits(\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
+        $out .= $denied;
+        $cancel = $this->code(FeatureCodes::FORWARD_OFF);
+        $out .= "exten => {$cancel},1,Answer()\n" . $guard;
+        $out .= " same => n,NoOp(\${DB_DELETE(cenx/cf/{$own})})\n";
+        $out .= " same => n,Playback(call-fwd-cancelled)\n" . $denied;
 
         return $out;
     }

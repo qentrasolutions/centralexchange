@@ -97,7 +97,11 @@ form.topbar__item { margin: 0; }
 .nav-collapsed .sidebar { width: 3.75rem; }
 .nav-collapsed .sidebar span { display: none; }
 
+.content-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .content { flex: 1; min-width: 0; padding: 1.5rem; }
+.site-footer { padding: 0.75rem 1.5rem 1rem; text-align: center; font-size: 0.8rem; color: var(--cenx-muted); }
+.feature-codes tbody th { text-transform: none; letter-spacing: 0; font-size: 0.9rem; color: inherit; font-weight: 500; }
+.feature-codes__input { width: 7rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .page-title { font-size: 1.4rem; margin-bottom: 1rem; }
 
 /* --- Karten und Kacheln ---------------------------------------------- */
@@ -197,7 +201,7 @@ form.topbar__item { margin: 0; }
 .form input:focus { outline: 2px solid var(--cenx-brand); outline-offset: 1px; }
 
 /* Anmeldung */
-.login { display: grid; place-items: center; min-height: 100vh; padding: 1rem; }
+.login { display: grid; place-items: center; grid-template-rows: 1fr auto; min-height: 100vh; padding: 1rem; }
 .login__card {
     width: 100%; max-width: 24rem; padding: 2rem;
     background: var(--cenx-surface); border: 1px solid var(--cenx-border); border-radius: 12px;

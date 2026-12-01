@@ -94,8 +94,8 @@ return [
     'Für diese Nebenstelle ist keine Mailbox eingerichtet.' => 'No mailbox is set up for this extension.',
     'Keine Sprachnachrichten.' => 'No voicemail messages.',
     'Sprachnachricht löschen?' => 'Delete this voicemail message?',
-    'Eigene Ansage der Mailbox: am Telefon *97 wählen und „Optionen“ wählen.'
-        => 'To record your mailbox greeting, dial *97 on the phone and choose “options”.',
+    'Eigene Ansage der Mailbox: am Telefon {code} wählen und „Optionen“ wählen.'
+        => 'To record your mailbox greeting, dial {code} on the phone and choose “options”.',
 
     // Warteschlangen
     'Es gibt keine Warteschlangen.' => 'There are no queues.',

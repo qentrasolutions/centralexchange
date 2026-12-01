@@ -68,8 +68,8 @@ return [
     'Ansage vor dem Klingeln' => 'Announcement before ringing',
     'Anrufer hören die Ansage, danach klingelt die Gruppe.' => 'Callers hear the announcement, then the group rings.',
     'Ansagen per Telefon aufnehmen' => 'Record announcements by phone',
-    'Erlaubt die Kennziffer *77 (neue Ansage) bzw. *77 + Nr. (Ansage ersetzen).'
-        => 'Allows the feature code *77 (new announcement) or *77 + no. (replace announcement).',
+    'Erlaubt die Kennziffer {code} (neue Ansage) bzw. {code} + Nr. (Ansage ersetzen).'
+        => 'Allows the feature code {code} (new announcement) or {code} + no. (replace announcement).',
     'Begrüßung' => 'Greeting',
     'Wird abgespielt, bevor der Anruf zum Ziel geht.' => 'Played before the call goes to the destination.',
     'Ansage außerhalb der Bürozeiten' => 'After-hours announcement',

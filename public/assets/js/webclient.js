@@ -652,7 +652,7 @@
                 list.appendChild(item);
             });
             root.appendChild(list);
-            root.appendChild(h('p', { class: 'wc-empty', text: t('Eigene Ansage der Mailbox: am Telefon *97 wählen und „Optionen“ wählen.') }));
+            root.appendChild(h('p', { class: 'wc-empty', text: t('Eigene Ansage der Mailbox: am Telefon {code} wählen und „Optionen“ wählen.', { code: document.body.getAttribute('data-voicemail-code') || '*97' }) }));
         }).catch(failed);
     };
 

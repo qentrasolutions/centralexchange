@@ -10,6 +10,7 @@ use Cenx\Event\Severity;
 use Cenx\Http\Request;
 use Cenx\Http\Response;
 use Cenx\Settings\SettingsRepository;
+use Cenx\Telephony\FeatureCodes;
 use Cenx\Telephony\SecretGenerator;
 use PDO;
 
@@ -169,6 +170,7 @@ final class Provisioning
             $lookup->execute($keys);
             $names = $lookup->fetchAll(PDO::FETCH_KEY_PAIR);
         }
+        $codes = FeatureCodes::fromSettings($this->settings->all());
         $config = new PhoneConfig(
             mac: $mac,
             host: $host,
@@ -181,6 +183,9 @@ final class Provisioning
             phonebookBase: 'https://' . rawurlencode($access['username']) . ':' . rawurlencode($access['password'])
                 . '@' . $host . '/provision/',
             provisioningHost: $host,
+            voicemailCode: $codes->get(FeatureCodes::VOICEMAIL),
+            pickupCode: $codes->get(FeatureCodes::PICKUP),
+            directedPickupCode: $codes->get(FeatureCodes::DIRECTED_PICKUP),
         );
 
         return match ($vendor) {
