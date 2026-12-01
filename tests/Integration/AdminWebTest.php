@@ -87,7 +87,7 @@ final class AdminWebTest extends DatabaseTestCase
         self::assertStringContainsString('<html lang="en">', $dashboard->body);
         self::assertStringContainsString('System status', $dashboard->body);
         self::assertStringContainsString('>Extensions<', $dashboard->body);
-        self::assertStringContainsString('id="cx-i18n"', $dashboard->body);
+        self::assertStringContainsString('id="cenx-i18n"', $dashboard->body);
         self::assertStringNotContainsString('>Systemstatus<', $dashboard->body);
 
         // Die Wahl bleibt in der Sitzung
