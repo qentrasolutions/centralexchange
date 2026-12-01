@@ -135,8 +135,8 @@ final class BackupWebTest extends DatabaseTestCase
     {
         $this->login('admin');
         $target = [
-            'type' => 'sftp', 'name' => 'NAS', 'enabled' => '1', 'keep_count' => '7',
-            'host' => 'nas.local', 'port' => '22', 'username' => 'cenx', 'password' => 'Pa55-wort', 'path' => '/backup/cenx',
+            'type' => 'webdav', 'name' => 'Nextcloud', 'enabled' => '1', 'keep_count' => '7', 'verify_tls' => '1',
+            'url' => 'https://cloud.example.at/remote.php/dav/files/anna/CENX/', 'username' => 'anna', 'password' => 'Pa55-wort',
         ];
 
         $refused = $this->post('/backup/targets/save', $target);
@@ -153,9 +153,9 @@ final class BackupWebTest extends DatabaseTestCase
         self::assertStringNotContainsString('Pa55-wort', (string) $row['config']);
 
         $form = $this->get('/backup/targets/edit', [], ['id' => (string) $row['id']])->body;
-        self::assertStringContainsString('nas.local', $form);
+        self::assertStringContainsString('cloud.example.at', $form);
         self::assertStringNotContainsString('Pa55-wort', $form);
-        self::assertStringContainsString('sftp://cenx@nas.local:22/backup/cenx', $this->get('/backup')->body);
+        self::assertStringContainsString('https://cloud.example.at/remote.php/dav/files/anna/CENX/', $this->get('/backup')->body);
 
         // Bearbeiten ohne Passwort behält das gespeicherte
         $this->post('/backup/targets/save', ['id' => (string) $row['id'], 'password' => ''] + $target);

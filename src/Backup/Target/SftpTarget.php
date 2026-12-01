@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cenx\Backup\Target;
 
 use Cenx\Backup\ArchiveName;
+use Cenx\Backup\Process;
 use RuntimeException;
 
 /**
@@ -22,7 +23,8 @@ final class SftpTarget implements BackupTarget
         private readonly string $username,
         private readonly string $password,
         string $path,
-        private readonly string $hostKeySha256 = '',
+        private readonly string $knownHosts = '',
+        private readonly string $tempDir = '',
     ) {
         if (preg_match('/^[a-zA-Z0-9.-]+$|^\[[0-9a-fA-F:]+\]$/', $host) !== 1) {
             throw new RuntimeException('Ungültiger Hostname.');
@@ -44,6 +46,51 @@ final class SftpTarget implements BackupTarget
         if (preg_match('#^[A-Za-z0-9._/ ~-]*$#', $path) !== 1 || str_contains($path, '..')) {
             throw new RuntimeException('Pfad darf nur Buchstaben, Ziffern, Leerzeichen und . _ - / ~ enthalten.');
         }
+    }
+
+    /**
+     * Holt die Host-Schlüssel des Servers (ssh-keyscan). Mit Fingerabdruck bleibt nur der
+     * passende Schlüssel, sonst gilt der beim Einrichten gesehene Schlüssel (wie beim ersten
+     * ssh-Login). Ändert sich der Schlüssel später, schlägt jede Verbindung fehl.
+     *
+     * @return string Zeilen im known_hosts-Format
+     */
+    public static function scanHostKeys(string $host, int $port, string $fingerprint, string $tempDir): string
+    {
+        if (!Process::exists('ssh-keyscan')) {
+            throw new RuntimeException('ssh-keyscan fehlt (Paket openssh-client).');
+        }
+        $scan = Process::run(['ssh-keyscan', '-T', '10', '-p', (string) $port, $host]);
+        $lines = array_values(array_filter(
+            array_map('trim', explode("\n", $scan['stdout'])),
+            static fn (string $line): bool => $line !== '' && $line[0] !== '#',
+        ));
+        if ($lines === []) {
+            throw new RuntimeException("Server {$host}:{$port} nicht erreichbar oder kein SSH-Dienst.");
+        }
+        $fingerprint = trim($fingerprint);
+        if ($fingerprint === '') {
+            return implode("\n", $lines);
+        }
+        if (!str_starts_with($fingerprint, 'SHA256:')) {
+            $fingerprint = 'SHA256:' . $fingerprint;
+        }
+        $file = tempnam($tempDir, 'hostkey');
+        if ($file === false) {
+            throw new RuntimeException('Temporäre Datei für Host-Schlüssel nicht möglich.');
+        }
+        try {
+            foreach ($lines as $line) {
+                file_put_contents($file, $line . "\n");
+                $print = Process::run(['ssh-keygen', '-l', '-E', 'sha256', '-f', $file])['stdout'];
+                if (str_contains($print, ' ' . rtrim($fingerprint, '=') . ' ')) {
+                    return $line;
+                }
+            }
+        } finally {
+            @unlink($file);
+        }
+        throw new RuntimeException('Kein Host-Schlüssel des Servers passt zum angegebenen Fingerabdruck.');
     }
 
     public static function isSupported(): bool
@@ -113,22 +160,27 @@ final class SftpTarget implements BackupTarget
             CURLOPT_USERPWD => $this->username . ':' . $this->password,
             CURLOPT_SSH_AUTH_TYPES => CURLSSH_AUTH_PASSWORD | CURLSSH_AUTH_KEYBOARD,
         ] + $options);
-        if ($this->hostKeySha256 !== '') {
-            if (!defined('CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256')) {
-                throw new RuntimeException('Prüfung des Host-Schlüssels ist mit dieser PHP-Version nicht möglich.');
-            }
-            $fingerprint = preg_replace('/^SHA256:/', '', trim($this->hostKeySha256));
-            curl_setopt($curl, constant('CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256'), rtrim((string) $fingerprint, '='));
+        // Host-Schlüssel immer prüfen: gespeicherte Zeilen im known_hosts-Format (siehe scanHostKeys()).
+        if (trim($this->knownHosts) === '') {
+            throw new RuntimeException('Host-Schlüssel des Servers unbekannt. Ziel bitte erneut speichern.');
         }
+        $knownHostsFile = tempnam($this->tempDir !== '' ? $this->tempDir : sys_get_temp_dir(), 'knownhosts');
+        if ($knownHostsFile === false) {
+            throw new RuntimeException('Temporäre Datei für Host-Schlüssel nicht möglich.');
+        }
+        file_put_contents($knownHostsFile, trim($this->knownHosts) . "\n");
+        curl_setopt($curl, CURLOPT_SSH_KNOWNHOSTS, $knownHostsFile);
         $result = curl_exec($curl);
+        @unlink($knownHostsFile);
         if ($result === false) {
             $hint = match (curl_errno($curl)) {
-                CURLE_LOGIN_DENIED => ' (Benutzername oder Passwort falsch)',
-                CURLE_REMOTE_FILE_NOT_FOUND => ' (Verzeichnis nicht gefunden)',
-                CURLE_PEER_FAILED_VERIFICATION => ' (Host-Schlüssel stimmt nicht mit dem Fingerabdruck überein)',
+                // libcurl-Fehlercodes; nicht alle sind in PHP als Konstanten definiert
+                67 => ' (Benutzername oder Passwort falsch)',
+                78 => ' (Verzeichnis nicht gefunden)',
+                60 => ' (Host-Schlüssel des Servers hat sich geändert oder passt nicht zum Fingerabdruck)',
                 default => '',
             };
-            throw new RuntimeException("{$action} fehlgeschlagen: " . curl_error($curl) . $hint);
+            throw new RuntimeException(trim("{$action} fehlgeschlagen: " . curl_error($curl)) . $hint);
         }
 
         return (string) $result;

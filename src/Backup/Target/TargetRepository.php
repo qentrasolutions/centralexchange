@@ -14,16 +14,23 @@ use RuntimeException;
  */
 final class TargetRepository
 {
+    /** @var \Closure(string, int, string, string): string */
+    private readonly \Closure $hostKeyScanner;
+
     /**
      * @param list<string> $directoryRoots erlaubte Wurzeln für Verzeichnis-Ziele
+     * @param (\Closure(string, int, string, string): string)|null $hostKeyScanner für Tests
      */
     public function __construct(
         private readonly PDO $pdo,
         private readonly SecretField $secrets,
         private readonly string $tempDir,
         private readonly array $directoryRoots = DirectoryTarget::ALLOWED_ROOTS,
+        ?\Closure $hostKeyScanner = null,
     ) {
+        $this->hostKeyScanner = $hostKeyScanner ?? SftpTarget::scanHostKeys(...);
     }
+
 
     /**
      * @return list<array<string, mixed>>
@@ -82,6 +89,10 @@ final class TargetRepository
         $config = [];
         foreach (TargetTypes::all()[$type]['fields'] as $field => $spec) {
             $value = trim($input[$field] ?? '');
+            if ($spec['kind'] === 'internal') {
+                $config[$field] = (string) ($existing['config'][$field] ?? '');
+                continue;
+            }
             if ($spec['kind'] === 'checkbox') {
                 $value = ($input[$field] ?? '') === '1' ? '1' : '0';
             } elseif ($spec['kind'] === 'secret') {
@@ -103,6 +114,24 @@ final class TargetRepository
 
         // Baut das Ziel einmal auf: prüft Hostnamen, Pfade und URLs.
         $this->build($type, $config);
+
+        if ($type === 'sftp') {
+            $old = $existing['config'] ?? [];
+            $changed = ($old['host'] ?? null) !== $config['host'] || ($old['port'] ?? null) !== $config['port']
+                || ($old['host_key'] ?? null) !== $config['host_key'];
+            if ($changed || $config['known_hosts'] === '') {
+                try {
+                    $config['known_hosts'] = ($this->hostKeyScanner)(
+                        $config['host'],
+                        (int) $config['port'],
+                        $config['host_key'],
+                        $this->tempDir,
+                    );
+                } catch (RuntimeException $e) {
+                    throw new InvalidArgumentException($e->getMessage(), 0, $e);
+                }
+            }
+        }
 
         return [
             'name' => $name,
@@ -193,7 +222,8 @@ final class TargetRepository
                 $c['username'] ?? '',
                 $c['password'] ?? '',
                 $c['path'] ?? '',
-                $c['host_key'] ?? '',
+                $c['known_hosts'] ?? '',
+                $this->tempDir,
             ),
             'smb' => new SmbTarget(
                 $c['server'] ?? '',

@@ -39,7 +39,9 @@
         </label>
         <?php foreach ($spec['fields'] as $field => $f) : ?>
             <?php $value = $values[$field] ?? ($f['default'] ?? ''); ?>
-            <?php if ($f['kind'] === 'checkbox') : ?>
+            <?php if ($f['kind'] === 'internal') : ?>
+                <?php continue; ?>
+            <?php elseif ($f['kind'] === 'checkbox') : ?>
                 <label class="check">
                     <input type="checkbox" name="<?= e($field) ?>" value="1" <?= $value === '1' ? 'checked' : '' ?>>
                     <span><?= e($f['label']) ?></span>

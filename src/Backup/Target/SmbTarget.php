@@ -105,7 +105,8 @@ final class SmbTarget implements BackupTarget
         if (preg_match('/NT_STATUS_NO_SUCH_FILE/', $output) === 1 && str_starts_with($command, 'ls ')) {
             return '';
         }
-        if ($result['code'] !== 0 || preg_match('/NT_STATUS_[A-Z_]+/', $output, $m) === 1) {
+        $hasStatus = preg_match('/NT_STATUS_[A-Z_]+/', $output, $m) === 1;
+        if ($result['code'] !== 0 || $hasStatus) {
             $status = $m[0] ?? ('Exit-Code ' . $result['code']);
             $hint = match ($status) {
                 'NT_STATUS_LOGON_FAILURE' => ': Benutzername oder Passwort falsch',

@@ -79,7 +79,7 @@ if [ "${CX_SKIP_APT:-0}" != "1" ]; then
         asterisk asterisk-modules asterisk-core-sounds-en-gsm \
         unixodbc odbc-mariadb \
         composer git unzip openssl ssl-cert ca-certificates curl \
-        sudo certbot ufw fail2ban cron smbclient >>"$LOG" 2>&1
+        sudo certbot ufw fail2ban cron smbclient openssh-client >>"$LOG" 2>&1
     # Deutsche Ansagen, falls im Paketarchiv vorhanden
     apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "Deutsche Ansagen nicht verfügbar, Asterisk spricht Englisch."
 fi

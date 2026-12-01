@@ -283,6 +283,30 @@ final class BackupServiceTest extends DatabaseTestCase
         self::assertCount(2, glob($this->paths->archiveDir . '/cenx-backup-*') ?: []);
     }
 
+    public function testSftpHostKeyIsFetchedOnceAndKeptOnEdit(): void
+    {
+        $calls = 0;
+        $scanner = static function (string $host, int $port, string $fingerprint) use (&$calls): string {
+            $calls++;
+
+            return "[{$host}]:{$port} ssh-ed25519 AAAAschluessel{$calls}";
+        };
+        $targets = new TargetRepository($this->pdo(), new SecretField(new SecretBox(self::APP_KEY)), sys_get_temp_dir(), [], $scanner);
+        $input = [
+            'type' => 'sftp', 'name' => 'Storage Box', 'enabled' => '1', 'keep_count' => '7', 'host' => 'box.example.at',
+            'port' => '23', 'username' => 'u1', 'password' => 'pw', 'path' => '/cenx', 'known_hosts' => 'manipuliert',
+        ];
+        $id = $targets->save($targets->validate($input));
+        self::assertSame('[box.example.at]:23 ssh-ed25519 AAAAschluessel1', $targets->find($id)['config']['known_hosts']);
+
+        $targets->save($targets->validate(['name' => 'Box'] + $input, $targets->find($id)), $id);
+        self::assertSame(1, $calls);
+        self::assertSame('[box.example.at]:23 ssh-ed25519 AAAAschluessel1', $targets->find($id)['config']['known_hosts']);
+
+        $targets->save($targets->validate(['port' => '22'] + $input, $targets->find($id)), $id);
+        self::assertSame(2, $calls);
+    }
+
     public function testStaleRunningJobsAreFailed(): void
     {
         $jobs = new BackupJobs($this->pdo());

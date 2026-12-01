@@ -58,7 +58,8 @@ final class TargetTypes
             ],
             'sftp' => [
                 'label' => 'SFTP',
-                'hint' => 'Linux-Server, NAS, Hetzner Storage Box. Das Verzeichnis wird bei Bedarf angelegt.',
+                'hint' => 'Linux-Server, NAS, Hetzner Storage Box. Das Verzeichnis wird bei Bedarf angelegt. Der '
+                    . 'Host-Schlüssel wird beim Speichern abgerufen und danach bei jeder Verbindung geprüft.',
                 'fields' => [
                     'host' => ['label' => 'Server', 'kind' => 'text', 'required' => true, 'placeholder' => 'nas.local'],
                     'port' => ['label' => 'Port', 'kind' => 'number', 'default' => '22'],
@@ -73,6 +74,8 @@ final class TargetTypes
                         'placeholder' => 'SHA256:…',
                         'help' => 'empfohlen; ermitteln mit: ssh-keyscan server | ssh-keygen -lf -',
                     ],
+                    // Vom Server beim Speichern geholt, nicht im Formular.
+                    'known_hosts' => ['label' => 'Host-Schlüssel', 'kind' => 'internal'],
                 ],
             ],
             'smb' => [
