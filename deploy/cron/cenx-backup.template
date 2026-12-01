@@ -1,0 +1,6 @@
+# CENX Backup-Dienst (F-ADM-05): geplante Sicherungen und Aufträge aus dem Webinterface.
+# Läuft als root, weil Voicemails, Aufzeichnungen und /etc/asterisk gelesen und
+# beim Einspielen geschrieben werden. Eingerichtet von install.sh.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * root /usr/bin/php @@APP_DIR@@/bin/cx backup:worker >>/var/log/cenx-backup.log 2>&1

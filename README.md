@@ -17,6 +17,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
+| Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
 | Englische Oberfläche (F-ADM-08) | geplant |
 
 ## Architektur
@@ -99,6 +100,32 @@ bin/cx asterisk:show extensions.conf   # erzeugte Datei ansehen
 bin/cx asterisk:apply                  # schreiben und Asterisk neu laden (nur bei Änderungen)
 ```
 
+## Backup und Wiederherstellung
+
+Unter **Backup und Wiederherstellung** (nur Systemadministratoren) wird die ganze Anlage als ein Archiv gesichert, heruntergeladen, auf einen anderen Server übertragen und wieder eingespielt.
+
+| Inhalt der Sicherung | Beim Einspielen |
+| --- | --- |
+| Datenbank: Benutzer, Nebenstellen, Trunks, Durchwahlen, Einstellungen, Revisions- und Ereignisprotokoll, Anrufliste (abwählbar) | ersetzt; danach Schema-Update, falls die Sicherung älter ist |
+| Voicemails und Mailbox-Ansagen, Gesprächsaufzeichnungen (je abwählbar) | ersetzt |
+| `/etc/asterisk` (Grund- und erzeugte Konfiguration), `/etc/cenx` (Zertifikat) | nicht zurückgespielt: die Grundkonfiguration enthält die Zugangsdaten dieses Servers, die erzeugten Dateien entstehen neu aus der Datenbank |
+| `app_key` | zweite Faktoren und gespeicherte Passwörter werden auf den Schlüssel dieses Servers umgeschlüsselt; Wiederherstellungscodes müssen neu erzeugt werden |
+
+- **Zeitplan:** täglich oder wöchentlich zu einer Uhrzeit (Zeitzone des Servers). War der Server zur geplanten Zeit aus, wird die Sicherung einmal nachgeholt. Auf dem Server bleiben die neuesten *n* Sicherungen (Standard 7).
+- **Speicherziele:** S3-kompatibler Cloudspeicher (AWS, Hetzner, Wasabi, IONOS, MinIO …), WebDAV/Nextcloud, SFTP, Windows-Freigabe oder NAS per SMB 2/3 und ein eingehängtes Verzeichnis (z. B. NFS per `/etc/fstab`, erlaubt unter `/mnt`, `/media`, `/srv`, `/backup`, `/var/backups`). Mehrere Ziele gleichzeitig sind möglich, jedes mit eigener Aufbewahrung. Gelöscht werden dort nur Dateien `cenx-backup-*`. Zugangsdaten liegen mit dem `app_key` verschlüsselt in der Datenbank; „Testen“ prüft die Verbindung sofort. Bei SFTP wird der Host-Schlüssel beim Speichern abgerufen (optional gegen einen angegebenen SHA256-Fingerabdruck geprüft) und danach bei jeder Verbindung verlangt.
+- **Verschlüsselung:** mit einer Passphrase (Argon2id, XChaCha20-Poly1305 von libsodium, blockweise authentisiert). Pflicht, sobald ein Speicherziel eingerichtet ist, weil Sicherungen alle SIP-Passwörter enthalten. Die Passphrase getrennt vom Server aufbewahren.
+- **Einspielen:** eine Sicherung vom Server auswählen oder hochladen. Vorher entsteht automatisch eine Sicherheitskopie des aktuellen Stands; danach werden die Asterisk-Dateien neu erzeugt und alle Anmeldungen beendet. Archive werden vor dem Entpacken geprüft (keine Verknüpfungen, keine Pfade außerhalb, Prüfsumme der Datenbank).
+- **Backup-Dienst:** Sichern und Einspielen braucht Zugriff auf Voicemails und `/etc/asterisk`, den der Webserver nicht hat. `install.sh` richtet deshalb `/etc/cron.d/cenx-backup` ein, das `bin/cx backup:worker` minütlich als root startet; das Webinterface legt nur Aufträge an. Protokoll: `/var/log/cenx-backup.log`.
+
+Umzug auf einen neuen Server oder Wiederherstellung nach einem Totalausfall:
+
+```bash
+sudo ./install.sh                                   # neuer Server, Web-Installer nicht nötig
+sudo /opt/cenx/bin/cx backup:restore /pfad/cenx-backup-20261201-023000.tar.gz.enc
+```
+
+Weitere Befehle: `sudo bin/cx backup:create [--no-upload]` (sofort sichern), `bin/cx backup:list`.
+
 ## Zertifikat, NAT und Firewall
 
 Unter **Einstellungen > Zertifikat** und **Einstellungen > Netzwerk und Firewall**.
@@ -135,6 +162,7 @@ install.sh                  Installation auf frischem Ubuntu 24.04
 deploy/apache/              Apache-vHost mit HTTPS (Vorlage für install.sh)
 deploy/asterisk/            Grundkonfiguration für Asterisk (AMI, ODBC, Module, RTP, HTTP, Logs)
 deploy/system/              sudoers-Regel und Wrapper für den Helfer
+deploy/cron/, deploy/php/   Backup-Dienst (Cron) und Upload-Limits für PHP
 public/                     DocumentRoot: index.php, CSS, JS
 src/
   Kernel.php                Verdrahtung und Routen
@@ -149,6 +177,8 @@ src/
   Asterisk/                 Konfigurationsgenerator, AMI-Client, Live-Status
   Telephony/                Fachregeln und Anlegen von Nebenstellen und Trunks
   Installer/                Web-Installer, Systemprüfung, Einrichtungs-Token
+  Backup/                   Sicherung, Wiederherstellung, Verschlüsselung, Zeitplan, Backup-Dienst
+  Backup/Target/            Speicherziele: S3, WebDAV, SFTP, SMB, Verzeichnis
   Network/                  NAT-, RTP- und Firewall-Einstellungen, Netze (CIDR)
   Certificate/              Zertifikat lesen, Domain prüfen
   System/                   Aufruf des Helfers, ufw-Regeln, fail2ban-Jail
@@ -217,4 +247,3 @@ Die GitHub-Action in `.github/workflows/ci.yml` führt beides mit PHP 8.2 und 8.
 ## Nächste Schritte
 
 1. Verwaltungsseiten für Nebenstellen und SIP-Trunks (F-ADM-01) inklusive CSV-Import (F-ADM-02).
-2. Backup und Wiederherstellung (F-ADM-05).

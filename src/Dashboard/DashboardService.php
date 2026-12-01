@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cenx\Dashboard;
 
+use Cenx\Backup\Schedule;
 use Cenx\Event\EventLog;
 use Cenx\Pbx\PbxEngine;
 use PDO;
@@ -58,8 +59,8 @@ final class DashboardService
                 ),
                 'event_log_entries' => $this->events->count(),
                 'call_log_entries' => $this->count('SELECT COUNT(*) FROM cdr'),
-                // Backup (F-ADM-05) und Firewall-Test folgen in eigenen Ausbauschritten.
-                'backup' => null,
+                'backup' => $this->backupStatus($settings),
+                // Firewall-Test folgt in einem eigenen Ausbauschritt.
                 'firewall_check' => null,
                 'services' => $services,
             ],
@@ -81,6 +82,48 @@ final class DashboardService
     private function settings(): array
     {
         return $this->pdo->query('SELECT name, value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
+    /**
+     * Zeile „Automatisches Backup“ (F-ADM-05).
+     *
+     * @param array<string, string> $settings
+     * @return array{value: string, state: string}
+     */
+    private function backupStatus(array $settings): array
+    {
+        $schedule = $settings['backup_schedule'] ?? Schedule::OFF;
+        $last = $this->pdo->query(
+            "SELECT status, finished_at FROM backup_jobs WHERE type = 'backup' AND status IN ('done', 'failed')"
+            . ' ORDER BY finished_at DESC, id DESC LIMIT 1',
+        )->fetch();
+        $failedTargets = $this->count(
+            "SELECT COUNT(*) FROM backup_targets WHERE enabled = 1 AND last_status = 'error'",
+        );
+
+        if ($last === false) {
+            return $schedule === Schedule::OFF
+                ? ['value' => 'nicht eingerichtet', 'state' => 'warning']
+                : ['value' => 'noch keine Sicherung', 'state' => 'unknown'];
+        }
+
+        $finished = new \DateTimeImmutable((string) $last['finished_at'], new \DateTimeZone('UTC'));
+        $when = $finished->setTimezone(Schedule::serverTimezone())->format('d.m. H:i');
+        if ($last['status'] === 'failed') {
+            return ['value' => "fehlgeschlagen ({$when})", 'state' => 'error'];
+        }
+        if ($failedTargets > 0) {
+            return ['value' => "Übertragung fehlgeschlagen ({$when})", 'state' => 'warning'];
+        }
+        if ($schedule === Schedule::OFF) {
+            return ['value' => "nur manuell, zuletzt {$when}", 'state' => 'warning'];
+        }
+        $maxAge = $schedule === Schedule::WEEKLY ? 8 * 86400 : 2 * 86400;
+        if (time() - $finished->getTimestamp() > $maxAge) {
+            return ['value' => "überfällig, zuletzt {$when}", 'state' => 'warning'];
+        }
+
+        return ['value' => "zuletzt {$when}", 'state' => 'ok'];
     }
 
     /**

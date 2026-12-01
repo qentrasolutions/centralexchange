@@ -92,7 +92,7 @@ $severityLabels = ['info' => 'Information', 'warning' => 'Warnung', 'error' => '
             ]) ?>
             <?= $view->partial('partials/status-row', [
                 'key' => 'backup', 'label' => 'Automatisches Backup', 'href' => '/backup',
-                'value' => 'nicht eingerichtet', 'state' => 'warning',
+                'value' => $pbx['backup']['value'], 'state' => $pbx['backup']['state'],
             ]) ?>
             <?= $view->partial('partials/status-row', [
                 'key' => 'firewall_check', 'label' => 'Firewall-Test', 'href' => '/settings',

@@ -13,6 +13,7 @@ final class Request
      * @param array<string, mixed>  $query
      * @param array<string, mixed>  $post
      * @param array<string, string> $server
+     * @param array<string, mixed>  $files wie $_FILES
      */
     public function __construct(
         public readonly string $method,
@@ -20,6 +21,7 @@ final class Request
         private readonly array $query = [],
         private readonly array $post = [],
         private readonly array $server = [],
+        private readonly array $files = [],
     ) {
     }
 
@@ -34,6 +36,7 @@ final class Request
             $_GET,
             $_POST,
             array_map('strval', array_filter($_SERVER, 'is_scalar')),
+            $_FILES,
         );
     }
 
@@ -56,6 +59,26 @@ final class Request
         $value = $this->post[$key] ?? $default;
 
         return is_string($value) ? $value : $default;
+    }
+
+    /**
+     * Hochgeladene Datei (einzelnes Feld, kein Array).
+     *
+     * @return array{name: string, tmp_name: string, size: int, error: int}|null
+     */
+    public function file(string $key): ?array
+    {
+        $file = $this->files[$key] ?? null;
+        if (!is_array($file) || !is_string($file['tmp_name'] ?? null) || !is_int($file['error'] ?? null)) {
+            return null;
+        }
+
+        return [
+            'name' => (string) ($file['name'] ?? ''),
+            'tmp_name' => $file['tmp_name'],
+            'size' => (int) ($file['size'] ?? 0),
+            'error' => $file['error'],
+        ];
     }
 
     public function header(string $name): ?string

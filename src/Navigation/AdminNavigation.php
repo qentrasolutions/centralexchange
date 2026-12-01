@@ -28,7 +28,7 @@ final class AdminNavigation
             ['path' => '/queues', 'label' => 'Warteschlangen', 'icon' => 'queue', 'ready' => false],
             ['path' => '/bridges', 'label' => 'Standortverbindungen', 'icon' => 'bridge', 'ready' => false],
             ['path' => '/recordings', 'label' => 'Aufzeichnungen', 'icon' => 'record', 'ready' => false],
-            ['path' => '/backup', 'label' => 'Backup und Wiederherstellung', 'icon' => 'backup', 'ready' => false],
+            ['path' => '/backup', 'label' => 'Backup und Wiederherstellung', 'icon' => 'backup', 'ready' => true],
             ['path' => '/call-log', 'label' => 'Anrufliste', 'icon' => 'calllog', 'ready' => false],
             ['path' => '/reports', 'label' => 'Berichte', 'icon' => 'reports', 'ready' => false],
             ['path' => '/settings', 'label' => 'Einstellungen', 'icon' => 'settings', 'ready' => true],
