@@ -394,3 +394,15 @@ a.topbar__user:hover { color: var(--cenx-brand); }
     .card { border: 0; box-shadow: none; break-inside: avoid; }
     .barchart__bar, .legend { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* Ansagen: Aufnahme im Browser, Anleitung */
+.recorder { margin-top: 0.75rem; padding: 0.75rem; border: 1px dashed var(--cenx-border, #ccc); border-radius: var(--cenx-radius); }
+.recorder__title { margin: 0 0 0.5rem; }
+.recorder__controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+.recorder audio { display: block; margin: 0.5rem 0; }
+.steps { padding-left: 1.25rem; }
+.steps li { margin-bottom: 0.5rem; }
+
+/* Benutzer: Profilbild */
+.avatar-field { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; background: var(--cenx-border, #ddd); }

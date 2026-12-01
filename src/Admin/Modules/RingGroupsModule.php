@@ -78,6 +78,14 @@ final class RingGroupsModule extends Module
             ),
             new Field('cid_name_prefix', t('Namenszusatz für Anrufer'), max: 32, placeholder: t('z. B. Vertrieb: ')),
             new Field(
+                'announce_prompt_id',
+                t('Ansage vor dem Klingeln'),
+                'select',
+                options: PromptsModule::choices($this->pdo, 'prompt', t('– keine –')),
+                nullable: true,
+                hint: t('Anrufer hören die Ansage, danach klingelt die Gruppe.')
+            ),
+            new Field(
                 'members',
                 t('Mitglieder'),
                 'members',

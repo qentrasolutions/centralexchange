@@ -20,8 +20,16 @@ use Throwable;
  */
 abstract class Module
 {
+    /** Wer gerade speichert oder löscht (für Prüfungen wie "nicht das eigene Konto") */
+    protected ?User $actor = null;
+
     public function __construct(protected readonly PDO $pdo)
     {
+    }
+
+    public function actingAs(User $user): void
+    {
+        $this->actor = $user;
     }
 
     /** URL der Liste, z. B. /ring-groups */

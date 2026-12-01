@@ -100,8 +100,26 @@ final class InboundRulesModule extends Module
                 hint: t('Wird dem Anrufernamen vorangestellt, z. B. „Support: “')
             ),
             new Field('enabled', t('Aktiv'), 'checkbox', default: '1'),
+            new Field(
+                'greeting_prompt_id',
+                t('Begrüßung'),
+                'select',
+                options: PromptsModule::choices($this->pdo, 'prompt', t('– keine –')),
+                nullable: true,
+                section: $routing,
+                hint: t('Wird abgespielt, bevor der Anruf zum Ziel geht.')
+            ),
             new Field('destination', t('Ziel'), 'destination', section: $routing),
             new Field('schedule_id', t('Zeitplan'), 'select', options: $schedules, nullable: true, section: $routing),
+            new Field(
+                'closed_prompt_id',
+                t('Ansage außerhalb der Bürozeiten'),
+                'select',
+                options: PromptsModule::choices($this->pdo, 'prompt', t('– keine –')),
+                nullable: true,
+                section: $routing,
+                hint: t('Gilt auch im Nachtmodus (Tag/Nacht-Umschaltung).')
+            ),
             new Field('closed', t('Ziel außerhalb der Bürozeiten'), 'destination', section: $routing),
         ];
     }

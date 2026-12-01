@@ -28,7 +28,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_mysql, mbstring
+          extensions: pdo_mysql, mbstring, gd
           coverage: none
       - run: composer install --no-interaction --no-progress
       - name: Codierrichtlinie PSR-12 (NF-BED-04)

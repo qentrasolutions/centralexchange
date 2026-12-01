@@ -159,6 +159,13 @@ final class ExtensionsModule extends Module
                 section: $phone,
                 hint: t('Nur mit Ansage bzw. Einwilligung (NF-DS-04)')
             ),
+            new Field(
+                'may_record_prompts',
+                t('Ansagen per Telefon aufnehmen'),
+                'checkbox',
+                section: $phone,
+                hint: t('Erlaubt die Kennziffer *77 (neue Ansage) bzw. *77 + Nr. (Ansage ersetzen).')
+            ),
             new Field('voicemail_enabled', t('Mailbox aktiv'), 'checkbox', default: '1', section: $voicemail),
             new Field(
                 'voicemail_pin',

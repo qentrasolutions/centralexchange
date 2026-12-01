@@ -121,7 +121,7 @@ if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
     [ -n "$candidate" ] && [ "$candidate" != "(none)" ] \
         || die "$(msg no_asterisk)"
     apt-get install -y -q --no-install-recommends \
-        apache2 libapache2-mod-php php-cli php-mysql php-mbstring php-xml php-curl \
+        apache2 libapache2-mod-php php-cli php-mysql php-mbstring php-xml php-curl php-gd \
         mariadb-server \
         asterisk asterisk-modules asterisk-core-sounds-en-gsm \
         unixodbc odbc-mariadb \
@@ -238,6 +238,8 @@ install -d -m 0755 /var/lib/cenx
 install -d -m 2770 -o "$WEB_USER" -g asterisk /var/lib/cenx/sounds
 install -d -m 0755 -o asterisk -g asterisk /var/spool/asterisk/monitor
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/monitor/cenx
+# Per Telefon (*77) aufgenommene Ansagen: Asterisk schreibt, das Webinterface übernimmt und löscht
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-prompts
 
 # Zertifikat für Apache und Asterisk. Anfangs selbst signiert, Let's Encrypt im Webinterface.
 [ -f /etc/ssl/certs/ssl-cert-snakeoil.pem ] || make-ssl-cert generate-default-snakeoil --force-overwrite >>"$LOG" 2>&1

@@ -9,6 +9,7 @@ use Cenx\Auth\AuthService;
 use Cenx\Auth\LoginThrottle;
 use Cenx\Auth\TwoFactorService;
 use Cenx\Auth\User;
+use Cenx\Auth\UserProfile;
 use Cenx\Auth\UserRepository;
 use Cenx\Controller\AccountController;
 use Cenx\Controller\AuthController;
@@ -49,6 +50,7 @@ use Cenx\Admin\Modules\RingGroupsModule;
 use Cenx\Admin\Modules\SchedulesModule;
 use Cenx\Admin\Modules\SiteLinksModule;
 use Cenx\Admin\Modules\TrunksModule;
+use Cenx\Admin\Modules\UsersModule;
 use Cenx\Asterisk\AsteriskConfigurator;
 use Cenx\Asterisk\AsteriskFactory;
 use Cenx\Branding\Logo;
@@ -60,6 +62,8 @@ use Cenx\Security\SecretBox;
 use Cenx\Settings\SettingsRepository;
 use Cenx\System\SudoRunner;
 use Cenx\System\SystemRunner;
+use Cenx\Telephony\AudioFile;
+use Cenx\Telephony\PromptInbox;
 use Cenx\View\View;
 use PDO;
 use Throwable;
@@ -219,7 +223,11 @@ final class Kernel
         $extensions = new ExtensionsModule($pdo);
         $contacts = new ContactsModule($pdo);
         $phones = new PhonesModule($pdo, $engine, $provisioning);
-        $prompts = new PromptsModule($pdo);
+        $prompts = new PromptsModule(
+            $pdo,
+            new AudioFile(),
+            new PromptInbox($pdo, $configurator->promptInboxDirectory()),
+        );
         $schedules = new SchedulesModule($pdo, $engine);
 
         // Sonderseiten vor den allgemeinen Routen, damit nichts überdeckt wird
@@ -245,6 +253,10 @@ final class Kernel
         $this->router->post('/contacts/import', $this->admin($telephony->import(...)));
         $this->router->get('/phones/config', $this->admin($telephony->phoneConfig(...)));
         $this->router->get('/prompts/play', $this->admin($telephony->playPrompt(...)));
+        $this->router->post('/prompts/import', $this->admin($telephony->importPhonePrompts(...)));
+        $this->router->get('/users/avatar', $this->admin(
+            static fn (Request $r, User $u): Response => self::avatar($pdo, (int) $r->query('id')),
+        ));
         $this->router->post('/schedules/mode', $this->admin($telephony->scheduleMode(...)));
         // Tischtelefone holen ihre Konfiguration mit eigenem Zugang (HTTP Basic)
         $this->router->prefix('/provision/', $telephony->provision(...));
@@ -253,6 +265,7 @@ final class Kernel
             [
             $phones,
             $extensions,
+            new UsersModule($pdo),
             new GroupsModule($pdo),
             $contacts,
             new TrunksModule($pdo, $engine),
@@ -287,6 +300,23 @@ final class Kernel
         $this->router->get('/recordings/file', $this->admin($reports->recordingFile(...)));
         $this->router->post('/recordings/delete', $this->admin($reports->deleteRecording(...)));
         $this->router->post('/recordings/settings', $this->admin($reports->saveRecordingSettings(...)));
+    }
+
+    /**
+     * Profilbild eines Kontos für das Admin-Webinterface.
+     */
+    private static function avatar(PDO $pdo, int $id): Response
+    {
+        $avatar = UserProfile::avatar($pdo, $id);
+        if ($avatar === null) {
+            return new Response(t('Nicht gefunden'), 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+
+        return new Response($avatar['data'], 200, [
+            'Content-Type' => $avatar['mime'],
+            'Content-Length' => (string) strlen($avatar['data']),
+            'Cache-Control' => 'private, max-age=86400',
+        ]);
     }
 
     private function registerBackup(BackupController $backup): void

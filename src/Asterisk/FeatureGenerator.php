@@ -21,12 +21,17 @@ use Cenx\Telephony\ExtensionNumber;
  *   cenx-sched-<id>     setzt CENX_OPEN nach Zeitplan und Tag/Nacht-Umschaltung
  *   cenx-screen         Sperrliste und Namensanzeige für eingehende Anrufe
  *   cenx-record         Aufzeichnung starten (einmal je Gespräch)
+ *   cenx-promptrec      Ansage per Telefon aufnehmen (Kennziffer *77)
  *   cenx-from-site-<id> Anrufe von einem anderen Standort
  */
 final class FeatureGenerator
 {
     public const DEFAULT_SOUNDS_DIR = '/var/lib/cenx/sounds';
     public const DEFAULT_RECORDINGS_DIR = '/var/spool/asterisk/monitor/cenx';
+    /** Hier legt Asterisk per Telefon aufgenommene Ansagen ab, CENX übernimmt sie in die Datenbank. */
+    public const DEFAULT_PROMPT_INBOX_DIR = '/var/spool/asterisk/cenx-prompts';
+    /** Kennziffer: *77 nimmt eine neue Ansage auf, *77<Nr> ersetzt Ansage Nr. */
+    public const PROMPT_RECORD_CODE = '*77';
 
     /** @var array<string, array<int, true>> Typ => vorhandene IDs */
     private array $exists = [];
@@ -60,6 +65,12 @@ final class FeatureGenerator
      */
     public function destination(Destination $destination): array
     {
+        if ($destination->type === Destination::PROMPT) {
+            $announce = $this->announce($destination->id);
+
+            return $announce === [] ? ['NoOp(Ansage fehlt)', 'Hangup()'] : [...$announce, 'Wait(1)', 'Hangup()'];
+        }
+
         return $destination->dialplan(
             $this->extensionsById,
             fn (string $type, int $id): bool => isset($this->exists[$type][$id]),
@@ -90,13 +101,33 @@ final class FeatureGenerator
         if ($promptId === null || !isset($this->data->prompts[$promptId])) {
             return null;
         }
+        if ($this->data->prompts[$promptId]['kind'] === 'moh') {
+            return null; // Wartemusik liegt als Verzeichnis vor, nicht als einzelne Ansage
+        }
 
         return $this->soundsDir() . '/prompt-' . $promptId;
+    }
+
+    /**
+     * Abheben und Ansage abspielen; leer, wenn es die Ansage nicht (mehr) gibt.
+     *
+     * @return list<string>
+     */
+    public function announce(mixed $promptId): array
+    {
+        $path = $this->soundPath($promptId === null || $promptId === '' ? null : (int) $promptId);
+
+        return $path === null ? [] : ['Answer()', "Playback({$path})"];
     }
 
     public function soundsDir(): string
     {
         return $this->path($this->settings['sounds_dir'] ?? self::DEFAULT_SOUNDS_DIR);
+    }
+
+    private function promptInboxDir(): string
+    {
+        return $this->path($this->settings['prompt_inbox_dir'] ?? self::DEFAULT_PROMPT_INBOX_DIR);
     }
 
     private function recordingsDir(): string
@@ -256,6 +287,10 @@ final class FeatureGenerator
     {
         $out = "include => cenx-local\n";
         $out .= "exten => *8,1,Pickup()\n same => n,Hangup()\n";
+        $code = self::PROMPT_RECORD_CODE;
+        $out .= "exten => {$code},1,Set(CENX_PROMPT_TARGET=0)\n same => n,Goto(cenx-promptrec,s,1)\n";
+        $out .= "exten => _{$code}.,1,Set(CENX_PROMPT_TARGET=\${FILTER(0123456789,\${EXTEN:3})})\n";
+        $out .= " same => n,Goto(cenx-promptrec,s,1)\n";
         foreach ($this->data->queues as $queue) {
             $number = ConfigValue::number((string) $queue['number']);
             $name = 'cenx-queue-' . (int) $queue['id'];
@@ -345,7 +380,7 @@ final class FeatureGenerator
 
     public function contexts(): string
     {
-        $out = $this->autoAnswer() . $this->recordContext() . $this->screenContext();
+        $out = $this->autoAnswer() . $this->recordContext() . $this->promptRecordContext() . $this->screenContext();
         foreach ($this->data->ringGroups as $group) {
             $out .= $this->ringGroup($group);
         }
@@ -394,6 +429,35 @@ final class FeatureGenerator
         $out .= " same => n,MixMonitor({$dir}/\${CENX_RECFILE},b)\n";
         $out .= " same => n,Set(CDR(userfield)=rec:\${CENX_RECFILE})\n";
         $out .= " same => n(done),Return()\n\n";
+
+        return $out;
+    }
+
+    /**
+     * Ansage per Telefon: Aufnahme nach dem Piepton, Ende mit #. Danach wird
+     * sie vorgespielt; 2 nimmt neu auf, 1 oder Auflegen speichert. Erst beim
+     * Auflegen bekommt die Datei ihren endgültigen Namen
+     * <Ansage-Nr. oder 0>-<Nebenstelle>-<Zeit>.wav, vorher holt CENX sie nicht ab.
+     * Nur Nebenstellen mit der Berechtigung "Ansagen aufnehmen" (CENX_PROMPTREC).
+     */
+    private function promptRecordContext(): string
+    {
+        $dir = $this->promptInboxDir();
+        $out = "[cenx-promptrec]\n";
+        $out .= "exten => s,1,GotoIf(\$[\"\${CENX_PROMPTREC}\" != \"1\" | \"\${CENX_EXTENSION}\" = \"\"]?denied)\n";
+        $out .= " same => n,Set(CENX_PROMPT_TARGET=\$[0\${CENX_PROMPT_TARGET} + 0])\n";
+        $out .= " same => n,Set(CENX_RECBASE={$dir}/\${CENX_PROMPT_TARGET}-\${FILTER(0123456789,\${CENX_EXTENSION})}"
+            . "-\${EPOCH})\n";
+        $out .= " same => n,Answer()\n same => n,Wait(1)\n";
+        $out .= " same => n(record),Record(\${CENX_RECBASE}.part.wav,0,300,k)\n";
+        $out .= " same => n,Playback(\${CENX_RECBASE}.part)\n";
+        $out .= " same => n,Read(CENX_CHOICE,beep,1,,1,6)\n";
+        $out .= " same => n,GotoIf(\$[\"\${CENX_CHOICE}\" = \"2\"]?record)\n";
+        $out .= " same => n,Playback(auth-thankyou)\n same => n,Hangup()\n";
+        $out .= " same => n(denied),Answer()\n same => n,Playback(access-denied)\n same => n,Hangup()\n";
+        $out .= "exten => h,1,GotoIf(\$[\"\${CENX_RECBASE}\" = \"\"]?done)\n";
+        $out .= " same => n,System(mv -f \${CENX_RECBASE}.part.wav \${CENX_RECBASE}.wav)\n";
+        $out .= " same => n(done),NoOp()\n\n";
 
         return $out;
     }
@@ -475,7 +539,10 @@ final class FeatureGenerator
         if ($trunk !== null && (int) ($trunk['record_calls'] ?? 0) === 1) {
             $lines[] = 'Gosub(cenx-record,s,1)';
         }
-        $open = $this->destination(Destination::fromRow($did, 'destination'));
+        $open = [
+            ...$this->announce($did['greeting_prompt_id'] ?? null),
+            ...$this->destination(Destination::fromRow($did, 'destination')),
+        ];
         $scheduleId = $did['schedule_id'] ?? null;
         $hasSchedule = false;
         foreach ($this->data->schedules as $schedule) {
@@ -487,7 +554,10 @@ final class FeatureGenerator
         $lines[] = 'Gosub(cenx-sched-' . (int) $scheduleId . ',s,1)';
         $lines[] = 'GotoIf($["${CENX_OPEN}" = "0"]?closed)';
         array_push($lines, ...$open);
-        $closed = $this->destination(Destination::fromRow($did, 'closed'));
+        $closed = [
+            ...$this->announce($did['closed_prompt_id'] ?? null),
+            ...$this->destination(Destination::fromRow($did, 'closed')),
+        ];
         $closed[0] = '(closed)' . $closed[0];
 
         return [...$lines, ...$closed];
@@ -507,11 +577,15 @@ final class FeatureGenerator
         if ($prefix !== '') {
             $out .= " same => n,Set(CALLERID(name)={$prefix} \${CALLERID(name)})\n";
         }
+        $announce = $this->announce($group['announce_prompt_id'] ?? null);
+        $out .= self::same($announce);
+        // Nach der Ansage ist der Anruf angenommen: Freizeichen selbst erzeugen
+        $options = $announce === [] ? 't' : 'tr';
         if ($targets !== []) {
             switch ($group['strategy']) {
                 case 'hunt':
                     foreach ($targets as $target) {
-                        $out .= " same => n,Dial({$target},{$seconds},t)\n";
+                        $out .= " same => n,Dial({$target},{$seconds},{$options})\n";
                     }
                     break;
                 case 'rotate':
@@ -523,13 +597,14 @@ final class FeatureGenerator
                     for ($start = 0; $start < $count; $start++) {
                         for ($i = 0; $i < $count; $i++) {
                             $label = $i === 0 ? "(o{$start})" : '';
-                            $out .= " same => n{$label},Dial({$targets[($start + $i) % $count]},{$seconds},t)\n";
+                            $target = $targets[($start + $i) % $count];
+                            $out .= " same => n{$label},Dial({$target},{$seconds},{$options})\n";
                         }
                         $out .= " same => n,Goto(fallback)\n";
                     }
                     break;
                 default:
-                    $out .= ' same => n,Dial(' . implode('&', $targets) . ",{$seconds},t)\n";
+                    $out .= ' same => n,Dial(' . implode('&', $targets) . ",{$seconds},{$options})\n";
             }
         }
         $lines = $this->destination(Destination::fromRow($group, 'fallback'));
@@ -566,6 +641,12 @@ final class FeatureGenerator
         $out .= "exten => s,1,NoOp(Warteschlange {$id})\n same => n,Answer()\n";
         if ((int) ($queue['record_calls'] ?? 0) === 1) {
             $out .= " same => n,Set(__CENX_FROM_TRUNK=1)\n same => n,Gosub(cenx-record,s,1)\n";
+        }
+        $join = $this->soundPath(
+            ($queue['join_prompt_id'] ?? null) === null ? null : (int) $queue['join_prompt_id'],
+        );
+        if ($join !== null) {
+            $out .= " same => n,Playback({$join})\n";
         }
         $out .= " same => n,Queue(cenx-queue-{$id},t,,,{$wait})\n";
         foreach ($this->destination(Destination::fromRow($queue, 'fallback')) as $line) {
@@ -704,6 +785,13 @@ final class FeatureGenerator
             $frequency = (int) $queue['announce_position'] === 1 ? max(15, (int) $queue['announce_frequency']) : 0;
             $out .= 'announce-frequency=' . $frequency . "\n";
             $out .= "announce-holdtime=no\n";
+            $periodic = $this->soundPath(
+                ($queue['periodic_prompt_id'] ?? null) === null ? null : (int) $queue['periodic_prompt_id'],
+            );
+            if ($periodic !== null) {
+                $out .= "periodic-announce={$periodic}\n";
+                $out .= 'periodic-announce-frequency=' . max(15, (int) ($queue['periodic_seconds'] ?? 60)) . "\n";
+            }
             foreach (array_values($queue['members'] ?? []) as $penalty => $extensionId) {
                 $ext = $this->extensionsById[(int) $extensionId] ?? null;
                 if ($ext === null) {

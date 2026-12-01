@@ -8,20 +8,36 @@ use Cenx\Admin\Field;
 use Cenx\Admin\Module;
 use Cenx\Auth\User;
 use Cenx\Http\Request;
+use Cenx\Asterisk\FeatureGenerator;
 use Cenx\Telephony\AudioFile;
+use Cenx\Telephony\Destination;
+use Cenx\Telephony\PromptInbox;
 use InvalidArgumentException;
 use PDO;
 
 /**
- * Ansagen für Sprachmenüs und Aufzeichnungshinweis sowie eigene Wartemusik
- * (F-ACD-01, F-TEL-10). Die Audiodaten liegen in der Datenbank und werden
+ * Ansagen-Bibliothek: Ansagen für Sprachmenüs, Begrüßungen, Tag/Nacht,
+ * Klingelgruppen, Warteschlangen und Aufzeichnungshinweis sowie eigene
+ * Wartemusik (F-ACD-01, F-TEL-10). Hochladen als Datei, Aufnahme im Browser
+ * oder per Telefon (*77). Die Audiodaten liegen in der Datenbank und werden
  * beim Übernehmen für Asterisk ausgeschrieben.
  */
 final class PromptsModule extends Module
 {
-    public function __construct(PDO $pdo, private readonly AudioFile $audio = new AudioFile())
-    {
+    private readonly PromptInbox $inbox;
+
+    public function __construct(
+        PDO $pdo,
+        private readonly AudioFile $audio = new AudioFile(),
+        ?PromptInbox $inbox = null,
+    ) {
         parent::__construct($pdo);
+        $this->inbox = $inbox ?? new PromptInbox($pdo, FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR, $audio);
+    }
+
+    public function inbox(): PromptInbox
+    {
+        return $this->inbox;
     }
 
     public function path(): string
@@ -52,8 +68,9 @@ final class PromptsModule extends Module
     public function description(): string
     {
         return t(
-            'Ansagen für Sprachmenüs und den Hinweis auf Aufzeichnungen, außerdem eigene Wartemusik für '
-                . 'Warteschlangen. Am besten WAV mit 8 kHz, 16 bit, mono; MP3 und andere Formate werden umgewandelt.',
+            'Ansagen für Sprachmenüs, Begrüßungen, Tag/Nacht, Klingelgruppen, Warteschlangen und den Hinweis auf '
+                . 'Aufzeichnungen, außerdem eigene Wartemusik. Hochladen, im Browser aufnehmen oder per Telefon '
+                . 'aufnehmen (siehe unten).',
         );
     }
 
@@ -65,10 +82,11 @@ final class PromptsModule extends Module
     public function rows(string $search = ''): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, name, kind, sample_rate, duration_ms, created_at, updated_at FROM prompts'
-            . ($search !== '' ? ' WHERE name LIKE ?' : '') . ' ORDER BY kind, name',
+            'SELECT id, name, kind, description, source, sample_rate, duration_ms, created_at, updated_at FROM prompts'
+            . ($search !== '' ? ' WHERE name LIKE ? OR description LIKE ?' : '') . ' ORDER BY kind, name',
         );
-        $stmt->execute($search !== '' ? ['%' . addcslashes($search, '%_\\') . '%'] : []);
+        $like = '%' . addcslashes($search, '%_\\') . '%';
+        $stmt->execute($search !== '' ? [$like, $like] : []);
 
         return $stmt->fetchAll();
     }
@@ -81,6 +99,12 @@ final class PromptsModule extends Module
                 'prompt' => t('Ansage'),
                 'moh' => t('Wartemusik'),
             ], default: 'prompt'),
+            new Field(
+                'description',
+                t('Beschreibung'),
+                max: 255,
+                placeholder: t('z. B. Begrüßung Zentrale, Text der Ansage'),
+            ),
             new Field('audio', t('Audiodatei'), 'custom', partial: 'upload'),
         ];
     }
@@ -89,7 +113,9 @@ final class PromptsModule extends Module
     {
         return [
             'name' => t('Name'),
+            'id' => t('Nr.'),
             'kind' => t('Verwendung'),
+            'source' => t('Herkunft'),
             'duration' => t('Länge'),
             'updated_at' => t('Geändert'),
         ];
@@ -102,8 +128,36 @@ final class PromptsModule extends Module
 
             return sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);
         }
+        if ($column === 'source') {
+            return self::sources()[(string) ($row['source'] ?? 'upload')] ?? '';
+        }
 
         return parent::cell($column, $row);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function sources(): array
+    {
+        return [
+            'upload' => t('Datei'),
+            'browser' => t('Browser-Aufnahme'),
+            'phone' => t('Telefonaufnahme'),
+        ];
+    }
+
+    public function indexExtra(User $user): ?array
+    {
+        $stmt = $this->pdo->query(
+            'SELECT number, display_name FROM extensions WHERE may_record_prompts = 1 AND enabled = 1 ORDER BY number',
+        );
+
+        return ['prompts/help', [
+            'code' => FeatureGenerator::PROMPT_RECORD_CODE,
+            'pending' => count($this->inbox->pending()),
+            'recorders' => $stmt->fetchAll(),
+        ]];
     }
 
     public function rowLinks(array $row, User $user): array
@@ -125,6 +179,7 @@ final class PromptsModule extends Module
             throw new InvalidArgumentException(t('Das Hochladen ist fehlgeschlagen.'));
         }
         $audio = $this->audio->load($file['tmp_name'], $file['name']);
+        $values['source'] = $request->input('recorded') === 'browser' ? 'browser' : 'upload';
         $values['audio'] = $audio['audio'];
         $values['sample_rate'] = $audio['rate'];
         $values['duration_ms'] = $audio['duration_ms'];
@@ -135,14 +190,19 @@ final class PromptsModule extends Module
 
     protected function assertDeletable(int $id): void
     {
-        $used = [];
+        $used = Destination::usages($this->pdo, Destination::PROMPT, $id);
         foreach (
             [
-            ['ivrs', 'prompt_id', t('Sprachmenü')],
-            ['queues', 'moh_prompt_id', t('Warteschlange')],
-            ] as [$table, $column, $what]
+            ['ivrs', 'prompt_id', 'name', t('Sprachmenü')],
+            ['queues', 'moh_prompt_id', 'name', t('Warteschlange')],
+            ['queues', 'join_prompt_id', 'name', t('Warteschlange')],
+            ['queues', 'periodic_prompt_id', 'name', t('Warteschlange')],
+            ['ring_groups', 'announce_prompt_id', 'name', t('Klingelgruppe')],
+            ['dids', 'greeting_prompt_id', 'number', t('Eingehende Regel')],
+            ['dids', 'closed_prompt_id', 'number', t('Eingehende Regel')],
+            ] as [$table, $column, $label, $what]
         ) {
-            $stmt = $this->pdo->prepare("SELECT name FROM {$table} WHERE {$column} = ?");
+            $stmt = $this->pdo->prepare("SELECT {$label} FROM {$table} WHERE {$column} = ?");
             $stmt->execute([$id]);
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $name) {
                 $used[] = $what . ' ' . $name;
@@ -151,7 +211,7 @@ final class PromptsModule extends Module
         if ((string) $id === (new \Cenx\Settings\SettingsRepository($this->pdo))->get('recording_announcement_id')) {
             $used[] = t('Hinweis auf Aufzeichnungen');
         }
-        self::failIfUsed($used);
+        self::failIfUsed(array_values(array_unique($used)));
     }
 
     public function auditValues(array $row): array

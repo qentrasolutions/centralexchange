@@ -27,7 +27,14 @@ final class AsteriskConfigurator
         private readonly string $tlsDirectory = AsteriskFactory::DEFAULT_TLS_DIR,
         private readonly string $soundsDirectory = FeatureGenerator::DEFAULT_SOUNDS_DIR,
         private readonly string $recordingsDirectory = FeatureGenerator::DEFAULT_RECORDINGS_DIR,
+        private readonly string $promptInboxDirectory = FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR,
     ) {
+    }
+
+    /** Per Telefon aufgenommene Ansagen, bevor CENX sie übernimmt */
+    public function promptInboxDirectory(): string
+    {
+        return $this->promptInboxDirectory;
     }
 
     public function recordingsDirectory(): string
@@ -119,6 +126,7 @@ final class AsteriskConfigurator
 
         $settings['sounds_dir'] = $this->soundsDirectory;
         $settings['recordings_dir'] = $this->recordingsDirectory;
+        $settings['prompt_inbox_dir'] = $this->promptInboxDirectory;
 
         return $this->generator->generate($extensions, $trunks, $dids, $settings, $this->data());
     }

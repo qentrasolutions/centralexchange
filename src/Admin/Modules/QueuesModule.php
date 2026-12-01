@@ -117,6 +117,32 @@ final class QueuesModule extends Module
                 nullable: true,
                 section: $wait
             ),
+            new Field(
+                'join_prompt_id',
+                t('Begrüßung beim Eintritt'),
+                'select',
+                options: PromptsModule::choices($this->pdo, 'prompt', t('– keine –')),
+                nullable: true,
+                section: $wait
+            ),
+            new Field(
+                'periodic_prompt_id',
+                t('Wiederkehrende Ansage'),
+                'select',
+                options: PromptsModule::choices($this->pdo, 'prompt', t('– keine –')),
+                nullable: true,
+                section: $wait,
+                hint: t('z. B. „Alle Mitarbeiter sind im Gespräch, bitte bleiben Sie dran.“')
+            ),
+            new Field(
+                'periodic_seconds',
+                t('Wiederkehrende Ansage alle … Sekunden'),
+                'number',
+                default: '60',
+                min: 15,
+                max: 600,
+                section: $wait
+            ),
             new Field('announce_position', t('Position ansagen'), 'checkbox', default: '1', section: $wait),
             new Field(
                 'announce_frequency',

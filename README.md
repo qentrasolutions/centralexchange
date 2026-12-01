@@ -16,6 +16,8 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Verwaltung der Telefonanlage: Telefone (Provisionierung Yealink/Snom/Grandstream), Nebenstellen, Gruppen, Kontakte, SIP-Trunks, eingehende Regeln mit Zeitplänen und Sperrliste, ausgehende Regeln, Sprachmenüs mit Ansagen, Klingelgruppen, Warteschlangen, Standortverbindungen | fertig, Asterisk-Konfiguration wird bei jedem Speichern erzeugt |
 | Anrufliste, Berichte, Aufzeichnungen (Rechte, Aufbewahrungsfrist, Revisionsprotokoll) | fertig |
 | Eigenes Logo, auch als Browser-Icon (Einstellungen > Allgemein) | fertig |
+| Ansagen-Bibliothek: Hochladen, Aufnahme im Browser und per Telefon (`*77`), Einsatz in Sprachmenüs, eingehenden Regeln (Begrüßung, Tag/Nacht), Klingelgruppen, Warteschlangen und als Ziel | fertig |
+| Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
@@ -101,6 +103,33 @@ Geprüft mit SIP-Testclients (SIPp) gegen Asterisk 20.6: Registrierung, interner
 bin/cenx asterisk:show extensions.conf   # erzeugte Datei ansehen
 bin/cenx asterisk:apply                  # schreiben und Asterisk neu laden (nur bei Änderungen)
 ```
+
+## Ansagen aufnehmen und verwenden
+
+Alle Ansagen liegen in einer Bibliothek unter **Sprachmenü (IVR) → Ansagen und Wartemusik**. Die Nr. in der Liste braucht man für die Aufnahme per Telefon.
+
+| Weg | So geht's |
+| --- | --- |
+| Datei hochladen | „Neu anlegen“, Namen vergeben, WAV, MP3, OGG oder FLAC wählen (höchstens 15 MB). sox wandelt in 8 kHz, 16 bit, mono um. |
+| Im Browser aufnehmen | „Neu anlegen“, „Aufnahme starten“, sprechen, „Aufnahme beenden“, anhören, „Speichern“. Braucht Mikrofon und HTTPS; der Browser liefert schon das Telefonformat. |
+| Per Telefon | Zuerst unter **Nebenstellen → bearbeiten → „Ansagen per Telefon aufnehmen“** freischalten. Dann `*77` wählen, nach dem Piepton sprechen, mit `#` beenden. Die Aufnahme wird vorgespielt: `1` oder Auflegen speichert, `2` nimmt neu auf. `*77` + Nr. (z. B. `*775`) ersetzt die Ansage Nr. 5. Neue Aufnahmen übernimmt CENX jede Minute per Cron (`bin/cenx prompts:import`) oder sofort über „Jetzt übernehmen“. |
+
+Verwendung:
+
+| Wo | Feld |
+| --- | --- |
+| Sprachmenü (IVR) | Ansage; jede Taste kann auch auf „Ansage, dann auflegen“ zeigen |
+| Eingehende Regeln | Begrüßung (vor dem Ziel) und Ansage außerhalb der Bürozeiten (gilt auch im Nachtmodus der Tag/Nacht-Umschaltung) |
+| Klingelgruppen | Ansage vor dem Klingeln |
+| Warteschlangen | Begrüßung beim Eintritt, wiederkehrende Ansage mit Intervall, Wartemusik |
+| Jedes Ziel (Überlauf, Taste, Nachtziel) | „Ansage, dann auflegen“, z. B. für Öffnungszeiten |
+| Aufzeichnungen | Hinweis vor der Aufzeichnung |
+
+Eine Ansage, die noch verwendet wird, lässt sich nicht löschen.
+
+## Benutzerkonten
+
+Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Cenx\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
 
 ## Backup und Wiederherstellung
 
