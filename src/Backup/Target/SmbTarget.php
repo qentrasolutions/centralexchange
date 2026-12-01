@@ -26,17 +26,19 @@ final class SmbTarget implements BackupTarget
         private readonly string $tempDir,
     ) {
         if (preg_match('/^[a-zA-Z0-9.-]+$/', $server) !== 1) {
-            throw new RuntimeException('Ungültiger Servername.');
+            throw new RuntimeException(t('Ungültiger Servername.'));
         }
         if (preg_match('/^[A-Za-z0-9._ $-]+$/', $share) !== 1) {
-            throw new RuntimeException('Ungültiger Freigabename.');
+            throw new RuntimeException(t('Ungültiger Freigabename.'));
         }
         if (preg_match('#^[A-Za-z0-9._ /\\\\-]*$#', $directory) !== 1 || str_contains($directory, '..')) {
-            throw new RuntimeException('Verzeichnis darf nur Buchstaben, Ziffern, Leerzeichen und . _ - / enthalten.');
+            throw new RuntimeException(
+                t('Verzeichnis darf nur Buchstaben, Ziffern, Leerzeichen und . _ - / enthalten.'),
+            );
         }
         foreach ([$username, $password, $domain] as $value) {
             if (str_contains($value, "\n") || str_contains($value, "\r")) {
-                throw new RuntimeException('Zugangsdaten dürfen keine Zeilenumbrüche enthalten.');
+                throw new RuntimeException(t('Zugangsdaten dürfen keine Zeilenumbrüche enthalten.'));
             }
         }
         $this->directory = trim(str_replace('\\', '/', $directory), '/');
@@ -50,7 +52,7 @@ final class SmbTarget implements BackupTarget
     public function upload(string $localFile, string $name): void
     {
         if (str_contains($localFile, '"') || !ArchiveName::isValid($name)) {
-            throw new RuntimeException('Ungültiger Dateiname.');
+            throw new RuntimeException(t('Ungültiger Dateiname.'));
         }
         $this->run(sprintf('put "%s" "%s"', $localFile, $name));
     }
@@ -71,7 +73,7 @@ final class SmbTarget implements BackupTarget
     public function delete(string $name): void
     {
         if (!ArchiveName::isBackup($name)) {
-            throw new RuntimeException('Nur Sicherungen von CENX werden gelöscht.');
+            throw new RuntimeException(t('Nur Sicherungen von CENX werden gelöscht.'));
         }
         $this->run(sprintf('del "%s"', $name));
     }
@@ -79,7 +81,7 @@ final class SmbTarget implements BackupTarget
     private function run(string $command): string
     {
         if (!Process::exists('smbclient')) {
-            throw new RuntimeException('smbclient ist nicht installiert (sudo apt install smbclient).');
+            throw new RuntimeException(t('smbclient ist nicht installiert (sudo apt install smbclient).'));
         }
         $auth = tempnam($this->tempDir, 'smbauth');
         if ($auth === false) {
@@ -109,12 +111,13 @@ final class SmbTarget implements BackupTarget
         if ($result['code'] !== 0 || $hasStatus) {
             $status = $m[0] ?? ('Exit-Code ' . $result['code']);
             $hint = match ($status) {
-                'NT_STATUS_LOGON_FAILURE' => ': Benutzername oder Passwort falsch',
-                'NT_STATUS_BAD_NETWORK_NAME' => ': Freigabe nicht gefunden',
-                'NT_STATUS_OBJECT_NAME_NOT_FOUND', 'NT_STATUS_OBJECT_PATH_NOT_FOUND' => ': Verzeichnis nicht gefunden',
-                'NT_STATUS_ACCESS_DENIED' => ': keine Berechtigung',
+                'NT_STATUS_LOGON_FAILURE' => t(': Benutzername oder Passwort falsch'),
+                'NT_STATUS_BAD_NETWORK_NAME' => t(': Freigabe nicht gefunden'),
+                'NT_STATUS_OBJECT_NAME_NOT_FOUND', 'NT_STATUS_OBJECT_PATH_NOT_FOUND'
+                    => t(': Verzeichnis nicht gefunden'),
+                'NT_STATUS_ACCESS_DENIED' => t(': keine Berechtigung'),
                 'NT_STATUS_HOST_UNREACHABLE', 'NT_STATUS_IO_TIMEOUT', 'NT_STATUS_CONNECTION_REFUSED'
-                    => ': Server nicht erreichbar',
+                    => t(': Server nicht erreichbar'),
                 default => '',
             };
             throw new RuntimeException("SMB fehlgeschlagen ({$status}){$hint}.");

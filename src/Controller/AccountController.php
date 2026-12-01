@@ -22,9 +22,6 @@ final class AccountController
 {
     private const PENDING_SECRET = 'totp_enrollment_secret';
     private const FLASH_CODES = 'flash_recovery_codes';
-    private const WRONG_CODE = 'Der Code passt nicht. Bitte die Uhrzeit am Handy prüfen und erneut versuchen.';
-    private const REQUIRED = 'Für Admin-Konten ist der zweite Faktor Pflicht. '
-        . 'Ein Systemadministrator kann das unter Einstellungen ändern.';
 
     public function __construct(
         private readonly AuthService $auth,
@@ -40,7 +37,7 @@ final class AccountController
     {
         $enabled = $this->twoFactor->isEnabled($user->id);
         $data = [
-            'title' => 'Mein Konto',
+            'title' => t('Mein Konto'),
             'user' => $user,
             'enabled' => $enabled,
             'mode' => $this->twoFactor->mode(),
@@ -75,7 +72,12 @@ final class AccountController
 
         $codes = $this->twoFactor->enable($user->id, $secret, $request->input('code'), time());
         if ($codes === null) {
-            return $this->show($request, $user, self::WRONG_CODE, 422);
+            return $this->show(
+                $request,
+                $user,
+                t('Der Code passt nicht. Bitte die Uhrzeit am Handy prüfen und erneut versuchen.'),
+                422,
+            );
         }
 
         $this->session->remove(self::PENDING_SECRET);
@@ -88,10 +90,13 @@ final class AccountController
     public function disable(Request $request, User $user): Response
     {
         if (!$this->twoFactor->canDisable($user)) {
-            return $this->show($request, $user, self::REQUIRED, 403);
+            return $this->show($request, $user, t(
+                'Für Admin-Konten ist der zweite Faktor Pflicht. '
+                . 'Ein Systemadministrator kann das unter Einstellungen ändern.',
+            ), 403);
         }
         if (!$this->auth->confirmPassword($user, $request->input('password'))) {
-            return $this->show($request, $user, 'Das Passwort ist falsch.', 422);
+            return $this->show($request, $user, t('Das Passwort ist falsch.'), 422);
         }
 
         $this->twoFactor->disable($user->id);
@@ -106,7 +111,7 @@ final class AccountController
             return Response::redirect('/account');
         }
         if (!$this->auth->confirmPassword($user, $request->input('password'))) {
-            return $this->show($request, $user, 'Das Passwort ist falsch.', 422);
+            return $this->show($request, $user, t('Das Passwort ist falsch.'), 422);
         }
 
         $this->session->set(self::FLASH_CODES, $this->twoFactor->regenerateRecoveryCodes($user->id));

@@ -32,10 +32,10 @@ final class S3Target implements BackupTarget
     ) {
         $parts = parse_url($endpoint);
         if (!is_array($parts) || !isset($parts['host']) || !in_array($parts['scheme'] ?? '', ['http', 'https'], true)) {
-            throw new RuntimeException('Endpunkt als URL angeben, z. B. https://s3.eu-central-1.amazonaws.com');
+            throw new RuntimeException(t('Endpunkt als URL angeben, z. B. https://s3.eu-central-1.amazonaws.com'));
         }
         if (preg_match('/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/', $bucket) !== 1) {
-            throw new RuntimeException('Ungültiger Bucket-Name.');
+            throw new RuntimeException(t('Ungültiger Bucket-Name.'));
         }
         $this->scheme = $parts['scheme'];
         $this->host = $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
@@ -159,9 +159,9 @@ final class S3Target implements BackupTarget
             $detail = ' (' . $m[1] . ')';
         }
         $hint = match ($response['status']) {
-            403 => ': Zugriff verweigert, Schlüssel oder Berechtigung prüfen',
-            404 => ': Bucket nicht gefunden',
-            301, 307 => ': falsche Region oder falscher Endpunkt',
+            403 => t(': Zugriff verweigert, Schlüssel oder Berechtigung prüfen'),
+            404 => t(': Bucket nicht gefunden'),
+            301, 307 => t(': falsche Region oder falscher Endpunkt'),
             default => '',
         };
 

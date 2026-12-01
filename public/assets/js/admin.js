@@ -39,7 +39,7 @@
     var POLL_MS = 5000;
     var HISTORY = 60;
     var CIRCUMFERENCE = 263.9;
-    var SEVERITY_LABELS = { info: 'Information', warning: 'Warnung', error: 'Fehler' };
+    var SEVERITY_LABELS = { info: t('Information'), warning: t('Warnung'), error: t('Fehler') };
 
     // --- Navigation -------------------------------------------------------
     var toggle = document.querySelector('[data-nav-toggle]');
@@ -86,7 +86,7 @@
             bytes /= 1024;
             i++;
         }
-        return bytes.toLocaleString('de-AT', { maximumFractionDigits: i === 0 ? 0 : 1 }) + ' ' + units[i];
+        return bytes.toLocaleString(window.cxLocale === 'de' ? 'de-AT' : window.cxLocale, { maximumFractionDigits: i === 0 ? 0 : 1 }) + ' ' + units[i];
     }
 
     function level(percent) {
@@ -158,7 +158,7 @@
             empty.className = 'table__empty';
             var cell = document.createElement('td');
             cell.colSpan = 5;
-            cell.textContent = 'Keine Ereignisse.';
+            cell.textContent = t('Keine Ereignisse.');
             empty.appendChild(cell);
             body.appendChild(empty);
             return;
@@ -186,10 +186,10 @@
         var s = data.snapshot;
         drawLoad(s.system.load_percent);
         setGauge('disk', s.system.disk ? s.system.disk.used_percent : null,
-            s.system.disk ? formatBytes(s.system.disk.available) + ' frei' : '–');
+            s.system.disk ? t('{size} frei', { size: formatBytes(s.system.disk.available) }) : '–');
         setGauge('memory', s.system.memory ? s.system.memory.used_percent : null,
-            s.system.memory ? formatBytes(s.system.memory.available) + ' frei' : '–');
-        setGauge('cpu', s.system.cpu_percent, 'Auslastung');
+            s.system.memory ? t('{size} frei', { size: formatBytes(s.system.memory.available) }) : '–');
+        setGauge('cpu', s.system.cpu_percent, t('Auslastung'));
 
         var p = s.pbx;
         var on = p.engine_connected;
@@ -206,14 +206,14 @@
         setStatus('event_log_entries', String(p.event_log_entries), 'ok');
         setStatus('call_log_entries', String(p.call_log_entries), 'ok');
         Object.keys(p.services).forEach(function (name) {
-            setStatus('service_' + name, p.services[name] ? 'läuft' : 'gestoppt', p.services[name] ? 'ok' : 'error');
+            setStatus('service_' + name, p.services[name] ? t('läuft') : t('gestoppt'), p.services[name] ? 'ok' : 'error');
         });
 
         Object.keys(s.info).forEach(function (key) {
             setInfo(key, s.info[key]);
         });
         if (!s.info.engine_version) {
-            setInfo('engine_version', 'nicht verbunden');
+            setInfo('engine_version', t('nicht verbunden'));
         }
 
         renderEvents(data.events);

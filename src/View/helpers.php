@@ -24,7 +24,9 @@ if (!function_exists('format_bytes')) {
             $i++;
         }
 
-        return number_format($bytes, $i === 0 ? 0 : 1, ',', '.') . ' ' . $units[$i];
+        $german = (\Cenx\I18n\Translator::current()?->locale() ?? 'de') === 'de';
+
+        return number_format($bytes, $i === 0 ? 0 : 1, $german ? ',' : '.', $german ? '.' : ',') . ' ' . $units[$i];
     }
 }
 

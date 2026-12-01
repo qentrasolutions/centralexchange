@@ -20,8 +20,10 @@
 <?php endif; ?>
 <?php if (!$encrypted) : ?>
     <p class="alert alert--warning">
-        Zuerst unter <a href="/backup#encryption">Verschlüsselung</a> eine Passphrase festlegen. Sicherungen verlassen den
-        Server nur verschlüsselt.
+        <?= t(
+            'Zuerst unter {link} eine Passphrase festlegen. Sicherungen verlassen den Server nur verschlüsselt.',
+            ['link' => '<a href="/backup#encryption">' . e(t('Verschlüsselung')) . '</a>'],
+        ) ?>
     </p>
 <?php endif; ?>
 
@@ -34,8 +36,8 @@
             <input type="hidden" name="id" value="<?= e($target['id']) ?>">
         <?php endif; ?>
         <label>
-            <span>Name</span>
-            <input type="text" name="name" maxlength="64" required value="<?= e($values['name'] ?? '') ?>" placeholder="z. B. NAS Büro">
+            <span><?= e(t('Name')) ?></span>
+            <input type="text" name="name" maxlength="64" required value="<?= e($values['name'] ?? '') ?>" placeholder="<?= e(t('z. B. NAS Büro')) ?>">
         </label>
         <?php foreach ($spec['fields'] as $field => $f) : ?>
             <?php $value = $values[$field] ?? ($f['default'] ?? ''); ?>
@@ -52,7 +54,7 @@
                     <?php if ($f['kind'] === 'secret') : ?>
                         <input type="password" name="<?= e($field) ?>" autocomplete="new-password"
                             <?= ($f['required'] ?? false) && $target === null ? 'required' : '' ?>
-                            placeholder="<?= $target !== null ? 'unverändert lassen' : '' ?>">
+                            placeholder="<?= $target !== null ? e(t('unverändert lassen')) : '' ?>">
                     <?php else : ?>
                         <input type="<?= $f['kind'] === 'number' ? 'number' : 'text' ?>" name="<?= e($field) ?>"
                                value="<?= e($value) ?>" placeholder="<?= e($f['placeholder'] ?? '') ?>"
@@ -62,16 +64,16 @@
             <?php endif; ?>
         <?php endforeach; ?>
         <label>
-            <span>Aufbewahrung: so viele neueste Sicherungen behalten</span>
+            <span><?= e(t('Aufbewahrung: so viele neueste Sicherungen behalten')) ?></span>
             <input type="number" name="keep_count" min="1" max="1000" required value="<?= e($values['keep_count'] ?? '14') ?>">
         </label>
         <label class="check">
             <input type="checkbox" name="enabled" value="1" <?= ($values['enabled'] ?? '1') === '1' ? 'checked' : '' ?>>
-            <span>Aktiv</span>
+            <span><?= e(t('Aktiv')) ?></span>
         </label>
         <div class="row-actions">
-            <button type="submit" class="button button--primary">Speichern</button>
-            <a class="button" href="/backup#targets">Abbrechen</a>
+            <button type="submit" class="button button--primary"><?= e(t('Speichern')) ?></button>
+            <a class="button" href="/backup#targets"><?= e(t('Abbrechen')) ?></a>
         </div>
     </form>
 </section>

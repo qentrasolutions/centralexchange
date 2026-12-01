@@ -37,13 +37,13 @@ final class Schedule
         private readonly DateTimeZone $timezone,
     ) {
         if (!isset(self::LABELS[$frequency])) {
-            throw new InvalidArgumentException('Unbekannter Zeitplan.');
+            throw new InvalidArgumentException(t('Unbekannter Zeitplan.'));
         }
         if (!self::isValidTime($time)) {
-            throw new InvalidArgumentException('Uhrzeit im Format HH:MM angeben.');
+            throw new InvalidArgumentException(t('Uhrzeit im Format HH:MM angeben.'));
         }
         if (!isset(self::WEEKDAYS[$weekday])) {
-            throw new InvalidArgumentException('Ungültiger Wochentag.');
+            throw new InvalidArgumentException(t('Ungültiger Wochentag.'));
         }
     }
 

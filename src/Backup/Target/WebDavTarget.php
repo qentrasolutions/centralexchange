@@ -23,9 +23,9 @@ final class WebDavTarget implements BackupTarget
         private readonly HttpClient $http = new HttpClient(),
     ) {
         if (!preg_match('#^https?://[^/]+#i', $url)) {
-            throw new RuntimeException(
+            throw new RuntimeException(t(
                 'WebDAV-Adresse als URL angeben, z. B. https://cloud.example.at/remote.php/dav/files/benutzer/Backups/',
-            );
+            ));
         }
         $this->url = rtrim($url, '/') . '/';
     }
@@ -125,11 +125,11 @@ final class WebDavTarget implements BackupTarget
             return;
         }
         $hint = match ($response['status']) {
-            401 => ': Benutzername oder Passwort falsch (bei Nextcloud ein App-Passwort verwenden)',
-            403 => ': keine Berechtigung',
-            404, 409 => ': übergeordneter Ordner existiert nicht',
-            405 => ': Adresse ist kein WebDAV-Ordner',
-            507 => ': Speicherplatz voll',
+            401 => t(': Benutzername oder Passwort falsch (bei Nextcloud ein App-Passwort verwenden)'),
+            403 => t(': keine Berechtigung'),
+            404, 409 => t(': übergeordneter Ordner existiert nicht'),
+            405 => t(': Adresse ist kein WebDAV-Ordner'),
+            507 => t(': Speicherplatz voll'),
             default => '',
         };
 

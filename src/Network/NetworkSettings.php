@@ -44,35 +44,35 @@ final class NetworkSettings
         if ($externalAddress !== '') {
             ConfigValue::host($externalAddress);
         }
-        self::port($rtpStart, 'RTP-Start');
-        self::port($rtpEnd, 'RTP-Ende');
+        self::port($rtpStart, t('RTP-Start'));
+        self::port($rtpEnd, t('RTP-Ende'));
         if ($rtpStart >= $rtpEnd || $rtpEnd - $rtpStart < 100) {
-            throw new InvalidArgumentException('Der RTP-Bereich muss mindestens 100 Ports umfassen.');
+            throw new InvalidArgumentException(t('Der RTP-Bereich muss mindestens 100 Ports umfassen.'));
         }
         if ($rtpStart < self::RTP_MIN) {
-            throw new InvalidArgumentException('Der RTP-Bereich muss oberhalb von 1023 liegen.');
+            throw new InvalidArgumentException(t('Der RTP-Bereich muss oberhalb von 1023 liegen.'));
         }
         foreach (self::RESERVED_PORTS as $reserved) {
             if ($reserved >= $rtpStart && $reserved <= $rtpEnd) {
                 throw new InvalidArgumentException(
-                    "Port {$reserved} wird schon verwendet und darf nicht im RTP-Bereich liegen.",
+                    t('Port {port} wird schon verwendet und darf nicht im RTP-Bereich liegen.', ['port' => $reserved]),
                 );
             }
         }
-        self::port($sshPort, 'SSH-Port');
+        self::port($sshPort, t('SSH-Port'));
         if ($sshPort >= $rtpStart && $sshPort <= $rtpEnd) {
-            throw new InvalidArgumentException('Der SSH-Port liegt im RTP-Bereich.');
+            throw new InvalidArgumentException(t('Der SSH-Port liegt im RTP-Bereich.'));
         }
         if ($maxRetry < 1 || $maxRetry > 100) {
-            throw new InvalidArgumentException('Fehlversuche: 1 bis 100.');
+            throw new InvalidArgumentException(t('Fehlversuche: 1 bis 100.'));
         }
         if ($banMinutes < 1 || $banMinutes > 525600) {
-            throw new InvalidArgumentException('Sperrdauer: 1 Minute bis 1 Jahr.');
+            throw new InvalidArgumentException(t('Sperrdauer: 1 Minute bis 1 Jahr.'));
         }
         foreach ([$localNets, $adminNets, $sipNets, $ignoreNets] as $list) {
             foreach ($list as $cidr) {
                 if (!$cidr instanceof Cidr) {
-                    throw new InvalidArgumentException('Netzliste enthält ungültige Einträge.');
+                    throw new InvalidArgumentException(t('Netzliste enthält ungültige Einträge.'));
                 }
             }
         }
@@ -117,7 +117,7 @@ final class NetworkSettings
         $int = static function (string $key, string $label) use ($in): int {
             $value = trim($in[$key] ?? '');
             if (!preg_match('/^[0-9]{1,6}$/', $value)) {
-                throw new InvalidArgumentException("{$label}: bitte eine Zahl eingeben.");
+                throw new InvalidArgumentException(t('{label}: bitte eine Zahl eingeben.', ['label' => $label]));
             }
 
             return (int) $value;
@@ -128,21 +128,21 @@ final class NetworkSettings
             try {
                 ConfigValue::host($external);
             } catch (InvalidArgumentException) {
-                throw new InvalidArgumentException('Öffentliche Adresse: bitte IP-Adresse oder Hostname eingeben.');
+                throw new InvalidArgumentException(t('Öffentliche Adresse: bitte IP-Adresse oder Hostname eingeben.'));
             }
         }
 
         return new self(
             externalAddress: $external,
-            localNets: $nets('local_nets', 'Lokale Netze'),
-            rtpStart: $int('rtp_start', 'RTP-Start'),
-            rtpEnd: $int('rtp_end', 'RTP-Ende'),
+            localNets: $nets('local_nets', t('Lokale Netze')),
+            rtpStart: $int('rtp_start', t('RTP-Start')),
+            rtpEnd: $int('rtp_end', t('RTP-Ende')),
             firewallEnabled: ($in['firewall_enabled'] ?? '') === '1',
-            sshPort: $int('ssh_port', 'SSH-Port'),
-            adminNets: $nets('admin_nets', 'Webinterface erreichbar aus'),
-            sipNets: $nets('sip_nets', 'SIP erreichbar aus'),
+            sshPort: $int('ssh_port', t('SSH-Port')),
+            adminNets: $nets('admin_nets', t('Webinterface erreichbar aus')),
+            sipNets: $nets('sip_nets', t('SIP erreichbar aus')),
             fail2banEnabled: ($in['fail2ban_enabled'] ?? '') === '1',
-            maxRetry: $int('max_retry', 'Fehlversuche'),
+            maxRetry: $int('max_retry', t('Fehlversuche')),
             banMinutes: $int('ban_minutes', 'Sperrdauer'),
             ignoreNets: $nets('ignore_nets', 'Nie sperren'),
         );
@@ -187,7 +187,7 @@ final class NetworkSettings
     private static function port(int $port, string $label): void
     {
         if ($port < 1 || $port > self::RTP_MAX) {
-            throw new InvalidArgumentException("{$label}: Port zwischen 1 und 65535 erwartet.");
+            throw new InvalidArgumentException(t('{label}: Port zwischen 1 und 65535 erwartet.', ['label' => $label]));
         }
     }
 }

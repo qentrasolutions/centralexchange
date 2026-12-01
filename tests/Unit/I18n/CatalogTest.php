@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cenx\Tests\Unit\I18n;
 
+use Cenx\Backup\Schedule;
 use Cenx\I18n\Translator;
 use Cenx\Installer\InstallerController;
 use Cenx\Navigation\AdminNavigation;
@@ -21,6 +22,16 @@ final class CatalogTest extends TestCase
     {
         $root = dirname(__DIR__, 3);
         $texts = self::collect([$root . '/src', $root . '/templates']);
+        foreach (glob($root . '/public/assets/js/*.js') ?: [] as $script) {
+            // Im JavaScript heißt die Übersetzungsfunktion ebenfalls t('…') (window.cxT)
+            preg_match_all("/\\bt\\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($script), $m);
+            foreach ($m[1] as $text) {
+                $texts[stripslashes($text)] = basename($script);
+            }
+        }
+        foreach (Schedule::LABELS + Schedule::WEEKDAYS as $label) {
+            $texts[$label] = 'Schedule';
+        }
         foreach (AdminNavigation::items() as $item) {
             $texts[$item['label']] = 'AdminNavigation';
         }

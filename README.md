@@ -18,7 +18,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
-| Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | Installation (Skript und Web-Installer), Anmeldung, Kopfleiste und Navigation fertig; übrige Seiten folgen |
+| Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | fertig für Installation (Skript und Web-Installer), Anmeldung, Dashboard, Konto, Einstellungen und Backup; Protokolle des Backup-Dienstes bleiben deutsch |
 
 ## Architektur
 
@@ -159,7 +159,7 @@ CENX ist auf **Deutsch** und **Englisch** verfügbar (F-ADM-08). Deutsch ist die
 t('Nebenstelle {number} gibt es schon.', ['number' => $number])
 ```
 
-Die Übersetzungen liegen in `lang/<code>.php` als Array deutsch => übersetzt. Fehlt ein Eintrag, erscheint der deutsche Text. Ein Test (`tests/Unit/I18n/CatalogTest.php`) sammelt alle `t('…')` aus `src/` und `templates/` und schlägt fehl, wenn eine Sprachdatei einen Text nicht übersetzt oder Platzhalter verliert. JavaScript bekommt die Texte der aktuellen Sprache über das Layout und übersetzt mit `window.cxT('Text', {name: …})`.
+Die Übersetzungen liegen in `lang/<code>.php` als Array deutsch => übersetzt; größere Bereiche dürfen eigene Dateien unter `lang/<code>/*.php` haben (z. B. `lang/en/backup.php`), die automatisch dazugeladen werden. Fehlt ein Eintrag, erscheint der deutsche Text. Ein Test (`tests/Unit/I18n/CatalogTest.php`) sammelt alle `t('…')` aus `src/` und `templates/` und schlägt fehl, wenn eine Sprachdatei einen Text nicht übersetzt oder Platzhalter verliert. JavaScript bekommt die Texte der aktuellen Sprache über das Layout und übersetzt mit `window.cxT('Text', {name: …})`.
 
 Welche Sprache gilt: ausdrücklich gewählt (Auswahl in der Kopfleiste oder `?lang=en`, gemerkt in Sitzung und Cookie), sonst die Standardsprache der Anlage (die Sprache, in der der Web-Installer durchlaufen wurde), sonst die Browsersprache, sonst Deutsch.
 
