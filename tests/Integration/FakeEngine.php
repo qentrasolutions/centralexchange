@@ -59,4 +59,43 @@ final class FakeEngine implements PbxEngine
     {
         unset($this->database["{$family}/{$key}"]);
     }
+
+    /** @var array<string, string> Nebenstelle => Zustand */
+    public array $extensionStates = [];
+
+    /** @var list<array<string, string>> aufgezeichnete Aktionen */
+    public array $actions = [];
+
+    public function extensionStates(): array
+    {
+        return $this->extensionStates;
+    }
+
+    public function queueLogin(string $queue, string $interface, string $memberName, string $stateInterface): void
+    {
+        $this->actions[] = ['action' => 'QueueAdd', 'queue' => $queue, 'interface' => $interface,
+            'member' => $memberName, 'state' => $stateInterface];
+    }
+
+    public function queueLogout(string $queue, string $interface): void
+    {
+        $this->actions[] = ['action' => 'QueueRemove', 'queue' => $queue, 'interface' => $interface];
+    }
+
+    public function voicemailRemove(string $mailbox, string $folder, string $id): void
+    {
+        $this->actions[] = ['action' => 'VoicemailRemove', 'mailbox' => $mailbox, 'folder' => $folder, 'id' => $id];
+    }
+
+    public function voicemailMove(string $mailbox, string $folder, string $id, string $toFolder): void
+    {
+        $this->actions[] = ['action' => 'VoicemailMove', 'mailbox' => $mailbox, 'folder' => $folder, 'id' => $id,
+            'to' => $toFolder];
+    }
+
+    public function originate(string $channel, string $context, string $exten, string $callerId): void
+    {
+        $this->actions[] = ['action' => 'Originate', 'channel' => $channel, 'context' => $context,
+            'exten' => $exten, 'callerid' => $callerId];
+    }
 }

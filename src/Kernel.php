@@ -65,6 +65,12 @@ use Cenx\System\SystemRunner;
 use Cenx\Telephony\AudioFile;
 use Cenx\Telephony\PromptInbox;
 use Cenx\View\View;
+use Cenx\Webclient\CallHistory;
+use Cenx\Webclient\ContactBook;
+use Cenx\Webclient\Presence;
+use Cenx\Webclient\Team;
+use Cenx\Webclient\Voicemail;
+use Cenx\Webclient\WebclientController;
 use PDO;
 use Throwable;
 
@@ -202,6 +208,100 @@ final class Kernel
             new BackupController(new BackupFactory($config, $pdo, dirname(__DIR__)), $audit, $this->view),
         );
         $this->registerTelephony($pdo, $engine, $configurator, $audit, $events);
+        $this->registerWebclient($pdo, $engine, $configurator, $audit);
+    }
+
+    /**
+     * Benutzer-Webclient (Abschnitt 5.12) unter /app: Seiten und JSON-Schnittstelle.
+     */
+    private function registerWebclient(
+        PDO $pdo,
+        PbxEngine $engine,
+        AsteriskConfigurator $configurator,
+        AuditLogger $audit,
+    ): void {
+        $settings = new SettingsRepository($pdo);
+        $varDir = (string) ($this->config['var_dir'] ?? dirname(__DIR__) . '/var');
+        $app = new WebclientController(
+            $pdo,
+            $this->auth,
+            $this->csrf,
+            $this->view,
+            $engine,
+            $configurator,
+            $audit,
+            $settings,
+            new Presence($pdo, $engine),
+            new Team($pdo, $engine, $varDir . '/cache/extension-states.json'),
+            new CallHistory($pdo),
+            new ContactBook($pdo),
+            new Voicemail(
+                (string) ($this->config['asterisk']['voicemail_dir'] ?? '/var/spool/asterisk/voicemail'),
+                $engine,
+            ),
+            $this->config,
+        );
+        $page = fn (callable $handler): callable => $this->webclient($handler, false);
+        $api = fn (callable $handler): callable => $this->webclient($handler, true);
+
+        $this->router->get('/app/login', $app->showLogin(...));
+        $this->router->post('/app/login', $app->login(...));
+        $this->router->get('/app/login/two-factor', $app->showSecondFactor(...));
+        $this->router->post('/app/login/two-factor', $app->secondFactor(...));
+        $this->router->post('/app/logout', $app->logout(...));
+        $this->router->get('/app/manifest.webmanifest', $app->manifest(...));
+        $this->router->get('/app', $page($app->app(...)));
+        $this->router->get('/app/avatar', $page($app->avatar(...)));
+        $this->router->get('/app/voicemail/audio', $page($app->voicemailAudio(...)));
+        $this->router->get('/app/api/bootstrap', $api($app->bootstrap(...)));
+        $this->router->get('/app/api/team', $api($app->team(...)));
+        $this->router->post('/app/api/presence', $api($app->setPresence(...)));
+        $this->router->post('/app/api/favorite', $api($app->favorite(...)));
+        $this->router->get('/app/api/calls', $api($app->callLog(...)));
+        $this->router->post('/app/api/calls/seen', $api($app->callsSeen(...)));
+        $this->router->post('/app/api/dial', $api($app->dialViaPhone(...)));
+        $this->router->get('/app/api/contacts', $api($app->contactList(...)));
+        $this->router->post('/app/api/contacts/save', $api($app->contactSave(...)));
+        $this->router->post('/app/api/contacts/delete', $api($app->contactDelete(...)));
+        $this->router->get('/app/api/voicemail', $api($app->voicemailList(...)));
+        $this->router->post('/app/api/voicemail/delete', $api($app->voicemailDelete(...)));
+        $this->router->post('/app/api/voicemail/heard', $api($app->voicemailHeard(...)));
+        $this->router->get('/app/api/queues', $api($app->queues(...)));
+        $this->router->post('/app/api/queues/login', $api($app->queueLogin(...)));
+        $this->router->post('/app/api/forwarding', $api($app->saveForwarding(...)));
+    }
+
+    /**
+     * Schützt eine Route des Webclients: jedes angemeldete, aktive Konto, egal
+     * welche Rolle; bei POST zusätzlich gültiges CSRF-Token.
+     *
+     * @param callable(Request, User): Response $handler
+     * @return callable(Request): Response
+     */
+    private function webclient(callable $handler, bool $json): callable
+    {
+        return function (Request $request) use ($handler, $json): Response {
+            if ($this->settings->get('webclient_enabled', '1') !== '1') {
+                return new Response(t('Der Webclient ist abgeschaltet.'), 404, [
+                    'Content-Type' => 'text/plain; charset=utf-8',
+                ]);
+            }
+            $user = $this->auth->user();
+            if ($user === null) {
+                return $json
+                    ? Response::json(['error' => 'unauthenticated'], 401)
+                    : Response::redirect('/app/login');
+            }
+            if ($request->method === 'POST') {
+                $token = $request->input('_csrf') ?: ($request->header('X-CSRF-Token') ?? '');
+                if (!$this->csrf->isValid($token)) {
+                    return Response::json(['error' => t('Die Sitzung ist abgelaufen. Bitte neu laden.')], 400);
+                }
+            }
+            $this->view->share('currentUser', $user);
+
+            return $handler($request, $user);
+        };
     }
 
     /**

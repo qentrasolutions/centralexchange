@@ -8,9 +8,13 @@ final class SecurityHeaders
 {
     public static function apply(Response $response, bool $https): Response
     {
+        // Eine Seite darf eine eigene, ebenso strikte Richtlinie mitbringen
+        // (der Webclient braucht connect-src für den WebSocket zu Asterisk).
+        $csp = $response->header('Content-Security-Policy');
         $response = $response
             ->withHeader(
                 'Content-Security-Policy',
+                $csp ??
                 // blob: für die Vorschau von Aufnahmen im Browser (Ansagen) und gewählten Profilbildern
                 "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
                 . "style-src 'self'; script-src 'self'; "

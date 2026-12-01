@@ -29,6 +29,24 @@ final class UserRepository
         return $row === false ? null : $row;
     }
 
+    /**
+     * Sucht das Konto, dem eine Nebenstelle zugeordnet ist (Anmeldung im Webclient, F-WC-01).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findActiveByExtension(string $number): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT u.id, u.username, u.email, u.display_name, u.password_hash, u.role'
+            . ' FROM users u JOIN extensions x ON x.user_id = u.id'
+            . ' WHERE u.is_active = 1 AND x.enabled = 1 AND x.number = ? LIMIT 1',
+        );
+        $stmt->execute([$number]);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
     public function findActiveById(int $id): ?User
     {
         $stmt = $this->pdo->prepare(

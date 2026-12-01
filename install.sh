@@ -240,6 +240,10 @@ install -d -m 0755 -o asterisk -g asterisk /var/spool/asterisk/monitor
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/monitor/cenx
 # Per Telefon (*77) aufgenommene Ansagen: Asterisk schreibt, das Webinterface übernimmt und löscht
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-prompts
+# Webclient: Sprachnachrichten liest das Webinterface direkt aus dem Spool von
+# Asterisk (Löschen und Verschieben laufen über AMI). Wirksam nach dem Neustart
+# des Webservers am Ende der Installation.
+usermod -aG asterisk "$WEB_USER"
 
 # Zertifikat für Apache und Asterisk. Anfangs selbst signiert, Let's Encrypt im Webinterface.
 [ -f /etc/ssl/certs/ssl-cert-snakeoil.pem ] || make-ssl-cert generate-default-snakeoil --force-overwrite >>"$LOG" 2>&1

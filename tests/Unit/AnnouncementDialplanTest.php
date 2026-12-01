@@ -109,7 +109,7 @@ final class AnnouncementDialplanTest extends TestCase
         $plan = $files['extensions.conf'];
 
         self::assertStringContainsString(
-            "same => n,Answer()\n same => n,Playback(" . self::SOUNDS . "/prompt-5)\n same => n,Dial(PJSIP/ext100,20,tr)",
+            "same => n,Answer()\n same => n,Playback(" . self::SOUNDS . "/prompt-5)\n same => n,Dial(PJSIP/ext100&PJSIP/ext100-web,20,tr)",
             $plan,
         );
         self::assertStringContainsString(

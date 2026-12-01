@@ -70,6 +70,24 @@ final class ConfigGenerator
         return ConfigValue::identifier((string) $extension['sip_username']);
     }
 
+    /**
+     * Zweiter Endpunkt je Nebenstelle für den Webclient (WebRTC über WebSocket,
+     * DTLS-SRTP, ICE). Tischtelefone und Browser brauchen unterschiedliche
+     * Medienoptionen, deshalb ein eigener Endpunkt mit derselben Nebenstelle.
+     */
+    public static function webEndpointName(array $extension): string
+    {
+        return ConfigValue::identifier(self::endpointName($extension) . '-web');
+    }
+
+    /**
+     * Wählziel einer Nebenstelle: Tischtelefon/App und Browser klingeln gleichzeitig.
+     */
+    public static function dialTarget(array $extension): string
+    {
+        return 'PJSIP/' . self::endpointName($extension) . '&PJSIP/' . self::webEndpointName($extension);
+    }
+
     public static function trunkName(array $trunk): string
     {
         return 'cenx-trunk-' . (int) $trunk['id'];
@@ -112,14 +130,15 @@ final class ConfigGenerator
                 $endpoint['mailboxes'] = $number . '@default';
             }
             $endpoint += $this->features->pickupOptions((int) ($ext['id'] ?? 0));
-            $out .= $this->section($name, $endpoint, [
+            $setVars = [
                 'CENX_RECORD=' . ((int) ($ext['recording_enabled'] ?? 0) === 1 ? '1' : '0'),
                 'CENX_PROMPTREC=' . ((int) ($ext['may_record_prompts'] ?? 0) === 1 ? '1' : '0'),
                 'CENX_EXTENSION=' . $number,
                 'CENX_PERM=' . $permission->level(),
                 'CENX_OUTBOUND_CID=' . $this->optionalNumber($ext['outbound_caller_id'] ?? null),
                 'CENX_CLIR=' . ((int) ($ext['caller_id_restricted'] ?? 0) === 1 ? '1' : '0'),
-            ]);
+            ];
+            $out .= $this->section($name, $endpoint, $setVars);
             $out .= $this->section($name . '-auth', [
                 'type' => 'auth',
                 'auth_type' => 'userpass',
@@ -132,6 +151,7 @@ final class ConfigGenerator
                 'remove_existing' => 'yes',
                 'qualify_frequency' => '60',
             ]);
+            $out .= $this->webEndpoint($ext, $endpoint, $setVars);
         }
 
         foreach ($trunks as $trunk) {
@@ -212,6 +232,57 @@ final class ConfigGenerator
         }
 
         return $out . $this->features->pjsipSites($this->section(...));
+    }
+
+    /**
+     * Browser-Endpunkt des Webclients (Abschnitt 5.12): gleiche Rechte und
+     * Variablen wie das Tischtelefon, aber WebRTC (DTLS-SRTP, ICE, AVPF,
+     * rtcp-mux) und Opus. Der Webclient meldet sich über wss://<domain>/ws an.
+     *
+     * @param array<string, mixed> $ext
+     * @param array<string, string> $phoneEndpoint
+     * @param list<string> $setVars
+     */
+    private function webEndpoint(array $ext, array $phoneEndpoint, array $setVars): string
+    {
+        $name = self::webEndpointName($ext);
+        $endpoint = [
+            'type' => 'endpoint',
+            'context' => $phoneEndpoint['context'],
+            'disallow' => 'all',
+            'allow' => 'opus,g722,alaw,ulaw',
+            'auth' => $name . '-auth',
+            'aors' => $name,
+            'callerid' => $phoneEndpoint['callerid'],
+            'webrtc' => 'yes',
+            'dtls_auto_generate_cert' => 'yes',
+            'direct_media' => 'no',
+            'rtp_symmetric' => 'yes',
+            'force_rport' => 'yes',
+            'rewrite_contact' => 'yes',
+            'dtmf_mode' => 'rfc4733',
+            'device_state_busy_at' => '1',
+        ];
+        foreach (['mailboxes', 'named_call_group', 'named_pickup_group', 'call_group', 'pickup_group'] as $option) {
+            if (isset($phoneEndpoint[$option])) {
+                $endpoint[$option] = $phoneEndpoint[$option];
+            }
+        }
+
+        $out = $this->section($name, $endpoint, $setVars);
+        $out .= $this->section($name . '-auth', [
+            'type' => 'auth',
+            'auth_type' => 'userpass',
+            'username' => $name,
+            'password' => ConfigValue::secret((string) $ext['sip_secret']),
+        ]);
+
+        return $out . $this->section($name, [
+            'type' => 'aor',
+            'max_contacts' => '5', // mehrere Tabs oder Browser
+            'remove_existing' => 'yes',
+            'qualify_frequency' => '30',
+        ]);
     }
 
     // ------------------------------------------------------- Transports und NAT
@@ -545,7 +616,6 @@ final class ConfigGenerator
     private function extensionContext(array $ext): string
     {
         $number = ConfigValue::number((string) $ext['number']);
-        $endpoint = self::endpointName($ext);
         $timeout = max(5, min(120, (int) ($ext['ring_timeout_seconds'] ?? 20)));
         $mailbox = $this->hasMailbox($ext);
         $permission = NumberClass::tryFrom((string) $ext['outbound_permission']) ?? NumberClass::Internal;
@@ -567,13 +637,21 @@ final class ConfigGenerator
         $out .= "exten => s,1,NoOp(Nebenstelle {$number})\n";
         if ((int) ($ext['do_not_disturb'] ?? 0) === 1) {
             $out .= " same => n,Goto(busy)\n";
-        } elseif ($always !== null) {
+        } else {
+            // Status aus dem Webclient (F-WC-12, F-WC-13), gilt ohne Neuladen:
+            // „Nicht stören“ wie besetzt, Abwesend/Mittag/Dienstreise zum eigenen Ziel, falls gesetzt.
+            $out .= " same => n,Set(CENX_STATUS=\${DB(cenx-status/{$number})})\n";
+            $out .= " same => n,GotoIf(\$[\"\${CENX_STATUS}\" = \"dnd\"]?busy)\n";
+            $out .= " same => n,Set(CENX_AWAY=\${DB(cenx-away/{$number})})\n";
+            $out .= " same => n,GotoIf(\$[\"\${CENX_STATUS}\" != \"\" & \"\${CENX_AWAY}\" != \"\"]?away)\n";
+        }
+        if ((int) ($ext['do_not_disturb'] ?? 0) !== 1 && $always !== null) {
             $out .= " same => n,{$always}\n same => n,Return()\n";
         }
         if ((int) ($ext['recording_enabled'] ?? 0) === 1) {
             $out .= " same => n,Gosub(cenx-record,s,1)\n";
         }
-        $out .= " same => n,Dial(PJSIP/{$endpoint},{$timeout},t)\n";
+        $out .= ' same => n,Dial(' . self::dialTarget($ext) . ",{$timeout},t)\n";
         $out .= " same => n,GotoIf(\$[\"\${DIALSTATUS}\" = \"BUSY\"]?busy)\n";
         $out .= " same => n,GotoIf(\$[\"\${DIALSTATUS}\" = \"CHANUNAVAIL\"]?unavailable)\n";
         $out .= " same => n(noanswer),NoOp(Nicht gemeldet)\n";
@@ -582,6 +660,11 @@ final class ConfigGenerator
         $out .= $this->fallback($busy, $mailbox, $number, 'b', busyTone: true);
         $out .= " same => n(unavailable),NoOp(Nicht erreichbar)\n";
         $out .= $this->fallback($unavailable, $mailbox, $number, 'u');
+        if ((int) ($ext['do_not_disturb'] ?? 0) !== 1) {
+            $out .= " same => n(away),NoOp(Abwesend: \${CENX_STATUS})\n";
+            $out .= " same => n,Dial(Local/\${FILTER(0123456789+,\${CENX_AWAY})}@cenx-forward-{$number}/n,,T)\n";
+            $out .= " same => n,Return()\n";
+        }
         $out .= "\n";
 
         // Umleitungen nach außen wählen mit der Berechtigung des Umleitenden.

@@ -28,9 +28,19 @@ final class AuthService
 
     /**
      * Erster Schritt: Benutzername/E-Mail und Passwort.
+     *
+     * Für den Benutzer-Webclient ($webclient = true) gilt jede Rolle, und
+     * statt Benutzername oder E-Mail darf auch die Nebenstelle angegeben
+     * werden (F-WC-01). Ins Admin-Webinterface kommen trotzdem nur Admin-Rollen,
+     * das prüft der Zugriffsschutz jeder Admin-Seite.
      */
-    public function attempt(string $login, string $password, string $ip, ?int $now = null): LoginResult
-    {
+    public function attempt(
+        string $login,
+        string $password,
+        string $ip,
+        ?int $now = null,
+        bool $webclient = false,
+    ): LoginResult {
         $now ??= time();
         $login = trim($login);
         $this->session->remove(self::SESSION_PENDING);
@@ -46,6 +56,9 @@ final class AuthService
         }
 
         $row = $this->users->findActiveByLogin($login);
+        if ($row === null && $webclient && preg_match('/^[0-9]{2,10}$/', $login) === 1) {
+            $row = $this->users->findActiveByExtension($login);
+        }
         $valid = password_verify($password, $row === null ? self::dummyHash() : (string) $row['password_hash']);
 
         if ($row === null || !$valid) {
@@ -56,7 +69,7 @@ final class AuthService
         }
 
         $user = User::fromRow($row);
-        if (!$user->role->canAccessAdmin()) {
+        if (!$webclient && !$user->role->canAccessAdmin()) {
             $this->throttle->record($login, $ip, false, $now);
             $this->audit->log($user->id, $user->username, 'login.denied_role', ip: $ip);
 
