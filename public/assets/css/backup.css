@@ -16,3 +16,4 @@ label.check, .form label.check {
 label.check input, .form label.check input { height: auto; }
 .form-spaced { margin-top: 1rem; }
 code { overflow-wrap: anywhere; }
+a.button { text-decoration: none; }

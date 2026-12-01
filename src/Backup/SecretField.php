@@ -6,6 +6,7 @@ namespace Cenx\Backup;
 
 use Cenx\Security\SecretBox;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Speichert Geheimnisse (Passwörter der Speicherziele, Backup-Passphrase)
@@ -33,7 +34,12 @@ final class SecretField
             throw new InvalidArgumentException('Wert ist nicht verschlüsselt gespeichert.');
         }
 
-        return $this->box->decrypt((string) base64_decode(substr($stored, strlen(self::PREFIX)), true));
+        $raw = base64_decode(substr($stored, strlen(self::PREFIX)), true);
+        if ($raw === false || strlen($raw) < SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + SODIUM_CRYPTO_SECRETBOX_MACBYTES) {
+            throw new RuntimeException('Verschlüsselter Wert ist beschädigt.');
+        }
+
+        return $this->box->decrypt($raw);
     }
 
     public static function isSealed(string $value): bool

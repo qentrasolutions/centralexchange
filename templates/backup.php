@@ -112,7 +112,8 @@ $triggers = ['manual' => 'manuell', 'schedule' => 'Zeitplan', 'pre_restore' => '
                 <tr>
                     <td><span class="pill pill--<?= e($state) ?>"><?= e($label) ?></span></td>
                     <td><?= $job['type'] === 'restore' ? 'Wiederherstellung' : 'Sicherung' ?></td>
-                    <td><?= e($triggers[$job['trigger_source']] ?? $job['trigger_source']) ?><?= $job['requested_by'] !== '' ? ', ' . e($job['requested_by']) : '' ?></td>
+                    <td><?php $by = in_array($job['requested_by'], ['', 'Zeitplan', 'Kommandozeile'], true) ? '' : ', ' . $job['requested_by']; ?>
+                        <?= e(($triggers[$job['trigger_source']] ?? $job['trigger_source']) . $by) ?></td>
                     <td><?= e($local((string) $job['created_at'])) ?></td>
                     <td><?= e($local($job['finished_at'] === null ? null : (string) $job['finished_at'])) ?></td>
                     <td class="prewrap"><?= e($job['message'] ?? ($job['archive'] ?? '')) ?></td>

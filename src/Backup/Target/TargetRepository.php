@@ -14,10 +14,14 @@ use RuntimeException;
  */
 final class TargetRepository
 {
+    /**
+     * @param list<string> $directoryRoots erlaubte Wurzeln für Verzeichnis-Ziele
+     */
     public function __construct(
         private readonly PDO $pdo,
         private readonly SecretField $secrets,
         private readonly string $tempDir,
+        private readonly array $directoryRoots = DirectoryTarget::ALLOWED_ROOTS,
     ) {
     }
 
@@ -200,7 +204,7 @@ final class TargetRepository
                 $c['domain'] ?? '',
                 $this->tempDir,
             ),
-            'directory' => new DirectoryTarget($c['path'] ?? ''),
+            'directory' => new DirectoryTarget($c['path'] ?? '', $this->directoryRoots),
             default => throw new RuntimeException('Unbekannter Zieltyp.'),
         };
     }
@@ -238,7 +242,11 @@ final class TargetRepository
         $fields = TargetTypes::all()[$row['type']]['fields'] ?? [];
         foreach ($fields as $field => $spec) {
             $value = (string) ($stored[$field] ?? '');
-            $config[$field] = $spec['kind'] === 'secret' ? $this->secrets->open($value) : $value;
+            try {
+                $config[$field] = $spec['kind'] === 'secret' ? $this->secrets->open($value) : $value;
+            } catch (RuntimeException | \InvalidArgumentException) {
+                $config[$field] = ''; // mit anderem app_key verschlüsselt: neu eingeben
+            }
         }
 
         return [

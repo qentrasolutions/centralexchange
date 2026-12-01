@@ -200,6 +200,8 @@ final class BackupWorker
             );
         }
         array_unshift($notes, "Sicherheitskopie des vorherigen Stands: {$safety['archive']}.");
+        // Die eingespielten Einstellungen tragen den alten Zeitpunkt: nicht sofort nachholen.
+        $this->settings->markScheduledRun(new DateTimeImmutable());
 
         $ended = $this->endSessions();
         if ($ended > 0) {

@@ -104,7 +104,7 @@ switch ($command) {
         } catch (PDOException) {
             exit(0); // Ersteinrichtung noch nicht abgeschlossen: Schema fehlt.
         }
-        (new BackupFactory($config, $pdo, $root))->worker(static function (string $line): void { (new BackupFactory($config, $pdo, $root))->worker(static function (string $line): void {
+        (new BackupFactory($config, $pdo, $root))->worker(static function (string $line): void {
             echo gmdate('Y-m-d H:i:s') . ' ' . $line . "\n";
         })->run();
         exit(0);
