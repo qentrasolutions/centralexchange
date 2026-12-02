@@ -63,6 +63,7 @@ use Cenx\Asterisk\AsteriskFactory;
 use Cenx\Branding\Logo;
 use Cenx\Provisioning\Provisioning;
 use Cenx\Navigation\AdminNavigation;
+use Cenx\Navigation\QuickSearch;
 use Cenx\Pbx\NullEngine;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Security\SecretBox;
@@ -425,8 +426,7 @@ final class Kernel
         // Tischtelefone holen ihre Konfiguration mit eigenem Zugang (HTTP Basic)
         $this->router->prefix('/provision/', $telephony->provision(...));
 
-        foreach (
-            [
+        $registered = [
             $phones,
             $extensions,
             new UsersModule($pdo),
@@ -443,10 +443,18 @@ final class Kernel
             new RingGroupsModule($pdo),
             new QueuesModule($pdo),
             new SiteLinksModule($pdo),
-            ] as $module
-        ) {
+        ];
+        foreach ($registered as $module) {
             $modules->register($this->router, $module, $guard);
         }
+
+        // Schnellsuche oben im Menü: Seiten und Einträge aller Bereiche
+        $quickSearch = new QuickSearch($registered);
+        $this->router->get('/api/search', $this->admin(
+            static fn (Request $r, User $u): Response => Response::json([
+                'results' => $quickSearch->search(mb_substr($r->query('q'), 0, 100)),
+            ]),
+        ));
 
         $reports = new ReportsController(
             $pdo,

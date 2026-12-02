@@ -2,13 +2,7 @@
 /**
  * @var string $active
  */
-$tabs = [
-    '/settings' => t('Allgemein'),
-    '/settings/feature-codes' => t('Funktionscodes'),
-    '/settings/network' => t('Netzwerk und Server-Firewall'),
-    '/settings/certificate' => t('Zertifikat'),
-    '/settings/meetings' => t('Videokonferenzen'),
-];
+$tabs = array_map(t(...), \Cenx\Navigation\AdminNavigation::settingsTabs());
 ?>
 <nav class="tabs" aria-label="<?= e(t('Bereiche der Einstellungen')) ?>">
     <?php foreach ($tabs as $path => $label) : ?>

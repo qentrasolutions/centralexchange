@@ -32,6 +32,12 @@ return [
     'Mein Konto' => 'My account',
     'Abmelden' => 'Sign out',
     'Hauptnavigation' => 'Main navigation',
+    'Schnellsuche' => 'Quick search',
+    'Seiten und Einträge suchen, z. B. Nebenstellen oder Benutzer'
+        => 'Search pages and entries, e.g. extensions or users',
+    'Suchergebnisse' => 'Search results',
+    'Keine Treffer.' => 'No results.',
+    'Die Suche ist gerade nicht möglich.' => 'Search is not available right now.',
     'Bereich' => 'Section',
     'Dieser Bereich ist in der Navigation vorgesehen und wird in einem der nächsten Entwicklungsschritte umgesetzt.'
         => 'This section is planned in the navigation and will be implemented in one of the next development steps.',
