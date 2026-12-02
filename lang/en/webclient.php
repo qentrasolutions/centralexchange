@@ -170,4 +170,11 @@ return [
     '{name} aus dem Firmentelefonbuch löschen? Das betrifft alle Benutzer.'
         => 'Delete {name} from the company phone book? This affects all users.',
     'Keine Berechtigung, das Firmentelefonbuch zu ändern.' => 'You may not change the company phone book.',
+    'Das Browser-Telefon braucht eine sichere Verbindung (HTTPS). Ohne HTTPS gibt der Browser das Mikrofon nicht frei.'
+        => 'The browser phone needs a secure connection (HTTPS). Without HTTPS the browser does not allow microphone access.',
+    'Kein Zugriff auf das Mikrofon. Bitte in den Browser-Einstellungen für diese Seite erlauben.'
+        => 'No access to the microphone. Please allow it for this site in your browser settings.',
+    'Kein Mikrofon gefunden.' => 'No microphone found.',
+    'Der Browser hat den Ton blockiert.' => 'The browser blocked the audio.',
+    'Ton einschalten' => 'Turn on audio',
 ];

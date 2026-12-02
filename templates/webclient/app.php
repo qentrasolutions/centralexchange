@@ -29,12 +29,19 @@ $nav = [
 <html lang="<?= e($translator->locale()) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="csrf-token" content="<?= e($csrfToken()) ?>">
     <meta name="theme-color" content="#1d2733">
     <title><?= e(t('Webclient')) ?> · <?= e($appName) ?></title>
     <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
     <link rel="manifest" href="/app/manifest.webmanifest">
+    <?php if (($logoVersion ?? null) === null) : ?>
+        <link rel="apple-touch-icon" href="/assets/img/app-icon-180.png">
+    <?php endif; ?>
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="<?= e($appName) ?>">
     <link rel="stylesheet" href="/assets/css/webclient.css">
     <script src="/assets/vendor/sipjs/sip-0.21.2.min.js" defer></script>
     <script src="/assets/js/meet.js" defer></script>
@@ -148,11 +155,14 @@ $nav = [
     </div>
     <div class="wc-phone__calls" data-calls></div>
     <div class="wc-dialpad" data-dialpad>
-        <input type="tel" class="wc-dialpad__display" data-dial-input autocomplete="off"
+        <input type="tel" class="wc-dialpad__display" data-dial-input autocomplete="off" inputmode="tel"
                aria-label="<?= e(t('Nummer')) ?>">
         <div class="wc-dialpad__keys">
             <?php foreach (['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as $key) : ?>
-                <button type="button" class="wc-key" data-key="<?= e($key) ?>"><?= e($key) ?></button>
+                <button type="button" class="wc-key" data-key="<?= e($key) ?>"><?= e($key) ?><?php
+                if ($key === '0') :
+                    ?><small>+</small><?php
+                endif; ?></button>
             <?php endforeach; ?>
         </div>
         <div class="wc-dialpad__actions">
@@ -167,7 +177,7 @@ $nav = [
 <dialog class="wc-dialog" data-dialog>
     <form method="dialog" class="wc-dialog__form" data-dialog-form></form>
 </dialog>
-<audio data-remote-audio autoplay></audio>
+<audio data-remote-audio autoplay playsinline></audio>
 <div class="wc-toast" data-toast role="status" hidden></div>
 </body>
 </html>

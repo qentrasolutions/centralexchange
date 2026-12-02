@@ -323,3 +323,111 @@ body.wc-in-meeting[data-view="meet"] .wc-meet-stage { display: block; }
 body.wc-in-meeting[data-view="meet"] [data-view-root] { display: none; }
 .wc-meet-back { display: none; position: fixed; right: 1rem; bottom: 1rem; z-index: 40; gap: .4rem; align-items: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
 body.wc-in-meeting:not([data-view="meet"]) .wc-meet-back { display: inline-flex; }
+
+/* --- Smartphone ------------------------------------------------------------
+   Touch-Geräte bekommen größere Bedienflächen. Bis 640 px Breite wandert die
+   Navigation als Leiste nach unten, das Telefon öffnet als Vollbild. Die
+   Abstände berücksichtigen Notch und Home-Leiste (viewport-fit=cover). */
+body.wc { height: 100vh; height: 100dvh; }
+.wc button, .wc a, .wc select, .wc input { touch-action: manipulation; }
+.wc-key { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.wc-key small { display: block; font-size: .6rem; line-height: 1; color: var(--wc-muted); }
+.wc-audio-hint {
+    display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; border-radius: var(--wc-radius);
+    background: #fdf0d9; color: #7a4a00; font-size: .85rem;
+}
+.wc-audio-hint .wc-button { margin-left: auto; height: 2rem; }
+
+@media (pointer: coarse) {
+    .wc-button { height: 2.75rem; padding: 0 1.1rem; }
+    .wc-button--call { width: 2.75rem; padding: 0; }
+    .wc-button--wide { width: auto; padding: 0 1rem; }
+    .wc-icon-button { width: 2.75rem; height: 2.75rem; }
+    .wc-top__item, .wc-me { height: 2.75rem; min-width: 2.75rem; }
+    .wc-menu__item { padding: .8rem 1rem; }
+    .wc-segment button { padding: .55rem .9rem; }
+    .wc-suggest li { padding: .7rem .75rem; }
+    /* iOS zoomt in Eingabefelder unter 16 px hinein */
+    .wc-search input, .wc-form input, .wc-form select, .wc-form textarea, .wc-meet-new input,
+    .wc-phone__device select { font-size: 16px; }
+    .wc-search input, .wc-form input, .wc-form select { height: 2.75rem; }
+    .wc-key { height: 3.6rem; font-size: 1.5rem; }
+    .wc-dialpad__display { height: 3.2rem; font-size: 1.6rem; }
+    .wc-call__buttons .wc-button { height: 2.6rem; padding: 0 .8rem; font-size: .9rem; }
+    .wc-key:hover, .wc-icon-button:hover { background: inherit; }
+}
+
+@media (max-width: 640px) {
+    body.wc {
+        grid-template-columns: 1fr;
+        grid-template-rows: calc(var(--wc-top) + env(safe-area-inset-top)) 1fr auto;
+        grid-template-areas: "top" "main" "nav";
+    }
+    .wc-top { padding: env(safe-area-inset-top) max(.5rem, env(safe-area-inset-right)) 0 max(.5rem, env(safe-area-inset-left)); gap: .25rem; }
+    .wc-top__brand > span:not(.wc-top__view):not(.brand-mark) { display: none; }
+    .wc-top__view { display: inline; border-left: 0; padding-left: 0; color: #fff; font-weight: 600; }
+    .wc-menu {
+        position: fixed; top: calc(var(--wc-top) + env(safe-area-inset-top)); right: .5rem; left: .5rem; min-width: 0;
+        max-height: calc(100dvh - var(--wc-top) - env(safe-area-inset-top) - 1rem); overflow-y: auto;
+    }
+
+    /* Navigation unten, bei Bedarf seitlich wischbar */
+    .wc-nav {
+        flex-direction: row; gap: 0; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-top: 1px solid #2c3845;
+    }
+    .wc-nav::-webkit-scrollbar { display: none; }
+    .wc-nav__item { flex: 1 0 4.1rem; padding: .45rem .15rem .4rem; font-size: .66rem; }
+    .wc-nav__item .icon { width: 1.4rem; height: 1.4rem; }
+    .wc-nav__item[aria-current="page"] { box-shadow: inset 0 3px 0 var(--wc-brand); }
+    .wc-nav__badge { top: .15rem; }
+
+    .wc-toolbar { flex-wrap: wrap; gap: .5rem; padding: .5rem .6rem; }
+    .wc-search { max-width: none; flex-basis: 100%; }
+    .wc-toolbar__extra { width: 100%; }
+    .wc-toolbar__extra:empty { display: none; }
+    .wc-view { padding: .6rem; }
+    .wc-footer { display: none; }
+
+    .wc-tiles, .wc-tiles--compact { grid-template-columns: 1fr; }
+    .wc-list > li { flex-wrap: wrap; gap: .5rem .6rem; padding: .6rem; }
+    .wc-list__main { flex: 1 1 10rem; }
+    .wc-list__side { font-size: .8rem; }
+    .wc-list audio { order: 10; flex: 1 1 100%; width: 100%; max-width: none; }
+    .wc-form__row { grid-template-columns: 1fr; }
+    .wc-card { padding: .75rem; }
+    .wc-placeholder { margin: 1.5rem auto; }
+
+    /* Telefon als Vollbild über Inhalt und Navigation */
+    .wc-phone {
+        position: fixed; inset: calc(var(--wc-top) + env(safe-area-inset-top)) 0 0 0; z-index: 30; width: auto;
+        padding: .75rem max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+        border-left: 0; box-shadow: none;
+    }
+    .wc-dialpad { width: 100%; max-width: 22rem; margin: 0 auto; }
+    .wc-call { padding: .9rem; }
+    .wc-call--ringing .wc-call__buttons { display: grid; grid-template-columns: 1fr 1fr; }
+    .wc-call--ringing .wc-call__buttons .wc-button { height: 3.4rem; font-size: 1.05rem; }
+    .wc-call__buttons .wc-button--hangup:last-child:not(:first-child) { flex: 1 0 100%; }
+
+    .wc-toast { bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+    .wc-dialog .wc-form__actions { position: sticky; bottom: 0; background: var(--wc-surface); padding-top: .5rem; }
+    .wc-meet-back { bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+    .wc-dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 12px 12px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+    .wc-dialog__form { max-height: 85dvh; overflow-y: auto; }
+}
+
+/* Schmale Smartphones: alle acht Bereiche ohne Wischen, nur Symbole (Titel steht oben) */
+@media (max-width: 480px) {
+    .wc-nav__item { flex: 1 1 0; min-width: 2.75rem; padding: .7rem 0 .6rem; }
+    .wc-nav__item > span:not(.wc-nav__badge) {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+    .wc-nav__badge { top: .25rem; margin-left: .25rem; }
+}
+
+/* Smartphone quer: Platz für den Inhalt */
+@media (max-height: 500px) and (pointer: coarse) {
+    .wc-footer { display: none; }
+    .wc-key { height: 2.8rem; }
+}
