@@ -4,8 +4,9 @@
  * @var string $domain
  * @var string $email
  * @var \Cenx\Certificate\CertificateInfo|null $certificate
- * @var list<string> $resolved
+ * @var \Cenx\Network\DnsLookupResult $dns
  * @var string $publicIp
+ * @var list<string> $expectedIps
  * @var bool|null $renewalTimer
  * @var bool $canEdit
  * @var string|null $error
@@ -21,7 +22,14 @@ $pill = match (true) {
     $days < 14 => ['warning', t('läuft in {days} Tagen ab', ['days' => $days])],
     default => ['ok', t('gültig')],
 };
-$dnsMatches = $publicIp === '' || in_array($publicIp, $resolved, true);
+$resolved = $dns->addresses;
+$dnsMatches = $expectedIps === [] || array_intersect($expectedIps, $resolved) !== [];
+$dnsSource = match ($dns->source) {
+    \Cenx\Network\DnsLookupResult::SOURCE_AUTHORITATIVE => t('abgefragt beim zuständigen Nameserver {server}', ['server' => $dns->server]),
+    \Cenx\Network\DnsLookupResult::SOURCE_PUBLIC => t('abgefragt beim öffentlichen DNS-Server {server}', ['server' => $dns->server]),
+    \Cenx\Network\DnsLookupResult::SOURCE_LOCAL => t('Öffentliche DNS-Server nicht erreichbar (ausgehend UDP 53 gesperrt?), Ergebnis des DNS dieses Servers'),
+    default => null,
+};
 ?>
 <h1 class="page-title"><?= e(t('Einstellungen')) ?></h1>
 <?= $view->partial('partials/settings-tabs', ['active' => '/settings/certificate']) ?>
@@ -91,7 +99,19 @@ $dnsMatches = $publicIp === '' || in_array($publicIp, $resolved, true);
                     <span class="pill pill--ok"><?= e(t('in Ordnung')) ?></span>
                 <?php endif; ?>
             <?php endif; ?>
+            <?php if ($dnsSource !== null) : ?>
+                <br><small class="muted"><?= e($dnsSource) ?></small>
+            <?php endif; ?>
         </p>
+        <?php if ($dns->localDiffers()) : ?>
+            <p class="muted">
+                <?= e(t(
+                    'Dieser Server selbst löst die Domain zu {local} auf (interner DNS oder Cache). '
+                    . 'Das ist bei Split-DNS normal, für Let\'s Encrypt zählt nur die öffentliche Auflösung.',
+                    ['local' => implode(', ', $dns->local)],
+                )) ?>
+            </p>
+        <?php endif; ?>
     <?php endif; ?>
     <form method="post" action="/settings/certificate" class="form form--narrow">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
