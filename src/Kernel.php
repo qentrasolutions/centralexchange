@@ -183,7 +183,7 @@ final class Kernel
             $audit,
             $this->view,
             (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
-            ($config['dns_lookup'] ?? true) ? null : static fn (string $domain): DnsLookupResult => DnsLookupResult::none(),
+            ($config['dns_lookup'] ?? true) ? null : static fn (string $d): DnsLookupResult => DnsLookupResult::none(),
         );
 
         $this->router->get('/login', $authController->showLogin(...));

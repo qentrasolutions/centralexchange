@@ -68,7 +68,9 @@ final class DnsResolver
 
         $authoritative = $this->authoritative($domain);
         if ($authoritative !== null) {
-            return new DnsLookupResult($authoritative[0], DnsLookupResult::SOURCE_AUTHORITATIVE, $authoritative[1], $local);
+            [$addresses, $nameserver] = $authoritative;
+
+            return new DnsLookupResult($addresses, DnsLookupResult::SOURCE_AUTHORITATIVE, $nameserver, $local);
         }
 
         foreach ($this->publicServers as $server) {
@@ -132,8 +134,12 @@ final class DnsResolver
      * @param list<int> $types
      * @return list<string>|null
      */
-    private function addresses(string $server, string $name, bool $recursive, array $types = [self::TYPE_A, self::TYPE_AAAA]): ?array
-    {
+    private function addresses(
+        string $server,
+        string $name,
+        bool $recursive,
+        array $types = [self::TYPE_A, self::TYPE_AAAA],
+    ): ?array {
         $addresses = [];
         foreach ($types as $type) {
             $target = $name;
