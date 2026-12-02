@@ -201,11 +201,11 @@ a { color: var(--wc-brand); }
 /* --- Avatare und Präsenz ------------------------------------------------- */
 .wc-avatar {
     position: relative; display: inline-grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem;
-    background: #4d5d6c; color: #fff; font-weight: 600; font-size: 1.1rem; overflow: hidden; border-radius: 6px;
+    background: #4d5d6c; color: #fff; font-weight: 600; font-size: 1.1rem; overflow: hidden; border-radius: 50%;
 }
 .wc-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.wc-avatar--small { width: 2rem; height: 2rem; font-size: .85rem; border-radius: 50%; }
-.wc-presence { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; background: var(--wc-offline); flex: none; }
+.wc-avatar--small { width: 2rem; height: 2rem; font-size: .85rem; }
+.wc-presence { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: var(--wc-offline); flex: none; }
 .wc-presence--available { background: var(--wc-available); }
 .wc-presence--away { background: var(--wc-away); }
 .wc-presence--dnd { background: var(--wc-dnd); }
@@ -223,15 +223,19 @@ a { color: var(--wc-brand); }
     display: flex; align-items: stretch; background: var(--wc-surface); border: 1px solid var(--wc-border);
     border-radius: var(--wc-radius); overflow: hidden; min-height: 4.4rem;
 }
-.wc-tile .wc-avatar { width: 4.4rem; height: auto; border-radius: 0; }
-.wc-tile__presence { position: absolute; right: 0; bottom: 0; width: .9rem; height: .9rem; border-radius: 0; }
+/* Runde Nebenstellen: Avatar als Kreis, Präsenzpunkt rechts unten auf dem Kreisrand. */
+.wc-tile__avatar { position: relative; flex: none; align-self: center; margin-left: .7rem; line-height: 0; }
+.wc-tile .wc-avatar { width: 3.25rem; height: 3.25rem; }
+.wc-tile__presence { position: absolute; right: 0; bottom: 0; width: .9rem; height: .9rem; border: 2px solid var(--wc-surface); box-sizing: content-box; }
 .wc-tile__body { flex: 1; min-width: 0; padding: .55rem .7rem; display: grid; gap: .1rem; align-content: center; }
 .wc-tile__name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wc-tile__status { color: var(--wc-muted); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wc-tile__meta { color: var(--wc-muted); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wc-tile__actions { display: flex; align-items: flex-end; padding: .3rem; gap: .1rem; }
 .wc-tiles--compact .wc-tile__meta { display: none; }
-.wc-tiles--compact .wc-tile .wc-avatar { width: 3.2rem; }
+.wc-tiles--compact .wc-tile__avatar { margin-left: .5rem; }
+.wc-tiles--compact .wc-tile .wc-avatar { width: 2.5rem; height: 2.5rem; font-size: .95rem; }
+.wc-tiles--compact .wc-tile__presence { width: .7rem; height: .7rem; }
 .wc-tile--me { border-color: var(--wc-brand); }
 
 /* --- Listen (Anrufe, Kontakte, Voicemail, Warteschlangen) ------------------ */
