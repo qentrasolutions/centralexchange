@@ -381,8 +381,10 @@
     function tiles(members) {
         var grid = h('div', { class: 'wc-tiles' + (state.compact ? ' wc-tiles--compact' : '') });
         members.forEach(function (m) {
-            var av = avatar(m.name, m.avatar_url);
-            av.appendChild(h('span', { class: 'wc-presence wc-tile__presence wc-presence--' + presenceClass(m) }));
+            // Der Präsenzpunkt sitzt neben (nicht in) dem runden Avatar, damit der Kreis ihn nicht abschneidet.
+            var av = h('span', { class: 'wc-tile__avatar' },
+                avatar(m.name, m.avatar_url),
+                h('span', { class: 'wc-presence wc-tile__presence wc-presence--' + presenceClass(m) }));
             var meta = [m.position, m.department || m.groups.join(', ')].filter(Boolean).join(' · ');
             var actions = h('div', { class: 'wc-tile__actions' });
             if (!m.is_me) {
