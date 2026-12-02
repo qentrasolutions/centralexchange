@@ -39,4 +39,4 @@ $paths = [
 ];
 $d = $paths[$name] ?? $paths['dashboard'];
 ?>
-<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="<?= e($d) ?>"/></svg>
+<svg class="icon" data-icon="<?= e(isset($paths[$name]) ? $name : 'dashboard') ?>" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="<?= e($d) ?>"/></svg>

@@ -79,6 +79,33 @@ final class TelephonyWebTest extends DatabaseTestCase
         }
     }
 
+    public function testQuickSearchFindsPagesAndEntries(): void
+    {
+        self::assertSame(401, $this->get('/api/search?q=neben', ['HTTP_ACCEPT' => 'application/json'])->status);
+
+        $this->login();
+        $this->pdo()->exec(
+            "INSERT INTO extensions (number, display_name, sip_username, sip_secret) VALUES ('214', 'Buchhaltung', 'e214', 'x')",
+        );
+        $id = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->exec("INSERT INTO ring_groups (name, number) VALUES ('Buchhaltung Team', '602')");
+
+        // Suchfeld steht oben im Menü
+        $page = $this->get('/');
+        self::assertMatchesRegularExpression('/data-quicksearch-input.*data-quicksearch-menu/s', $page->body);
+
+        $response = $this->get('/api/search?q=buchh', ['HTTP_ACCEPT' => 'application/json']);
+        self::assertSame(200, $response->status, $response->body);
+        $results = json_decode($response->body, true, flags: JSON_THROW_ON_ERROR)['results'];
+        $urls = array_column($results, 'url');
+        self::assertContains('/extensions/edit?id=' . $id, $urls);
+        self::assertSame('214', $results[array_search('/extensions/edit?id=' . $id, $urls, true)]['label']);
+        self::assertCount(2, $results);
+
+        $results = json_decode($this->get('/api/search?q=zertifikat')->body, true)['results'];
+        self::assertSame('/settings/certificate', $results[0]['url']);
+    }
+
     public function testPagesRequireLogin(): void
     {
         self::assertSame('/login', $this->get('/extensions')->header('Location'));

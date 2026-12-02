@@ -35,6 +35,9 @@ final class CatalogTest extends TestCase
         foreach (AdminNavigation::items() as $item) {
             $texts[$item['label']] = 'AdminNavigation';
         }
+        foreach (AdminNavigation::settingsTabs() as $label) {
+            $texts[$label] = 'AdminNavigation::settingsTabs';
+        }
         foreach (InstallerController::STEPS as $label) {
             $texts[$label] = 'InstallerController::STEPS';
         }

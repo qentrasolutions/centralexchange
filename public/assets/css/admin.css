@@ -97,6 +97,39 @@ form.topbar__item { margin: 0; }
 .nav-collapsed .sidebar { width: 3.75rem; }
 .nav-collapsed .sidebar span { display: none; }
 
+/* --- Schnellsuche oben im Menü ----------------------------------------- */
+.quicksearch {
+    position: sticky; top: 0; z-index: 1;
+    display: flex; align-items: center; gap: 0.25rem;
+    padding: 0.6rem 0.5rem 0.25rem; background: var(--cenx-surface);
+}
+.quicksearch__open {
+    display: grid; place-items: center; flex: none;
+    width: 2.25rem; height: 2.25rem; margin-left: 0.25rem; padding: 0;
+    border: 0; border-radius: 6px; background: none; color: var(--cenx-muted); cursor: pointer;
+}
+.quicksearch__open:hover { background: var(--cenx-bg); color: var(--cenx-text); }
+.quicksearch__input {
+    flex: 1; min-width: 0; height: 2.25rem; padding: 0 0.6rem;
+    border: 1px solid var(--cenx-border); border-radius: 6px;
+    background: var(--cenx-bg); color: var(--cenx-text); font: inherit; font-size: 0.9rem;
+}
+.quicksearch__input:focus { outline: 2px solid var(--cenx-brand); outline-offset: -1px; background: var(--cenx-surface); }
+.nav-collapsed .quicksearch__input { display: none; }
+.quicksearch__results { padding: 0.25rem 0 0.5rem; }
+.quicksearch__group {
+    margin: 0.6rem 1rem 0.2rem; color: var(--cenx-muted);
+    font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.sidebar .quicksearch__item { align-items: flex-start; padding: 0.45rem 0.75rem; }
+.quicksearch__item .icon { margin-top: 0.1rem; color: var(--cenx-muted); }
+.quicksearch__text { display: flex; flex-direction: column; min-width: 0; }
+.quicksearch__label, .quicksearch__detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quicksearch__detail { color: var(--cenx-muted); font-size: 0.8rem; }
+.sidebar .quicksearch__item.is-selected { background: var(--cenx-brand); color: #fff; }
+.quicksearch__item.is-selected .icon, .quicksearch__item.is-selected .quicksearch__detail { color: inherit; }
+.quicksearch__empty { margin: 0.75rem 1rem; color: var(--cenx-muted); font-size: 0.9rem; }
+
 .content-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .content { flex: 1; min-width: 0; padding: 1.5rem; }
 .site-footer { padding: 0.75rem 1.5rem 1rem; text-align: center; font-size: 0.8rem; color: var(--cenx-muted); }

@@ -59,6 +59,201 @@
         });
     }
 
+    // --- Schnellsuche oben im Menü -----------------------------------------
+    // Fragt /api/search ab (Seiten, Reiter und Einträge wie Nebenstellen oder
+    // Benutzer) und zeigt die Treffer statt der Menüpunkte. Pfeiltasten wählen,
+    // Enter öffnet, Esc leert. Strg+K oder "/" springt ins Suchfeld.
+    var searchInput = document.querySelector('[data-quicksearch-input]');
+    var searchResults = document.querySelector('[data-quicksearch-results]');
+    var searchMenu = document.querySelector('[data-quicksearch-menu]');
+    if (searchInput && searchResults && searchMenu) {
+        var searchTimer = null;
+        var searchRequest = 0;
+        var searchItems = [];
+        var selected = -1;
+
+        var icon = function (name) {
+            var source = document.querySelector('svg[data-icon="' + name + '"]')
+                || document.querySelector('svg[data-icon="search"]');
+            return source ? source.cloneNode(true) : document.createElement('span');
+        };
+
+        var select = function (index) {
+            if (searchItems.length === 0) {
+                selected = -1;
+                searchInput.removeAttribute('aria-activedescendant');
+                return;
+            }
+            selected = (index + searchItems.length) % searchItems.length;
+            searchItems.forEach(function (item, i) {
+                item.classList.toggle('is-selected', i === selected);
+                item.setAttribute('aria-selected', i === selected ? 'true' : 'false');
+            });
+            searchInput.setAttribute('aria-activedescendant', searchItems[selected].id);
+            searchItems[selected].scrollIntoView({ block: 'nearest' });
+        };
+
+        var showMenu = function () {
+            searchResults.hidden = true;
+            searchResults.textContent = '';
+            searchMenu.hidden = false;
+            searchItems = [];
+            selected = -1;
+            searchInput.setAttribute('aria-expanded', 'false');
+            searchInput.removeAttribute('aria-activedescendant');
+        };
+
+        var render = function (results) {
+            searchResults.textContent = '';
+            searchItems = [];
+            var group = null;
+            results.forEach(function (result, i) {
+                if (result.group !== group) {
+                    group = result.group;
+                    var heading = document.createElement('div');
+                    heading.className = 'quicksearch__group';
+                    heading.setAttribute('role', 'presentation');
+                    heading.textContent = group;
+                    searchResults.appendChild(heading);
+                }
+                var link = document.createElement('a');
+                link.className = 'quicksearch__item';
+                link.id = 'quicksearch-item-' + i;
+                link.href = result.url;
+                link.setAttribute('role', 'option');
+                link.setAttribute('tabindex', '-1');
+                link.appendChild(icon(result.icon));
+                var text = document.createElement('span');
+                text.className = 'quicksearch__text';
+                var label = document.createElement('span');
+                label.className = 'quicksearch__label';
+                label.textContent = result.label;
+                text.appendChild(label);
+                if (result.detail) {
+                    var detail = document.createElement('span');
+                    detail.className = 'quicksearch__detail';
+                    detail.textContent = result.detail;
+                    text.appendChild(detail);
+                }
+                link.appendChild(text);
+                link.addEventListener('mousemove', function () {
+                    if (selected !== i) {
+                        select(i);
+                    }
+                });
+                searchResults.appendChild(link);
+                searchItems.push(link);
+            });
+            if (results.length === 0) {
+                var empty = document.createElement('p');
+                empty.className = 'quicksearch__empty';
+                empty.textContent = t('Keine Treffer.');
+                searchResults.appendChild(empty);
+            }
+            searchMenu.hidden = true;
+            searchResults.hidden = false;
+            searchInput.setAttribute('aria-expanded', 'true');
+            select(0);
+        };
+
+        var run = function () {
+            var query = searchInput.value.trim();
+            if (query === '') {
+                showMenu();
+                return;
+            }
+            var id = ++searchRequest;
+            fetch('/api/search?q=' + encodeURIComponent(query), {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            })
+                .then(function (response) {
+                    if (response.status === 401) {
+                        window.location.href = '/login';
+                        throw new Error('unauthenticated');
+                    }
+                    return response.json();
+                })
+                .then(function (data) {
+                    // Nur die Antwort auf die letzte Eingabe zählt
+                    if (id === searchRequest && searchInput.value.trim() !== '') {
+                        render(data.results || []);
+                    }
+                })
+                .catch(function () {
+                    if (id === searchRequest) {
+                        searchResults.textContent = '';
+                        var error = document.createElement('p');
+                        error.className = 'quicksearch__empty';
+                        error.textContent = t('Die Suche ist gerade nicht möglich.');
+                        searchResults.appendChild(error);
+                        searchMenu.hidden = true;
+                        searchResults.hidden = false;
+                    }
+                });
+        };
+
+        searchInput.addEventListener('input', function () {
+            window.clearTimeout(searchTimer);
+            if (searchInput.value.trim() === '') {
+                searchRequest++;
+                showMenu();
+                return;
+            }
+            searchTimer = window.setTimeout(run, 150);
+        });
+
+        searchInput.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                select(selected + (event.key === 'ArrowDown' ? 1 : -1));
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (selected >= 0 && searchItems[selected]) {
+                    window.location.href = searchItems[selected].href;
+                } else if (searchInput.value.trim() !== '') {
+                    window.clearTimeout(searchTimer);
+                    run();
+                }
+            } else if (event.key === 'Escape') {
+                if (searchInput.value !== '') {
+                    event.preventDefault();
+                    searchInput.value = '';
+                    searchRequest++;
+                    showMenu();
+                } else {
+                    searchInput.blur();
+                }
+            }
+        });
+
+        var focusSearch = function () {
+            if (document.body.classList.contains('nav-collapsed') && toggle) {
+                toggle.click();
+            }
+            searchInput.focus();
+            searchInput.select();
+        };
+
+        var opener = document.querySelector('[data-quicksearch-open]');
+        if (opener) {
+            opener.addEventListener('click', focusSearch);
+        }
+
+        document.addEventListener('keydown', function (event) {
+            var target = event.target;
+            var typing = target instanceof HTMLElement
+                && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                focusSearch();
+            } else if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                event.preventDefault();
+                focusSearch();
+            }
+        });
+    }
+
     // --- Bestätigung vor destruktiven Formularen --------------------------
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {
         form.addEventListener('submit', function (event) {

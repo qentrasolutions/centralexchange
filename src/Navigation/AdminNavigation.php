@@ -40,4 +40,20 @@ final class AdminNavigation
             ['path' => '/settings', 'label' => 'Einstellungen', 'icon' => 'settings'],
         ];
     }
+
+    /**
+     * Reiter der Einstellungen (deutscher Text, übersetzt wird beim Anzeigen).
+     *
+     * @return array<string, string> Pfad => Text
+     */
+    public static function settingsTabs(): array
+    {
+        return [
+            '/settings' => 'Allgemein',
+            '/settings/feature-codes' => 'Funktionscodes',
+            '/settings/network' => 'Netzwerk und Server-Firewall',
+            '/settings/certificate' => 'Zertifikat',
+            '/settings/meetings' => 'Videokonferenzen',
+        ];
+    }
 }

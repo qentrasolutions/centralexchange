@@ -58,7 +58,21 @@
 </header>
 <div class="shell">
     <nav class="sidebar" id="sidebar" aria-label="<?= e(t('Hauptnavigation')) ?>">
-        <ul>
+        <div class="quicksearch" data-quicksearch role="search">
+            <button type="button" class="quicksearch__open" data-quicksearch-open
+                    title="<?= e(t('Schnellsuche')) ?> (Strg+K)">
+                <?= $view->partial('partials/icon', ['name' => 'search']) ?>
+                <span class="visually-hidden"><?= e(t('Schnellsuche')) ?></span>
+            </button>
+            <label class="visually-hidden" for="quicksearch"><?= e(t('Schnellsuche')) ?></label>
+            <input type="search" id="quicksearch" class="quicksearch__input" data-quicksearch-input
+                   placeholder="<?= e(t('Suchen …')) ?>" autocomplete="off" spellcheck="false" maxlength="100"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="quicksearch-results"
+                   title="<?= e(t('Seiten und Einträge suchen, z. B. Nebenstellen oder Benutzer')) ?> (Strg+K)">
+        </div>
+        <div class="quicksearch__results" id="quicksearch-results" role="listbox" data-quicksearch-results
+             aria-label="<?= e(t('Suchergebnisse')) ?>" hidden></div>
+        <ul data-quicksearch-menu>
             <?php foreach ($navigation as $item) : ?>
                 <?php $active = false;
                 foreach (array_merge([$item['path']], $item['also'] ?? []) as $prefix) {
