@@ -205,6 +205,9 @@ a { color: var(--wc-brand); }
 }
 .wc-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .wc-avatar--small { width: 2rem; height: 2rem; font-size: .85rem; }
+/* Rufnummer statt Initialen (z. B. „Nebenstelle 1001“): kleiner, damit vier Ziffern in den Kreis passen */
+.wc-avatar--digits { font-size: .85rem; letter-spacing: -.02em; }
+.wc-avatar--small.wc-avatar--digits { font-size: .6rem; }
 .wc-presence { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: var(--wc-offline); flex: none; }
 .wc-presence--available { background: var(--wc-available); }
 .wc-presence--away { background: var(--wc-away); }
@@ -235,6 +238,7 @@ a { color: var(--wc-brand); }
 .wc-tiles--compact .wc-tile__meta { display: none; }
 .wc-tiles--compact .wc-tile__avatar { margin-left: .5rem; }
 .wc-tiles--compact .wc-tile .wc-avatar { width: 2.5rem; height: 2.5rem; font-size: .95rem; }
+.wc-tiles--compact .wc-tile .wc-avatar--digits { font-size: .72rem; }
 .wc-tiles--compact .wc-tile__presence { width: .7rem; height: .7rem; }
 .wc-tile--me { border-color: var(--wc-brand); }
 
