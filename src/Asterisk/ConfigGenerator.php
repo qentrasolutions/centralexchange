@@ -39,6 +39,9 @@ final class ConfigGenerator
 
     private CallRestrictions $restrictions;
 
+    /** SIP über TLS verfügbar (Zertifikat eingesetzt) */
+    private bool $tls = false;
+
     /** @var list<array<string, mixed>> Durchwahlblöcke, deren Durchwahl als Anrufer-ID dient */
     private array $callerIdBlocks = [];
 
@@ -64,6 +67,7 @@ final class ConfigGenerator
             $byId[(int) $ext['id']] = $ext;
         }
         $data ??= new PbxData();
+        $this->tls = ($settings['tls_cert_file'] ?? '') !== '' && ($settings['tls_key_file'] ?? '') !== '';
         $this->features = new FeatureGenerator($data, $byId, $settings);
         $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
         $this->spy = new SpyGenerator($data, $byId, $this->features);
@@ -118,11 +122,37 @@ final class ConfigGenerator
     }
 
     /**
-     * Wählziel einer Nebenstelle: Tischtelefon/App und Browser klingeln gleichzeitig.
+     * Eigener Endpunkt je per QR-Code verbundenem Smartphone, damit sich jedes
+     * Gerät einzeln sperren lässt (Tabelle mobile_devices).
+     */
+    public static function mobileEndpointName(array $extension, int $deviceId): string
+    {
+        return ConfigValue::identifier(self::endpointName($extension) . '-m' . $deviceId);
+    }
+
+    /**
+     * Wählziel einer Nebenstelle: Tischtelefon, Browser und verbundene
+     * Smartphones klingeln gleichzeitig.
      */
     public static function dialTarget(array $extension): string
     {
-        return 'PJSIP/' . self::endpointName($extension) . '&PJSIP/' . self::webEndpointName($extension);
+        $target = 'PJSIP/' . self::endpointName($extension) . '&PJSIP/' . self::webEndpointName($extension);
+        foreach (self::mobileDevices($extension) as $device) {
+            $target .= '&PJSIP/' . self::mobileEndpointName($extension, $device['id']);
+        }
+
+        return $target;
+    }
+
+    /**
+     * @param array<string, mixed> $extension
+     * @return list<array{id: int, secret: string}>
+     */
+    private static function mobileDevices(array $extension): array
+    {
+        $devices = $extension['mobile_devices'] ?? [];
+
+        return is_array($devices) ? array_values($devices) : [];
     }
 
     public static function trunkName(array $trunk): string
@@ -200,6 +230,9 @@ final class ConfigGenerator
                 'qualify_frequency' => '60',
             ]);
             $out .= $this->webEndpoint($ext, $endpoint, $setVars);
+            foreach (self::mobileDevices($ext) as $device) {
+                $out .= $this->mobileEndpoint($ext, $endpoint, $setVars, $device, $this->tls);
+            }
         }
 
         foreach ($trunks as $trunk) {
@@ -349,6 +382,46 @@ final class ConfigGenerator
             'max_contacts' => '5', // mehrere Tabs oder Browser
             'remove_existing' => 'yes',
             'qualify_frequency' => '30',
+        ]);
+    }
+
+    /**
+     * Endpunkt eines per QR-Code verbundenen Smartphones (Softphone-App): gleiche
+     * Rechte und Variablen wie das Tischtelefon, eigenes Passwort, ein Kontakt.
+     * Mit TLS wird SRTP angeboten, aber nicht verlangt.
+     *
+     * @param array<string, mixed> $ext
+     * @param array<string, string> $phoneEndpoint
+     * @param list<string> $setVars
+     * @param array{id: int, secret: string} $device
+     */
+    private function mobileEndpoint(array $ext, array $phoneEndpoint, array $setVars, array $device, bool $tls): string
+    {
+        $name = self::mobileEndpointName($ext, (int) $device['id']);
+        $endpoint = array_merge($phoneEndpoint, [
+            'allow' => 'opus,g722,alaw,ulaw',
+            'auth' => $name . '-auth',
+            'aors' => $name,
+        ]);
+        if ($tls) {
+            $endpoint['media_encryption'] = 'sdes';
+            $endpoint['media_encryption_optimistic'] = 'yes';
+        }
+
+        $out = "; Smartphone {$device['id']} der Nebenstelle " . ConfigValue::number((string) $ext['number']) . "\n";
+        $out .= $this->section($name, $endpoint, $setVars);
+        $out .= $this->section($name . '-auth', [
+            'type' => 'auth',
+            'auth_type' => 'userpass',
+            'username' => $name,
+            'password' => ConfigValue::secret((string) $device['secret']),
+        ]);
+
+        return $out . $this->section($name, [
+            'type' => 'aor',
+            'max_contacts' => '1',
+            'remove_existing' => 'yes',
+            'qualify_frequency' => '60',
         ]);
     }
 

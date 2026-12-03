@@ -1,0 +1,220 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cenx\Webclient;
+
+use Cenx\Asterisk\AsteriskConfigurator;
+use Cenx\Asterisk\ConfigGenerator;
+use Cenx\Audit\AuditLogger;
+use Cenx\Auth\Role;
+use Cenx\Auth\User;
+use Cenx\Controller\ModuleController;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Provisioning\MobileProvisioning;
+use Cenx\Provisioning\Provisioning;
+use Cenx\Security\QrCode;
+use Cenx\Telephony\MobileDevices;
+use InvalidArgumentException;
+use PDO;
+use Throwable;
+
+/**
+ * Smartphones per QR-Code verbinden: Im Webclient legt jede Person für ihre
+ * Nebenstelle ein Gerät an und scannt den QR-Code mit der Softphone-App. Die
+ * App ruft unter /mobile/provision/<token> einmal ihre Zugangsdaten ab.
+ * Im Admin-Webinterface (Telefone) lassen sich Geräte sperren.
+ */
+final class MobileController
+{
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly MobileDevices $devices,
+        private readonly Provisioning $provisioning,
+        private readonly AsteriskConfigurator $configurator,
+        private readonly AuditLogger $audit,
+        private readonly ModuleController $modules,
+    ) {
+    }
+
+    // ------------------------------------------------------------- Webclient
+
+    public function list(Request $request, User $user): Response
+    {
+        return self::json([
+            'available' => $this->extension($user) !== null,
+            'devices' => $this->devices->forUser($user->id),
+            'max' => MobileDevices::MAX_PER_EXTENSION,
+        ]);
+    }
+
+    public function create(Request $request, User $user): Response
+    {
+        $ext = $this->extension($user);
+        if ($ext === null) {
+            return self::json(['error' => t('Ihrem Konto ist keine Nebenstelle zugeordnet.')], 422);
+        }
+        try {
+            $created = $this->devices->create($user->id, $ext, $request->input('label'));
+        } catch (InvalidArgumentException $e) {
+            return self::json(['error' => $e->getMessage()], 422);
+        }
+        $url = 'https://' . $this->provisioning->host((string) $request->header('Host'))
+            . '/mobile/provision/' . $created['token'];
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'webclient.mobile.create',
+            'mobile_device',
+            (string) $created['device']['id'],
+            ['label' => (string) $created['device']['label'], 'extension' => (string) $ext['number']],
+            $request->clientIp(),
+        );
+
+        return self::json([
+            'device' => $created['device'],
+            'url' => $url,
+            'qr_svg' => QrCode::svg($url, 240),
+            'expires_in' => MobileDevices::TOKEN_MINUTES * 60,
+        ]);
+    }
+
+    public function delete(Request $request, User $user): Response
+    {
+        $id = (int) $request->input('id');
+        $device = $this->devices->find($id);
+        if ($device === null || (int) $device['user_id'] !== $user->id || !$this->devices->revoke($id, $user->id)) {
+            return self::json(['error' => t('Dieses Smartphone gibt es nicht (mehr).')], 404);
+        }
+        $this->audit->log($user->id, $user->username, 'webclient.mobile.delete', 'mobile_device', (string) $id, [
+            'label' => (string) $device['label'],
+        ], $request->clientIp());
+
+        $warning = $device['enrolled_at'] !== null ? $this->applyConfig() : null;
+
+        return self::json(['devices' => $this->devices->forUser($user->id), 'warning' => $warning]);
+    }
+
+    // ------------------------------------------------- Abruf durch die App
+
+    /**
+     * GET /mobile/provision/<token>: einmalig die Zugangsdaten. Linphone bekommt
+     * XML, wer JSON verlangt (Accept oder ?format=json), bekommt cenx-mobile/1.
+     */
+    public function provision(Request $request): Response
+    {
+        $token = substr($request->path, strlen('/mobile/provision/'));
+        $userAgent = (string) $request->header('User-Agent');
+        $result = $request->method === 'GET'
+            ? $this->devices->enroll($token, $request->clientIp(), $userAgent)
+            : null;
+        if ($result === null) {
+            return new Response(t('Dieser QR-Code ist abgelaufen oder wurde schon benutzt.') . "\n", 404, [
+                'Content-Type' => 'text/plain; charset=utf-8',
+                'Cache-Control' => 'no-store',
+            ]);
+        }
+        ['device' => $device, 'extension' => $ext] = $result;
+        $ext['mobile_devices'] = [['id' => (int) $device['id'], 'secret' => (string) $device['sip_secret']]];
+        $this->audit->log((int) $device['user_id'], '', 'mobile.enrolled', 'mobile_device', (string) $device['id'], [
+            'label' => (string) $device['label'],
+            'extension' => (string) $ext['number'],
+            'user_agent' => mb_substr($userAgent, 0, 120),
+        ], $request->clientIp());
+        // Endpunkt anlegen, bevor sich die App registriert
+        $this->applyConfig();
+
+        $tls = $this->configurator->tlsAvailable();
+        $host = $this->provisioning->host((string) $request->header('Host'));
+        $account = [
+            'display_name' => (string) $ext['display_name'],
+            'extension' => (string) $ext['number'],
+            'username' => ConfigGenerator::mobileEndpointName($ext, (int) $device['id']),
+            'password' => (string) $device['sip_secret'],
+            'domain' => $host,
+            'transport' => $tls ? 'tls' : 'udp',
+            'port' => $tls ? 5061 : 5060,
+            'srtp' => $tls,
+            'server' => 'https://' . $host,
+            'label' => (string) $device['label'],
+        ];
+        $headers = ['Cache-Control' => 'no-store'];
+        if ($request->wantsJson() || $request->query('format') === 'json') {
+            return new Response(
+                (string) json_encode(
+                    MobileProvisioning::json($account),
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                ),
+                200,
+                $headers + ['Content-Type' => 'application/json; charset=utf-8'],
+            );
+        }
+
+        return new Response(
+            MobileProvisioning::linphoneXml($account),
+            200,
+            $headers + ['Content-Type' => 'application/xml; charset=utf-8'],
+        );
+    }
+
+    // ------------------------------------------------------------- Admin
+
+    public function adminRevoke(Request $request, User $user): Response
+    {
+        if (!in_array($user->role, [Role::SystemAdmin, Role::TelephonyAdmin], true)) {
+            return ModuleController::forbidden();
+        }
+        $id = (int) $request->input('id');
+        $device = $this->devices->find($id);
+        if ($device === null || !$this->devices->revoke($id)) {
+            $this->modules->setFlash(null, t('Dieses Smartphone gibt es nicht (mehr).'));
+
+            return Response::redirect('/phones');
+        }
+        $this->audit->log($user->id, $user->username, 'mobile.revoked', 'mobile_device', (string) $id, [
+            'label' => (string) $device['label'],
+        ], $request->clientIp());
+        $warning = $this->applyConfig();
+        $this->modules->setFlash(t('Smartphone „{label}“ gesperrt.', ['label' => (string) $device['label']]), $warning);
+
+        return Response::redirect('/phones');
+    }
+
+    // ------------------------------------------------------------- intern
+
+    private function applyConfig(): ?string
+    {
+        try {
+            $this->configurator->apply();
+        } catch (Throwable $e) {
+            error_log('[CENX] Smartphone übernehmen: ' . $e->getMessage());
+
+            return t('Gespeichert, aber Asterisk konnte nicht neu geladen werden.');
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function extension(User $user): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM extensions WHERE user_id = ? AND enabled = 1 ORDER BY number LIMIT 1',
+        );
+        $stmt->execute([$user->id]);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private static function json(array $data, int $status = 200): Response
+    {
+        return Response::json($data, $status)->withHeader('Cache-Control', 'no-store');
+    }
+}

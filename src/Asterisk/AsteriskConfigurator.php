@@ -10,6 +10,7 @@ use Cenx\Mail\MailSettings;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\FollowMe;
+use Cenx\Telephony\MobileDevices;
 use Cenx\Telephony\Supervision;
 use PDO;
 use RuntimeException;
@@ -39,6 +40,12 @@ final class AsteriskConfigurator
     public function promptInboxDirectory(): string
     {
         return $this->promptInboxDirectory;
+    }
+
+    /** SIP über TLS (Port 5061) steht bereit, sobald ein Zertifikat eingesetzt ist. */
+    public function tlsAvailable(): bool
+    {
+        return is_file($this->tlsDirectory . '/fullchain.pem') && file_exists($this->tlsDirectory . '/privkey.pem');
     }
 
     public function recordingsDirectory(): string
@@ -149,6 +156,12 @@ final class AsteriskConfigurator
     public function render(): array
     {
         $extensions = $this->pdo->query('SELECT * FROM extensions WHERE enabled = 1 ORDER BY number')->fetchAll();
+        // Per QR-Code verbundene Smartphones: eigener Endpunkt je Gerät
+        $mobile = MobileDevices::activeByExtension($this->pdo);
+        foreach ($extensions as &$extension) {
+            $extension['mobile_devices'] = $mobile[(int) $extension['id']] ?? [];
+        }
+        unset($extension);
         $trunks = $this->pdo->query('SELECT * FROM trunks WHERE enabled = 1 ORDER BY priority, id')->fetchAll();
         $dids = $this->pdo->query('SELECT * FROM dids ORDER BY number')->fetchAll();
 

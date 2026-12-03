@@ -84,6 +84,7 @@ use Cenx\Settings\SettingsRepository;
 use Cenx\System\SudoRunner;
 use Cenx\System\SystemRunner;
 use Cenx\Telephony\AudioFile;
+use Cenx\Telephony\MobileDevices;
 use Cenx\Telephony\PromptInbox;
 use Cenx\View\UiDesign;
 use Cenx\View\View;
@@ -93,6 +94,7 @@ use Cenx\Webclient\ChatController;
 use Cenx\Webclient\ConferenceController;
 use Cenx\Webclient\ContactBook;
 use Cenx\Webclient\Presence;
+use Cenx\Webclient\MobileController;
 use Cenx\Webclient\Team;
 use Cenx\Webclient\Voicemail;
 use Cenx\Webclient\WebclientController;
@@ -541,6 +543,14 @@ final class Kernel
         $this->router->post('/blocked-numbers/import', $this->admin($restrictionPages->importBlocked(...)));
         // Tischtelefone holen ihre Konfiguration mit eigenem Zugang (HTTP Basic)
         $this->router->prefix('/provision/', $telephony->provision(...));
+
+        // Smartphones per QR-Code: Abruf durch die App, Verwaltung im Webclient, Sperren im Admin
+        $mobile = new MobileController($pdo, new MobileDevices($pdo), $provisioning, $configurator, $audit, $modules);
+        $this->router->prefix('/mobile/provision/', $mobile->provision(...));
+        $this->router->get('/app/api/mobile', $this->webclient($mobile->list(...), true));
+        $this->router->post('/app/api/mobile/create', $this->webclient($mobile->create(...), true));
+        $this->router->post('/app/api/mobile/delete', $this->webclient($mobile->delete(...), true));
+        $this->router->post('/phones/mobile/revoke', $this->admin($mobile->adminRevoke(...)));
 
         $registered = [
             $phones,

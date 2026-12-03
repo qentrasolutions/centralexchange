@@ -573,3 +573,23 @@ body[data-view="chat"] .wc-view { padding: 0; overflow: hidden; display: flex; }
 
 /* Follow Me */
 .wc-followme__row { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) 5rem auto; gap: .4rem; align-items: center; }
+
+/* --- Smartphone per QR-Code verbinden ----------------------------------------- */
+@media (min-width: 641px) {
+    .wc-dialog:has(.wc-qr__body) { width: min(44rem, 94vw); }
+}
+.wc-qr__body { display: flex; gap: 1.25rem; align-items: flex-start; max-width: 40rem; }
+.wc-qr { flex: none; background: #fff; padding: .6rem; border-radius: var(--wc-radius); border: 1px solid var(--wc-border); line-height: 0; transition: opacity .2s; }
+.wc-qr svg { width: 220px; height: 220px; }
+.wc-qr--expired, .wc-qr--done { opacity: .25; }
+.wc-qr__steps { margin: 0 0 .75rem; padding-left: 1.2rem; display: grid; gap: .35rem; }
+.wc-qr__status { font-weight: 600; margin: .5rem 0 .25rem; }
+.wc-qr__status--ok { color: var(--wc-available); }
+.wc-qr__url { width: 100%; font-family: ui-monospace, monospace; font-size: .8rem; }
+.wc-qr__body details { margin-top: .5rem; }
+.wc-qr__body summary { cursor: pointer; color: var(--wc-muted); font-size: .9rem; }
+@media (max-width: 640px) {
+    .wc-qr__body { flex-direction: column; align-items: center; }
+    .wc-qr svg { width: 180px; height: 180px; }
+    .wc-qr__body { gap: .75rem; }
+}

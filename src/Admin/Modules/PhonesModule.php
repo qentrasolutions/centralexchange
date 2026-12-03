@@ -12,6 +12,7 @@ use Cenx\Http\Request;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Provisioning\Provisioning;
 use Cenx\Provisioning\Redirect\Redirector;
+use Cenx\Telephony\MobileDevices;
 use InvalidArgumentException;
 use PDO;
 
@@ -224,6 +225,7 @@ final class PhonesModule extends Module
             'contacts' => $this->contacts(),
             'extensionNames' => $extensions,
             'connected' => $this->engine !== null && $this->engine->status()->connected,
+            'mobileDevices' => $canEdit ? (new MobileDevices($this->pdo))->all() : [],
         ]];
     }
 
