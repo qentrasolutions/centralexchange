@@ -74,8 +74,8 @@ final class AsteriskEngine implements PbxEngine
                 throw new RuntimeException("Asterisk-Reload von {$module} fehlgeschlagen: {$reason}");
             }
         }
-        // Warteschlangen und Wartemusik: fehlt ein Modul, telefoniert die Anlage trotzdem.
-        foreach (['app_queue.so', 'res_musiconhold.so'] as $module) {
+        // Warteschlangen, Wartemusik, Parken, Konferenzen: fehlt ein Modul, telefoniert die Anlage trotzdem.
+        foreach (['app_queue.so', 'res_musiconhold.so', 'res_parking.so', 'app_confbridge.so'] as $module) {
             $this->ami->action('Reload', ['Module' => $module]);
         }
     }
