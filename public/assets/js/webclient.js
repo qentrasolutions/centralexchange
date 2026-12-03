@@ -111,9 +111,24 @@
         return button;
     }
 
+    // Initialen aus den Wörtern mit Buchstaben. Namen wie „Nebenstelle 1001“ oder
+    // reine Rufnummern zeigen die Nummer, sonst stünde überall dasselbe „N1“.
     function initials(name) {
-        var parts = String(name || '?').trim().split(/\s+/);
-        return ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+        var text = String(name || '').trim();
+        var words = text.split(/\s+/).filter(function (w) {
+            return /\p{L}/u.test(w);
+        });
+        var digits = text.replace(/[^0-9]/g, '');
+        if (words.length < 2 && digits) {
+            return digits.slice(-4);
+        }
+        if (words.length >= 2) {
+            return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
+        }
+        if (words.length === 1) {
+            return words[0].charAt(0).toUpperCase() + words[0].charAt(1).toLowerCase();
+        }
+        return '?';
     }
 
     var AVATAR_COLORS = ['#4d5d6c', '#0f6e6a', '#6b4f9e', '#9a5b2f', '#2d6a9f', '#7a3e5b', '#3f7a3a', '#8a6d1d'];
@@ -128,6 +143,9 @@
             el.appendChild(h('img', { src: url, alt: '' }));
         } else {
             el.textContent = initials(name);
+            if (/^[0-9]+$/.test(el.textContent)) {
+                el.className += ' wc-avatar--digits';
+            }
         }
         return el;
     }
@@ -405,7 +423,7 @@
             grid.appendChild(h('article', { class: 'wc-tile' + (m.is_me ? ' wc-tile--me' : ''), 'data-number': m.number },
                 av,
                 h('div', { class: 'wc-tile__body' },
-                    h('span', { class: 'wc-tile__name', text: m.name + ' ' + m.number, title: m.name }),
+                    h('span', { class: 'wc-tile__name', text: m.name.indexOf(m.number) === -1 ? m.name + ' ' + m.number : m.name, title: m.name }),
                     h('span', { class: 'wc-tile__status', text: statusText(m) }),
                     meta ? h('span', { class: 'wc-tile__meta', text: meta }) : null),
                 actions));
@@ -1451,6 +1469,92 @@
             dialInput.setAttribute('inputmode', 'none');
         }
 
+        // Verständliche Meldungen für Mikrofon-Fehler des Browsers (getUserMedia),
+        // statt englischer Texte wie „The object can not be found here.“
+        function mediaError(error) {
+            var name = error && error.name ? error.name : '';
+            var message = error && error.message ? error.message : String(error);
+            var text;
+            if (!window.isSecureContext || /insecure context/i.test(message) || name === 'SecurityError') {
+                text = t('Telefonieren im Browser ist nur über eine sichere Verbindung (HTTPS) möglich. Bitte den Webclient über https:// aufrufen.');
+            } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+                text = t('Kein Mikrofon gefunden. Bitte ein Headset oder Mikrofon anschließen und erneut versuchen.');
+            } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+                text = t('Der Zugriff auf das Mikrofon wurde verweigert. Bitte das Mikrofon für diese Seite erlauben (Symbol links in der Adresszeile) und erneut versuchen.');
+            } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+                text = t('Das Mikrofon kann nicht verwendet werden, vermutlich ist es von einem anderen Programm belegt (z. B. Teams oder Zoom).');
+            } else if (name === 'OverconstrainedError') {
+                text = t('Das eingestellte Mikrofon ist nicht verfügbar. Bitte ein anderes Mikrofon wählen.');
+            } else if (name === 'AbortError') {
+                text = t('Das Mikrofon konnte nicht gestartet werden.');
+            } else {
+                return error instanceof Error ? error : new Error(message);
+            }
+            var translated = new Error(text);
+            translated.name = name || 'MediaError';
+            return translated;
+        }
+
+        // Stille Tonspur, wenn kein Mikrofon vorhanden ist: Das Gespräch kommt
+        // trotzdem zustande, man hört die Gegenseite, sie hört aber nichts.
+        function silentStream() {
+            var ctx = context();
+            if (!ctx || typeof ctx.createMediaStreamDestination !== 'function') {
+                return null;
+            }
+            return ctx.createMediaStreamDestination().stream;
+        }
+
+        function mediaStreamFactory(constraints) {
+            if (!constraints.audio && !constraints.video) {
+                return Promise.resolve(new MediaStream());
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                return Promise.reject(mediaError(new Error('insecure context')));
+            }
+            return navigator.mediaDevices.getUserMedia(constraints).catch(function (error) {
+                if (error && (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError')) {
+                    var silent = silentStream();
+                    if (silent) {
+                        toast(t('Kein Mikrofon gefunden: Sie hören die Gegenseite, aber sie hört Sie nicht. Bitte ein Headset oder Mikrofon anschließen.'), true);
+                        return silent;
+                    }
+                }
+                throw mediaError(error);
+            });
+        }
+
+        // Ablehnungen der Telefonanlage (SIP-Statuscodes) in Klartext
+        function rejectText(code, reason, number) {
+            switch (code) {
+                case 404:
+                case 484:
+                case 604:
+                    return t('Die Rufnummer {number} ist nicht vergeben.', { number: number });
+                case 480:
+                case 408:
+                    return t('{number} ist zurzeit nicht erreichbar.', { number: number });
+                case 486:
+                case 600:
+                    return t('{number} ist besetzt.', { number: number });
+                case 603:
+                    return t('{number} hat den Anruf abgelehnt.', { number: number });
+                case 401:
+                case 403:
+                case 407:
+                    return t('Dieser Anruf ist nicht erlaubt.');
+                case 488:
+                case 606:
+                    return t('Die Gegenstelle unterstützt die Gesprächsart nicht.');
+                case 500:
+                case 502:
+                case 503:
+                    return t('Die Leitung ist zurzeit nicht verfügbar. Bitte später erneut versuchen.');
+                default:
+                    return t('Der Anruf ist fehlgeschlagen ({code} {reason}).', { code: code, reason: reason || '' }).replace(' )', ')');
+            }
+        }
+
         function setRegistration(stateName, text) {
             regEl.setAttribute('data-state', stateName);
             regText.textContent = text;
@@ -1539,6 +1643,7 @@
                 displayName: sip.display_name,
                 userAgentString: 'CENX Webclient',
                 logLevel: 'error',
+                sessionDescriptionHandlerFactory: window.SIP.Web.defaultSessionDescriptionHandlerFactory(mediaStreamFactory),
                 sessionDescriptionHandlerFactoryOptions: {
                     peerConnectionConfiguration: { iceServers: sip.ice_servers },
                     iceGatheringTimeout: 1000
@@ -1674,10 +1779,15 @@
             inviter.invite({
                 requestDelegate: {
                     onReject: function (response) {
+                        var code = response.message.statusCode;
                         c.reason = response.message.reasonPhrase;
+                        if (code !== 487) {
+                            toast(rejectText(code, c.reason, number), true);
+                        }
                     }
                 }
             }).catch(function (e) {
+                e = mediaError(e);
                 c.reason = e.message;
                 remove(c);
                 mediaFailed(e);
@@ -1701,15 +1811,7 @@
         }
 
         function mediaFailed(e) {
-            var name = e && (e.name || (e.error && e.error.name));
-            var text = String(e && e.message || '');
-            if (name === 'NotAllowedError' || name === 'SecurityError' || /permission|denied|NotAllowed/i.test(text)) {
-                toast(t('Kein Zugriff auf das Mikrofon. Bitte in den Browser-Einstellungen für diese Seite erlauben.'), true);
-            } else if (name === 'NotFoundError' || /NotFound|Requested device not found/i.test(text)) {
-                toast(t('Kein Mikrofon gefunden.'), true);
-            } else {
-                failed(e);
-            }
+            failed(mediaError(e && !e.name && e.error ? e.error : e));
         }
 
         // Während eines Gesprächs den Bildschirm anlassen: gesperrte Smartphones
