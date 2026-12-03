@@ -67,7 +67,7 @@ final class MeetingSettingsController
             'input' => $input ?? self::formValues($current),
             'hasSecret' => $current->appSecret !== '',
             'current' => $current,
-            'local' => $this->localJitsi(),
+            ...$this->jitsiStatus(),
             'canEdit' => $user->role === Role::SystemAdmin,
             'error' => $error,
             'output' => $output,
@@ -159,18 +159,27 @@ final class MeetingSettingsController
     }
 
     /**
-     * Ist Jitsi auf diesem Server installiert? null = unbekannt.
+     * Ist Jitsi auf diesem Server installiert (local, null = unbekannt), und
+     * nimmt Prosody die Tokens von CENX an (tokenProblems, null = nicht geprüft)?
+     *
+     * @return array{local: bool|null, tokenProblems: list<string>|null}
      */
-    private function localJitsi(): ?bool
+    private function jitsiStatus(): array
     {
         try {
             $result = $this->system->run(SystemCommand::Status);
         } catch (Throwable) {
-            return null;
+            return ['local' => null, 'tokenProblems' => null];
         }
         $data = $result->ok() ? json_decode($result->output, true) : null;
+        $problems = is_array($data) && is_array($data['jitsi_token'] ?? null)
+            ? array_values(array_filter($data['jitsi_token'], 'is_string'))
+            : null;
 
-        return is_array($data) && array_key_exists('jitsi', $data) ? (bool) $data['jitsi'] : null;
+        return [
+            'local' => is_array($data) && array_key_exists('jitsi', $data) ? (bool) $data['jitsi'] : null,
+            'tokenProblems' => $problems,
+        ];
     }
 
     /**

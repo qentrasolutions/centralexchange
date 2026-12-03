@@ -52,6 +52,8 @@ final class JwtAndSettingsTest extends TestCase
         self::assertSame('meet.example.at', $claims['sub']);
         self::assertSame('team-abc', $claims['room']);
         self::assertSame(1000 + MeetingToken::LIFETIME, $claims['exp']);
+        // Uhr des Jitsi-Servers darf einige Minuten nachgehen
+        self::assertSame(1000 - MeetingToken::CLOCK_SKEW, $claims['nbf']);
         self::assertSame(['id' => 'cenx-1', 'name' => 'Anna', 'moderator' => 'true', 'email' => 'a@example.at'], $claims['context']['user']);
         self::assertFalse($claims['context']['features']['recording']);
     }

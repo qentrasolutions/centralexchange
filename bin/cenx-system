@@ -186,6 +186,29 @@ function cenx_jitsi_local(JitsiSettings $jitsi): bool
     return $jitsi->domain !== '' && is_dir(CENX_JITSI_DIR) && is_file(CENX_JITSI_DIR . '/' . $jitsi->domain . '-config.js');
 }
 
+/** Ist das Paket jitsi-meet-tokens installiert (Token-Prüfung in Prosody)? */
+function cenx_jitsi_tokens_package(): bool
+{
+    $result = Process::run(['/usr/bin/dpkg-query', '-W', '-f=${Status}', 'jitsi-meet-tokens'], 10);
+
+    return $result->ok() && str_contains($result->output, 'install ok installed');
+}
+
+/**
+ * Nimmt Prosody die Tokens von CENX an? null = Jitsi läuft nicht auf diesem Server.
+ *
+ * @return list<string>|null
+ */
+function cenx_jitsi_token_problems(JitsiSettings $jitsi): ?array
+{
+    if (!cenx_jitsi_local($jitsi) || $jitsi->appSecret === '') {
+        return null;
+    }
+    $prosody = (string) @file_get_contents('/etc/prosody/conf.avail/' . $jitsi->domain . '.cfg.lua');
+
+    return JitsiFiles::tokenProblems($prosody, $jitsi, cenx_jitsi_tokens_package());
+}
+
 /**
  * Datei ersetzen und dabei Besitzer, Gruppe und Rechte behalten.
  *
@@ -395,6 +418,13 @@ switch ($command) {
         if ($jitsi->appSecret === '') {
             cenx_fail('Kein Token-Geheimnis eingetragen.');
         }
+        if (!cenx_jitsi_tokens_package()) {
+            // Ohne das Paket lädt Prosody die Token-Anmeldung nicht, und Jitsi fragt nach Benutzername und Passwort.
+            cenx_fail("Das Paket jitsi-meet-tokens fehlt. Bitte als root installieren:\n"
+                . "  apt-get install jitsi-meet-tokens\n"
+                . "(App-ID und Geheimnis beim Nachfragen beliebig, CENX trägt danach die eigenen ein) "
+                . "und anschließend hier erneut speichern.");
+        }
 
         $restart = [];
         try {
@@ -414,6 +444,11 @@ switch ($command) {
         }
 
         $failed = false;
+        $problems = cenx_jitsi_token_problems($jitsi) ?? [];
+        if ($problems !== []) {
+            echo 'Prosody nimmt die Tokens von CENX noch nicht an: ' . implode(', ', $problems) . "\n";
+            $failed = true;
+        }
         foreach ($restart as $service) {
             $failed = !cenx_service('restart', $service)->ok() || $failed;
         }
@@ -463,6 +498,7 @@ switch ($command) {
             'renewal_timer' => $timer,
             'certbot' => is_executable('/usr/bin/certbot'),
             'jitsi' => is_dir(CENX_JITSI_DIR),
+            'jitsi_token' => cenx_jitsi_token_problems(cenx_jitsi($config, $settings)),
         ], JSON_THROW_ON_ERROR) . "\n";
         exit(0);
 

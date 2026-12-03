@@ -89,6 +89,37 @@ LUA;
         self::assertSame(1, substr_count($changed, JitsiFiles::BEGIN . "\n    muc_max_occupants"));
     }
 
+    public function testTokenProblemsExplainTheLoginDialog(): void
+    {
+        // Unverändertes Jitsi (Gastzugang, keine Token-Prüfung)
+        self::assertSame(
+            [JitsiFiles::PROBLEM_PACKAGE, JitsiFiles::PROBLEM_AUTHENTICATION, JitsiFiles::PROBLEM_APP_ID,
+                JitsiFiles::PROBLEM_SECRET, JitsiFiles::PROBLEM_VERIFICATION],
+            JitsiFiles::tokenProblems(self::PROSODY, self::settings(), false),
+        );
+
+        // Nach jitsi-apply passt alles
+        $applied = JitsiFiles::prosody(self::PROSODY, self::settings());
+        self::assertSame([], JitsiFiles::tokenProblems($applied, self::settings(), true));
+
+        // Geheimnis in CENX geändert, Prosody hat noch das alte (z. B. Jitsi auf eigenem Server)
+        $other = self::settings(secret: 'anderes-0123456789-0123456789-0123456789');
+        self::assertSame([JitsiFiles::PROBLEM_SECRET], JitsiFiles::tokenProblems($applied, $other, true));
+
+        // „secure domain“: Anmeldung mit Benutzername und Passwort
+        $secure = str_replace('authentication = "token"', 'authentication = "internal_hashed"', $applied);
+        self::assertSame([JitsiFiles::PROBLEM_AUTHENTICATION], JitsiFiles::tokenProblems($secure, self::settings(), true));
+
+        // So schreibt es das Paket jitsi-meet-tokens selbst (ohne Leerzeichen)
+        $package = str_replace(
+            ['authentication = "jitsi-anonymous"', '--app_id="example_app_id"', '--app_secret="example_app_secret"', '--"token_verification"'],
+            ['authentication = "token"', 'app_id="cenx"', 'app_secret="geheim-0123456789-0123456789-0123456789"', '"token_verification"'],
+            self::PROSODY,
+        );
+        self::assertSame([], JitsiFiles::tokenProblems($package, self::settings(), true));
+        self::assertSame([JitsiFiles::PROBLEM_AUTHENTICATION], JitsiFiles::tokenProblems('', self::settings(), true));
+    }
+
     public function testProsodyRejectsUnknownLayout(): void
     {
         $this->expectException(InvalidArgumentException::class);
