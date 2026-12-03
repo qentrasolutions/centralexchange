@@ -13,6 +13,7 @@ use Cenx\Http\Request;
 use Cenx\Http\Response;
 use Cenx\Kernel;
 use Cenx\Meet\Jwt;
+use Cenx\Meet\Meetings;
 use Cenx\System\SystemCommand;
 use Cenx\System\SystemResult;
 
@@ -169,7 +170,10 @@ final class MeetWebTest extends DatabaseTestCase
         self::assertIsArray($claims);
         self::assertSame('cenx', $claims['iss']);
         self::assertSame('meet.example.at', $claims['sub']);
-        self::assertSame($meeting['room'], $claims['room']);
+        // Jitsi-Raum ohne Bindestriche, Token und URL nennen denselben Raum
+        self::assertSame(Meetings::jitsiRoom($meeting['room']), $claims['room']);
+        self::assertSame($claims['room'], $join['room']);
+        self::assertMatchesRegularExpression('/^[a-z0-9]+$/', $join['room']);
         self::assertSame('Anna Berger', $claims['context']['user']['name']);
         self::assertSame('true', $claims['context']['user']['moderator']);
 
@@ -230,7 +234,8 @@ final class MeetWebTest extends DatabaseTestCase
         $claims = Jwt::decode($data['jwt'], self::SECRET);
         self::assertSame('Karl Kunde', $claims['context']['user']['name']);
         self::assertSame('false', $claims['context']['user']['moderator']);
-        self::assertSame($meeting['room'], $claims['room']);
+        self::assertSame(Meetings::jitsiRoom($meeting['room']), $claims['room']);
+        self::assertSame($claims['room'], $data['room']);
 
         // Neuer Link: der alte gilt nicht mehr
         $this->session = new ArraySession();

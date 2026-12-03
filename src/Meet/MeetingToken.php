@@ -15,6 +15,12 @@ final class MeetingToken
 {
     /** Gültig zum Betreten; ein laufendes Meeting bleibt danach bestehen. */
     public const LIFETIME = 4 * 3600;
+    /**
+     * Prosody prüft „nbf“ ohne Spielraum. Geht die Uhr des Jitsi-Servers etwas
+     * nach (anderer Server, NTP noch nicht synchron), wäre ein frisches Token
+     * sonst „noch nicht gültig“, und Jitsi fragt nach Benutzername und Passwort.
+     */
+    public const CLOCK_SKEW = 300;
 
     public static function issue(
         JitsiSettings $settings,
@@ -41,7 +47,7 @@ final class MeetingToken
             'sub' => $settings->domain,
             'room' => strtolower($room),
             'iat' => $now,
-            'nbf' => $now - 30,
+            'nbf' => $now - self::CLOCK_SKEW,
             'exp' => $now + self::LIFETIME,
             'moderator' => $moderator,
             'context' => [

@@ -92,4 +92,15 @@ return [
     'Zuletzt {time}' => 'Last used {time}',
     'Angelegt {time}' => 'Created {time}',
     'Beitreten' => 'Join',
+    'Jitsi auf diesem Server nimmt die Anmeldung von CENX nicht an. Im Meeting erscheint deshalb „Authentifizierung benötigt“ mit Benutzername und Passwort.' =>
+        'Jitsi on this server does not accept the sign-in from CENX. That is why meetings show “Authentication required” with username and password.',
+    'Das Paket jitsi-meet-tokens fehlt. Als root installieren: apt-get install jitsi-meet-tokens, danach hier speichern.' =>
+        'The package jitsi-meet-tokens is missing. Install it as root: apt-get install jitsi-meet-tokens, then save here.',
+    'Prosody verlangt kein Token von CENX (authentication ist nicht „token“).' =>
+        'Prosody does not require a token from CENX (authentication is not “token”).',
+    'Die App-ID in Prosody weicht von der hier eingetragenen ab.' => 'The app ID in Prosody differs from the one entered here.',
+    'Das Token-Geheimnis in Prosody weicht vom hier eingetragenen ab.' => 'The token secret in Prosody differs from the one entered here.',
+    'Im Konferenz-Modul von Prosody fehlt token_verification.' => 'token_verification is missing from the Prosody conference module.',
+    '„Speichern und anwenden“ trägt die Werte neu ein und startet Prosody und Jicofo neu.' =>
+        '“Save and apply” writes the values again and restarts Prosody and Jicofo.',
 ];

@@ -53,6 +53,61 @@ final class JitsiFiles
         return implode("\n", $lines);
     }
 
+    /** Paket jitsi-meet-tokens fehlt: Prosody kann Tokens nicht prüfen. */
+    public const PROBLEM_PACKAGE = 'package';
+    /** Prosody verlangt kein Token (z. B. „secure domain“ mit Benutzername und Passwort). */
+    public const PROBLEM_AUTHENTICATION = 'authentication';
+    /** App-ID in Prosody passt nicht zu CENX. */
+    public const PROBLEM_APP_ID = 'app_id';
+    /** Token-Geheimnis in Prosody passt nicht zu CENX. */
+    public const PROBLEM_SECRET = 'app_secret';
+    /** Raum-Prüfung (token_verification) im Konferenz-Modul fehlt. */
+    public const PROBLEM_VERIFICATION = 'token_verification';
+
+    /**
+     * Prüft, ob Prosody die Tokens von CENX annimmt. Lehnt Prosody ein Token
+     * ab, zeigt Jitsi im Meeting „Authentifizierung benötigt“ mit Benutzername
+     * und Passwort. Liefert die gefundenen Probleme (PROBLEM_*), leer = in Ordnung.
+     *
+     * @return list<string>
+     */
+    public static function tokenProblems(string $content, JitsiSettings $s, bool $tokensPackage): array
+    {
+        $problems = $tokensPackage ? [] : [self::PROBLEM_PACKAGE];
+        $lines = explode("\n", $content);
+        $sections = self::luaSections($lines);
+        $host = $sections['VirtualHost "' . $s->domain . '"'] ?? null;
+        $muc = $sections['Component "conference.' . $s->domain . '" "muc"'] ?? null;
+        if ($host === null || $muc === null) {
+            return [...$problems, self::PROBLEM_AUTHENTICATION];
+        }
+        $value = static function (string $key) use ($lines, $host): ?string {
+            foreach (array_slice($lines, $host[0], $host[1] - $host[0]) as $line) {
+                if (preg_match('/^\s*' . $key . '\s*=\s*"([^"]*)"/', $line, $m)) {
+                    return $m[1];
+                }
+            }
+
+            return null;
+        };
+        if ($value('authentication') !== 'token') {
+            $problems[] = self::PROBLEM_AUTHENTICATION;
+        }
+        if ($value('app_id') !== $s->appId) {
+            $problems[] = self::PROBLEM_APP_ID;
+        }
+        $secret = $value('app_secret');
+        if ($secret === null || !hash_equals($s->appSecret, $secret)) {
+            $problems[] = self::PROBLEM_SECRET;
+        }
+        $mucText = implode("\n", array_slice($lines, $muc[0], $muc[1] - $muc[0]));
+        if (!preg_match('/^\s*"token_verification"/m', $mucText)) {
+            $problems[] = self::PROBLEM_VERIFICATION;
+        }
+
+        return $problems;
+    }
+
     /**
      * Jitsi-Weboberfläche (/etc/jitsi/meet/<domain>-config.js): Firmenlogo
      * über dynamisches Branding, keine Werbung für die Jitsi-App, kein

@@ -7,6 +7,7 @@
  * @var bool $hasSecret
  * @var \Cenx\Meet\JitsiSettings $current
  * @var bool|null $local
+ * @var list<string>|null $tokenProblems
  * @var bool $canEdit
  * @var string|null $error
  * @var string|null $output
@@ -31,6 +32,25 @@ $localLabel = match ($local) {
 <?php endif; ?>
 <?php if ($output !== null && $output !== '') : ?>
     <pre class="output"><?= e($output) ?></pre>
+<?php endif; ?>
+
+<?php if ($current->isUsable() && $tokenProblems !== null && $tokenProblems !== []) : ?>
+    <div class="alert alert--error" role="alert">
+        <p><?= e(t('Jitsi auf diesem Server nimmt die Anmeldung von CENX nicht an. Im Meeting erscheint deshalb „Authentifizierung benötigt“ mit Benutzername und Passwort.')) ?></p>
+        <ul>
+            <?php foreach ($tokenProblems as $problem) : ?>
+                <li><?= e(match ($problem) {
+                    \Cenx\Meet\JitsiFiles::PROBLEM_PACKAGE => t('Das Paket jitsi-meet-tokens fehlt. Als root installieren: apt-get install jitsi-meet-tokens, danach hier speichern.'),
+                    \Cenx\Meet\JitsiFiles::PROBLEM_AUTHENTICATION => t('Prosody verlangt kein Token von CENX (authentication ist nicht „token“).'),
+                    \Cenx\Meet\JitsiFiles::PROBLEM_APP_ID => t('Die App-ID in Prosody weicht von der hier eingetragenen ab.'),
+                    \Cenx\Meet\JitsiFiles::PROBLEM_SECRET => t('Das Token-Geheimnis in Prosody weicht vom hier eingetragenen ab.'),
+                    \Cenx\Meet\JitsiFiles::PROBLEM_VERIFICATION => t('Im Konferenz-Modul von Prosody fehlt token_verification.'),
+                    default => $problem,
+                }) ?></li>
+            <?php endforeach; ?>
+        </ul>
+        <p><?= e(t('„Speichern und anwenden“ trägt die Werte neu ein und startet Prosody und Jicofo neu.')) ?></p>
+    </div>
 <?php endif; ?>
 
 <form method="post" action="/settings/meetings" class="form" autocomplete="off">
