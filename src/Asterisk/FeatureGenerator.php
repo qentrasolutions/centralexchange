@@ -617,6 +617,19 @@ final class FeatureGenerator
      */
     public function inboundLines(array $did, array $trunksById): array
     {
+        return [...$this->inboundPreamble($did, $trunksById), ...$this->inboundRouting($did)];
+    }
+
+    /**
+     * Was für jeden Anruf über die Rufnummer gilt, auch für Durchwahlen eines
+     * Blocks: Sperrliste, Aufzeichnung, Namenszusatz.
+     *
+     * @param array<string, mixed> $did
+     * @param array<int, array<string, mixed>> $trunksById
+     * @return list<string>
+     */
+    public function inboundPreamble(array $did, array $trunksById): array
+    {
         $lines = [];
         if ($this->screens()) {
             $lines[] = 'Gosub(cenx-screen,s,1)';
@@ -632,6 +645,19 @@ final class FeatureGenerator
         if ($trunk !== null && (int) ($trunk['record_calls'] ?? 0) === 1) {
             $lines[] = 'Gosub(cenx-record,s,1)';
         }
+
+        return $lines;
+    }
+
+    /**
+     * Ziel der Rufnummer, mit Zeitplan und Ziel außerhalb der Bürozeiten.
+     *
+     * @param array<string, mixed> $did
+     * @return list<string>
+     */
+    public function inboundRouting(array $did): array
+    {
+        $lines = [];
         $open = [
             ...$this->announce($did['greeting_prompt_id'] ?? null),
             ...$this->destination(Destination::fromRow($did, 'destination')),
