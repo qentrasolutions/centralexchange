@@ -95,8 +95,29 @@ Unter `https://<domain>/app` melden sich alle Benutzerkonten an, mit Benutzernam
 | Voicemail | Nachrichten anhören, als gehört markieren, löschen. Die eigene Ansage nimmt man am Telefon über `*97` auf. |
 | Warteschlangen | An- und Abmelden je Warteschlange; Agenten klingeln auf Tischtelefon und Browser. |
 | Einstellungen | Umleitungen der eigenen Nebenstelle, Lautsprecher, Klingelton, helle/dunkle Darstellung, Desktop-Benachrichtigungen. |
+| Smartphone | Läuft im normalen Browser (Chrome auf Android, Safari auf iOS) und lässt sich auf den Startbildschirm legen. Details unter [Webclient am Smartphone](#webclient-am-smartphone). |
 
 Voraussetzungen, die `install.sh` einrichtet: `www-data` ist in der Gruppe `asterisk` (Voicemail lesen), der AMI-Benutzer hat zusätzlich die Rechte `agent`, `originate` und `user`.
+
+### Webclient am Smartphone
+
+![Webclient am Smartphone: Team, eingehender Anruf, Gespräch](docs/webclient-mobil.png)
+
+Bis zur eigenen App telefoniert man mit dem Webclient im normalen Smartphone-Browser: Chrome auf Android, Safari (oder jeder andere Browser) auf iOS ab Version 15.
+
+**Was angepasst ist:** Bis 640 px Breite liegt die Navigation als Leiste unten (bis 480 px nur mit Symbolen, der Titel steht oben), das Telefon öffnet als Vollbild, eingehende Anrufe zeigen große Knöpfe für Annehmen und Ablehnen. Auf Touch-Geräten sind alle Bedienflächen mindestens 44 px groß, Eingabefelder haben 16 px Schrift (sonst zoomt iOS hinein), das Wählfeld öffnet keine Bildschirmtastatur und „0“ lange gedrückt ergibt „+“. Notch und Home-Leiste werden freigehalten. Dialoge öffnen als Blatt von unten.
+
+**Ton und Mikrofon:** Der Browser fragt beim ersten Anruf nach dem Mikrofon. Das klappt nur über HTTPS (Let's-Encrypt-Zertifikat unter Einstellungen > Zertifikat); ohne HTTPS zeigt der Webclient einen Hinweis. Klingelton und Gesprächston schaltet der Browser erst nach dem ersten Tippen auf die Seite frei. Sollte der Browser den Gesprächston trotzdem blockieren, erscheint im Gespräch der Knopf „Ton einschalten“. Auf iOS 17 und neuer meldet der Webclient eine Telefon-Audiositzung an (`navigator.audioSession`), damit Mikrofon und Lautsprecher zusammen laufen. Ob der Ton aus Hörmuschel oder Lautsprecher kommt, entscheidet das Smartphone; eine Auswahl des Lautsprechers gibt es nur in Chrome auf Android und am Desktop. Android vibriert beim Klingeln.
+
+**Bildschirm und Hintergrund:** Während eines Gesprächs hält der Webclient den Bildschirm an (Wake Lock), weil Smartphones den Browser beim Sperren anhalten und das Gespräch sonst abbricht. Kehrt man zur Seite zurück, meldet sich das Browser-Telefon sofort neu an.
+
+**Eingehende Anrufe – Einschränkung:** Es gibt keine Push-Benachrichtigungen. Anrufe kommen im Browser nur an, solange der Webclient geöffnet ist und im Vordergrund läuft. Wechselt man in eine andere App oder sperrt den Bildschirm, trennt das Smartphone nach kurzer Zeit die Verbindung (iOS sofort, Android nach wenigen Minuten). Für unterwegs gilt deshalb:
+
+- Den Webclient auf den Startbildschirm legen (Android: Menü > „App installieren“; iOS: Teilen > „Zum Home-Bildschirm“). Er startet dann ohne Browserleiste wie eine App.
+- Android-Chrome zeigt eingehende Anrufe als Benachrichtigung mit „Annehmen“ und „Ablehnen“, solange der Browser im Hintergrund noch läuft (über einen Service Worker, `/webclient-sw.js`). iOS zeigt Benachrichtigungen nur für die auf den Home-Bildschirm gelegte Web-App (ab iOS 16.4).
+- Für verlässliche Erreichbarkeit eine Umleitung aufs Handy setzen (Einstellungen > „Bei Nichtmelden an“ oder „Wenn kein Gerät angemeldet ist, an“) oder eine SIP-App nutzen. Zuverlässig im Hintergrund klingeln kann erst die eigene App mit Push.
+
+Getestet mit Playwright in den Ansichten iPhone 13, Galaxy S8, iPhone quer und Desktop (Layout, Wählen, Annehmen, Auflegen); auf echten Geräten mit Asterisk steht der Test noch aus.
 
 Nächste Ausbaustufen: Echtzeitdienst über WebSocket, interner Chat, Audio- und Videokonferenzen bis 12 Personen (Jitsi Meet für Video, ConfBridge für Audio). Eine eigene Mobil-App ist noch offen.
 

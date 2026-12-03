@@ -99,6 +99,12 @@ return [
     'DNS für {domain}:' => 'DNS for {domain}:',
     'kein Eintrag gefunden' => 'no record found',
     'weicht von der öffentlichen Adresse {ip} ab' => 'differs from the public address {ip}',
+    'abgefragt beim zuständigen Nameserver {server}' => 'queried at the authoritative name server {server}',
+    'abgefragt beim öffentlichen DNS-Server {server}' => 'queried at the public DNS server {server}',
+    'Öffentliche DNS-Server nicht erreichbar (ausgehend UDP 53 gesperrt?), Ergebnis des DNS dieses Servers'
+        => 'Public DNS servers not reachable (outgoing UDP 53 blocked?), result of this server\'s own DNS',
+    'Dieser Server selbst löst die Domain zu {local} auf (interner DNS oder Cache). Das ist bei Split-DNS normal, für Let\'s Encrypt zählt nur die öffentliche Auflösung.'
+        => 'This server itself resolves the domain to {local} (internal DNS or cache). That is normal with split DNS; for Let\'s Encrypt only the public resolution counts.',
     'Domain des Servers' => 'Domain of the server',
     'E-Mail für Ablaufwarnungen' => 'Email for expiry warnings',
     'Optional. Let\'s Encrypt schreibt nur, wenn die Erneuerung scheitert.' => 'Optional. Let\'s Encrypt only writes if renewal fails.',

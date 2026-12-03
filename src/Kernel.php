@@ -65,6 +65,8 @@ use Cenx\Branding\Logo;
 use Cenx\Provisioning\Provisioning;
 use Cenx\Navigation\AdminNavigation;
 use Cenx\Navigation\QuickSearch;
+use Cenx\Network\DnsLookupResult;
+use Cenx\Network\DnsResolver;
 use Cenx\Network\Firewall\FirewallCheck;
 use Cenx\Pbx\NullEngine;
 use Cenx\Pbx\PbxEngine;
@@ -184,7 +186,7 @@ final class Kernel
             $audit,
             $this->view,
             (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
-            ($config['dns_lookup'] ?? true) ? null : static fn (string $domain): array => [],
+            ($config['dns_lookup'] ?? true) ? null : static fn (string $d): DnsLookupResult => DnsLookupResult::none(),
         );
 
         $this->router->get('/login', $authController->showLogin(...));
@@ -223,6 +225,10 @@ final class Kernel
             static fn (): FirewallCheck => new FirewallCheck(
                 (string) ($config['acme_dir'] ?? '/var/lib/cenx/acme'),
                 (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
+                // Öffentlicher DNS wie bei Let's Encrypt: Der Router löst den eigenen Namen oft intern auf
+                resolveDomain: ($config['dns_lookup'] ?? true)
+                    ? static fn (string $domain): array => (new DnsResolver())->lookup($domain)->addresses
+                    : static fn (string $domain): array => [],
             ),
             $audit,
             $this->view,

@@ -1128,8 +1128,21 @@
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
             refreshTeam();
+            // iOS unterbricht den Ton im Hintergrund („interrupted“)
+            if (audioContext && audioContext.state !== 'running') {
+                audioContext.resume().catch(function () {});
+            }
+            phone.resume();
         }
     });
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', function (event) {
+            var data = event.data || {};
+            if (data.type === 'cenx-notification') {
+                phone.notificationAction(data.action, data.call);
+            }
+        });
+    }
 
     function renderBadges() {
         [['calls', state.counters.missed], ['voicemail', state.counters.voicemail]].forEach(function (b) {
@@ -1286,9 +1299,41 @@
         });
     }
 
-    function notify(title, body, onclick) {
+    // Service Worker (Smartphone): Android zeigt Benachrichtigungen nur darüber an,
+    // als installierte Web-App auch iOS ab 16.4. Er gibt Tipps darauf an die Seite zurück.
+    var swRegistration = null;
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register('/webclient-sw.js', { scope: '/app' }).then(function (registration) {
+            swRegistration = registration;
+        }).catch(function () {});
+    }
+
+    function notify(title, body, onclick, options) {
         if (!notificationsAllowed() || (!document.hidden && document.hasFocus())) {
             return null;
+        }
+        options = options || {};
+        if (swRegistration && typeof swRegistration.showNotification === 'function') {
+            var tag = options.tag || 'cenx-call';
+            swRegistration.showNotification(title, {
+                body: body,
+                tag: tag,
+                renotify: true,
+                requireInteraction: true,
+                icon: '/assets/img/app-icon-192.png',
+                vibrate: [400, 200, 400],
+                data: options.data || {},
+                actions: options.actions || []
+            }).catch(function () {});
+            return {
+                close: function () {
+                    swRegistration.getNotifications({ tag: tag }).then(function (list) {
+                        list.forEach(function (n) {
+                            n.close();
+                        });
+                    }).catch(function () {});
+                }
+            };
         }
         try {
             var n = new Notification(title, { body: body, tag: 'cenx-call', requireInteraction: true, icon: '/branding/logo' });
@@ -1317,16 +1362,31 @@
         }
         return audioContext;
     }
-    // Browser erlauben Ton erst nach einer Bedienung: beim ersten Klick vorbereiten
-    document.addEventListener('pointerdown', function first() {
+    // Browser erlauben Ton erst nach einer Bedienung: beim ersten Klick vorbereiten.
+    // Auf Touch-Geräten zählt erst das Loslassen (touchend/click) als Bedienung.
+    var unlockEvents = ['pointerdown', 'touchend', 'click', 'keydown'];
+    function firstInteraction(event) {
+        if (event.type === 'pointerdown' && event.pointerType !== 'mouse') {
+            return;
+        }
         context();
         requestNotifications(false);
-        document.removeEventListener('pointerdown', first);
+        unlockEvents.forEach(function (type) {
+            document.removeEventListener(type, firstInteraction, true);
+        });
+    }
+    unlockEvents.forEach(function (type) {
+        document.addEventListener(type, firstInteraction, true);
     });
 
     var ringtone = (function () {
         var timer = null;
         function burst() {
+            if (typeof navigator.vibrate === 'function' && !document.hidden) {
+                try {
+                    navigator.vibrate([400, 200, 400]);
+                } catch (e) { /* ohne Bedienung erlaubt Chrome keine Vibration */ }
+            }
             var ctx = context();
             if (!ctx) {
                 return;
@@ -1358,6 +1418,11 @@
             stop: function () {
                 clearInterval(timer);
                 timer = null;
+                if (typeof navigator.vibrate === 'function') {
+                    try {
+                        navigator.vibrate(0);
+                    } catch (e) { /* egal */ }
+                }
             }
         };
     })();
@@ -1378,6 +1443,13 @@
         var reconnectDelay = 2000;
         var mixer = null;
         var tick = null;
+        var audioBlocked = false;
+        var wakeLock = null;
+        // Smartphone/Tablet: Wähltasten statt Bildschirmtastatur
+        var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        if (touch) {
+            dialInput.setAttribute('inputmode', 'none');
+        }
 
         function setRegistration(stateName, text) {
             regEl.setAttribute('data-state', stateName);
@@ -1390,7 +1462,7 @@
 
         $('[data-phone-toggle]').addEventListener('click', function () {
             panel.hidden = !panel.hidden;
-            if (!panel.hidden) {
+            if (!panel.hidden && !touch) {
                 dialInput.focus();
             }
         });
@@ -1398,9 +1470,36 @@
             panel.hidden = true;
         });
         panel.querySelectorAll('[data-dialpad] [data-key]').forEach(function (key) {
+            var digit = key.getAttribute('data-key');
+            var pressTimer = null;
+            var longPressed = false;
+            // „0“ lange drücken ergibt „+“ wie am Handy
+            if (digit === '0') {
+                key.addEventListener('pointerdown', function () {
+                    longPressed = false;
+                    pressTimer = setTimeout(function () {
+                        longPressed = true;
+                        dialInput.value += '+';
+                    }, 600);
+                });
+                ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (type) {
+                    key.addEventListener(type, function () {
+                        clearTimeout(pressTimer);
+                    });
+                });
+                key.addEventListener('contextmenu', function (event) {
+                    event.preventDefault();
+                });
+            }
             key.addEventListener('click', function () {
-                dialInput.value += key.getAttribute('data-key');
-                dialInput.focus();
+                if (longPressed) {
+                    longPressed = false;
+                    return;
+                }
+                dialInput.value += digit;
+                if (!touch) {
+                    dialInput.focus();
+                }
             });
         });
         $('[data-backspace]').addEventListener('click', function () {
@@ -1424,6 +1523,12 @@
             if (!window.SIP) {
                 setRegistration('error', t('Telefon-Bibliothek fehlt'));
                 return;
+            }
+            if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                var banner = $('[data-banner]');
+                banner.textContent = t('Das Browser-Telefon braucht eine sichere Verbindung (HTTPS). Ohne HTTPS gibt der Browser das Mikrofon nicht frei.');
+                banner.className = 'wc-banner wc-banner--error';
+                banner.hidden = false;
             }
             domain = sip.uri.split('@')[1];
             ua = new window.SIP.UserAgent({
@@ -1470,11 +1575,40 @@
                     ua.reconnect().catch(scheduleReconnect);
                 }
             });
-            window.addEventListener('pagehide', function () {
-                if (registerer && registerer.state === window.SIP.RegistererState.Registered) {
+            window.addEventListener('pagehide', function (event) {
+                // persisted: Seite bleibt im Zwischenspeicher (Smartphone, Tab-Wechsel) und
+                // meldet sich beim Zurückkehren wieder an
+                if (!event.persisted && registerer && registerer.state === window.SIP.RegistererState.Registered) {
                     registerer.unregister().catch(function () {});
                 }
             });
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted) {
+                    resume();
+                }
+            });
+        }
+
+        // Smartphones trennen die Verbindung, wenn der Browser im Hintergrund war
+        // oder der Bildschirm gesperrt wurde: beim Zurückkehren sofort neu anmelden.
+        function resume() {
+            if (!ua) {
+                return;
+            }
+            if (!ua.isConnected()) {
+                clearTimeout(reconnectTimer);
+                reconnectDelay = 2000;
+                setRegistration('', t('Verbinde …'));
+                ua.reconnect().catch(scheduleReconnect);
+            } else if (!registered()) {
+                register();
+            }
+            if (calls.some(function (c) {
+                return c.established;
+            })) {
+                keepAwake(true);
+                remoteAudio.play().catch(function () {});
+            }
         }
 
         function register() {
@@ -1526,6 +1660,7 @@
                 return;
             }
             context();
+            primeAudio();
             open();
             calls.forEach(function (c) {
                 if (c.established && !c.held) {
@@ -1545,8 +1680,57 @@
             }).catch(function (e) {
                 c.reason = e.message;
                 remove(c);
-                failed(e);
+                mediaFailed(e);
             });
+        }
+
+        // Ton auf Smartphones: iOS spielt das Gespräch nur ab, wenn das Audio-Element
+        // während einer Bedienung (Tippen auf Anrufen/Annehmen) gestartet wurde.
+        function primeAudio() {
+            if (navigator.audioSession) {
+                try {
+                    navigator.audioSession.type = 'play-and-record';
+                } catch (e) { /* ältere Safari-Versionen */ }
+            }
+            if (!remoteAudio.srcObject) {
+                remoteAudio.srcObject = new MediaStream();
+            }
+            remoteAudio.play().then(function () {
+                audioBlocked = false;
+            }).catch(function () {});
+        }
+
+        function mediaFailed(e) {
+            var name = e && (e.name || (e.error && e.error.name));
+            var text = String(e && e.message || '');
+            if (name === 'NotAllowedError' || name === 'SecurityError' || /permission|denied|NotAllowed/i.test(text)) {
+                toast(t('Kein Zugriff auf das Mikrofon. Bitte in den Browser-Einstellungen für diese Seite erlauben.'), true);
+            } else if (name === 'NotFoundError' || /NotFound|Requested device not found/i.test(text)) {
+                toast(t('Kein Mikrofon gefunden.'), true);
+            } else {
+                failed(e);
+            }
+        }
+
+        // Während eines Gesprächs den Bildschirm anlassen: gesperrte Smartphones
+        // halten den Browser an, das Gespräch bricht dann ab.
+        function keepAwake(on) {
+            if (!('wakeLock' in navigator)) {
+                return;
+            }
+            if (on && !wakeLock && !document.hidden) {
+                navigator.wakeLock.request('screen').then(function (lock) {
+                    wakeLock = lock;
+                    lock.addEventListener('release', function () {
+                        if (wakeLock === lock) {
+                            wakeLock = null;
+                        }
+                    });
+                }).catch(function () {});
+            } else if (!on && wakeLock) {
+                wakeLock.release().catch(function () {});
+                wakeLock = null;
+            }
         }
 
         function incoming(invitation) {
@@ -1558,6 +1742,10 @@
             ringtone.start();
             c.notification = notify(t('Anruf von {name}', { name: name || number }), name ? number : '', function () {
                 open();
+            }, {
+                tag: 'cenx-call-' + c.id,
+                data: { call: c.id },
+                actions: [{ action: 'answer', title: t('Annehmen') }, { action: 'decline', title: t('Ablehnen') }]
             });
             renderBadges();
         }
@@ -1583,6 +1771,7 @@
                     c.startedAt = Date.now();
                     stopRinging(c);
                     attachMedia();
+                    keepAwake(true);
                 } else if (s === window.SIP.SessionState.Terminated) {
                     stopRinging(c);
                     remove(c);
@@ -1613,6 +1802,15 @@
                 unmix();
             }
             attachMedia();
+            if (calls.length === 0) {
+                keepAwake(false);
+                audioBlocked = false;
+                if (navigator.audioSession) {
+                    try {
+                        navigator.audioSession.type = 'auto';
+                    } catch (e) { /* egal */ }
+                }
+            }
             render();
             renderBadges();
         }
@@ -1638,7 +1836,18 @@
             });
             remoteAudio.srcObject = stream;
             applySpeaker();
-            remoteAudio.play().catch(function () {});
+            remoteAudio.play().then(function () {
+                if (audioBlocked) {
+                    audioBlocked = false;
+                    render();
+                }
+            }).catch(function (e) {
+                // Ohne Bedienung blockiert (v. a. iOS): Hinweis mit Knopf im Gespräch
+                if (e && e.name === 'NotAllowedError' && stream.getTracks().length) {
+                    audioBlocked = true;
+                    render();
+                }
+            });
         }
 
         function applySpeaker() {
@@ -1695,7 +1904,12 @@
         }
 
         function answer(c) {
+            if (c.established || c.session.state !== window.SIP.SessionState.Initial) {
+                return;
+            }
             context();
+            primeAudio();
+            open();
             calls.forEach(function (other) {
                 if (other !== c && other.established && !other.held) {
                     hold(other, true);
@@ -1703,7 +1917,7 @@
             });
             c.session.accept({
                 sessionDescriptionHandlerOptions: { constraints: { audio: true, video: false } }
-            }).catch(failed);
+            }).catch(mediaFailed);
         }
 
         function dtmf(c, key) {
@@ -1885,6 +2099,16 @@
                             h('div', { class: 'wc-call__name', text: c.name || c.number || t('Unbekannt') }),
                             h('div', { class: 'wc-call__state', text: (c.name ? c.number + ' · ' : '') + stateText }))),
                     buttons);
+                if (audioBlocked && c.established && !c.held) {
+                    card.appendChild(h('div', { class: 'wc-audio-hint' },
+                        h('span', { text: t('Der Browser hat den Ton blockiert.') }),
+                        h('button', { type: 'button', class: 'wc-button wc-button--primary', text: t('Ton einschalten'), onclick: function () {
+                            remoteAudio.play().then(function () {
+                                audioBlocked = false;
+                                render();
+                            }).catch(failed);
+                        } })));
+                }
                 if (c.keypad && c.established) {
                     var keys = h('div', { class: 'wc-dialpad__keys' });
                     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].forEach(function (k) {
@@ -1934,9 +2158,27 @@
             }
         });
 
+        // Tipp auf die Benachrichtigung eines eingehenden Anrufs (Service Worker)
+        function notificationAction(action, id) {
+            var c = calls.filter(function (o) {
+                return o.id === id;
+            })[0];
+            open();
+            if (!c || c.established) {
+                return;
+            }
+            if (action === 'answer') {
+                answer(c);
+            } else if (action === 'decline') {
+                hangup(c);
+            }
+        }
+
         return {
             start: start,
             call: call,
+            resume: resume,
+            notificationAction: notificationAction,
             applySpeaker: applySpeaker,
             ringingCount: function () {
                 return calls.filter(function (c) {
