@@ -4,6 +4,7 @@
  * - Team mit Live-Präsenz und Favoriten (F-WC-11), eigener Status (F-WC-12)
  * - Browser-Telefon über WebRTC mit SIP.js (F-WC-04, F-WC-05), Benachrichtigungen (F-WC-09)
  * - Anrufliste (F-WC-15), Kontakte (F-WC-16), Voicemail (F-WC-17), Warteschlangen (F-WC-24)
+ * - Interner Chat: Einzel- und Gruppenchats, ungelesen-Zähler, Lesebestätigung, Long-Polling
  * - Umleitungen selbst einstellen (F-WC-13), hell/dunkel (F-WC-25)
  *
  * Kein Framework, keine Inline-Skripte (Content-Security-Policy). Texte laufen
@@ -91,7 +92,14 @@
         play: 'M7 4l13 8-13 8z',
         video: 'M3 7h12v10H3zM15 10l6-3v10l-6-3z',
         link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-        refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'
+        refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+        chat: 'M4 4h16v12H9l-5 4z',
+        groups: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-3.5 3.1-5.5 7-5.5s7 2 7 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c2.4.6 4 2.3 4 5.2',
+        send: 'M4 12l16-8-6 16-2.5-6.5zM11.5 13.5L20 4',
+        bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+        'bell-off': 'M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l2 2H8M10 21h4M3 3l18 18',
+        back: 'M15 5l-7 7 7 7',
+        logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10'
     };
 
     function icon(name) {
@@ -237,7 +245,7 @@
         boot: null,
         members: [],
         presence: null,
-        counters: { missed: 0, voicemail: 0 },
+        counters: { missed: 0, voicemail: 0, chat: 0 },
         view: 'team',
         teamMode: storage('team-mode') || 'all',
         compact: storage('compact') === '1',
@@ -303,6 +311,8 @@
         });
         toolbarExtra.textContent = '';
         root.textContent = '';
+        document.body.classList.remove('wc-chat-open');
+        chatEls = null;
         views[view]();
     }
 
@@ -406,6 +416,11 @@
             var meta = [m.position, m.department || m.groups.join(', ')].filter(Boolean).join(' · ');
             var actions = h('div', { class: 'wc-tile__actions' });
             if (!m.is_me) {
+                if (m.user_id) {
+                    actions.appendChild(iconButton('chat', t('Chat mit {name}', { name: m.name }), function () {
+                        startChatWith(m.user_id).catch(failed);
+                    }));
+                }
                 actions.appendChild(iconButton('phone', t('{name} anrufen', { name: m.name }), function () {
                     phone.call(m.number, m.name);
                 }));
@@ -726,9 +741,702 @@
         return h('div', { class: 'wc-placeholder' }, icon(iconName), h('h2', { text: title }), h('p', { text: text }));
     }
 
-    views.chat = function () {
-        root.appendChild(placeholder('mail', t('Chat'), t('Der interne Chat kommt in der nächsten Ausbaustufe des Webclients.')));
+    // Chat: Einzel- und Gruppenchats mit Präsenz, ungelesen-Zählern und
+    // Zustellung in Echtzeit (Long-Polling auf /app/api/chat/poll)
+    var chat = {
+        ready: false,
+        conversations: [],
+        people: [],
+        cursor: 0,
+        read: '',
+        active: null,
+        pages: {},
+        polling: false,
+        backoff: 0,
+        sending: false,
+        drafts: {}
     };
+    var chatEls = null;
+
+    function chatById(id) {
+        for (var i = 0; i < chat.conversations.length; i++) {
+            if (chat.conversations[i].id === id) {
+                return chat.conversations[i];
+            }
+        }
+        return null;
+    }
+
+    function myId() {
+        return state.boot ? state.boot.user.id : 0;
+    }
+
+    // Präsenz einer Person: live aus der Team-Liste (mit Gesprächszustand), sonst der selbst gesetzte Status
+    function personPresence(userId) {
+        for (var i = 0; i < state.members.length; i++) {
+            if (state.members[i].user_id === userId) {
+                return { cls: presenceClass(state.members[i]), text: statusText(state.members[i]) };
+            }
+        }
+        for (var j = 0; j < chat.people.length; j++) {
+            if (chat.people[j].id === userId) {
+                var p = chat.people[j];
+                return { cls: STATUS_COLORS[p.status] ? p.status : 'unavailable', text: p.status_label + (p.message ? ' · ' + p.message : '') };
+            }
+        }
+        return { cls: 'unavailable', text: t('Kein aktives Konto mehr') };
+    }
+
+    function chatAvatar(c, cls) {
+        var wrap = h('span', { class: 'wc-chat__avatar' });
+        if (c.type === 'group') {
+            var el = avatar(c.title, null, cls);
+            el.className += ' wc-avatar--group';
+            wrap.appendChild(el);
+            return wrap;
+        }
+        wrap.appendChild(avatar(c.title, c.avatar_url, cls));
+        if (c.peer) {
+            wrap.appendChild(h('span', { class: 'wc-presence wc-chat__presence wc-presence--' + personPresence(c.peer.id).cls, 'data-presence-user': c.peer.id }));
+        }
+        return wrap;
+    }
+
+    function setChatUnread(total) {
+        state.counters.chat = total;
+        renderBadges();
+    }
+
+    function loadChats() {
+        return api('chat').then(function (data) {
+            chat.conversations = data.conversations;
+            chat.people = data.people;
+            if (!chat.ready) {
+                chat.cursor = data.cursor;
+                chat.read = data.read;
+            }
+            chat.ready = true;
+            setChatUnread(data.unread);
+            if (chat.active && !chatById(chat.active)) {
+                // Gruppe verlassen oder kein Mitglied mehr
+                chat.active = null;
+                if (state.view === 'chat' && window.location.hash !== '#chat') {
+                    window.location.hash = 'chat';
+                }
+            }
+            renderChatList();
+            renderChatHeader();
+            return data;
+        });
+    }
+
+    function pollChat() {
+        if (chat.polling) {
+            return;
+        }
+        chat.polling = true;
+        var started = Date.now();
+        api('chat/poll?wait=25&since=' + chat.cursor + '&read=' + encodeURIComponent(chat.read)).then(function (data) {
+            chat.polling = false;
+            chat.backoff = 0;
+            var changed = data.cursor !== chat.cursor || data.read !== chat.read;
+            chat.cursor = data.cursor;
+            chat.read = data.read;
+            setChatUnread(data.unread);
+            if (data.messages.length) {
+                receive(data.messages);
+            }
+            if (changed) {
+                // Liste, Kopf und Lesebestätigungen auffrischen
+                loadChats().then(function () {
+                    renderMessages(true);
+                }).catch(function () {});
+            }
+            // Antwortet der Server ohne zu warten (Long-Polling abgeschaltet), nicht im Dauerlauf fragen
+            setTimeout(pollChat, changed || Date.now() - started > 1000 ? 0 : 2000);
+        }).catch(function () {
+            // Server oder Netz weg: mit wachsendem Abstand erneut versuchen
+            chat.polling = false;
+            chat.backoff = Math.min(30000, (chat.backoff || 1500) * 2);
+            setTimeout(pollChat, chat.backoff);
+        });
+    }
+
+    function receive(messages) {
+        var activeVisible = state.view === 'chat' && !document.hidden;
+        messages.forEach(function (m) {
+            var page = chat.pages[m.conversation_id];
+            if (page && !page.list.some(function (o) {
+                return o.id === m.id;
+            })) {
+                page.list.push(m);
+            }
+            if (m.kind !== 'text' || m.user_id === myId()) {
+                return;
+            }
+            var c = chatById(m.conversation_id);
+            if (c && c.muted) {
+                return;
+            }
+            var looking = activeVisible && chat.active === m.conversation_id && document.hasFocus();
+            if (!looking) {
+                chatSound();
+                var title = c && c.type === 'group' ? m.sender + ' · ' + c.title : m.sender;
+                notify(title, m.text.length > 140 ? m.text.slice(0, 140) + '…' : m.text, function () {
+                    openChat(m.conversation_id);
+                }, { tag: 'cenx-chat-' + m.conversation_id, data: { chat: m.conversation_id }, requireInteraction: false, vibrate: [120] });
+            }
+        });
+        if (chat.active && chat.pages[chat.active]) {
+            renderMessages(true);
+        }
+    }
+
+    // Kurzer, leiser Zweiklang (WebAudio, keine Audiodatei nötig)
+    function chatSound() {
+        if (storage('chat-sound') === '0') {
+            return;
+        }
+        var ctx = context();
+        if (!ctx || ctx.state !== 'running') {
+            return;
+        }
+        [[880, 0], [1320, 0.09]].forEach(function (tone) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            var start = ctx.currentTime + tone[1];
+            osc.frequency.value = tone[0];
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.exponentialRampToValueAtTime(0.12, start + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.2);
+        });
+    }
+
+    function openChat(id) {
+        if (window.location.hash === '#chat/' + id) {
+            if (state.view !== 'chat') {
+                route();
+            }
+            return;
+        }
+        window.location.hash = 'chat/' + id;
+    }
+
+    function startChatWith(userId) {
+        return api('chat/direct', { user_id: userId }).then(function (data) {
+            upsertConversation(data.conversation);
+            openChat(data.conversation.id);
+        });
+    }
+
+    function upsertConversation(c) {
+        chat.conversations = chat.conversations.filter(function (o) {
+            return o.id !== c.id;
+        });
+        chat.conversations.unshift(c);
+    }
+
+    function markActiveRead() {
+        var c = chat.active ? chatById(chat.active) : null;
+        var page = chat.active ? chat.pages[chat.active] : null;
+        if (!c || !page || state.view !== 'chat' || document.hidden || page.list.length === 0) {
+            return;
+        }
+        var last = page.list[page.list.length - 1].id;
+        if (c.last_read_id >= last && !c.unread) {
+            return;
+        }
+        c.last_read_id = last;
+        c.unread = 0;
+        renderChatList();
+        api('chat/read', { conversation_id: c.id, message_id: last }).then(function (data) {
+            setChatUnread(data.unread);
+        }).catch(function () {});
+    }
+
+    views.chat = function () {
+        document.body.classList.toggle('wc-chat-open', Boolean(chat.active));
+        chatEls = {
+            list: h('ul', { class: 'wc-chat__items' }),
+            head: h('div', { class: 'wc-chat__head' }),
+            log: h('div', { class: 'wc-chat__messages', role: 'log', 'aria-live': 'polite' }),
+            compose: null
+        };
+        var input = h('textarea', {
+            rows: '1',
+            maxlength: '4000',
+            placeholder: t('Nachricht schreiben …'),
+            'aria-label': t('Nachricht'),
+            enterkeyhint: 'send'
+        });
+        var sendButton = h('button', { type: 'submit', class: 'wc-button wc-button--primary wc-chat__send', title: t('Senden'), 'aria-label': t('Senden') }, icon('send'));
+        var compose = h('form', { class: 'wc-chat__compose' }, input, sendButton);
+        chatEls.compose = compose;
+        chatEls.input = input;
+        function grow() {
+            input.style.height = 'auto';
+            input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+        }
+        input.addEventListener('input', function () {
+            if (chat.active) {
+                chat.drafts[chat.active] = input.value;
+            }
+            grow();
+        });
+        input.addEventListener('keydown', function (event) {
+            // Am Computer schickt Enter ab, Umschalt+Enter macht eine neue Zeile.
+            // Auf dem Smartphone bleibt Enter ein Zeilenumbruch (Senden-Taste daneben).
+            if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !window.matchMedia('(pointer: coarse)').matches) {
+                event.preventDefault();
+                compose.requestSubmit ? compose.requestSubmit() : sendMessage();
+            }
+        });
+        compose.addEventListener('submit', function (event) {
+            event.preventDefault();
+            sendMessage();
+        });
+        function sendMessage() {
+            var text = input.value.trim();
+            var id = chat.active;
+            if (!text || !id || chat.sending) {
+                return;
+            }
+            chat.sending = true;
+            sendButton.disabled = true;
+            api('chat/send', { conversation_id: id, text: text }).then(function (data) {
+                input.value = '';
+                delete chat.drafts[id];
+                grow();
+                var page = chat.pages[id];
+                if (page && !page.list.some(function (o) {
+                    return o.id === data.message.id;
+                })) {
+                    page.list.push(data.message);
+                }
+                var c = chatById(id);
+                if (c) {
+                    c.last = data.message;
+                    c.last_read_id = data.message.id;
+                    upsertConversation(c);
+                }
+                renderChatList();
+                renderMessages(true, true);
+            }).catch(failed).then(function () {
+                chat.sending = false;
+                sendButton.disabled = false;
+                input.focus();
+            });
+        }
+
+        var pane = h('section', { class: 'wc-chat__pane' }, chatEls.head, chatEls.log, compose);
+        var listHead = h('div', { class: 'wc-chat__list-head' },
+            h('h2', { text: t('Chats') }),
+            iconButton('chat', t('Neuer Chat'), function () {
+                peopleDialog(t('Neuer Chat'), [], false, function (ids) {
+                    return startChatWith(ids[0]);
+                });
+            }),
+            iconButton('groups', t('Neue Gruppe'), groupDialog));
+        root.appendChild(h('div', { class: 'wc-chat' + (chat.active ? ' wc-chat--open' : '') },
+            h('aside', { class: 'wc-chat__list' }, listHead, chatEls.list),
+            pane));
+
+        renderChatList();
+        renderChatHeader();
+        if (!chat.ready) {
+            loadChats().catch(failed);
+        }
+        if (chat.active) {
+            input.value = chat.drafts[chat.active] || '';
+            grow();
+            loadMessages(chat.active, false);
+            if (!window.matchMedia('(pointer: coarse)').matches) {
+                input.focus();
+            }
+        }
+    };
+
+    function renderChatList() {
+        if (state.view !== 'chat' || !chatEls) {
+            return;
+        }
+        var list = chatEls.list;
+        list.textContent = '';
+        var q = state.search.toLowerCase();
+        var items = chat.conversations.filter(function (c) {
+            return !q || c.title.toLowerCase().indexOf(q) !== -1 || c.members.some(function (m) {
+                return m.name.toLowerCase().indexOf(q) !== -1 || m.number.indexOf(q) === 0;
+            });
+        });
+        if (chat.ready && items.length === 0) {
+            list.appendChild(h('li', { class: 'wc-chat__hint' },
+                h('p', { text: q ? t('Kein Chat gefunden.') : t('Noch keine Chats. Einen Chat über „Neuer Chat“ oder die Sprechblase bei einer Person im Team beginnen.') })));
+        }
+        items.forEach(function (c) {
+            var last = c.last;
+            var preview = '';
+            if (last) {
+                preview = last.kind === 'system' ? last.text
+                    : (last.user_id === myId() ? t('Du') + ': ' : (c.type === 'group' ? last.sender + ': ' : '')) + last.text.replace(/\s+/g, ' ');
+            }
+            var item = h('button', {
+                type: 'button',
+                class: 'wc-chat__item' + (c.unread ? ' wc-chat__item--unread' : ''),
+                'aria-current': c.id === chat.active ? 'true' : null,
+                onclick: function () {
+                    openChat(c.id);
+                }
+            },
+            chatAvatar(c),
+            h('span', { class: 'wc-chat__item-body' },
+                h('span', { class: 'wc-chat__item-top' },
+                    h('span', { class: 'wc-chat__item-title', text: c.title }),
+                    last ? h('span', { class: 'wc-chat__item-time', text: chatTime(last.time) }) : null),
+                h('span', { class: 'wc-chat__item-bottom' },
+                    h('span', { class: 'wc-chat__item-preview', text: preview || (c.type === 'group' ? t('Gruppe mit {count} Personen', { count: c.members.length }) : '') }),
+                    c.muted ? h('span', { class: 'wc-chat__muted', title: t('Stumm geschaltet') }, icon('bell-off')) : null,
+                    c.unread ? h('span', { class: 'wc-chat__badge', text: c.unread > 99 ? '99+' : String(c.unread) }) : null)));
+            list.appendChild(h('li', null, item));
+        });
+    }
+
+    function renderChatHeader() {
+        if (state.view !== 'chat' || !chatEls) {
+            return;
+        }
+        var head = chatEls.head;
+        head.textContent = '';
+        var c = chat.active ? chatById(chat.active) : null;
+        chatEls.compose.hidden = !c;
+        if (!c) {
+            if (!chat.active) {
+                chatEls.log.textContent = '';
+                chatEls.log.appendChild(placeholder('chat', t('Chat'), t('Links einen Chat auswählen oder einen neuen beginnen.')));
+            }
+            return;
+        }
+        var sub;
+        if (c.type === 'direct') {
+            sub = c.peer ? personPresence(c.peer.id).text + (c.peer.number ? ' · ' + c.peer.number : '') : '';
+        } else {
+            sub = c.members.map(function (m) {
+                return m.id === myId() ? t('Du') : m.name;
+            }).join(', ');
+        }
+        var actions = h('div', { class: 'wc-chat__actions' });
+        if (c.peer && c.peer.number) {
+            actions.appendChild(iconButton('phone', t('{name} anrufen', { name: c.title }), function () {
+                phone.call(c.peer.number, c.title);
+            }));
+        }
+        actions.appendChild(iconButton(c.muted ? 'bell-off' : 'bell', c.muted ? t('Benachrichtigungen einschalten') : t('Stumm schalten'), function () {
+            c.muted = !c.muted;
+            api('chat/mute', { conversation_id: c.id, muted: c.muted ? '1' : '0' }).catch(failed);
+            renderChatHeader();
+            renderChatList();
+        }, { 'aria-pressed': c.muted ? 'true' : 'false' }));
+        if (c.type === 'group') {
+            actions.appendChild(iconButton('add', t('Personen hinzufügen'), function () {
+                var current = c.members.map(function (m) {
+                    return m.id;
+                });
+                peopleDialog(t('Personen hinzufügen'), current, true, function (ids) {
+                    return api('chat/members', { conversation_id: c.id, members: ids.join(',') }).then(function (data) {
+                        upsertConversation(data.conversation);
+                        renderChatList();
+                        renderChatHeader();
+                    });
+                });
+            }));
+            actions.appendChild(iconButton('edit', t('Gruppe umbenennen'), function () {
+                var title = h('input', { type: 'text', maxlength: '100', required: true });
+                title.value = c.title;
+                dialog(t('Gruppe umbenennen'), h('div', { class: 'wc-form' }, h('label', null, h('span', { text: t('Name der Gruppe') }), title)), t('Speichern'), function () {
+                    return api('chat/rename', { conversation_id: c.id, title: title.value }).then(function (data) {
+                        upsertConversation(data.conversation);
+                        renderChatList();
+                        renderChatHeader();
+                    });
+                });
+            }));
+            actions.appendChild(iconButton('logout', t('Gruppe verlassen'), function () {
+                if (window.confirm(t('Gruppe „{title}“ verlassen? Danach kommen keine Nachrichten aus dieser Gruppe mehr an.', { title: c.title }))) {
+                    api('chat/leave', { conversation_id: c.id }).then(function () {
+                        chat.conversations = chat.conversations.filter(function (o) {
+                            return o.id !== c.id;
+                        });
+                        delete chat.pages[c.id];
+                        chat.active = null;
+                        window.location.hash = 'chat';
+                    }).catch(failed);
+                }
+            }));
+        }
+        head.appendChild(iconButton('back', t('Zurück zur Liste'), function () {
+            window.location.hash = 'chat';
+        }, { class: 'wc-icon-button wc-chat__back' }));
+        head.appendChild(chatAvatar(c, 'wc-avatar--small'));
+        head.appendChild(h('div', { class: 'wc-chat__title' },
+            h('strong', { text: c.title }),
+            h('span', { text: sub, title: sub, 'data-status-user': c.type === 'direct' && c.peer ? c.peer.id : null })));
+        head.appendChild(actions);
+    }
+
+    // Nach jeder Team-Abfrage nur die Präsenzpunkte und den Status im Kopf auffrischen
+    function updateChatPresence() {
+        if (state.view !== 'chat') {
+            return;
+        }
+        root.querySelectorAll('[data-presence-user]').forEach(function (dot) {
+            dot.className = 'wc-presence wc-chat__presence wc-presence--' + personPresence(Number(dot.getAttribute('data-presence-user'))).cls;
+        });
+        root.querySelectorAll('[data-status-user]').forEach(function (el) {
+            var c = chatById(chat.active);
+            el.textContent = personPresence(Number(el.getAttribute('data-status-user'))).text + (c && c.peer && c.peer.number ? ' · ' + c.peer.number : '');
+            el.title = el.textContent;
+        });
+    }
+
+    function loadMessages(id, older) {
+        var page = chat.pages[id];
+        if (page && !older) {
+            renderMessages(false, true);
+            markActiveRead();
+            return;
+        }
+        var before = older && page && page.list.length ? page.list[0].id : 0;
+        api('chat/messages?id=' + id + (before ? '&before=' + before : '')).then(function (data) {
+            var current = chat.pages[id];
+            if (older && current) {
+                current.list = data.messages.concat(current.list);
+                current.hasMore = data.has_more;
+            } else {
+                chat.pages[id] = { list: data.messages, hasMore: data.has_more };
+            }
+            var known = chatById(id);
+            if (!known) {
+                upsertConversation(data.conversation);
+                renderChatList();
+            }
+            if (chat.active === id) {
+                renderChatHeader();
+                renderMessages(false, !older);
+                markActiveRead();
+            }
+        }).catch(function (e) {
+            failed(e);
+            if (chat.active === id) {
+                chat.active = null;
+                window.location.hash = 'chat';
+            }
+        });
+    }
+
+    function sameDay(a, b) {
+        return a.toDateString() === b.toDateString();
+    }
+
+    function chatTime(iso) {
+        var date = new Date(iso);
+        var now = new Date();
+        if (sameDay(date, now)) {
+            return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+        }
+        var yesterday = new Date(now.getTime() - 86400000);
+        if (sameDay(date, yesterday)) {
+            return t('Gestern');
+        }
+        return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
+    }
+
+    function dayLabel(date) {
+        var now = new Date();
+        if (sameDay(date, now)) {
+            return t('Heute');
+        }
+        if (sameDay(date, new Date(now.getTime() - 86400000))) {
+            return t('Gestern');
+        }
+        return date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    // Text mit anklickbaren Links (nur http/https), alles andere bleibt Text
+    function linkify(text) {
+        var parts = [];
+        var re = /\bhttps?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/gi;
+        var last = 0;
+        var match;
+        while ((match = re.exec(text)) !== null) {
+            if (match.index > last) {
+                parts.push(text.slice(last, match.index));
+            }
+            parts.push(h('a', { href: match[0], target: '_blank', rel: 'noopener noreferrer', text: match[0] }));
+            last = match.index + match[0].length;
+        }
+        if (last < text.length) {
+            parts.push(text.slice(last));
+        }
+        return parts;
+    }
+
+    function renderMessages(keepPosition, toBottom) {
+        if (state.view !== 'chat' || !chatEls || !chat.active) {
+            return;
+        }
+        var page = chat.pages[chat.active];
+        var c = chatById(chat.active);
+        if (!page || !c) {
+            return;
+        }
+        var log = chatEls.log;
+        var nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+        var oldHeight = log.scrollHeight;
+        var oldTop = log.scrollTop;
+        log.textContent = '';
+        if (page.hasMore) {
+            log.appendChild(h('div', { class: 'wc-chat__more' }, h('button', {
+                type: 'button',
+                class: 'wc-button',
+                text: t('Ältere Nachrichten laden'),
+                onclick: function () {
+                    loadMessages(c.id, true);
+                }
+            })));
+        } else if (page.list.length === 0) {
+            log.appendChild(empty(t('Noch keine Nachrichten.')));
+        }
+        // Lesebestätigung für die eigene letzte Nachricht
+        var mine = page.list.filter(function (m) {
+            return m.kind === 'text' && m.user_id === myId();
+        });
+        var lastMine = mine.length ? mine[mine.length - 1].id : 0;
+        var readers = (c.read_by || []).filter(function (r) {
+            return r.read_id >= lastMine;
+        }).length;
+
+        var previous = null;
+        page.list.forEach(function (m) {
+            var date = new Date(m.time);
+            if (!previous || !sameDay(new Date(previous.time), date)) {
+                log.appendChild(h('div', { class: 'wc-chat__day' }, h('span', { text: dayLabel(date) })));
+                previous = null;
+            }
+            if (m.kind === 'system') {
+                log.appendChild(h('div', { class: 'wc-chat__system', text: m.text }));
+                previous = m;
+                return;
+            }
+            var own = m.user_id === myId();
+            // Folgenachrichten derselben Person innerhalb von fünf Minuten zusammenfassen
+            var follow = previous && previous.kind === 'text' && previous.user_id === m.user_id
+                && date - new Date(previous.time) < 300000;
+            var bubble = h('div', { class: 'wc-msg' + (own ? ' wc-msg--own' : '') + (follow ? ' wc-msg--follow' : '') },
+                !own && c.type === 'group' && !follow ? h('span', { class: 'wc-msg__sender', text: m.sender }) : null,
+                h('div', { class: 'wc-msg__text' }, linkify(m.text)),
+                h('span', { class: 'wc-msg__meta' },
+                    h('time', { datetime: m.time, title: date.toLocaleString(locale), text: date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) }),
+                    own && m.id === lastMine ? h('span', {
+                        class: 'wc-msg__receipt' + (readers ? ' wc-msg__receipt--read' : ''),
+                        text: readers === 0 ? '✓' : '✓✓',
+                        title: readers === 0 ? t('Zugestellt')
+                            : (c.type === 'group' ? t('Gelesen von {count} von {total}', { count: readers, total: c.read_by.length }) : t('Gelesen'))
+                    }) : null));
+            log.appendChild(bubble);
+            previous = m;
+        });
+        if (toBottom || (keepPosition && nearBottom)) {
+            log.scrollTop = log.scrollHeight;
+        } else if (keepPosition) {
+            log.scrollTop = oldTop;
+        } else {
+            // Ältere Seite oben eingefügt: Blick auf dieselbe Nachricht halten
+            log.scrollTop = log.scrollHeight - oldHeight + oldTop;
+        }
+        if (keepPosition) {
+            markActiveRead();
+        }
+    }
+
+    // Personen auswählen: eine (neuer Einzelchat) oder mehrere (Gruppe, hinzufügen)
+    function peopleDialog(title, exclude, multiple, onsubmit, extra) {
+        var chosen = {};
+        var filter = h('input', { type: 'search', placeholder: t('Name oder Nebenstelle …'), 'aria-label': t('Personen suchen'), autocomplete: 'off' });
+        var list = h('ul', { class: 'wc-picker' });
+        function render() {
+            list.textContent = '';
+            var q = filter.value.trim().toLowerCase();
+            var people = chat.people.filter(function (p) {
+                return exclude.indexOf(p.id) === -1 && (!q || p.name.toLowerCase().indexOf(q) !== -1 || p.number.indexOf(q) === 0
+                    || (p.department || '').toLowerCase().indexOf(q) !== -1);
+            });
+            if (people.length === 0) {
+                list.appendChild(h('li', { class: 'wc-picker__empty', text: t('Niemand gefunden.') }));
+            }
+            people.forEach(function (p) {
+                var presence = personPresence(p.id);
+                var body = [
+                    h('span', { class: 'wc-chat__avatar' }, avatar(p.name, p.avatar_url, 'wc-avatar--small'),
+                        h('span', { class: 'wc-presence wc-chat__presence wc-presence--' + presence.cls, title: presence.text })),
+                    h('span', { class: 'wc-picker__name' }, h('strong', { text: p.name }),
+                        h('small', { text: [p.number, p.department].filter(Boolean).join(' · ') }))
+                ];
+                if (multiple) {
+                    var box = h('input', { type: 'checkbox', value: String(p.id) });
+                    box.checked = Boolean(chosen[p.id]);
+                    box.addEventListener('change', function () {
+                        chosen[p.id] = box.checked;
+                    });
+                    list.appendChild(h('li', null, h('label', { class: 'wc-picker__item' }, box, body)));
+                } else {
+                    list.appendChild(h('li', null, h('button', {
+                        type: 'button',
+                        class: 'wc-picker__item',
+                        onclick: function () {
+                            Promise.resolve(onsubmit([p.id])).then(function () {
+                                dialogEl.close();
+                            }).catch(failed);
+                        }
+                    }, body)));
+                }
+            });
+        }
+        filter.addEventListener('input', render);
+        filter.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+            }
+        });
+        render();
+        if (!chat.ready) {
+            loadChats().then(render).catch(failed);
+        }
+        dialog(title, h('div', { class: 'wc-form wc-form--picker' }, extra || null, filter, list), multiple ? t('Übernehmen') : null, function () {
+            var ids = Object.keys(chosen).filter(function (id) {
+                return chosen[id];
+            }).map(Number);
+            if (ids.length === 0) {
+                return Promise.reject(new Error(t('Bitte mindestens eine weitere Person auswählen.')));
+            }
+            return onsubmit(ids);
+        });
+        if (!window.matchMedia('(pointer: coarse)').matches) {
+            filter.focus();
+        }
+    }
+
+    function groupDialog() {
+        var title = h('input', { type: 'text', maxlength: '100', placeholder: t('z. B. Vertrieb oder Projekt Nord') });
+        peopleDialog(t('Neue Gruppe'), [], true, function (ids) {
+            return api('chat/group', { title: title.value, members: ids.join(',') }).then(function (data) {
+                upsertConversation(data.conversation);
+                openChat(data.conversation.id);
+            });
+        }, h('label', null, h('span', { text: t('Name der Gruppe') }), title));
+    }
 
     // Meet: Videokonferenzen mit Jitsi Meet (bis 12 Personen)
     var meeting = { session: null, stage: null, back: null, title: '' };
@@ -950,6 +1658,10 @@
             setRinger(ringer.checked);
         } });
         ringer.checked = state.ringer;
+        var chatSoundBox = h('input', { type: 'checkbox', onchange: function () {
+            storage('chat-sound', chatSoundBox.checked ? '1' : '0');
+        } });
+        chatSoundBox.checked = storage('chat-sound') !== '0';
         var notify = h('button', {
             type: 'button',
             class: 'wc-button',
@@ -979,6 +1691,7 @@
                 h('label', null, h('span', { text: t('Anrufen über') }), device),
                 h('label', null, h('span', { text: t('Lautsprecher bzw. Headset') }), speaker),
                 h('label', { class: 'wc-switch' }, ringer, h('span', { text: t('Klingelton im Browser') })),
+                h('label', { class: 'wc-switch' }, chatSoundBox, h('span', { text: t('Ton bei neuen Chatnachrichten') })),
                 h('label', null, h('span', { text: t('Darstellung') }), theme),
                 notify)));
     };
@@ -1005,7 +1718,7 @@
             h('button', { type: 'button', class: 'wc-button', text: t('Abbrechen'), onclick: function () {
                 dialogEl.close();
             } }),
-            h('button', { type: 'submit', class: 'wc-button wc-button--primary', text: submitLabel })));
+            submitLabel ? h('button', { type: 'submit', class: 'wc-button wc-button--primary', text: submitLabel }) : null));
         dialogForm.onsubmit = function (event) {
             event.preventDefault();
             Promise.resolve(onsubmit()).then(function () {
@@ -1139,6 +1852,7 @@
             renderMe();
             renderBadges();
             renderTeam();
+            updateChatPresence();
         }).catch(function () {}).then(function () {
             teamTimer = setTimeout(refreshTeam, document.hidden ? 20000 : 2500);
         });
@@ -1146,6 +1860,7 @@
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
             refreshTeam();
+            markActiveRead();
             // iOS unterbricht den Ton im Hintergrund („interrupted“)
             if (audioContext && audioContext.state !== 'running') {
                 audioContext.resume().catch(function () {});
@@ -1157,18 +1872,22 @@
         navigator.serviceWorker.addEventListener('message', function (event) {
             var data = event.data || {};
             if (data.type === 'cenx-notification') {
+                if (data.chat) {
+                    openChat(Number(data.chat));
+                    return;
+                }
                 phone.notificationAction(data.action, data.call);
             }
         });
     }
 
     function renderBadges() {
-        [['calls', state.counters.missed], ['voicemail', state.counters.voicemail]].forEach(function (b) {
+        [['calls', state.counters.missed], ['voicemail', state.counters.voicemail], ['chat', state.counters.chat || 0]].forEach(function (b) {
             var el = $('[data-badge="' + b[0] + '"]');
             el.hidden = !b[1];
             el.textContent = b[1] > 99 ? '99+' : String(b[1]);
         });
-        var total = state.counters.missed + state.counters.voicemail + phone.ringingCount();
+        var total = state.counters.missed + state.counters.voicemail + (state.counters.chat || 0) + phone.ringingCount();
         document.title = (total ? '(' + total + ') ' : '') + document.title.replace(/^\(\d+\+?\)\s/, '');
     }
 
@@ -1218,6 +1937,9 @@
         state.search = searchInput.value.trim();
         if (state.view === 'team') {
             renderTeam();
+        }
+        if (state.view === 'chat') {
+            renderChatList();
         }
         clearTimeout(suggestTimer);
         var q = state.search;
@@ -1337,9 +2059,9 @@
                 body: body,
                 tag: tag,
                 renotify: true,
-                requireInteraction: true,
+                requireInteraction: options.requireInteraction !== false,
                 icon: '/assets/img/app-icon-192.png',
-                vibrate: [400, 200, 400],
+                vibrate: options.vibrate || [400, 200, 400],
                 data: options.data || {},
                 actions: options.actions || []
             }).catch(function () {});
@@ -1354,7 +2076,7 @@
             };
         }
         try {
-            var n = new Notification(title, { body: body, tag: 'cenx-call', requireInteraction: true, icon: '/branding/logo' });
+            var n = new Notification(title, { body: body, tag: options.tag || 'cenx-call', requireInteraction: options.requireInteraction !== false, icon: '/branding/logo' });
             n.onclick = function () {
                 window.focus();
                 n.close();
@@ -2294,9 +3016,13 @@
     applyTheme();
     setRinger(state.ringer);
     setDevice(state.device);
-    window.addEventListener('hashchange', function () {
-        show(window.location.hash.slice(1));
-    });
+    // Adressen wie #team oder #chat/12 (ein Chat direkt geöffnet)
+    function route() {
+        var parts = window.location.hash.slice(1).split('/');
+        chat.active = parts[0] === 'chat' && /^[0-9]+$/.test(parts[1] || '') ? Number(parts[1]) : null;
+        show(parts[0] || 'team');
+    }
+    window.addEventListener('hashchange', route);
 
     api('bootstrap').then(function (boot) {
         state.boot = boot;
@@ -2310,8 +3036,9 @@
             banner.textContent = t('Diesem Konto ist keine Nebenstelle zugeordnet. Telefonieren ist erst möglich, wenn ein Administrator eine Nebenstelle zuordnet.');
             banner.hidden = false;
         }
-        show(window.location.hash.slice(1) || 'team');
+        route();
         refreshTeam();
+        loadChats().catch(function () {}).then(pollChat);
     }).catch(function (e) {
         var banner = $('[data-banner]');
         banner.textContent = e.message;

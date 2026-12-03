@@ -1,7 +1,7 @@
 /*
  * CENX Webclient: Service Worker (Geltungsbereich /app).
  *
- * Zeigt Benachrichtigungen für eingehende Anrufe an. Android-Chrome erlaubt
+ * Zeigt Benachrichtigungen für eingehende Anrufe und neue Chatnachrichten an. Android-Chrome erlaubt
  * Benachrichtigungen nur über einen Service Worker, nicht per „new Notification()“.
  * Ein Tipp auf die Benachrichtigung (oder auf „Annehmen“/„Ablehnen“) holt den
  * Webclient nach vorn und gibt die Aktion an die Seite weiter.
@@ -29,9 +29,9 @@ self.addEventListener('notificationclick', function (event) {
             return new URL(c.url).pathname.indexOf('/app') === 0;
         })[0];
         if (client) {
-            client.postMessage({ type: 'cenx-notification', action: action, call: data.call || null });
+            client.postMessage({ type: 'cenx-notification', action: action, call: data.call || null, chat: data.chat || null });
             return client.focus ? client.focus() : null;
         }
-        return self.clients.openWindow ? self.clients.openWindow('/app') : null;
+        return self.clients.openWindow ? self.clients.openWindow(data.chat ? '/app#chat/' + data.chat : '/app') : null;
     }));
 });

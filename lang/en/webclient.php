@@ -107,8 +107,6 @@ return [
     'Warteschlange nicht gefunden.' => 'Queue not found.',
 
     // Chat, Meet
-    'Der interne Chat kommt in der nächsten Ausbaustufe des Webclients.'
-        => 'Internal chat is coming in the next stage of the web client.',
     'Audio- und Videokonferenzen bis 12 Personen kommen in einer der nächsten Ausbaustufen.'
         => 'Audio and video conferences for up to 12 people are coming in one of the next stages.',
 
@@ -198,4 +196,52 @@ return [
         => 'The browser phone needs a secure connection (HTTPS). Without HTTPS the browser does not allow microphone access.',
     'Der Browser hat den Ton blockiert.' => 'The browser blocked the audio.',
     'Ton einschalten' => 'Turn on audio',
+
+    // Chat
+    'Chat mit {name}' => 'Chat with {name}',
+    'Kein aktives Konto mehr' => 'Account no longer active',
+    'Nachricht schreiben …' => 'Write a message …',
+    'Nachricht' => 'Message',
+    'Senden' => 'Send',
+    'Chats' => 'Chats',
+    'Neuer Chat' => 'New chat',
+    'Neue Gruppe' => 'New group',
+    'Kein Chat gefunden.' => 'No chat found.',
+    'Noch keine Chats. Einen Chat über „Neuer Chat“ oder die Sprechblase bei einer Person im Team beginnen.'
+        => 'No chats yet. Start one with “New chat” or the speech bubble next to a person in Team.',
+    'Du' => 'You',
+    'Gruppe mit {count} Personen' => 'Group with {count} people',
+    'Stumm geschaltet' => 'Muted',
+    'Links einen Chat auswählen oder einen neuen beginnen.' => 'Pick a chat on the left or start a new one.',
+    'Benachrichtigungen einschalten' => 'Turn notifications on',
+    'Stumm schalten' => 'Mute',
+    'Personen hinzufügen' => 'Add people',
+    'Gruppe umbenennen' => 'Rename group',
+    'Name der Gruppe' => 'Group name',
+    'Gruppe verlassen' => 'Leave group',
+    'Gruppe „{title}“ verlassen? Danach kommen keine Nachrichten aus dieser Gruppe mehr an.'
+        => 'Leave the group “{title}”? You will no longer receive its messages.',
+    'Zurück zur Liste' => 'Back to the list',
+    'Gestern' => 'Yesterday',
+    'Heute' => 'Today',
+    'Ältere Nachrichten laden' => 'Load older messages',
+    'Noch keine Nachrichten.' => 'No messages yet.',
+    'Zugestellt' => 'Delivered',
+    'Gelesen von {count} von {total}' => 'Read by {count} of {total}',
+    'Gelesen' => 'Read',
+    'Name oder Nebenstelle …' => 'Name or extension …',
+    'Personen suchen' => 'Search people',
+    'Bitte mindestens eine weitere Person auswählen.' => 'Please select at least one other person.',
+    'z. B. Vertrieb oder Projekt Nord' => 'e.g. Sales or Project North',
+    'Ton bei neuen Chatnachrichten' => 'Sound for new chat messages',
+    'Diese Person gibt es nicht.' => 'This person does not exist.',
+    'Bitte einen Namen für die Gruppe eingeben.' => 'Please enter a name for the group.',
+    'Die Nachricht ist leer.' => 'The message is empty.',
+    'Die Nachricht ist zu lang (höchstens {max} Zeichen).' => 'The message is too long (at most {max} characters).',
+    '{name} hat die Gruppe „{title}“ erstellt.' => '{name} created the group “{title}”.',
+    '{name} hat die Gruppe in „{title}“ umbenannt.' => '{name} renamed the group to “{title}”.',
+    '{name} hat {users} hinzugefügt.' => '{name} added {users}.',
+    '{name} hat die Gruppe verlassen.' => '{name} left the group.',
+    'Diesen Chat gibt es nicht.' => 'This chat does not exist.',
+    'Das geht nur in Gruppenchats.' => 'This only works in group chats.',
 ];

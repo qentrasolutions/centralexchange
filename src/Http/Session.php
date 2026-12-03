@@ -19,4 +19,11 @@ interface Session
     public function regenerate(): void;
 
     public function destroy(): void;
+
+    /**
+     * Sperre der Session freigeben, ohne sie zu beenden. Für lang laufende
+     * Anfragen (Chat per Long-Polling), damit weitere Anfragen derselben
+     * Person nicht warten müssen. Danach sind keine Änderungen mehr möglich.
+     */
+    public function release(): void;
 }

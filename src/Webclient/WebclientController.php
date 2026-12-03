@@ -50,6 +50,7 @@ final class WebclientController
         private readonly CallHistory $calls,
         private readonly ContactBook $contacts,
         private readonly Voicemail $voicemail,
+        private readonly Chat $chat,
         /** @var array<string, mixed> */
         private readonly array $config = [],
     ) {
@@ -304,7 +305,11 @@ final class WebclientController
         return self::json([
             'members' => $this->team->members($user->id),
             'presence' => $this->presenceOf($user),
-            'counters' => ['missed' => $missed, 'voicemail' => $voicemail],
+            'counters' => [
+                'missed' => $missed,
+                'voicemail' => $voicemail,
+                'chat' => $this->chat->unreadTotal($user->id),
+            ],
         ]);
     }
 

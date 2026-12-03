@@ -60,4 +60,11 @@ final class NativeSession implements Session
             session_destroy();
         }
     }
+
+    public function release(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+    }
 }

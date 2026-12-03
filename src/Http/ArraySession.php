@@ -14,6 +14,8 @@ final class ArraySession implements Session
 
     public int $regenerated = 0;
 
+    public int $released = 0;
+
     public function get(string $key, mixed $default = null): mixed
     {
         return $this->data[$key] ?? $default;
@@ -37,5 +39,10 @@ final class ArraySession implements Session
     public function destroy(): void
     {
         $this->data = [];
+    }
+
+    public function release(): void
+    {
+        $this->released++;
     }
 }
