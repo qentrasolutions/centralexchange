@@ -33,6 +33,9 @@ final class ConfigGenerator
 
     private CallRestrictions $restrictions;
 
+    /** @var list<array<string, mixed>> Durchwahlblöcke, deren Durchwahl als Anrufer-ID dient */
+    private array $callerIdBlocks = [];
+
     private const HEADER = "; Automatisch erzeugt von CENX. Nicht von Hand ändern:\n"
         . "; Änderungen gehen beim nächsten Übernehmen verloren.\n";
 
@@ -56,6 +59,12 @@ final class ConfigGenerator
         }
         $this->features = new FeatureGenerator($data ?? new PbxData(), $byId, $settings);
         $this->rules = $data?->outboundRules ?? [];
+        $this->callerIdBlocks = array_values(array_filter(
+            $dids,
+            static fn (array $did): bool => (int) ($did['enabled'] ?? 1) === 1
+                && (int) ($did['block_digits'] ?? 0) > 0
+                && (int) ($did['block_caller_id'] ?? 0) === 1,
+        ));
         $this->restrictions = new CallRestrictions(
             $data?->restrictions ?? [],
             $data?->groups ?? [],
@@ -143,7 +152,8 @@ final class ConfigGenerator
                 'CENX_PROMPTREC=' . ((int) ($ext['may_record_prompts'] ?? 0) === 1 ? '1' : '0'),
                 'CENX_EXTENSION=' . $number,
                 'CENX_PERM=' . $permission->level(),
-                'CENX_OUTBOUND_CID=' . $this->optionalNumber($ext['outbound_caller_id'] ?? null),
+                'CENX_OUTBOUND_CID=' . ($this->optionalNumber($ext['outbound_caller_id'] ?? null)
+                    ?: $this->blockCallerId($number)),
                 'CENX_CLIR=' . ((int) ($ext['caller_id_restricted'] ?? 0) === 1 ? '1' : '0'),
             ];
             $exempt = $this->restrictions->exemptVar((int) ($ext['id'] ?? 0));
@@ -201,8 +211,15 @@ final class ConfigGenerator
             if (($trunk['from_domain'] ?? '') !== '' && $trunk['from_domain'] !== null) {
                 $endpoint['from_domain'] = ConfigValue::host((string) $trunk['from_domain']);
             }
+            $proxy = '';
             if (($trunk['outbound_proxy'] ?? '') !== '' && $trunk['outbound_proxy'] !== null) {
-                $endpoint['outbound_proxy'] = 'sip:' . ConfigValue::host((string) $trunk['outbound_proxy']) . '\;lr';
+                $proxy = 'sip:' . ConfigValue::host((string) $trunk['outbound_proxy']) . '\;lr';
+                $endpoint['outbound_proxy'] = $proxy;
+            }
+            if ((int) ($trunk['srtp'] ?? 0) === 1) {
+                // Verschlüsselte Medien (SDES), wie es Anbieter mit TLS meist verlangen
+                $endpoint['media_encryption'] = 'sdes';
+                $endpoint['media_encryption_optimistic'] = 'no';
             }
 
             $out .= "; Trunk: " . ConfigValue::text((string) $trunk['name']) . "\n";
@@ -223,19 +240,31 @@ final class ConfigGenerator
                 'qualify_frequency' => '0',
             ]);
             if (($trunk['auth_mode'] ?? 'register') === 'register' && $hasAuth) {
-                $out .= $this->section($name . '-reg', [
+                // Registriert wird die Rufnummer (From-User), angemeldet mit dem Benutzernamen;
+                // bei den meisten Anbietern ist beides gleich.
+                $aor = ($trunk['from_user'] ?? '') !== '' && $trunk['from_user'] !== null
+                    ? ConfigValue::identifier((string) $trunk['from_user'])
+                    : ConfigValue::identifier($username);
+                $domain = ($trunk['from_domain'] ?? '') !== '' && $trunk['from_domain'] !== null
+                    ? ConfigValue::host((string) $trunk['from_domain'])
+                    : "{$host}:{$port}";
+                $registration = [
                     'type' => 'registration',
                     'transport' => 'cenx-' . $transport,
                     'outbound_auth' => $name . '-auth',
                     'server_uri' => $uri,
-                    'client_uri' => 'sip:' . ConfigValue::identifier($username) . "@{$host}:{$port}",
-                    'contact_user' => ConfigValue::identifier($username),
+                    'client_uri' => "sip:{$aor}@{$domain}",
+                    'contact_user' => $aor,
                     'retry_interval' => '60',
                     'forbidden_retry_interval' => '600',
                     'expiration' => '300',
                     'line' => 'yes',
                     'endpoint' => $name,
-                ]);
+                ];
+                if ($proxy !== '') {
+                    $registration['outbound_proxy'] = $proxy;
+                }
+                $out .= $this->section($name . '-reg', $registration);
             }
             $out .= $this->section($name . '-identify', [
                 'type' => 'identify',
@@ -478,6 +507,7 @@ final class ConfigGenerator
         // --- Eingehend
         $out .= "[cenx-inbound]\n";
         $seen = [];
+        $blocks = false;
         $trunksById = [];
         foreach ($trunks as $trunk) {
             $trunksById[(int) $trunk['id']] = $trunk;
@@ -487,14 +517,20 @@ final class ConfigGenerator
                 continue;
             }
             $target = $this->features->inboundLines($did, $trunksById);
+            $description = ConfigValue::text((string) $did['description']);
+            $block = self::blockPattern((int) ($did['block_digits'] ?? 0));
             foreach ($this->didVariants(ConfigValue::number((string) $did['number'])) as $variant) {
-                if (isset($seen[$variant])) {
+                if (!isset($seen[$variant])) {
+                    $seen[$variant] = true;
+                    $out .= "exten => {$variant},1,NoOp(Durchwahl {$description})\n";
+                    $out .= FeatureGenerator::same($target);
+                }
+                if ($block === null || isset($seen['_' . $variant . $block])) {
                     continue;
                 }
-                $seen[$variant] = true;
-                $description = ConfigValue::text((string) $did['description']);
-                $out .= "exten => {$variant},1,NoOp(Durchwahl {$description})\n";
-                $out .= FeatureGenerator::same($target);
+                $seen['_' . $variant . $block] = true;
+                $blocks = true;
+                $out .= $this->blockLines($did, $variant, $block, $trunksById);
             }
         }
         $out .= "exten => _X.,1,NoOp(Unbekannte Durchwahl \${EXTEN})\n";
@@ -502,6 +538,9 @@ final class ConfigGenerator
         $out .= "exten => _+X.,1,Goto(cenx-inbound,\${EXTEN:1},1)\n";
         $out .= "exten => s,1,NoOp(Anruf ohne Zielnummer)\n";
         $out .= " same => n,Hangup(1)\n\n";
+        if ($blocks) {
+            $out .= $this->blockExtensions($extensions);
+        }
 
         // --- Je Nebenstelle
         foreach ($extensions as $ext) {
@@ -532,7 +571,9 @@ final class ConfigGenerator
             if ((int) ($trunk['record_calls'] ?? 0) === 1) {
                 $out .= " same => n,Gosub(cenx-record,s,1)\n";
             }
-            $out .= " same => n,Dial(PJSIP/{$number}@{$name},,T)\n";
+            $out .= self::numberFormatLines((string) ($trunk['dial_format'] ?? 'national'), $number);
+            $dial = ($trunk['dial_format'] ?? 'national') === 'national' ? $number : '${CENX_NUM}';
+            $out .= " same => n,Dial(PJSIP/{$dial}@{$name},,T)\n";
             if ($i < $last) {
                 // Nur bei technischem Fehler auf den nächsten Trunk ausweichen, nicht bei besetzt
                 $out .= ' same => n,GotoIf($["${DIALSTATUS}" != "CHANUNAVAIL"'
@@ -542,6 +583,27 @@ final class ConfigGenerator
         $out .= " same => n({$done}),Hangup()\n";
 
         return $out;
+    }
+
+    /**
+     * Rufnummernformat, das der Anbieter erwartet (Trunk-Einstellung): die
+     * gewählte Nummer (0664…, 0049…, +43…) wird nach CENX_NUM umgeschrieben.
+     * Kurze Nummern wie Notrufe bleiben, wie sie sind.
+     */
+    public static function numberFormatLines(string $format, string $number): string
+    {
+        $c = '${CENX_NUM:0:1}';
+        $c2 = '${CENX_NUM:0:2}';
+
+        return match ($format) {
+            'e164' => " same => n,Set(CENX_NUM={$number})\n"
+                . " same => n,ExecIf(\$[\"{$c2}\" = \"00\"]?Set(CENX_NUM=+\${CENX_NUM:2}))\n"
+                . " same => n,ExecIf(\$[\"{$c}\" = \"0\"]?Set(CENX_NUM=+43\${CENX_NUM:1}))\n",
+            'international' => " same => n,Set(CENX_NUM={$number})\n"
+                . " same => n,ExecIf(\$[\"{$c}\" = \"+\"]?Set(CENX_NUM=00\${CENX_NUM:1}))\n"
+                . " same => n,ExecIf(\$[\"{$c}\" = \"0\" & \"{$c2}\" != \"00\"]?Set(CENX_NUM=0043\${CENX_NUM:1}))\n",
+            default => '',
+        };
     }
 
     /**
@@ -556,6 +618,87 @@ final class ConfigGenerator
         );
 
         return $trunks;
+    }
+
+    /**
+     * Stammnummer + Durchwahl, wenn die Nebenstelle in einem Durchwahlblock liegt.
+     */
+    public function blockCallerId(string $extension): string
+    {
+        foreach ($this->callerIdBlocks as $did) {
+            $prefix = (string) ($did['block_prefix'] ?? '');
+            if ($prefix !== '' && !str_starts_with($extension, $prefix)) {
+                continue;
+            }
+            $dw = substr($extension, strlen($prefix));
+            $digits = (int) $did['block_digits'];
+            if ($dw === '' || ($digits <= 7 && strlen($dw) !== $digits)) {
+                continue;
+            }
+
+            return ConfigValue::number((string) $did['number'] . $dw);
+        }
+
+        return '';
+    }
+
+    /**
+     * Muster für die Durchwahl eines Blocks: 0 = kein Block, 1–7 Stellen fest,
+     * sonst beliebig lang.
+     */
+    public static function blockPattern(int $digits): ?string
+    {
+        if ($digits <= 0) {
+            return null;
+        }
+
+        return $digits <= 7 ? str_repeat('X', $digits) : 'X.';
+    }
+
+    /**
+     * Durchwahlblock: die Ziffern nach der Stammnummer (mit Präfix) wählen die
+     * gleichnamige Nebenstelle. Ohne passende Nebenstelle geht der Anruf an das
+     * Ziel der Regel oder wird abgewiesen.
+     *
+     * @param array<string, mixed> $did
+     * @param array<int, array<string, mixed>> $trunksById
+     */
+    private function blockLines(array $did, string $stem, string $block, array $trunksById): string
+    {
+        $prefix = (string) ($did['block_prefix'] ?? '');
+        if ($prefix !== '') {
+            $prefix = ConfigValue::number($prefix);
+        }
+        $offset = strlen($stem);
+        $description = ConfigValue::text((string) $did['description']);
+        $out = "exten => _{$stem}{$block},1,NoOp(Durchwahlblock {$description})\n";
+        $out .= " same => n,Set(CENX_DW={$prefix}\${EXTEN:{$offset}})\n";
+        $out .= FeatureGenerator::same($this->features->inboundPreamble($did, $trunksById));
+        $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(cenx-did-ext,\${CENX_DW},1)}]"
+            . "?cenx-did-ext,\${CENX_DW},1)\n";
+        $out .= " same => n,NoOp(Keine Nebenstelle fuer Durchwahl \${CENX_DW})\n";
+        if (($did['block_unknown'] ?? 'destination') === 'reject') {
+            return $out . " same => n,Hangup(1)\n";
+        }
+
+        return $out . FeatureGenerator::same($this->features->inboundRouting($did));
+    }
+
+    /**
+     * Ziel der Durchwahlen aus Blöcken: jede Nebenstelle unter ihrer Nummer.
+     *
+     * @param list<array<string, mixed>> $extensions
+     */
+    private function blockExtensions(array $extensions): string
+    {
+        $out = "[cenx-did-ext]\n";
+        foreach ($extensions as $ext) {
+            $number = ConfigValue::number((string) $ext['number']);
+            $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n";
+            $out .= " same => n,Hangup()\n";
+        }
+
+        return $out . "\n";
     }
 
     /**
@@ -696,7 +839,8 @@ final class ConfigGenerator
         // Umleitungen nach außen wählen mit der Berechtigung des Umleitenden.
         $out .= "[cenx-forward-{$number}]\n";
         $out .= "exten => _X.,1,Set(CENX_PERM={$permission->level()})\n";
-        $out .= " same => n,Set(CENX_OUTBOUND_CID=" . $this->optionalNumber($ext['outbound_caller_id'] ?? null) . ")\n";
+        $cid = $this->optionalNumber($ext['outbound_caller_id'] ?? null) ?: $this->blockCallerId($number);
+        $out .= " same => n,Set(CENX_OUTBOUND_CID={$cid})\n";
         if ($this->restrictions->hasOutbound()) {
             $out .= " same => n,Set(CENX_EXEMPT=" . $this->restrictions->exemptVar((int) ($ext['id'] ?? 0)) . ")\n";
         }
