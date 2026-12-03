@@ -115,7 +115,7 @@ $nav = [
         <a href="#<?= e($id) ?>" class="wc-nav__item" data-nav="<?= e($id) ?>">
             <?= $view->partial('partials/icon', ['name' => $icon]) ?>
             <span><?= e($label) ?></span>
-            <?php if ($id === 'calls' || $id === 'voicemail') : ?>
+            <?php if (in_array($id, ['calls', 'voicemail', 'chat'], true)) : ?>
                 <span class="wc-nav__badge" data-badge="<?= e($id) ?>" hidden></span>
             <?php endif; ?>
         </a>

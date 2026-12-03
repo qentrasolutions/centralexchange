@@ -23,7 +23,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
 | Telefonbuch: Firmentelefonbuch und persönliches Telefonbuch je Konto, am Tischtelefon (Yealink, Snom, Grandstream), im Webclient und über `/app/api/contacts` für die spätere App; Recht „Firmentelefonbuch bearbeiten“ je Konto | fertig |
 | Videokonferenzen mit Jitsi Meet (bis 12 Personen): Meetings im Webclient, Einladungslinks für Gäste, Firmenlogo im Meeting, Installation per `install.sh`, Einstellungen > Videokonferenzen | fertig; Webclient, Gastseite und Token getestet, Einrichtung von Jitsi auf echtem Server steht aus |
-| Webclient Ausbaustufe 2: Chat | geplant |
+| Webclient Ausbaustufe 2: interner Chat (Einzel- und Gruppenchats, ungelesen-Zähler, Lesebestätigung, Präsenz, Long-Polling) | fertig, mit zwei Browsern und am Smartphone-Layout getestet |
 | Zwei-Faktor-Anmeldung per Authenticator-App mit Wiederherstellungscodes, global abschaltbar (NF-SEC-04) | fertig |
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
@@ -94,10 +94,13 @@ Unter `https://<domain>/app` melden sich alle Benutzerkonten an, mit Benutzernam
 | Kontakte | Firmentelefonbuch und eigenes persönliches Telefonbuch. Firmeneinträge anlegen, ändern und löschen dürfen Admin-Rollen und Konten mit dem Recht „Firmentelefonbuch bearbeiten“. |
 | Voicemail | Nachrichten anhören, als gehört markieren, löschen. Die eigene Ansage nimmt man am Telefon über `*97` auf. |
 | Warteschlangen | An- und Abmelden je Warteschlange; Agenten klingeln auf Tischtelefon und Browser. |
-| Einstellungen | Umleitungen der eigenen Nebenstelle, Lautsprecher, Klingelton, helle/dunkle Darstellung, Desktop-Benachrichtigungen. |
+| Chat | Einzelchats zwischen zwei Konten und Gruppenchats mit Namen. Neuer Chat über „Neuer Chat“ oder die Sprechblase bei einer Person im Team. Ungelesen-Zähler je Chat und in der Navigation, Lesebestätigung (✓ zugestellt, ✓✓ gelesen; in Gruppen „gelesen von 2 von 3“), Präsenzpunkt und Status der Gegenseite, Anrufen direkt aus dem Chat. Gruppen umbenennen, Personen hinzufügen, verlassen; einzelne Chats stumm schalten. Benachrichtigung und kurzer Ton bei neuen Nachrichten, wenn der Chat nicht offen ist. Links sind anklickbar, Nachrichten bis 4000 Zeichen. Zustellung in Echtzeit per Long-Polling (`/app/api/chat/poll`), siehe unten. |
+| Einstellungen | Umleitungen der eigenen Nebenstelle, Lautsprecher, Klingelton, Ton bei Chatnachrichten, helle/dunkle Darstellung, Desktop-Benachrichtigungen. |
 | Smartphone | Läuft im normalen Browser (Chrome auf Android, Safari auf iOS) und lässt sich auf den Startbildschirm legen. Details unter [Webclient am Smartphone](#webclient-am-smartphone). |
 
 Voraussetzungen, die `install.sh` einrichtet: `www-data` ist in der Gruppe `asterisk` (Voicemail lesen), der AMI-Benutzer hat zusätzlich die Rechte `agent`, `originate` und `user`.
+
+**Chat in Echtzeit ohne eigenen Dienst:** Jeder offene Webclient hält eine Anfrage an `/app/api/chat/poll` offen, bis eine neue Nachricht oder ein neuer Gelesen-Stand da ist, höchstens 25 Sekunden (Long-Polling). Die Session wird vorher freigegeben, damit andere Anfragen nicht warten. Jede offene Anfrage belegt einen Apache-Prozess; bei mehr als etwa 100 gleichzeitig offenen Webclients `MaxRequestWorkers` erhöhen oder die Wartezeit in `config.php` mit `'webclient' => ['chat_poll_seconds' => 10]` verkürzen (0 = der Client fragt alle zwei Sekunden). Der Verlauf liegt in der Datenbank (Tabellen `chat_*`) und ist Teil der Sicherung. Am Smartphone kommen Chatnachrichten wie Anrufe nur an, solange der Webclient läuft (keine Push-Benachrichtigungen).
 
 ### Webclient am Smartphone
 
@@ -119,7 +122,7 @@ Bis zur eigenen App telefoniert man mit dem Webclient im normalen Smartphone-Bro
 
 Getestet mit Playwright in den Ansichten iPhone 13, Galaxy S8, iPhone quer und Desktop (Layout, Wählen, Annehmen, Auflegen); auf echten Geräten mit Asterisk steht der Test noch aus.
 
-Nächste Ausbaustufen: Echtzeitdienst über WebSocket, interner Chat, Audio- und Videokonferenzen bis 12 Personen (Jitsi Meet für Video, ConfBridge für Audio). Eine eigene Mobil-App ist noch offen.
+Nächste Ausbaustufen: Echtzeitdienst über WebSocket, Dateien im Chat, Audio- und Videokonferenzen bis 12 Personen (Jitsi Meet für Video, ConfBridge für Audio). Eine eigene Mobil-App ist noch offen.
 
 ## Videokonferenzen (Jitsi Meet)
 

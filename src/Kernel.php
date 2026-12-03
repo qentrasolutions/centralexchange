@@ -78,6 +78,8 @@ use Cenx\Telephony\AudioFile;
 use Cenx\Telephony\PromptInbox;
 use Cenx\View\View;
 use Cenx\Webclient\CallHistory;
+use Cenx\Webclient\Chat;
+use Cenx\Webclient\ChatController;
 use Cenx\Webclient\ContactBook;
 use Cenx\Webclient\Presence;
 use Cenx\Webclient\Team;
@@ -288,6 +290,7 @@ final class Kernel
     ): void {
         $settings = new SettingsRepository($pdo);
         $varDir = (string) ($this->config['var_dir'] ?? dirname(__DIR__) . '/var');
+        $chat = new Chat($pdo);
         $app = new WebclientController(
             $pdo,
             $this->auth,
@@ -305,6 +308,7 @@ final class Kernel
                 (string) ($this->config['asterisk']['voicemail_dir'] ?? '/var/spool/asterisk/voicemail'),
                 $engine,
             ),
+            $chat,
             $this->config,
         );
         $page = fn (callable $handler): callable => $this->webclient($handler, false);
@@ -337,6 +341,23 @@ final class Kernel
         $this->router->get('/app/api/queues', $api($app->queues(...)));
         $this->router->post('/app/api/queues/login', $api($app->queueLogin(...)));
         $this->router->post('/app/api/forwarding', $api($app->saveForwarding(...)));
+        // Interner Chat
+        $chats = new ChatController(
+            $chat,
+            $this->session,
+            (int) ($this->config['webclient']['chat_poll_seconds'] ?? ChatController::MAX_WAIT),
+        );
+        $this->router->get('/app/api/chat', $api($chats->index(...)));
+        $this->router->get('/app/api/chat/messages', $api($chats->messages(...)));
+        $this->router->get('/app/api/chat/poll', $api($chats->poll(...)));
+        $this->router->post('/app/api/chat/send', $api($chats->send(...)));
+        $this->router->post('/app/api/chat/direct', $api($chats->direct(...)));
+        $this->router->post('/app/api/chat/group', $api($chats->group(...)));
+        $this->router->post('/app/api/chat/rename', $api($chats->rename(...)));
+        $this->router->post('/app/api/chat/members', $api($chats->addMembers(...)));
+        $this->router->post('/app/api/chat/leave', $api($chats->leave(...)));
+        $this->router->post('/app/api/chat/read', $api($chats->read(...)));
+        $this->router->post('/app/api/chat/mute', $api($chats->mute(...)));
         // Videokonferenzen (Jitsi Meet)
         $this->router->get('/app/api/meetings', $api($this->meet->list(...)));
         $this->router->post('/app/api/meetings/create', $api($this->meet->create(...)));
