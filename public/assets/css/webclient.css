@@ -556,3 +556,11 @@ body[data-view="chat"] .wc-view { padding: 0; overflow: hidden; display: flex; }
     body.wc-chat-open { grid-template-rows: calc(var(--wc-top) + env(safe-area-inset-top)) 1fr; grid-template-areas: "top" "main"; }
     body.wc-chat-open .wc-nav, body.wc-chat-open .wc-toolbar { display: none; }
 }
+
+/* Mithören / Flüstern / Aufschalten */
+.wc-spy { display: grid; gap: .5rem; margin: .5rem 0 1rem; }
+.wc-spy__mode { display: grid; gap: .15rem; justify-items: start; text-align: left; padding: .6rem .8rem; height: auto; }
+.wc-spy__mode .wc-hint { font-size: .8rem; color: var(--wc-muted); font-weight: normal; }
+
+/* Follow Me */
+.wc-followme__row { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) 5rem auto; gap: .4rem; align-items: center; }

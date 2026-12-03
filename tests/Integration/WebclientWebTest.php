@@ -404,6 +404,69 @@ final class WebclientWebTest extends DatabaseTestCase
         self::assertSame(422, $this->post('/app/api/forwarding', ['forward_busy' => '12;Hangup'])->status);
     }
 
+    public function testFollowMeIsSavedAppliedAndReenabled(): void
+    {
+        $this->login('anna', 'geheim-123');
+        $this->engine->database['cenx/fmoff/101'] = '1';
+        $response = $this->post('/app/api/followme', [
+            'enabled' => '1',
+            'strategy' => 'sequential',
+            'confirm' => '1',
+            'numbers' => ['102', '', '0664 123 45 67'],
+            'seconds' => ['15', '', ''],
+        ]);
+        self::assertSame(200, $response->status, $response->body);
+        $result = $this->json($response)['followme'];
+        self::assertTrue($result['enabled']);
+        self::assertFalse($result['paused'], 'Speichern schaltet es wieder ein');
+        self::assertSame(
+            [['number' => '102', 'ring_seconds' => 15], ['number' => '06641234567', 'ring_seconds' => 20]],
+            $result['entries'],
+        );
+        self::assertArrayNotHasKey('cenx/fmoff/101', $this->engine->database);
+        $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
+        self::assertStringContainsString('Dial(PJSIP/102-ghijkl&PJSIP/102-ghijkl-web,15,t)', $dialplan);
+        self::assertStringContainsString('Dial(Local/06641234567@cenx-followme-101/n,20,t)', $dialplan);
+        self::assertSame(1, (int) $this->pdo()->query(
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'webclient.followme'",
+        )->fetchColumn());
+
+        $boot = $this->json($this->get('/app/api/bootstrap'));
+        self::assertSame('*21', $boot['extension']['followme']['toggle_code']);
+        self::assertCount(2, $boot['extension']['followme']['entries']);
+
+        self::assertSame(422, $this->post('/app/api/followme', ['enabled' => '1', 'numbers' => ['']])->status);
+        self::assertSame(422, $this->post('/app/api/followme', ['enabled' => '1', 'numbers' => ['101']])->status);
+        self::assertSame(422, $this->post('/app/api/followme', ['numbers' => ['12;Hangup']])->status);
+        self::assertSame(422, $this->post('/app/api/followme', ['strategy' => 'zufall'])->status);
+    }
+
+    public function testOnlyPermittedSupervisorsSeeListenInAction(): void
+    {
+        $this->pdo()->exec("UPDATE extensions SET spy_mode = 'whisper' WHERE number = '101'");
+        $ben = (int) $this->pdo()->query("SELECT id FROM extensions WHERE number = '102'")->fetchColumn();
+        $anna = (int) $this->pdo()->query("SELECT id FROM extensions WHERE number = '101'")->fetchColumn();
+        $this->pdo()->exec("INSERT INTO extension_spy_targets (supervisor_id, extension_id) VALUES ({$anna}, {$ben})");
+
+        $this->login('anna', 'geheim-123');
+        $boot = $this->json($this->get('/app/api/bootstrap'));
+        self::assertSame(['listen' => '*90', 'whisper' => '*91'], $boot['extension']['supervision']['codes']);
+        $spy = array_column($this->json($this->get('/app/api/team'))['members'], 'can_spy', 'number');
+        self::assertSame(['101' => false, '102' => true, '103' => false], $spy);
+
+        // Geschützte Nebenstelle: auch mit Freigabe nicht
+        $this->pdo()->exec("UPDATE extensions SET spy_protected = 1 WHERE number = '102'");
+        $spy = array_column($this->json($this->get('/app/api/team'))['members'], 'can_spy', 'number');
+        self::assertFalse($spy['102']);
+
+        // Ohne Stufe kein Mithören, auch nicht für ben
+        $this->post('/app/logout', []);
+        $this->login('ben', 'geheim-456');
+        $boot = $this->json($this->get('/app/api/bootstrap'));
+        self::assertSame([], $boot['extension']['supervision']['codes']);
+        self::assertNotContains(true, array_column($this->json($this->get('/app/api/team'))['members'], 'can_spy'));
+    }
+
     public function testDialViaDeskPhoneOriginatesFromOwnPhone(): void
     {
         $this->login('anna', 'geheim-123');

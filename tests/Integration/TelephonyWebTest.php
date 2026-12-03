@@ -159,6 +159,58 @@ final class TelephonyWebTest extends DatabaseTestCase
         );
     }
 
+    public function testExtensionWithSupervisionAndFollowMe(): void
+    {
+        $this->login();
+        $base = [
+            'enabled' => '1', 'outbound_permission' => 'mobile', 'max_contacts' => '3',
+            'ring_timeout_seconds' => '20', 'voicemail_enabled' => '1',
+            'followme_strategy' => 'sequential', 'spy_mode' => 'none',
+        ];
+        self::assertSame(303, $this->post('/extensions/save', $base + ['number' => '101', 'display_name' => 'Anna'])->status);
+        self::assertSame(303, $this->post('/extensions/save', $base + ['number' => '102', 'display_name' => 'Ben'])->status);
+        $ben = (int) $this->pdo()->query("SELECT id FROM extensions WHERE number = '102'")->fetchColumn();
+        $this->pdo()->exec("INSERT INTO extension_groups (name) VALUES ('Vertrieb')");
+        $group = (int) $this->pdo()->lastInsertId();
+
+        $lead = [
+            'number' => '110', 'display_name' => 'Teamleitung',
+            'spy_mode' => 'barge', 'spy_targets_on' => [(string) $ben], 'spy_groups' => [(string) $group, '9999'],
+            'followme_enabled' => '1', 'followme_strategy' => 'simultaneous', 'followme_confirm' => '1',
+            'followme_number' => ['101', '+43 664 1234567', ''], 'followme_seconds' => ['', '30', ''],
+        ] + $base;
+        $response = $this->post('/extensions/save', $lead);
+        self::assertSame(303, $response->status, $response->body);
+        $id = (int) $this->pdo()->query("SELECT id FROM extensions WHERE number = '110'")->fetchColumn();
+        self::assertSame([$ben], array_map('intval', $this->pdo()->query(
+            "SELECT extension_id FROM extension_spy_targets WHERE supervisor_id = {$id}",
+        )->fetchAll(\PDO::FETCH_COLUMN)));
+        self::assertSame([$group], array_map('intval', $this->pdo()->query(
+            "SELECT group_id FROM extension_spy_groups WHERE supervisor_id = {$id}",
+        )->fetchAll(\PDO::FETCH_COLUMN)));
+        self::assertSame(2, (int) $this->pdo()->query(
+            "SELECT COUNT(*) FROM extension_followme WHERE extension_id = {$id}",
+        )->fetchColumn());
+
+        $form = $this->get('/extensions/edit?id=' . $id)->body;
+        self::assertStringContainsString('value="+436641234567"', $form);
+        self::assertStringContainsString('Mithören, Flüstern, Aufschalten', $form);
+
+        self::assertSame('barge', $this->pdo()->query("SELECT spy_mode FROM extensions WHERE id = {$id}")->fetchColumn());
+        $pjsip = (string) file_get_contents($this->dir . '/asterisk/pjsip.conf');
+        self::assertStringContainsString('set_var=CENX_SPY=3', $pjsip);
+        $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
+        self::assertStringContainsString("[cenx-spy-acl-110]\nexten => 102,1,Return()\n", $dialplan);
+        self::assertStringContainsString('Local/000436641234567@cenx-followme-110/n,30,t)', $dialplan);
+
+        // Ungültiges Ziel: nichts wird gespeichert
+        $bad = $this->post('/extensions/save', ['id' => (string) $id, 'followme_number' => ['abc']] + $lead);
+        self::assertSame(422, $bad->status);
+        self::assertSame(2, (int) $this->pdo()->query(
+            "SELECT COUNT(*) FROM extension_followme WHERE extension_id = {$id}",
+        )->fetchColumn());
+    }
+
     public function testExtensionInUseCannotBeDeleted(): void
     {
         $this->login();

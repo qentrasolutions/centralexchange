@@ -51,6 +51,9 @@ final class FeatureCodes
         self::SPY_BARGE => '*92',
     ];
 
+    /** Codes, die es erst seit einem Update gibt (siehe fromSettings). */
+    private const ADDED_LATER = [self::FOLLOWME_TOGGLE, self::SPY_LISTEN, self::SPY_WHISPER, self::SPY_BARGE];
+
     public const SETTING_PREFIX = 'feature_code_';
 
     private const PATTERN = '/^[*#][0-9*#]{1,5}$/';
@@ -77,8 +80,24 @@ final class FeatureCodes
     public static function fromSettings(array $settings): self
     {
         $input = [];
+        $missing = [];
         foreach (self::DEFAULTS as $key => $default) {
-            $input[$key] = (string) ($settings[self::SETTING_PREFIX . $key] ?? $default);
+            if (isset($settings[self::SETTING_PREFIX . $key])) {
+                $input[$key] = (string) $settings[self::SETTING_PREFIX . $key];
+            } else {
+                $missing[] = $key;
+            }
+        }
+        // Neue Funktionen nach einem Update: Kollidiert ihr Standardcode mit einem
+        // selbst eingestellten Code, bekommen sie einen freien statt alle Codes zurückzusetzen.
+        foreach ($missing as $key) {
+            $input[$key] = self::DEFAULTS[$key];
+        }
+        foreach (array_intersect($missing, self::ADDED_LATER) as $key) {
+            $others = array_diff_key($input, [$key => true]);
+            if (!self::isFree($input[$key], $others)) {
+                $input[$key] = self::freeCode($others);
+            }
         }
         try {
             return self::fromInput($input);
@@ -123,6 +142,36 @@ final class FeatureCodes
         }
 
         return new self($codes);
+    }
+
+    /**
+     * @param array<string, string> $taken
+     */
+    private static function isFree(string $code, array $taken): bool
+    {
+        foreach ($taken as $other) {
+            if (str_starts_with($other, $code) || str_starts_with($code, $other)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<string, string> $taken
+     */
+    private static function freeCode(array $taken): string
+    {
+        foreach (['*', '#'] as $start) {
+            for ($i = 10; $i <= 99; $i++) {
+                if (self::isFree($start . $i, $taken)) {
+                    return $start . $i;
+                }
+            }
+        }
+
+        return '#*#*#'; // praktisch unerreichbar; fromInput meldet dann den Konflikt
     }
 
     public function get(string $key): string

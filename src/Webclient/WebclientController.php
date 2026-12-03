@@ -17,6 +17,9 @@ use Cenx\Http\Response;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\FeatureCodes;
+use Cenx\Telephony\FollowMe;
+use Cenx\Telephony\SpyMode;
+use Cenx\Telephony\Supervision;
 use Cenx\View\View;
 use DateTimeImmutable;
 use InvalidArgumentException;
@@ -267,6 +270,8 @@ final class WebclientController
                 'name' => (string) $ext['display_name'],
                 'voicemail' => (int) $ext['voicemail_enabled'] === 1,
                 'forwarding' => $this->forwarding($ext, $presence['away_target']),
+                'followme' => $this->followMe($ext),
+                'supervision' => $this->supervision($ext),
             ];
             $data['sip'] = [
                 'ws_url' => $this->wsUrl($request),
@@ -302,8 +307,15 @@ final class WebclientController
             }
         }
 
+        $members = $this->team->members($user->id);
+        $spyTargets = $ext === null ? [] : Supervision::targetsOf($this->pdo, $ext);
+        foreach ($members as &$member) {
+            $member['can_spy'] = isset($spyTargets[(int) $member['id']]);
+        }
+        unset($member);
+
         return self::json([
-            'members' => $this->team->members($user->id),
+            'members' => $members,
             'presence' => $this->presenceOf($user),
             'counters' => [
                 'missed' => $missed,
@@ -708,6 +720,117 @@ final class WebclientController
             'forwarding' => $this->forwarding($ext, $values['away_target']),
             'warning' => $warning,
         ]);
+    }
+
+    /**
+     * Follow Me selbst einstellen. Speichern schaltet es auch wieder ein,
+     * falls es am Telefon per Funktionscode ausgeschaltet war.
+     */
+    public function saveFollowMe(Request $request, User $user): Response
+    {
+        $ext = $this->extension($user);
+        if ($ext === null) {
+            return self::error(t('Diesem Konto ist keine Nebenstelle zugeordnet.'));
+        }
+        $number = (string) $ext['number'];
+        try {
+            $strategy = FollowMe::strategy($request->input('strategy', FollowMe::SEQUENTIAL));
+            $entries = FollowMe::parse(
+                $request->inputArray('numbers'),
+                $request->inputArray('seconds'),
+                $number,
+            );
+        } catch (InvalidArgumentException $e) {
+            return self::error($e->getMessage());
+        }
+        $enabled = $request->input('enabled') === '1';
+        if ($enabled && $entries === []) {
+            return self::error(t('Für Follow Me bitte mindestens ein Ziel eintragen.'));
+        }
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare(
+                'UPDATE extensions SET followme_enabled = ?, followme_strategy = ?, followme_confirm = ? WHERE id = ?',
+            )->execute([$enabled ? 1 : 0, $strategy, $request->input('confirm') === '1' ? 1 : 0, (int) $ext['id']]);
+            FollowMe::save($this->pdo, (int) $ext['id'], $entries);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'webclient.followme',
+            'extension',
+            (string) $ext['id'],
+            ['enabled' => $enabled, 'strategy' => $strategy, 'targets' => array_column($entries, 'number')],
+            $request->clientIp(),
+        );
+
+        $warning = null;
+        try {
+            $this->engine->databaseDelete('cenx/fmoff', $number);
+        } catch (Throwable) {
+            // nicht per Telefon ausgeschaltet oder Asterisk nicht erreichbar
+        }
+        try {
+            $this->configurator->apply();
+        } catch (Throwable $e) {
+            error_log('[CENX] Follow Me übernehmen: ' . $e->getMessage());
+            $warning = t('Gespeichert, aber Asterisk konnte nicht neu geladen werden.');
+        }
+
+        return self::json([
+            'followme' => $this->followMe($this->extension($user) ?? $ext),
+            'warning' => $warning,
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $ext
+     * @return array<string, mixed>
+     */
+    private function followMe(array $ext): array
+    {
+        $paused = false;
+        if ((int) ($ext['followme_enabled'] ?? 0) === 1) {
+            try {
+                $paused = $this->engine->databaseGet('cenx/fmoff', (string) $ext['number']) !== null;
+            } catch (Throwable) {
+                $paused = false;
+            }
+        }
+
+        return [
+            'enabled' => (int) ($ext['followme_enabled'] ?? 0) === 1,
+            'paused' => $paused,
+            'strategy' => (string) ($ext['followme_strategy'] ?? FollowMe::SEQUENTIAL),
+            'confirm' => (int) ($ext['followme_confirm'] ?? 1) === 1,
+            'entries' => FollowMe::load($this->pdo, (int) $ext['id']),
+            'max_entries' => FollowMe::MAX_ENTRIES,
+            'toggle_code' => FeatureCodes::fromSettings($this->settings->all())->get(FeatureCodes::FOLLOWME_TOGGLE),
+        ];
+    }
+
+    /**
+     * Was die eigene Nebenstelle beim Mithören darf und mit welchen Codes.
+     *
+     * @param array<string, mixed> $ext
+     * @return array{level: int, codes: array<string, string>}
+     */
+    private function supervision(array $ext): array
+    {
+        $mode = SpyMode::fromRow($ext);
+        $codes = [];
+        $all = FeatureCodes::fromSettings($this->settings->all());
+        foreach ([SpyMode::Listen, SpyMode::Whisper, SpyMode::Barge] as $wanted) {
+            if ($mode->allows($wanted)) {
+                $codes[$wanted->value] = $all->get((string) $wanted->featureCode());
+            }
+        }
+
+        return ['level' => $mode->level(), 'codes' => $codes];
     }
 
     private static function forwardTarget(string $value, string $own): string
