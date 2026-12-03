@@ -157,3 +157,7 @@
     [data-design="modern"] .wc-nav { border-top-color: #1f1f1f; }
     [data-design="modern"] .wc-dialog { border-radius: 0; }
 }
+
+/* Geparkte Gespräche */
+[data-design="modern"] .wc-parked__call { border-radius: 0; }
+[data-design="modern"] .wc-parked__time { font-weight: 600; }
