@@ -435,7 +435,15 @@ final class WebclientWebTest extends DatabaseTestCase
     {
         $response = $this->get('/app/manifest.webmanifest');
         self::assertSame(200, $response->status);
-        self::assertSame('/app', json_decode($response->body, true)['start_url']);
+        $manifest = json_decode($response->body, true);
+        self::assertSame('/app', $manifest['start_url']);
+        // Smartphones (Android, iOS) brauchen PNG-Icons in 192 und 512 px
+        $sizes = array_column(array_filter($manifest['icons'], fn ($i) => $i['type'] === 'image/png'), 'sizes');
+        self::assertContains('192x192', $sizes);
+        self::assertContains('512x512', $sizes);
+        foreach ($manifest['icons'] as $icon) {
+            self::assertFileExists(dirname(__DIR__, 2) . '/public' . $icon['src']);
+        }
     }
 
     private function login(string $login, string $password): void
