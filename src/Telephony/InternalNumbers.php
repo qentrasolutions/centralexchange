@@ -9,7 +9,8 @@ use PDO;
 
 /**
  * Interne Nummern teilen sich einen Nummernraum: Nebenstellen, Klingelgruppen,
- * Warteschlangen, Sprachmenüs und Durchsagen dürfen sich nicht überschneiden.
+ * Warteschlangen, Sprachmenüs, Durchsagen, Parknummern, Konferenzräume und
+ * die Positionen der Parkplätze dürfen sich nicht überschneiden.
  */
 final class InternalNumbers
 {
@@ -20,6 +21,8 @@ final class InternalNumbers
         'queues' => 'number',
         'ivrs' => 'number',
         'extension_groups' => 'paging_number',
+        'parking_lots' => 'number',
+        'conference_rooms' => 'number',
     ];
 
     public function __construct(private readonly PDO $pdo)
@@ -58,7 +61,99 @@ final class InternalNumbers
                 );
             }
         }
+        foreach ($this->parkingRanges($ownTable === 'parking_lots' ? $ownId : null) as $range) {
+            if (ctype_digit($number) && (int) $number >= $range['start'] && (int) $number <= $range['end']) {
+                throw new InvalidArgumentException(t(
+                    'Die Nummer {number} ist eine Parkposition von „{name}“.',
+                    ['number' => $number, 'name' => $range['name']],
+                ));
+            }
+        }
 
         return $number;
+    }
+
+    /**
+     * Parkpositionen start … start+count-1: dürfen keine andere interne Nummer
+     * und keine Position eines anderen Parkplatzes überdecken.
+     *
+     * @return string erste Position, geprüft
+     */
+    public function assertSlotsFree(string $start, int $count, string $parkNumber, ?int $ownLotId): string
+    {
+        $start = trim($start);
+        if (!preg_match('/^[1-9][0-9]{1,5}$/', $start)) {
+            throw new InvalidArgumentException(
+                t('Eine interne Nummer hat 2 bis 6 Ziffern und beginnt nicht mit 0.'),
+            );
+        }
+        $first = (int) $start;
+        $last = $first + $count - 1;
+        if (strlen((string) $last) !== strlen($start)) {
+            throw new InvalidArgumentException(t(
+                'Die Parkpositionen {first} bis {last} müssen gleich viele Ziffern haben.',
+                ['first' => $first, 'last' => $last],
+            ));
+        }
+        if (ctype_digit($parkNumber) && (int) $parkNumber >= $first && (int) $parkNumber <= $last) {
+            throw new InvalidArgumentException(
+                t('Die Parknummer darf nicht zwischen den Parkpositionen liegen.'),
+            );
+        }
+        foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
+            if ((int) $emergency >= $first && (int) $emergency <= $last) {
+                throw new InvalidArgumentException(t('{number} ist eine Notrufnummer.', ['number' => $emergency]));
+            }
+        }
+        foreach (self::SOURCES as $table => $column) {
+            // Nur Nummern mit gleich vielen Ziffern können eine Position sein (701 ≠ 0701)
+            $sql = "SELECT {$column} FROM {$table} WHERE CHAR_LENGTH({$column}) = ?"
+                . " AND CAST({$column} AS UNSIGNED) BETWEEN ? AND ?";
+            $params = [strlen($start), $first, $last];
+            if ($table === 'parking_lots' && $ownLotId !== null) {
+                $sql .= ' AND id <> ?';
+                $params[] = $ownLotId;
+            }
+            $stmt = $this->pdo->prepare($sql . ' LIMIT 1');
+            $stmt->execute($params);
+            $taken = $stmt->fetchColumn();
+            if ($taken !== false) {
+                throw new InvalidArgumentException(t(
+                    'Die Parkpositionen {first} bis {last} überschneiden sich mit der Nummer {number}.',
+                    ['first' => $first, 'last' => $last, 'number' => $taken],
+                ));
+            }
+        }
+        foreach ($this->parkingRanges($ownLotId) as $range) {
+            if ($first <= $range['end'] && $last >= $range['start']) {
+                throw new InvalidArgumentException(t(
+                    'Die Parkpositionen {first} bis {last} überschneiden sich mit „{name}“.',
+                    ['first' => $first, 'last' => $last, 'name' => $range['name']],
+                ));
+            }
+        }
+
+        return $start;
+    }
+
+    /**
+     * @return list<array{start: int, end: int, name: string}>
+     */
+    private function parkingRanges(?int $exceptId): array
+    {
+        $ranges = [];
+        foreach ($this->pdo->query('SELECT id, name, slot_start, slot_count FROM parking_lots')->fetchAll() as $row) {
+            if ($exceptId !== null && (int) $row['id'] === $exceptId) {
+                continue;
+            }
+            $start = (int) $row['slot_start'];
+            $ranges[] = [
+                'start' => $start,
+                'end' => $start + (int) $row['slot_count'] - 1,
+                'name' => (string) $row['name'],
+            ];
+        }
+
+        return $ranges;
     }
 }

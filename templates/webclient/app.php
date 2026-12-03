@@ -22,6 +22,7 @@ $nav = [
     ['contacts', t('Kontakte'), 'contacts'],
     ['voicemail', t('Voicemail'), 'voicemail'],
     ['queues', t('Warteschlangen'), 'queue'],
+    ['conferences', t('Konferenzen'), 'conference'],
     ['chat', t('Chat'), 'chat'],
     ['meet', t('Meet'), 'video'],
     ['settings', t('Einstellungen'), 'settings'],
@@ -144,6 +145,7 @@ $nav = [
         <div class="wc-toolbar__extra" data-toolbar-extra></div>
     </div>
     <div class="wc-banner" data-banner hidden></div>
+    <div class="wc-parked" data-parked hidden aria-label="<?= e(t('Geparkte Anrufe')) ?>"></div>
     <section class="wc-view" data-view-root aria-live="polite"></section>
     <?= $view->partial('partials/footer', ['class' => 'wc-footer']) ?>
 </main>

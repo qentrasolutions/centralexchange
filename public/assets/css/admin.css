@@ -154,6 +154,9 @@ form.topbar__item, .topbar__design { margin: 0; }
 .alert { padding: 0.75rem 1rem; border-radius: var(--cenx-radius); margin: 0 0 1rem; }
 .alert--warning { background: var(--cenx-warning-bg); color: var(--cenx-warning); }
 .alert--error { background: var(--cenx-error-bg); color: var(--cenx-error); }
+.alert--info { background: var(--cenx-info-bg); color: var(--cenx-info); }
+.trunk-template { display: grid; gap: 0.75rem; }
+.trunk-template .alert { margin: 0; }
 
 /* Systemlast-Verlauf */
 .loadchart__head { display: flex; justify-content: space-between; color: var(--cenx-muted); font-size: 0.85rem; }

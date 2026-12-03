@@ -27,6 +27,7 @@ final class FeatureCodes
     public const QUEUE_LOGIN = 'queue_login';
     public const QUEUE_LOGOUT = 'queue_logout';
     public const DAY_NIGHT = 'day_night';
+    public const PARK = 'park';
 
     /** Schlüssel => Standardcode, in der Reihenfolge der Anzeige */
     public const DEFAULTS = [
@@ -41,6 +42,7 @@ final class FeatureCodes
         self::QUEUE_LOGIN => '*45',
         self::QUEUE_LOGOUT => '*46',
         self::DAY_NIGHT => '*28',
+        self::PARK => '*0',
     ];
 
     public const SETTING_PREFIX = 'feature_code_';
@@ -160,6 +162,7 @@ final class FeatureCodes
             self::QUEUE_LOGIN => t('Warteschlange anmelden'),
             self::QUEUE_LOGOUT => t('Warteschlange abmelden'),
             self::DAY_NIGHT => t('Tag/Nacht umschalten'),
+            self::PARK => t('Anruf parken'),
         ];
     }
 
@@ -186,6 +189,10 @@ final class FeatureCodes
             self::QUEUE_LOGIN => t('{code} + Nummer der Warteschlange meldet die eigene Nebenstelle als Agent an.'),
             self::QUEUE_LOGOUT => t('{code} + Nummer der Warteschlange meldet wieder ab.'),
             self::DAY_NIGHT => t('{code} + Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.'),
+            self::PARK => t(
+                'Gespräch an {code} weiterverbinden: Der Anrufer wartet auf der ersten freien Parkposition, '
+                    . 'abholen durch Wählen der Position (z. B. 701).',
+            ),
         ];
     }
 }

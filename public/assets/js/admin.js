@@ -287,6 +287,73 @@
         update();
     });
 
+    // --- SIP-Trunk: Vorlage eines Anbieters ins Formular übernehmen -------
+    document.querySelectorAll('[data-trunk-template]').forEach(function (box) {
+        var select = box.querySelector('[data-trunk-template-select]');
+        var notes = box.querySelector('[data-trunk-template-notes]');
+        var form = box.closest('form');
+        var templates = {};
+        try {
+            templates = JSON.parse(box.getAttribute('data-templates') || '{}');
+        } catch (e) {
+            return;
+        }
+        var field = function (name) {
+            return form.querySelector('[name="' + name + '"]');
+        };
+        var set = function (name, value) {
+            var input = field(name);
+            if (!input) {
+                return;
+            }
+            if (input.type === 'checkbox') {
+                input.checked = value === '1';
+            } else {
+                input.value = value;
+            }
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        var syncFromUser = false;
+        select.addEventListener('change', function () {
+            var template = templates[select.value];
+            if (!template) {
+                notes.hidden = true;
+                syncFromUser = false;
+                return;
+            }
+            Object.keys(template.values).forEach(function (name) {
+                set(name, template.values[name]);
+            });
+            var name = field('name');
+            if (name && name.value === '') {
+                name.value = template.name;
+            }
+            var username = field('username');
+            var fromUser = field('from_user');
+            if (username) {
+                username.placeholder = template.username;
+            }
+            syncFromUser = template.from_user === 'username';
+            if (fromUser) {
+                fromUser.placeholder = syncFromUser ? '' : template.from_user;
+                if (syncFromUser && username) {
+                    fromUser.value = username.value;
+                }
+            }
+            notes.textContent = template.notes;
+            notes.hidden = template.notes === '';
+        });
+        var username = field('username');
+        if (username) {
+            username.addEventListener('input', function () {
+                var fromUser = field('from_user');
+                if (syncFromUser && fromUser) {
+                    fromUser.value = username.value;
+                }
+            });
+        }
+    });
+
     // --- Listen filtern (z. B. Länder bei den Anrufbeschränkungen) ---------
     document.querySelectorAll('input[data-filter]').forEach(function (input) {
         var list = document.querySelector(input.getAttribute('data-filter'));

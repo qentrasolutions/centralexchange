@@ -28,6 +28,8 @@ use Cenx\Controller\ReportsController;
 use Cenx\Controller\TelephonyController;
 use Cenx\Controller\SettingsController;
 use Cenx\Controller\MeetingSettingsController;
+use Cenx\Controller\MailSettingsController;
+use Cenx\Mail\MailQueue;
 use Cenx\Meet\JitsiSettings;
 use Cenx\Meet\MeetController;
 use Cenx\Meet\Meetings;
@@ -46,12 +48,14 @@ use Cenx\Installer\InstallState;
 use Cenx\Installer\SystemCheck;
 use Cenx\Admin\Modules\BlockedNumbersModule;
 use Cenx\Admin\Modules\CallRestrictionsModule;
+use Cenx\Admin\Modules\ConferenceRoomsModule;
 use Cenx\Admin\Modules\ContactsModule;
 use Cenx\Admin\Modules\ExtensionsModule;
 use Cenx\Admin\Modules\GroupsModule;
 use Cenx\Admin\Modules\InboundRulesModule;
 use Cenx\Admin\Modules\IvrModule;
 use Cenx\Admin\Modules\OutboundRulesModule;
+use Cenx\Admin\Modules\ParkingLotsModule;
 use Cenx\Admin\Modules\PhonesModule;
 use Cenx\Admin\Modules\PromptsModule;
 use Cenx\Admin\Modules\QueuesModule;
@@ -82,6 +86,7 @@ use Cenx\View\View;
 use Cenx\Webclient\CallHistory;
 use Cenx\Webclient\Chat;
 use Cenx\Webclient\ChatController;
+use Cenx\Webclient\ConferenceController;
 use Cenx\Webclient\ContactBook;
 use Cenx\Webclient\Presence;
 use Cenx\Webclient\Team;
@@ -267,6 +272,19 @@ final class Kernel
             static fn (Request $r, User $u): Response => $meetingSettings->show($r, $u),
         ));
         $this->router->post('/settings/meetings', $this->admin($meetingSettings->save(...)));
+        $mailSettings = new MailSettingsController(
+            new SettingsRepository($pdo),
+            $box,
+            new MailQueue(AsteriskFactory::mailSpool($config)),
+            $configurator,
+            $audit,
+            $this->view,
+            $config['mail_transport'] ?? null,
+        );
+        $this->router->get('/settings/mail', $this->admin(
+            static fn (Request $r, User $u): Response => $mailSettings->show($r, $u),
+        ));
+        $this->router->post('/settings/mail', $this->admin($mailSettings->save(...)));
         $this->jitsi = JitsiSettings::load($config, new SettingsRepository($pdo), $box);
         $this->meet = new MeetController(
             $this->jitsi,
@@ -349,6 +367,11 @@ final class Kernel
         $this->router->get('/app/api/queues', $api($app->queues(...)));
         $this->router->post('/app/api/queues/login', $api($app->queueLogin(...)));
         $this->router->post('/app/api/forwarding', $api($app->saveForwarding(...)));
+        // Audio-Konferenzräume
+        $conferences = new ConferenceController($pdo, $engine, $audit);
+        $this->router->get('/app/api/conferences', $api($conferences->list(...)));
+        $this->router->post('/app/api/conferences/action', $api($conferences->action(...)));
+        $this->router->post('/app/api/conferences/invite', $api($conferences->invite(...)));
         // Interner Chat
         $chats = new ChatController(
             $chat,
@@ -499,6 +522,8 @@ final class Kernel
             $prompts,
             new RingGroupsModule($pdo),
             new QueuesModule($pdo),
+            new ParkingLotsModule($pdo),
+            new ConferenceRoomsModule($pdo),
             new SiteLinksModule($pdo),
         ];
         foreach ($registered as $module) {
