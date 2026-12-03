@@ -13,9 +13,10 @@
  * @var string $currentPath
  * @var \Cenx\I18n\Translator $translator
  * @var string|null $logoVersion
+ * @var string $uiDesign classic oder modern
  */
 ?><!DOCTYPE html>
-<html lang="<?= e($translator->locale()) ?>">
+<html lang="<?= e($translator->locale()) ?>"<?= ($uiDesign ?? 'classic') === 'modern' ? ' data-design="modern"' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,6 +24,7 @@
     <title><?= e($title) ?> · <?= e($appName) ?></title>
     <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
     <link rel="stylesheet" href="/assets/css/admin.css">
+    <link rel="stylesheet" href="/assets/css/modern-admin.css">
     <script src="/assets/js/admin.js" defer></script>
     <?php if ($translator->messages() !== []) : ?>
         <script type="application/json" id="cenx-i18n"><?= json_encode(
@@ -42,6 +44,17 @@
         <span><?= e($appName) ?></span>
     </a>
     <div class="topbar__spacer"></div>
+    <?php $modern = ($uiDesign ?? 'classic') === 'modern'; ?>
+    <form method="post" action="/account/design" class="topbar__design">
+        <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+        <input type="hidden" name="design" value="<?= $modern ? 'classic' : 'modern' ?>">
+        <input type="hidden" name="return" value="<?= e($currentPath ?? '/') ?>">
+        <button type="submit" class="topbar__item" data-design-toggle
+                title="<?= e($modern ? t('Zum klassischen Design wechseln') : t('Zum modernen Design wechseln')) ?>">
+            <?= $view->partial('partials/icon', ['name' => 'design']) ?>
+            <span class="visually-hidden"><?= e($modern ? t('Zum klassischen Design wechseln') : t('Zum modernen Design wechseln')) ?></span>
+        </button>
+    </form>
     <?= $view->partial('partials/language-switch', ['class' => 'topbar__item']) ?>
     <a class="topbar__item" href="https://github.com/qentrasolutions/centralexchange#readme" title="<?= e(t('Hilfe')) ?>"
        rel="noopener" target="_blank">

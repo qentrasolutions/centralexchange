@@ -8,6 +8,7 @@ use Cenx\Backup\Schedule;
 use Cenx\I18n\Translator;
 use Cenx\Installer\InstallerController;
 use Cenx\Navigation\AdminNavigation;
+use Cenx\View\UiDesign;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -37,6 +38,9 @@ final class CatalogTest extends TestCase
         }
         foreach (AdminNavigation::settingsTabs() as $label) {
             $texts[$label] = 'AdminNavigation::settingsTabs';
+        }
+        foreach (UiDesign::options() as $label) {
+            $texts[$label] = 'UiDesign::options';
         }
         foreach (InstallerController::STEPS as $label) {
             $texts[$label] = 'InstallerController::STEPS';

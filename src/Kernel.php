@@ -19,6 +19,7 @@ use Cenx\Backup\BackupFactory;
 use Cenx\Backup\Target\HttpClient;
 use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
+use Cenx\Controller\DesignController;
 use Cenx\Controller\FeatureCodesController;
 use Cenx\Controller\FirewallCheckController;
 use Cenx\Controller\NetworkController;
@@ -84,6 +85,7 @@ use Cenx\System\SudoRunner;
 use Cenx\System\SystemRunner;
 use Cenx\Telephony\AudioFile;
 use Cenx\Telephony\PromptInbox;
+use Cenx\View\UiDesign;
 use Cenx\View\View;
 use Cenx\Webclient\CallHistory;
 use Cenx\Webclient\Chat;
@@ -114,6 +116,7 @@ final class Kernel
     private readonly View $view;
     private readonly Translator $translator;
     private readonly SettingsRepository $settings;
+    private readonly UiDesign $designs;
     private JitsiSettings $jitsi;
     private MeetController $meet;
 
@@ -156,6 +159,8 @@ final class Kernel
         $this->view->share('navigation', AdminNavigation::items());
         $logo = new Logo($pdo);
         $this->view->share('logoVersion', $logo->version());
+        $this->designs = new UiDesign($pdo);
+        $this->view->share('uiDesign', UiDesign::CLASSIC);
         $this->router = new Router();
 
         if ($install->isPending()) {
@@ -214,6 +219,9 @@ final class Kernel
         $this->router->post('/account/two-factor/enable', $this->admin($account->enable(...)));
         $this->router->post('/account/two-factor/disable', $this->admin($account->disable(...)));
         $this->router->post('/account/two-factor/recovery-codes', $this->admin($account->regenerateCodes(...)));
+        $design = new DesignController($this->designs);
+        $this->router->post('/account/design', $this->admin($design->save(...)));
+        $this->router->post('/app/api/design', $this->webclient($design->api(...), true));
         $this->router->get('/settings', $this->admin(
             static fn (Request $r, User $u): Response => $settings->show($r, $u),
         ));
@@ -421,6 +429,9 @@ final class Kernel
                 }
             }
             $this->view->share('currentUser', $user);
+            if (!$json) {
+                $this->view->share('uiDesign', $this->designs->forUser($user->id));
+            }
 
             return $handler($request, $user);
         };
@@ -683,6 +694,8 @@ final class Kernel
     {
         Translator::setCurrent($this->translator);
         $chosen = $this->resolveLocale($request);
+        // Vor der Anmeldung gilt das im Browser gemerkte Design, danach das des Kontos
+        $this->view->share('uiDesign', UiDesign::fromCookie($request));
 
         if ($this->installerActive && !str_starts_with($request->path, '/install')) {
             return SecurityHeaders::apply(Response::redirect('/install'), $request->isHttps());
@@ -786,6 +799,7 @@ final class Kernel
 
             $this->view->share('currentUser', $user);
             $this->view->share('currentPath', $request->path);
+            $this->view->share('uiDesign', $this->designs->forUser($user->id));
 
             return $handler($request, $user);
         };

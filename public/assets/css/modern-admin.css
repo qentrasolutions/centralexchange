@@ -1,0 +1,235 @@
+/* CENX – modernes Design für Admin-Webinterface und Anmeldung.
+   Reine Theme-Schicht über admin.css: Jede Regel gilt nur unter
+   <html data-design="modern">. Ohne das Attribut (klassisches Design) wirkt
+   diese Datei nicht. Monochrom mit einer Akzentfarbe, große klare Schrift,
+   kantige Flächen, viel Weißraum.
+
+   Neue Seiten ziehen automatisch mit, solange sie die gemeinsamen Klassen
+   (card, button, table, form, tabs, pill …) und Variablen nutzen. */
+:root[data-design="modern"] {
+    --cenx-brand: #111111;
+    --cenx-brand-dark: #000000;
+    --cenx-accent: #1a5fff;
+    --cenx-accent-dark: #0b47d6;
+    --cenx-accent-bg: #e8efff;
+    --cenx-bg: #f2f2f2;
+    --cenx-surface: #ffffff;
+    --cenx-border: #e2e2e2;
+    --cenx-line: #ededed;
+    --cenx-text: #111111;
+    --cenx-muted: #6b6b6b;
+    --cenx-ok: #0f7b3f;
+    --cenx-ok-bg: #e2f5e9;
+    --cenx-warning: #9a5b00;
+    --cenx-warning-bg: #fff1d6;
+    --cenx-error: #c4271b;
+    --cenx-error-bg: #fde7e4;
+    --cenx-info: #1a5fff;
+    --cenx-info-bg: #e8efff;
+    --cenx-unknown: #6b6b6b;
+    --cenx-unknown-bg: #ececec;
+    --cenx-chrome: #0a0a0a;
+    --cenx-chrome-2: #1f1f1f;
+    --cenx-chrome-text: #bdbdbd;
+    --cenx-sidebar-width: 16rem;
+    --cenx-topbar-height: 4rem;
+    --cenx-radius: 2px;
+    font-family: "Inter", "Helvetica Neue", "Segoe UI", Roboto, Arial, system-ui, sans-serif;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+[data-design="modern"] body { background: var(--cenx-bg); line-height: 1.45; }
+/* :where() hält die Spezifität niedrig, damit Klassen wie .statuslist a ihre Farbe behalten */
+:where([data-design="modern"]) a { color: var(--cenx-accent); text-underline-offset: 0.18em; }
+:where([data-design="modern"]) a:hover { color: var(--cenx-accent-dark); }
+[data-design="modern"] :focus-visible { outline: 2px solid var(--cenx-accent); outline-offset: 2px; }
+[data-design="modern"] .brand-mark { border-radius: 0; background: #fff; color: #000; font-size: 0.62rem; letter-spacing: 0; }
+
+/* --- Kopfleiste: schwarz, Marke fett ---------------------------------- */
+[data-design="modern"] .topbar {
+    background: var(--cenx-chrome); border-bottom: 0; color: #fff; padding: 0 1rem; gap: 0.35rem;
+}
+[data-design="modern"] .topbar__brand { color: #fff; font-weight: 800; font-size: 1.15rem; letter-spacing: -0.01em; text-transform: uppercase; }
+[data-design="modern"] .topbar__brand:hover { color: #fff; }
+[data-design="modern"] .topbar__toggle,
+[data-design="modern"] .topbar__item { color: var(--cenx-chrome-text); border-radius: 0; height: 2.5rem; min-width: 2.5rem; }
+[data-design="modern"] .topbar__toggle:hover,
+[data-design="modern"] .topbar__item:hover { background: var(--cenx-chrome-2); color: #fff; }
+[data-design="modern"] .topbar__lang {
+    border: 1px solid #333; border-radius: 0; background: var(--cenx-chrome); color: #fff; padding: 0.25rem 0.4rem;
+}
+[data-design="modern"] .topbar__user,
+[data-design="modern"] a.topbar__user { color: #fff; font-weight: 600; font-size: 0.88rem; padding: 0 0.5rem; }
+[data-design="modern"] a.topbar__user:hover { color: var(--cenx-chrome-text); }
+[data-design="modern"] .badge { background: var(--cenx-accent); color: #fff; border-radius: 0; }
+
+/* --- Seitennavigation: hell, aktive Zeile schwarz ---------------------- */
+[data-design="modern"] .sidebar { background: var(--cenx-surface); border-right: 1px solid var(--cenx-border); }
+[data-design="modern"] .sidebar ul { padding: 0.5rem 0 1rem; }
+[data-design="modern"] .sidebar a {
+    margin: 0; padding: 0.62rem 1.25rem; border-radius: 0; font-size: 0.93rem; font-weight: 500;
+    color: #2a2a2a; border-left: 3px solid transparent;
+}
+[data-design="modern"] .sidebar a .icon { color: #8a8a8a; }
+[data-design="modern"] .sidebar a:hover { background: var(--cenx-bg); color: #000; }
+[data-design="modern"] .sidebar a:hover .icon { color: #000; }
+[data-design="modern"] .sidebar a.is-active { background: #000; color: #fff; border-left-color: var(--cenx-accent); font-weight: 600; }
+[data-design="modern"] .sidebar a.is-active .icon { color: #fff; }
+[data-design="modern"] .quicksearch { background: var(--cenx-surface); padding: 0.85rem 0.75rem 0.5rem; }
+[data-design="modern"] .quicksearch__open { border-radius: 0; }
+[data-design="modern"] .quicksearch__input {
+    border-radius: 0; border-color: var(--cenx-border); background: var(--cenx-bg); height: 2.4rem;
+}
+[data-design="modern"] .quicksearch__input:focus { outline: 0; border-color: #000; background: var(--cenx-surface); }
+[data-design="modern"] .quicksearch__group { margin: 0.9rem 1.25rem 0.3rem; color: #8a8a8a; letter-spacing: 0.1em; }
+[data-design="modern"] .sidebar .quicksearch__item { padding: 0.5rem 1.25rem; }
+[data-design="modern"] .sidebar .quicksearch__item.is-selected { background: #000; color: #fff; }
+
+/* --- Inhalt ------------------------------------------------------------ */
+[data-design="modern"] .content { padding: 2.25rem 2.5rem; }
+[data-design="modern"] .page-title {
+    font-size: 2.1rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 1.5rem;
+}
+[data-design="modern"] h1, [data-design="modern"] h2, [data-design="modern"] h3 { letter-spacing: -0.015em; }
+[data-design="modern"] .site-footer { color: #8a8a8a; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
+
+[data-design="modern"] .card {
+    border: 1px solid var(--cenx-border); border-radius: var(--cenx-radius); padding: 1.5rem 1.75rem; margin-bottom: 1.25rem;
+    box-shadow: none;
+}
+[data-design="modern"] .card h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 1rem; }
+[data-design="modern"] .tiles { gap: 1.25rem; }
+[data-design="modern"] .card--highlight { border-color: var(--cenx-warning); border-left-width: 4px; background: var(--cenx-surface); }
+[data-design="modern"] .card__actions select { border-radius: 0; height: 2.25rem; padding: 0 0.5rem; background: var(--cenx-surface); }
+
+[data-design="modern"] .alert { border-radius: 0; border-left: 4px solid currentColor; padding: 0.85rem 1.1rem; }
+[data-design="modern"] .muted { color: var(--cenx-muted); }
+
+/* Kennzahlen und Diagramme */
+[data-design="modern"] .loadchart svg { background: var(--cenx-bg); border-radius: 0; }
+[data-design="modern"] .loadchart__line { stroke: var(--cenx-accent); }
+[data-design="modern"] .gauge--ok .gauge__value { stroke: #111; }
+[data-design="modern"] .gauge__track { stroke: #ebebeb; }
+[data-design="modern"] .gauge text { font-weight: 800; }
+[data-design="modern"] .stat__value { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; }
+[data-design="modern"] .barchart__bar,
+[data-design="modern"] .legend--all { background: var(--cenx-accent); border-radius: 0; }
+[data-design="modern"] .barchart__bar--missed,
+[data-design="modern"] .legend--missed { background: #111; }
+[data-design="modern"] .legend { border-radius: 0; }
+
+/* Statuslisten und Marken */
+[data-design="modern"] .statuslist a { border-bottom-color: var(--cenx-line); padding: 0.55rem 0; }
+[data-design="modern"] .statuslist a:hover { color: var(--cenx-accent); }
+[data-design="modern"] .statuslist--plain li { border-bottom-color: var(--cenx-line); }
+[data-design="modern"] .pill {
+    border-radius: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.18rem 0.5rem;
+}
+[data-design="modern"] .infolist dt { color: var(--cenx-muted); }
+[data-design="modern"] .infolist dd { font-weight: 600; }
+
+/* Schnellzugriff: Kacheln, beim Überfahren schwarz */
+[data-design="modern"] .quicklinks { gap: 1px; background: var(--cenx-border); border: 1px solid var(--cenx-border); margin: 1.25rem 0; }
+[data-design="modern"] .quicklink {
+    border: 0; border-radius: 0; padding: 1.5rem 0.75rem; font-weight: 600; transition: background 0.15s, color 0.15s;
+}
+[data-design="modern"] .quicklink .icon { color: #111; width: 2rem; height: 2rem; stroke-width: 1.5; }
+[data-design="modern"] .quicklink:hover { background: #000; color: #fff; }
+[data-design="modern"] .quicklink:hover .icon { color: #fff; }
+
+/* Tabellen */
+[data-design="modern"] .table th,
+[data-design="modern"] .table td { padding: 0.7rem 0.75rem; border-bottom-color: var(--cenx-line); }
+[data-design="modern"] .table th {
+    color: #8a8a8a; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.09em; border-bottom: 2px solid #111;
+}
+[data-design="modern"] .table tbody tr:hover td { background: #fafafa; }
+[data-design="modern"] .table td a { text-decoration: none; font-weight: 600; }
+[data-design="modern"] .table td a:hover { text-decoration: underline; }
+[data-design="modern"] .table__empty td { color: var(--cenx-muted); }
+
+/* Buttons */
+[data-design="modern"] .button {
+    height: 2.5rem; padding: 0 1.1rem; border-radius: 0; border: 1px solid #111; background: transparent;
+    color: #111; font-weight: 600; font-size: 0.88rem; text-decoration: none; transition: background 0.15s, color 0.15s;
+}
+[data-design="modern"] .button:hover { background: #111; color: #fff; border-color: #111; }
+[data-design="modern"] .button--primary { background: #111; border-color: #111; color: #fff; height: 2.5rem; padding: 0 1.4rem; }
+[data-design="modern"] .button--primary:hover { background: var(--cenx-accent); border-color: var(--cenx-accent); }
+[data-design="modern"] .button--danger { color: var(--cenx-error); border-color: var(--cenx-error); }
+[data-design="modern"] .button--danger:hover { background: var(--cenx-error); color: #fff; }
+[data-design="modern"] .form__actions .button { height: 2.75rem; }
+[data-design="modern"] .form--inline .button { height: 2.75rem; }
+[data-design="modern"] .login .button--primary { height: 2.75rem; }
+[data-design="modern"] .link-button { color: var(--cenx-accent); text-decoration: none; font-weight: 600; }
+[data-design="modern"] .link-button:hover { text-decoration: underline; }
+[data-design="modern"] .link-button--danger { color: var(--cenx-error); }
+
+/* Formulare */
+[data-design="modern"] .form label { font-size: 0.82rem; font-weight: 600; color: #333; }
+[data-design="modern"] .form input,
+[data-design="modern"] .form select,
+[data-design="modern"] .form textarea {
+    border-radius: 0; border: 1px solid #cfcfcf; background: var(--cenx-surface); color: var(--cenx-text); font-size: 0.95rem;
+}
+[data-design="modern"] .form input,
+[data-design="modern"] .form select { height: 2.75rem; }
+[data-design="modern"] .form input:focus,
+[data-design="modern"] .form select:focus,
+[data-design="modern"] .form textarea:focus { outline: 0; border-color: #000; box-shadow: inset 0 0 0 1px #000; }
+[data-design="modern"] .form input[type="checkbox"],
+[data-design="modern"] .form input[type="radio"] { accent-color: #111; width: 1.05rem; height: 1.05rem; box-shadow: none; }
+[data-design="modern"] .form input[type="file"] { height: auto; border: 0; }
+[data-design="modern"] .form .hint { color: var(--cenx-muted); }
+[data-design="modern"] .form label.radio,
+[data-design="modern"] .form label.check { font-weight: 400; font-size: 0.92rem; color: var(--cenx-text); }
+[data-design="modern"] .members,
+[data-design="modern"] .hours,
+[data-design="modern"] .ivr-options { border-radius: 0; border-color: var(--cenx-border); padding: 1rem 1.25rem; }
+[data-design="modern"] .ivr-options__digit { border-radius: 0; background: #111; color: #fff; }
+[data-design="modern"] .codes code,
+[data-design="modern"] .secret,
+[data-design="modern"] .output { border-radius: 0; }
+[data-design="modern"] .enroll__qr svg,
+[data-design="modern"] .logo-preview img { border-radius: 0; }
+[data-design="modern"] .recorder { border-radius: 0; }
+
+/* Reiter */
+[data-design="modern"] .tabs { gap: 0; border-bottom: 1px solid var(--cenx-border); margin-bottom: 1.5rem; }
+[data-design="modern"] .tabs a {
+    padding: 0.75rem 1.1rem; color: var(--cenx-muted); font-weight: 600; font-size: 0.9rem;
+    border-bottom-width: 3px;
+}
+[data-design="modern"] .tabs a:hover { color: #000; }
+[data-design="modern"] .tabs a[aria-current="page"] { color: #000; border-bottom-color: #000; }
+
+/* Installer-Schritte */
+[data-design="modern"] .wizard__nr { border-radius: 0; }
+[data-design="modern"] .wizard .is-current .wizard__nr { background: #111; border-color: #111; }
+
+/* --- Anmeldung: schwarzer Grund, weiße Karte --------------------------- */
+[data-design="modern"] body.login { background: var(--cenx-chrome); color: #fff; }
+[data-design="modern"] .login__card {
+    border: 0; border-radius: 0; padding: 2.5rem 2.25rem; color: var(--cenx-text); max-width: 26rem;
+    border-top: 4px solid var(--cenx-accent);
+}
+[data-design="modern"] .login__brand h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; }
+[data-design="modern"] .login__brand .brand-mark { background: #000; color: #fff; }
+[data-design="modern"] .login__subtitle { color: var(--cenx-muted); font-size: 0.95rem; }
+[data-design="modern"] .login .button--primary { width: 100%; }
+[data-design="modern"] .login .topbar__lang { background: var(--cenx-surface); color: var(--cenx-text); border-color: #cfcfcf; }
+[data-design="modern"] .login > .site-footer,
+[data-design="modern"] .login .login__lang { color: #8a8a8a; }
+[data-design="modern"] .login .login__lang a,
+[data-design="modern"] body.login > p a { color: #fff; }
+
+@media (max-width: 760px) {
+    [data-design="modern"] .content { padding: 1.25rem 1rem; }
+    [data-design="modern"] .page-title { font-size: 1.6rem; }
+    [data-design="modern"] .card { padding: 1.1rem 1.1rem; }
+    [data-design="modern"] .topbar__brand span { display: none; }
+}
+@media print {
+    [data-design="modern"] body { background: #fff; }
+}

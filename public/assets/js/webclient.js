@@ -1793,6 +1793,10 @@
             applyTheme();
         } }, h('option', { value: '', text: t('wie das System') }), h('option', { value: 'light', text: t('hell') }), h('option', { value: 'dark', text: t('dunkel') }));
         theme.value = storage('theme') || '';
+        var design = h('select', { 'data-design-select': '', onchange: function () {
+            setDesign(design.value);
+        } }, h('option', { value: 'classic', text: t('Klassisch') }), h('option', { value: 'modern', text: t('Modern') }));
+        design.value = currentDesign();
         var ringer = h('input', { type: 'checkbox', onchange: function () {
             setRinger(ringer.checked);
         } });
@@ -1832,6 +1836,7 @@
                 h('label', { class: 'wc-switch' }, ringer, h('span', { text: t('Klingelton im Browser') })),
                 h('label', { class: 'wc-switch' }, chatSoundBox, h('span', { text: t('Ton bei neuen Chatnachrichten') })),
                 h('label', null, h('span', { text: t('Darstellung') }), theme),
+                h('label', null, h('span', { text: t('Design') }), design),
                 notify)));
     };
 
@@ -1969,6 +1974,43 @@
             ringtone.stop();
         }
     }
+    // Design (klassisch/modern) am Konto speichern und sofort umschalten, ohne
+    // Neuladen: Ein laufendes Gespräch bleibt bestehen.
+    function currentDesign() {
+        return document.documentElement.getAttribute('data-design') === 'modern' ? 'modern' : 'classic';
+    }
+    function applyDesign(design) {
+        if (design === 'modern') {
+            document.documentElement.setAttribute('data-design', 'modern');
+        } else {
+            document.documentElement.removeAttribute('data-design');
+        }
+        var toggle = $('[data-design-toggle]');
+        if (toggle) {
+            $('[data-design-label]').textContent = design === 'modern'
+                ? toggle.getAttribute('data-label-classic')
+                : toggle.getAttribute('data-label-modern');
+        }
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+            meta.setAttribute('content', design === 'modern' ? '#0a0a0a' : '#1d2733');
+        }
+        document.querySelectorAll('[data-design-select]').forEach(function (select) {
+            select.value = design;
+        });
+    }
+    function setDesign(design) {
+        var previous = currentDesign();
+        applyDesign(design);
+        return api('design', { design: design }).catch(function (error) {
+            applyDesign(previous);
+            failed(error);
+        });
+    }
+    $('[data-design-toggle]').addEventListener('click', function () {
+        setDesign(currentDesign() === 'modern' ? 'classic' : 'modern');
+        setMenu(false);
+    });
     $('[data-ringer-toggle]').addEventListener('click', function () {
         setRinger(!state.ringer);
         setMenu(false);

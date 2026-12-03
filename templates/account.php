@@ -12,6 +12,7 @@
  * @var string|null $secret
  * @var string|null $qrSvg
  * @var callable(): string $csrfToken
+ * @var string $uiDesign
  */
 ?>
 <h1 class="page-title"><?= e(t('Mein Konto')) ?></h1>
@@ -34,6 +35,33 @@
         <dt><?= e(t('E-Mail')) ?></dt><dd><?= e($user->email) ?></dd>
         <dt><?= e(t('Rolle')) ?></dt><dd><?= e($user->role->label()) ?></dd>
     </dl>
+</section>
+
+<section class="card" id="design">
+    <h2><?= e(t('Darstellung')) ?></h2>
+    <p class="muted"><?= e(t('Gilt für das Admin-Webinterface und den Webclient und wird an Ihrem Konto gespeichert.')) ?></p>
+    <form method="post" action="/account/design" class="form">
+        <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+        <input type="hidden" name="return" value="/account">
+        <fieldset class="radios">
+            <legend class="visually-hidden"><?= e(t('Design')) ?></legend>
+            <?php foreach (\Cenx\View\UiDesign::options() as $value => $label) : ?>
+                <label class="radio">
+                    <input type="radio" name="design" value="<?= e($value) ?>"
+                        <?= ($uiDesign ?? 'classic') === $value ? 'checked' : '' ?>>
+                    <span>
+                        <strong><?= e(t($label)) ?></strong> ·
+                        <span class="muted"><?= e($value === 'modern'
+                            ? t('Klare Flächen, kräftige Schrift, schwarze Kopfleiste')
+                            : t('Das bisherige Erscheinungsbild')) ?></span>
+                    </span>
+                </label>
+            <?php endforeach; ?>
+        </fieldset>
+        <div class="form__actions">
+            <button type="submit" class="button button--primary"><?= e(t('Speichern')) ?></button>
+        </div>
+    </form>
 </section>
 
 <?php if ($recoveryCodes !== []) : ?>
