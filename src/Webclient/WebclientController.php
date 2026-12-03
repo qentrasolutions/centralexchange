@@ -187,13 +187,24 @@ final class WebclientController
         return new Response((string) json_encode([
             'name' => $name . ' ' . t('Webclient'),
             'short_name' => $name,
+            'id' => '/app',
             'start_url' => '/app',
             'scope' => '/app',
             'display' => 'standalone',
+            'orientation' => 'any',
             'background_color' => '#1d2733',
             'theme_color' => '#1d2733',
+            // Smartphones verlangen PNG-Icons (192 und 512 px); das SVG bleibt für Desktop-Browser
             'icons' => [
                 ['src' => '/favicon.svg', 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any'],
+                ['src' => '/assets/img/app-icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
+                ['src' => '/assets/img/app-icon-512.png', 'sizes' => '512x512', 'type' => 'image/png'],
+                [
+                    'src' => '/assets/img/app-icon-512.png',
+                    'sizes' => '512x512',
+                    'type' => 'image/png',
+                    'purpose' => 'maskable',
+                ],
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 200, [
             'Content-Type' => 'application/manifest+json; charset=utf-8',

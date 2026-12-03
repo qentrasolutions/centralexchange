@@ -194,5 +194,8 @@ return [
     'Die Leitung ist zurzeit nicht verfügbar. Bitte später erneut versuchen.'
         => 'The line is currently unavailable. Please try again later.',
     'Der Anruf ist fehlgeschlagen ({code} {reason}).' => 'The call failed ({code} {reason}).',
-    'Nur über HTTPS möglich' => 'HTTPS required',
+    'Das Browser-Telefon braucht eine sichere Verbindung (HTTPS). Ohne HTTPS gibt der Browser das Mikrofon nicht frei.'
+        => 'The browser phone needs a secure connection (HTTPS). Without HTTPS the browser does not allow microphone access.',
+    'Der Browser hat den Ton blockiert.' => 'The browser blocked the audio.',
+    'Ton einschalten' => 'Turn on audio',
 ];

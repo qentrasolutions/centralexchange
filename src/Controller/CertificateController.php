@@ -11,6 +11,8 @@ use Cenx\Certificate\CertificateInfo;
 use Cenx\Certificate\Domain;
 use Cenx\Http\Request;
 use Cenx\Http\Response;
+use Cenx\Network\DnsLookupResult;
+use Cenx\Network\DnsResolver;
 use Cenx\Settings\SettingsRepository;
 use Cenx\System\SystemCommand;
 use Cenx\System\SystemRunner;
@@ -25,11 +27,11 @@ use InvalidArgumentException;
  */
 final class CertificateController
 {
-    /** @var Closure(string): list<string> */
+    /** @var Closure(string): DnsLookupResult */
     private readonly Closure $resolve;
 
     /**
-     * @param (Closure(string): list<string>)|null $resolve Domain => IP-Adressen (für Tests ersetzbar)
+     * @param (Closure(string): DnsLookupResult)|null $resolve Domain => Auflösung (für Tests ersetzbar)
      */
     public function __construct(
         private readonly SettingsRepository $settings,
@@ -39,15 +41,11 @@ final class CertificateController
         private readonly string $certificateFile,
         ?Closure $resolve = null,
     ) {
-        $this->resolve = $resolve ?? static function (string $domain): array {
-            $records = @dns_get_record($domain, DNS_A | DNS_AAAA) ?: [];
-            $ips = [];
-            foreach ($records as $record) {
-                $ips[] = (string) ($record['ip'] ?? $record['ipv6'] ?? '');
-            }
-
-            return array_values(array_filter($ips));
-        };
+        if ($resolve === null) {
+            $resolver = new DnsResolver();
+            $resolve = $resolver->lookup(...);
+        }
+        $this->resolve = $resolve;
     }
 
     /**
@@ -63,11 +61,20 @@ final class CertificateController
     ): Response {
         $domain = $input['domain'] ?? $this->settings->get('fqdn');
         $publicIp = $this->settings->get('public_ip');
-        $resolved = [];
+        $dns = DnsLookupResult::none();
         try {
-            $resolved = ($this->resolve)(Domain::normalize($domain));
+            // Öffentlich nachschlagen, nicht über den DNS dieses Servers: Der kennt
+            // oft eine interne Adresse, Let's Encrypt aber nur die öffentliche.
+            $dns = ($this->resolve)(Domain::normalize($domain));
         } catch (InvalidArgumentException) {
             // Noch keine gültige Domain eingetragen: nichts nachzuschlagen.
+        }
+        // Die öffentliche Adresse darf auch ein Hostname sein (z. B. DynDNS).
+        $expected = [];
+        if ($publicIp !== '') {
+            $expected = filter_var($publicIp, FILTER_VALIDATE_IP) !== false
+                ? [$publicIp]
+                : ($this->resolve)($publicIp)->addresses;
         }
         $state = $this->status();
 
@@ -76,8 +83,9 @@ final class CertificateController
             'domain' => $domain,
             'email' => $input['email'] ?? $this->settings->get('acme_email'),
             'certificate' => CertificateInfo::fromFile($this->certificateFile),
-            'resolved' => $resolved,
+            'dns' => $dns,
             'publicIp' => $publicIp,
+            'expectedIps' => $expected,
             'renewalTimer' => $state['renewal_timer'] ?? null,
             'canEdit' => $user->role === Role::SystemAdmin,
             'error' => $error,
