@@ -64,6 +64,7 @@ use Cenx\Branding\Logo;
 use Cenx\Provisioning\Provisioning;
 use Cenx\Navigation\AdminNavigation;
 use Cenx\Navigation\QuickSearch;
+use Cenx\Network\DnsLookupResult;
 use Cenx\Pbx\NullEngine;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Security\SecretBox;
@@ -182,7 +183,7 @@ final class Kernel
             $audit,
             $this->view,
             (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
-            ($config['dns_lookup'] ?? true) ? null : static fn (string $domain): array => [],
+            ($config['dns_lookup'] ?? true) ? null : static fn (string $d): DnsLookupResult => DnsLookupResult::none(),
         );
 
         $this->router->get('/login', $authController->showLogin(...));
