@@ -72,7 +72,12 @@ final class ModuleController
             }
         }
 
-        return $this->form($module, $user, $row, $module->formValues($row));
+        $values = $module->formValues($row);
+        if ($row === null) {
+            $values = array_replace($values, $module->prefill($request));
+        }
+
+        return $this->form($module, $user, $row, $values);
     }
 
     public function save(Module $module, Request $request, User $user): Response

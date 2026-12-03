@@ -57,6 +57,12 @@ interface PbxEngine
     public function extensionStates(): array;
 
     /** Meldet einen Agenten dynamisch an einer Warteschlange an (F-WC-24). */
+    /**
+     * SIP NOTIFY an alle Geräte eines Endpunkts, z. B. „check-sync;reboot=false“:
+     * Tischtelefone holen dann ihre Konfiguration neu (oder starten neu).
+     */
+    public function notifyEndpoint(string $endpoint, string $event): void;
+
     public function queueLogin(string $queue, string $interface, string $memberName, string $stateInterface): void;
 
     public function queueLogout(string $queue, string $interface): void;

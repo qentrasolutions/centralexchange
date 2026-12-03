@@ -71,6 +71,11 @@ final class FakeEngine implements PbxEngine
         return $this->extensionStates;
     }
 
+    public function notifyEndpoint(string $endpoint, string $event): void
+    {
+        $this->actions[] = ['action' => 'PJSIPNotify', 'endpoint' => $endpoint, 'event' => $event];
+    }
+
     public function queueLogin(string $queue, string $interface, string $memberName, string $stateInterface): void
     {
         $this->actions[] = ['action' => 'QueueAdd', 'queue' => $queue, 'interface' => $interface,

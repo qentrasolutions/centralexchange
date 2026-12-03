@@ -8,7 +8,9 @@ namespace Cenx\Provisioning;
  * Konfigurationsdateien je Hersteller (F-END-01, F-END-02): ein Konto,
  * Mailbox (Funktionscode, Standard *97), Zeitzone Wien, Firmentelefonbuch und persönliches Telefonbuch
  * des Kontos hinter der Nebenstelle, Funktionstasten
- * als Besetztlampenfeld.
+ * als Besetztlampenfeld. Dazu der eigene Provisionierungs-Zugang des Telefons
+ * (Benutzername = MAC), damit es weitere Abrufe nicht mehr über den Erstzugang
+ * macht, und auf Wunsch das Passwort der Weboberfläche des Telefons.
  */
 final class PhoneConfig
 {
@@ -29,6 +31,8 @@ final class PhoneConfig
         public readonly string $voicemailCode = '*97',
         public readonly string $pickupCode = '*8',
         public readonly string $directedPickupCode = '**',
+        public readonly string $provisioningSecret = '',
+        public readonly string $adminPassword = '',
     ) {
     }
 
@@ -76,6 +80,14 @@ final class PhoneConfig
             'features.pickup.direct_pickup_enable = 1',
             'features.pickup.direct_pickup_code = ' . $this->directedPickupCode,
         ];
+        if ($this->provisioningSecret !== '') {
+            $lines[] = 'static.auto_provision.server.url = ' . self::line('https://' . $this->provisioningHost . '/provision/');
+            $lines[] = 'static.auto_provision.server.username = ' . self::line($this->mac);
+            $lines[] = 'static.auto_provision.server.password = ' . self::line($this->provisioningSecret);
+        }
+        if ($this->adminPassword !== '') {
+            $lines[] = 'static.security.user_password = admin:' . self::line($this->adminPassword);
+        }
         foreach ($this->keys as $i => [$number, $label]) {
             $n = $i + 1;
             $lines[] = "linekey.{$n}.type = 16";
@@ -107,6 +119,15 @@ final class PhoneConfig
             ['ntp_server', null, 'pool.ntp.org'],
             ['tbook_url', null, $this->phonebookBase . 'phonebook-snom-' . $this->mac . '.xml'],
         ];
+        if ($this->provisioningSecret !== '') {
+            $settings[] = ['setting_server', null, 'https://' . $this->mac . ':' . rawurlencode($this->provisioningSecret)
+                . '@' . $this->provisioningHost . '/provision/snom' . $this->mac . '.xml'];
+        }
+        if ($this->adminPassword !== '') {
+            $settings[] = ['admin_mode_password', null, $this->adminPassword];
+            $settings[] = ['http_user', null, 'admin'];
+            $settings[] = ['http_pass', null, $this->adminPassword];
+        }
         foreach ($settings as [$name, $idx, $value]) {
             $out .= '<' . $name . ($idx !== null ? ' idx="' . $idx . '"' : '') . ' perm="">'
                 . self::xml($value) . '</' . $name . ">\n";
@@ -140,9 +161,18 @@ final class PhoneConfig
             'P30' => 'pool.ntp.org',
             'P330' => '3',
             // Grandstream lädt <P331>/phonebook.xml: Firma und persönliche Kontakte dieses Telefons
-            'P331' => $this->provisioningHost . '/provision/pb-' . $this->mac,
+            'P331' => (string) preg_replace('#^https://#', '', $this->phonebookBase) . 'pb-' . $this->mac,
             'P332' => '60',
         ];
+        if ($this->provisioningSecret !== '') {
+            $values['P212'] = '2';
+            $values['P237'] = $this->provisioningHost . '/provision';
+            $values['P1360'] = $this->mac;
+            $values['P1361'] = $this->provisioningSecret;
+        }
+        if ($this->adminPassword !== '') {
+            $values['P2'] = $this->adminPassword;
+        }
         $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n<gs_provision version=\"1\">\n<mac>"
             . self::xml($this->mac) . "</mac>\n<config version=\"1\">\n";
         foreach ($values as $p => $value) {
