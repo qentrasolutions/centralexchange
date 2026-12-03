@@ -67,7 +67,7 @@ h1, h2 { margin: 0; }
 }
 .topbar__toggle:hover, .topbar__item:hover { background: var(--cenx-bg); color: var(--cenx-text); }
 .topbar__lang { border: 1px solid var(--cenx-border); border-radius: 4px; background: none; font: inherit; }
-form.topbar__item { margin: 0; }
+form.topbar__item, .topbar__design { margin: 0; }
 .login__lang { margin-top: 1rem; text-align: center; }
 .lang-choice { display: flex; flex-wrap: wrap; gap: .5rem; margin: .25rem 0 1rem; }
 .topbar__user { margin: 0 0.5rem; color: var(--cenx-muted); font-size: 0.9rem; }

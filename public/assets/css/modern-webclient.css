@@ -1,0 +1,159 @@
+/* CENX – modernes Design für den Benutzer-Webclient.
+   Reine Theme-Schicht über webclient.css: Jede Regel gilt nur unter
+   <html data-design="modern">. Ohne das Attribut (klassisches Design) wirkt
+   diese Datei nicht. Hell und dunkel (F-WC-25) bleiben erhalten. */
+:root[data-design="modern"] {
+    --wc-brand: #1a5fff;
+    --wc-brand-strong: #0b47d6;
+    --wc-ink: #111111;
+    --wc-ink-text: #ffffff;
+    --wc-chrome: #0a0a0a;
+    --wc-chrome-2: #1f1f1f;
+    --wc-chrome-text: #b8b8b8;
+    --wc-bg: #f2f2f2;
+    --wc-surface: #ffffff;
+    --wc-surface-2: #f7f7f7;
+    --wc-border: #e2e2e2;
+    --wc-text: #111111;
+    --wc-muted: #6b6b6b;
+    --wc-ringing: #1a5fff;
+    --wc-radius: 2px;
+    --wc-top: 3.75rem;
+    font-family: "Inter", "Helvetica Neue", "Segoe UI", Roboto, Arial, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-design="modern"]:not([data-theme="light"]) {
+        --wc-bg: #0b0b0b;
+        --wc-surface: #161616;
+        --wc-surface-2: #1e1e1e;
+        --wc-border: #2b2b2b;
+        --wc-text: #f2f2f2;
+        --wc-muted: #9a9a9a;
+        --wc-chrome: #000000;
+        --wc-chrome-2: #1a1a1a;
+        --wc-ink: #f2f2f2;
+        --wc-ink-text: #0b0b0b;
+        --wc-brand: #4d82ff;
+    }
+}
+:root[data-design="modern"][data-theme="dark"] {
+    --wc-bg: #0b0b0b;
+    --wc-surface: #161616;
+    --wc-surface-2: #1e1e1e;
+    --wc-border: #2b2b2b;
+    --wc-text: #f2f2f2;
+    --wc-muted: #9a9a9a;
+    --wc-chrome: #000000;
+    --wc-chrome-2: #1a1a1a;
+    --wc-ink: #f2f2f2;
+    --wc-ink-text: #0b0b0b;
+    --wc-brand: #4d82ff;
+}
+[data-design="modern"] :focus-visible { outline: 2px solid var(--wc-brand); outline-offset: 2px; }
+[data-design="modern"] .brand-mark { border-radius: 0; background: #fff; color: #000; }
+
+/* --- Kopfleiste ------------------------------------------------------------ */
+[data-design="modern"] .wc-top { padding: 0 1rem; border-bottom: 1px solid #1c1c1c; }
+[data-design="modern"] .wc-top__brand { font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+[data-design="modern"] .wc-top__view { border-left-color: #333; text-transform: none; font-weight: 500; letter-spacing: 0; }
+[data-design="modern"] .wc-top__item,
+[data-design="modern"] .wc-me { border-radius: 0; }
+[data-design="modern"] .wc-reg { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; font-weight: 600; }
+[data-design="modern"] .wc-menu { border-radius: 0; border: 1px solid #262626; right: 0.75rem; }
+[data-design="modern"] .wc-menu hr { border-top-color: #2a2a2a; }
+
+/* --- Navigation: schwarze Leiste, aktiver Bereich mit Akzentkante ---------- */
+[data-design="modern"] .wc-nav { padding: 0; gap: 0; }
+[data-design="modern"] .wc-nav__item { padding: 0.75rem 0.25rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; }
+[data-design="modern"] .wc-nav__item .icon { stroke-width: 1.6; }
+[data-design="modern"] .wc-nav__item[aria-current="page"] { background: #1f1f1f; box-shadow: inset 3px 0 0 var(--wc-brand); }
+[data-design="modern"] .wc-nav__badge { border-radius: 0; background: var(--wc-brand); }
+
+/* --- Inhalt ------------------------------------------------------------------ */
+[data-design="modern"] .wc-toolbar { padding: 0.75rem 1.25rem; }
+[data-design="modern"] .wc-search { border-radius: 0; background: var(--wc-surface-2); }
+[data-design="modern"] .wc-search:focus-within { border-color: var(--wc-ink); }
+[data-design="modern"] .wc-suggest { border-radius: 0; }
+[data-design="modern"] .wc-view { padding: 1.5rem 1.75rem; }
+[data-design="modern"] .wc-view h2 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 1rem; }
+[data-design="modern"] .wc-section-title { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; margin: 1.5rem 0 0.6rem; }
+[data-design="modern"] .wc-footer { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.66rem; }
+[data-design="modern"] .wc-card { border-radius: 0; padding: 1.4rem 1.5rem; }
+[data-design="modern"] .wc-banner { border-left: 4px solid currentColor; }
+
+/* Buttons: kantig, primär schwarz (dunkel: weiß) */
+[data-design="modern"] .wc-button { border-radius: 0; font-weight: 600; border-color: var(--wc-ink); color: var(--wc-text); background: transparent; }
+[data-design="modern"] .wc-button:hover { background: var(--wc-ink); color: var(--wc-ink-text); border-color: var(--wc-ink); }
+[data-design="modern"] .wc-button--primary { background: var(--wc-ink); border-color: var(--wc-ink); color: var(--wc-ink-text); }
+[data-design="modern"] .wc-button--primary:hover { background: var(--wc-brand); border-color: var(--wc-brand); color: #fff; }
+[data-design="modern"] .wc-button--call,
+[data-design="modern"] .wc-button--call:hover { background: var(--wc-available); border-color: var(--wc-available); color: #fff; }
+[data-design="modern"] .wc-button--hangup,
+[data-design="modern"] .wc-button--danger,
+[data-design="modern"] .wc-button--hangup:hover,
+[data-design="modern"] .wc-button--danger:hover { background: var(--wc-danger); border-color: var(--wc-danger); color: #fff; }
+[data-design="modern"] .wc-button[aria-pressed="true"] { background: var(--wc-ink); color: var(--wc-ink-text); border-color: var(--wc-ink); }
+[data-design="modern"] .wc-icon-button { border-radius: 0; }
+[data-design="modern"] .wc-segment { border-radius: 0; border-color: var(--wc-ink); }
+[data-design="modern"] .wc-segment button { font-weight: 600; background: transparent; }
+[data-design="modern"] .wc-segment button[aria-pressed="true"] { background: var(--wc-ink); color: var(--wc-ink-text); }
+[data-design="modern"] .wc-form label { font-size: 0.8rem; font-weight: 600; }
+[data-design="modern"] .wc-form input,
+[data-design="modern"] .wc-form select,
+[data-design="modern"] .wc-form textarea,
+[data-design="modern"] .wc-meet-new input,
+[data-design="modern"] .wc-form--picker input[type="search"] { border-radius: 0; }
+[data-design="modern"] .wc-form input:focus,
+[data-design="modern"] .wc-form select:focus,
+[data-design="modern"] .wc-form textarea:focus { outline: 0; border-color: var(--wc-ink); box-shadow: inset 0 0 0 1px var(--wc-ink); }
+[data-design="modern"] .wc-tag { border-radius: 0; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; font-size: 0.66rem; }
+
+/* Team-Kacheln, Listen */
+[data-design="modern"] .wc-tiles { gap: 1px; background: var(--wc-border); border: 1px solid var(--wc-border); }
+[data-design="modern"] .wc-tile { border: 0; border-radius: 0; transition: background 0.12s; }
+[data-design="modern"] .wc-tile:hover { background: var(--wc-surface-2); }
+[data-design="modern"] .wc-tile__name { font-weight: 700; }
+[data-design="modern"] .wc-tile--me { box-shadow: inset 3px 0 0 var(--wc-brand); }
+[data-design="modern"] .wc-list { border-radius: 0; }
+[data-design="modern"] .wc-list__title { font-weight: 700; }
+[data-design="modern"] .wc-avatar { background: #2b2b2b; }
+
+/* Telefon */
+[data-design="modern"] .wc-phone { gap: 1rem; padding: 1rem; }
+[data-design="modern"] .wc-phone__head strong { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; }
+[data-design="modern"] .wc-phone__device select { border-radius: 0; }
+[data-design="modern"] .wc-call { border-radius: 0; }
+[data-design="modern"] .wc-call--ringing { box-shadow: inset 3px 0 0 var(--wc-ringing); }
+[data-design="modern"] .wc-dialpad__display { border-radius: 0; font-weight: 600; }
+[data-design="modern"] .wc-dialpad__keys { gap: 1px; background: var(--wc-border); border: 1px solid var(--wc-border); }
+[data-design="modern"] .wc-key { border: 0; border-radius: 0; font-weight: 600; }
+[data-design="modern"] .wc-key:hover { background: var(--wc-ink); color: var(--wc-ink-text); }
+[data-design="modern"] .wc-key:hover small { color: inherit; }
+
+/* Dialog, Hinweis */
+[data-design="modern"] .wc-dialog { border-radius: 0; border-top: 4px solid var(--wc-brand); }
+[data-design="modern"] .wc-dialog__form h3 { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.01em; }
+[data-design="modern"] .wc-toast { border-radius: 0; }
+[data-design="modern"] .wc-audio-hint { border-radius: 0; }
+
+/* Chat */
+[data-design="modern"] .wc-chat__list-head h2 { font-weight: 800; }
+[data-design="modern"] .wc-chat__badge { border-radius: 0; }
+[data-design="modern"] .wc-chat__day span { border-radius: 0; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.65rem; font-weight: 600; }
+[data-design="modern"] .wc-msg { border-radius: 0 10px 10px 10px; }
+[data-design="modern"] .wc-msg--follow { border-top-left-radius: 0; }
+[data-design="modern"] .wc-msg--own { border-radius: 10px 0 10px 10px; }
+[data-design="modern"] .wc-msg--own.wc-msg--follow { border-top-right-radius: 0; border-top-left-radius: 10px; }
+[data-design="modern"] .wc-msg__receipt--read { color: #fff; }
+[data-design="modern"] .wc-chat__compose textarea { border-radius: 0; }
+[data-design="modern"] .wc-chat__compose textarea:focus { border-color: var(--wc-ink); box-shadow: none; }
+[data-design="modern"] .wc-picker { border-radius: 0; }
+
+@media (max-width: 640px) {
+    [data-design="modern"] .wc-view { padding: 0.75rem; }
+    [data-design="modern"] .wc-nav__item[aria-current="page"] { box-shadow: inset 0 3px 0 var(--wc-brand); }
+    [data-design="modern"] .wc-nav { border-top-color: #1f1f1f; }
+    [data-design="modern"] .wc-dialog { border-radius: 0; }
+}
