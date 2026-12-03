@@ -54,6 +54,11 @@ final class NullEngine implements PbxEngine
         return [];
     }
 
+    public function notifyEndpoint(string $endpoint, string $event): void
+    {
+        throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+    }
+
     public function queueLogin(string $queue, string $interface, string $memberName, string $stateInterface): void
     {
         throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));

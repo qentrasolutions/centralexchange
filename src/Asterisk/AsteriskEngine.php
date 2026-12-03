@@ -244,6 +244,11 @@ final class AsteriskEngine implements PbxEngine
         };
     }
 
+    public function notifyEndpoint(string $endpoint, string $event): void
+    {
+        $this->expectSuccess('PJSIPNotify', ['Endpoint' => $endpoint, 'Variable' => 'Event=' . $event]);
+    }
+
     public function queueLogin(string $queue, string $interface, string $memberName, string $stateInterface): void
     {
         $this->expectSuccess('QueueAdd', [

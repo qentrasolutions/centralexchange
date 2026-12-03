@@ -16,6 +16,7 @@ use Cenx\Controller\AuthController;
 use Cenx\Controller\BackupController;
 use Cenx\Controller\CallRestrictionsController;
 use Cenx\Backup\BackupFactory;
+use Cenx\Backup\Target\HttpClient;
 use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
 use Cenx\Controller\FeatureCodesController;
@@ -23,6 +24,7 @@ use Cenx\Controller\FirewallCheckController;
 use Cenx\Controller\NetworkController;
 use Cenx\Controller\BrandingController;
 use Cenx\Controller\ModuleController;
+use Cenx\Controller\PhoneProvisioningController;
 use Cenx\Controller\ReportsController;
 use Cenx\Controller\TelephonyController;
 use Cenx\Controller\SettingsController;
@@ -67,6 +69,8 @@ use Cenx\Asterisk\AsteriskConfigurator;
 use Cenx\Asterisk\AsteriskFactory;
 use Cenx\Branding\Logo;
 use Cenx\Provisioning\Provisioning;
+use Cenx\Provisioning\Redirect\RedirectSettings;
+use Cenx\Provisioning\Redirect\Redirector;
 use Cenx\Navigation\AdminNavigation;
 use Cenx\Navigation\QuickSearch;
 use Cenx\Network\DnsLookupResult;
@@ -293,7 +297,7 @@ final class Kernel
         $this->registerBackup(
             new BackupController(new BackupFactory($config, $pdo, dirname(__DIR__)), $audit, $this->view),
         );
-        $this->registerTelephony($pdo, $engine, $configurator, $audit, $events);
+        $this->registerTelephony($pdo, $engine, $configurator, $audit, $events, $box);
         $this->registerWebclient($pdo, $engine, $configurator, $audit);
     }
 
@@ -432,15 +436,25 @@ final class Kernel
         AsteriskConfigurator $configurator,
         AuditLogger $audit,
         EventLog $events,
+        ?SecretBox $box,
     ): void {
         $settings = new SettingsRepository($pdo);
         $provisioning = new Provisioning($pdo, $settings, $events);
+        $redirector = new Redirector(
+            $pdo,
+            $provisioning,
+            RedirectSettings::fromSettings($settings->all(), $box),
+            // Tests reichen einen eigenen HTTP-Client herein
+            ($this->config['provisioning_http'] ?? null) instanceof HttpClient
+                ? $this->config['provisioning_http']
+                : new HttpClient(),
+        );
         $modules = new ModuleController($configurator, $audit, $this->session, $this->view);
         $guard = fn (callable $handler): callable => $this->admin($handler);
 
         $extensions = new ExtensionsModule($pdo);
         $contacts = new ContactsModule($pdo);
-        $phones = new PhonesModule($pdo, $engine, $provisioning);
+        $phones = new PhonesModule($pdo, $engine, $provisioning, $redirector);
         $prompts = new PromptsModule(
             $pdo,
             new AudioFile(),
@@ -470,6 +484,27 @@ final class Kernel
         $this->router->get('/contacts/import', $this->admin($telephony->importForm(...)));
         $this->router->post('/contacts/import', $this->admin($telephony->import(...)));
         $this->router->get('/phones/config', $this->admin($telephony->phoneConfig(...)));
+        $phonePages = new PhoneProvisioningController(
+            $pdo,
+            $phones,
+            $provisioning,
+            $redirector,
+            $settings,
+            $box,
+            $engine,
+            $modules,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/phones/provisioning', $this->admin(
+            static fn (Request $r, User $u): Response => $phonePages->show($r, $u),
+        ));
+        $this->router->post('/phones/provisioning', $this->admin($phonePages->save(...)));
+        $this->router->post('/phones/enrollment', $this->admin($phonePages->enrollment(...)));
+        $this->router->post('/phones/resync', $this->admin($phonePages->resync(...)));
+        $this->router->post('/phones/redirect', $this->admin($phonePages->redirect(...)));
+        $this->router->post('/phones/secret', $this->admin($phonePages->newSecret(...)));
+        $this->router->post('/phones/discoveries/dismiss', $this->admin($phonePages->dismissDiscovery(...)));
         $this->router->get('/prompts/play', $this->admin($telephony->playPrompt(...)));
         $this->router->post('/prompts/import', $this->admin($telephony->importPhonePrompts(...)));
         $this->router->get('/users/avatar', $this->admin(

@@ -245,6 +245,16 @@ abstract class Module
     }
 
     /**
+     * Vorbelegung für einen neuen Eintrag aus der Adresse, z. B. ein erkanntes Telefon.
+     *
+     * @return array<string, string>
+     */
+    public function prefill(Request $request): array
+    {
+        return [];
+    }
+
+    /**
      * Werte aus dem abgeschickten Formular, um es nach einem Fehler wieder anzuzeigen.
      *
      * @return array<string, mixed>

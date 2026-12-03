@@ -264,10 +264,11 @@ final class TelephonyController
 
         return new Response($this->view->render('phones/config', [
             'title' => t('Konfiguration'),
-            'phone' => $phone,
+            'phone' => $this->phones->find($id) ?? $phone,
             'content' => $content,
-            'access' => $this->provisioning->access((string) $request->header('Host')),
-        ], 'layout'));
+            'access' => $this->provisioning->phoneAccess($id, (string) $request->header('Host')),
+            'enrollment' => $this->provisioning->access((string) $request->header('Host')),
+        ] + $this->modules->flash(), 'layout'));
     }
 
     public function provision(Request $request): Response

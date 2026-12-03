@@ -1,0 +1,295 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cenx\Tests\Integration;
+
+use Cenx\Auth\Role;
+use Cenx\Auth\UserRepository;
+use Cenx\Dashboard\SystemMetrics;
+use Cenx\Http\ArraySession;
+use Cenx\Http\Csrf;
+use Cenx\Http\Request;
+use Cenx\Http\Response;
+use Cenx\Kernel;
+use Cenx\Tests\Unit\Backup\RecordingHttpClient;
+
+/**
+ * Auto-Provisioning: eigener Zugang je Telefon, Erstzugang, unbekannte
+ * Telefone, Neu laden per SIP NOTIFY, Passwort der Telefone, Hersteller-Dienst.
+ */
+final class ProvisioningWebTest extends DatabaseTestCase
+{
+    private ArraySession $session;
+    private FakeEngine $engine;
+    private RecordingHttpClient $http;
+    private string $dir = '';
+    private int $extension = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->pdo()->exec("UPDATE settings SET value = 'optional' WHERE name = 'two_factor_mode'");
+        $this->pdo()->exec("DELETE FROM settings WHERE name = 'asterisk_config_hash'");
+        $this->pdo()->exec("INSERT INTO settings (name, value) VALUES ('fqdn', 'pbx.example.at')"
+            . " ON DUPLICATE KEY UPDATE value = VALUES(value)");
+        $this->pdo()->exec("UPDATE settings SET value = 'prov' WHERE name = 'provisioning_username'");
+        $this->pdo()->exec("UPDATE settings SET value = 'pw-123' WHERE name = 'provisioning_password'");
+        (new UserRepository($this->pdo()))
+            ->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
+        $this->pdo()->exec(
+            "INSERT INTO extensions (number, display_name, sip_username, sip_secret) VALUES ('103', 'Lager', 'e103', 'sip-geheim')",
+        );
+        $this->extension = (int) $this->pdo()->lastInsertId();
+
+        $this->dir = sys_get_temp_dir() . '/cenx-prov-' . bin2hex(random_bytes(4));
+        foreach (['asterisk', 'sounds', 'recordings'] as $sub) {
+            mkdir($this->dir . '/' . $sub, 0777, true);
+        }
+        $this->session = new ArraySession();
+        $this->engine = new FakeEngine();
+        $this->http = new RecordingHttpClient([]);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->dir !== '') {
+            exec('rm -rf ' . escapeshellarg($this->dir));
+        }
+    }
+
+    public function testSharedAccessOnlyEnrollsNewPhonesWhileOpen(): void
+    {
+        $this->addPhone('001565aabbcc');
+        $shared = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('prov:pw-123')];
+
+        // Erstzugang geschlossen: nichts
+        self::assertSame(401, $this->get('/provision/001565aabbcc.cfg', $shared)->status);
+
+        $this->login();
+        self::assertSame(303, $this->post('/phones/enrollment', ['action' => 'open'])->status);
+
+        $config = $this->get('/provision/001565aabbcc.cfg', $shared);
+        self::assertSame(200, $config->status, $config->body);
+        self::assertStringContainsString('sip-geheim', $config->body);
+        // Die Konfiguration bringt den eigenen Zugang mit
+        $secret = (string) $this->pdo()->query("SELECT prov_secret FROM phones WHERE mac = '001565aabbcc'")->fetchColumn();
+        self::assertSame(20, strlen($secret));
+        self::assertStringContainsString('static.auto_provision.server.username = 001565aabbcc', $config->body);
+        self::assertStringContainsString('static.auto_provision.server.password = ' . $secret, $config->body);
+        self::assertStringContainsString('https://001565aabbcc:' . $secret . '@pbx.example.at/provision/phonebook-yealink.xml', $config->body);
+        // Telefonbücher gibt es über den Erstzugang nicht
+        self::assertSame(403, $this->get('/provision/phonebook-yealink.xml', $shared)->status);
+
+        // Erster Abruf mit eigenem Zugang: ab jetzt kein Erstzugang mehr für dieses Telefon
+        $own = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('001565aabbcc:' . $secret)];
+        self::assertSame(200, $this->get('/provision/001565aabbcc.cfg', $own)->status);
+        self::assertNotNull($this->pdo()->query("SELECT enrolled_at FROM phones WHERE mac = '001565aabbcc'")->fetchColumn());
+        self::assertSame(403, $this->get('/provision/001565aabbcc.cfg', $shared)->status);
+        self::assertSame(200, $this->get('/provision/phonebook-yealink.xml', $own)->status);
+
+        // Mit dem Zugang eines Telefons gibt es keine fremde Konfiguration
+        $this->addPhone('001565ccddee');
+        self::assertSame(403, $this->get('/provision/001565ccddee.cfg', $own)->status);
+        self::assertSame(401, $this->get('/provision/001565aabbcc.cfg', [
+            'HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('001565aabbcc:falsch'),
+        ])->status);
+
+        // Schließen wirkt sofort
+        $this->post('/phones/enrollment', ['action' => 'close']);
+        self::assertSame(401, $this->get('/provision/001565ccddee.cfg', $shared)->status);
+    }
+
+    public function testUnknownPhonesAreListedAndCanBeAdded(): void
+    {
+        $this->get('/provision/805ec0123456.cfg', ['HTTP_USER_AGENT' => 'Yealink SIP-T54W 96.86.0.70 80:5e:c0:12:34:56']);
+        $this->get('/provision/snom000413aabbcc.xml', ['HTTP_USER_AGENT' => 'Mozilla/4.0 (compatible; snomD785-SIP 10.1)']);
+
+        $this->login();
+        $page = $this->get('/phones');
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('Unbekannte Telefone', $page->body);
+        self::assertStringContainsString('80:5E:C0:12:34:56', $page->body);
+        self::assertStringContainsString('Yealink T54W', $page->body);
+        self::assertStringContainsString('Snom D785', $page->body);
+
+        $form = $this->get('/phones/edit?mac=805ec0123456&vendor=yealink&model=T54W');
+        self::assertStringContainsString('value="80:5E:C0:12:34:56"', $form->body);
+
+        $saved = $this->post('/phones/save', [
+            'mac' => '80:5E:C0:12:34:56',
+            'vendor' => 'yealink',
+            'model' => 'T54W',
+            'label' => 'Empfang',
+            'extension_id' => (string) $this->extension,
+            'transport' => 'udp',
+            'blf_keys' => '',
+            'serial_number' => '',
+        ]);
+        self::assertSame(303, $saved->status, $saved->body);
+        self::assertStringNotContainsString('80:5E:C0:12:34:56</code>', $this->get('/phones')->body);
+
+        $this->post('/phones/discoveries/dismiss', ['mac' => '000413aabbcc']);
+        self::assertStringNotContainsString('Unbekannte Telefone', $this->get('/phones')->body);
+
+        // Das Provisionierungs-Passwort landet nicht im Protokoll
+        $audit = (string) $this->pdo()->query("SELECT GROUP_CONCAT(details) FROM audit_log")->fetchColumn();
+        self::assertStringNotContainsString('prov_secret', $audit);
+    }
+
+    public function testReloadAndRestartSendSipNotify(): void
+    {
+        $id = $this->addPhone('001565aabbcc');
+        $this->addPhone('001565ccddee', null);
+        $this->login();
+
+        self::assertSame(303, $this->post('/phones/resync', ['id' => (string) $id])->status);
+        self::assertSame(
+            ['action' => 'PJSIPNotify', 'endpoint' => 'e103', 'event' => 'check-sync;reboot=false'],
+            $this->engine->actions[0],
+        );
+        $this->post('/phones/resync', ['id' => (string) $id, 'reboot' => '1']);
+        self::assertSame('check-sync;reboot=true', $this->engine->actions[1]['event']);
+
+        $this->post('/phones/resync', ['all' => '1']);
+        self::assertCount(3, $this->engine->actions);
+        self::assertStringContainsString('1 Telefon(e)', $this->get('/phones')->body);
+
+        $page = $this->get('/phones/config?id=' . $id);
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('Konfiguration neu laden', $page->body);
+        self::assertStringContainsString('https://001565aabbcc:', $page->body);
+    }
+
+    public function testAdminPasswordGoesIntoEveryConfiguration(): void
+    {
+        $this->addPhone('001565aabbcc');
+        $this->addPhone('000413aabbcc', $this->extension, 'snom');
+        $this->addPhone('000b82aabbcc', $this->extension, 'grandstream');
+        $this->login();
+        self::assertSame(200, $this->get('/phones/provisioning')->status);
+        self::assertSame(422, $this->post('/phones/provisioning', ['admin_password' => 'a b'])->status);
+        self::assertSame(303, $this->post('/phones/provisioning', ['admin_password' => 'Tel-Admin.42'])->status);
+
+        $this->pdo()->exec("UPDATE phones SET prov_secret = CONCAT('pw-', mac)");
+        $fetch = fn (string $mac, string $file): string => $this->get('/provision/' . $file, [
+            'HTTP_AUTHORIZATION' => 'Basic ' . base64_encode("{$mac}:pw-{$mac}"),
+        ])->body;
+        self::assertStringContainsString('static.security.user_password = admin:Tel-Admin.42', $fetch('001565aabbcc', '001565aabbcc.cfg'));
+        $snom = $fetch('000413aabbcc', 'snom000413aabbcc.xml');
+        self::assertStringContainsString('<admin_mode_password perm="">Tel-Admin.42</admin_mode_password>', $snom);
+        self::assertStringContainsString('https://000413aabbcc:pw-000413aabbcc@pbx.example.at/provision/snom000413aabbcc.xml', $snom);
+        $gs = $fetch('000b82aabbcc', 'cfg000b82aabbcc.xml');
+        self::assertStringContainsString('<P2>Tel-Admin.42</P2>', $gs);
+        self::assertStringContainsString('<P1360>000b82aabbcc</P1360>', $gs);
+        self::assertStringContainsString('<P1361>pw-000b82aabbcc</P1361>', $gs);
+    }
+
+    public function testNewPhonesAreRegisteredWithTheVendorService(): void
+    {
+        $this->login();
+        self::assertSame(303, $this->post('/phones/provisioning', [
+            'admin_password' => '',
+            'yealink_region' => 'https://eu-api.ymcs.yealink.com',
+            'yealink_client_id' => 'cid',
+            'yealink_secret' => 'csecret',
+        ])->status);
+        $settings = $this->get('/phones/provisioning')->body;
+        self::assertStringNotContainsString('csecret', $settings);
+        self::assertStringNotContainsString('csecret', (string) $this->pdo()
+            ->query("SELECT value FROM settings WHERE name = 'redirect_yealink_secret'")->fetchColumn());
+
+        $this->http = new RecordingHttpClient([
+            ['status' => 200, 'body' => '{"access_token":"tok"}'],
+            ['status' => 200, 'body' => '{}'],
+            ['status' => 200, 'body' => '{"successCount":1,"failureCount":0}'],
+        ]);
+        $saved = $this->post('/phones/save', [
+            'mac' => '001565aabbcc',
+            'vendor' => 'yealink',
+            'model' => '',
+            'label' => '',
+            'extension_id' => (string) $this->extension,
+            'transport' => 'udp',
+            'blf_keys' => '',
+            'serial_number' => '',
+        ]);
+        self::assertSame(303, $saved->status, $saved->body);
+        self::assertCount(3, $this->http->requests);
+        $device = json_decode((string) $this->http->requests[2]['body'], true)[0];
+        $secret = (string) $this->pdo()->query("SELECT prov_secret FROM phones")->fetchColumn();
+        self::assertSame('https://pbx.example.at/provision/', $device['uniqueServerUrl']);
+        self::assertSame($secret, $device['password']);
+        self::assertSame('ok', $this->pdo()->query('SELECT redirect_status FROM phones')->fetchColumn());
+
+        // Fehler des Dienstes stehen am Telefon
+        $this->http = new RecordingHttpClient([['status' => 401, 'body' => '']]);
+        $id = (int) $this->pdo()->query('SELECT id FROM phones')->fetchColumn();
+        $this->post('/phones/redirect', ['id' => (string) $id]);
+        self::assertSame('error', $this->pdo()->query('SELECT redirect_status FROM phones')->fetchColumn());
+        self::assertStringContainsString('Client-ID und Secret', $this->get('/phones/config?id=' . $id)->body);
+    }
+
+    private function addPhone(string $mac, ?int $extension = -1, string $vendor = 'yealink'): int
+    {
+        $stmt = $this->pdo()->prepare('INSERT INTO phones (mac, vendor, extension_id) VALUES (?, ?, ?)');
+        $stmt->execute([$mac, $vendor, $extension === -1 ? $this->extension : $extension]);
+
+        return (int) $this->pdo()->lastInsertId();
+    }
+
+    private function kernel(): Kernel
+    {
+        return new Kernel(
+            [
+                'app_key' => self::APP_KEY,
+                'asterisk' => [
+                    'config_dir' => $this->dir . '/asterisk',
+                    'sounds_dir' => $this->dir . '/sounds',
+                    'recordings_dir' => $this->dir . '/recordings',
+                ],
+                'tls_dir' => $this->dir,
+                'provisioning_http' => $this->http,
+            ],
+            $this->pdo(),
+            $this->session,
+            $this->engine,
+            new SystemMetrics(),
+        );
+    }
+
+    private function login(): void
+    {
+        $this->get('/login');
+        $response = $this->kernel()->handle(new Request('POST', '/login', [], [
+            '_csrf' => (new Csrf($this->session))->token(),
+            'login' => 'admin',
+            'password' => 'geheim-123',
+        ]));
+        self::assertSame(303, $response->status, $response->body);
+    }
+
+    /**
+     * @param array<string, string> $data
+     */
+    private function post(string $path, array $data): Response
+    {
+        return $this->kernel()->handle(
+            new Request('POST', $path, [], $data + ['_csrf' => (new Csrf($this->session))->token()]),
+        );
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    private function get(string $path, array $server = []): Response
+    {
+        $query = [];
+        if (str_contains($path, '?')) {
+            [$path, $qs] = explode('?', $path, 2);
+            parse_str($qs, $query);
+        }
+
+        return $this->kernel()->handle(new Request('GET', $path, $query, [], $server));
+    }
+}

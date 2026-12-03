@@ -11,13 +11,15 @@ use Cenx\Auth\User;
 use Cenx\Http\Request;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Provisioning\Provisioning;
+use Cenx\Provisioning\Redirect\Redirector;
 use InvalidArgumentException;
 use PDO;
 
 /**
  * Telefone (F-END-01 bis F-END-03): Tischtelefone per MAC-Adresse einer
  * Nebenstelle zuordnen und automatisch provisionieren; Übersicht aller
- * angemeldeten Geräte mit Adresse und Firmware.
+ * angemeldeten Geräte mit Adresse und Firmware, unbekannte Telefone, die eine
+ * Konfiguration abrufen wollten, und Eintrag beim Hersteller-Dienst.
  */
 final class PhonesModule extends Module
 {
@@ -28,6 +30,7 @@ final class PhonesModule extends Module
         PDO $pdo,
         private readonly ?PbxEngine $engine = null,
         private readonly ?Provisioning $provisioning = null,
+        private readonly ?Redirector $redirector = null,
     ) {
         parent::__construct($pdo);
     }
@@ -66,13 +69,14 @@ final class PhonesModule extends Module
     {
         return t(
             'Tischtelefone von Yealink, Snom und Grandstream holen ihre Einstellungen beim Start per HTTPS von dieser '
-                . 'Anlage. Die Provisionierungs-Adresse unten im Telefon oder per DHCP-Option 66 eintragen.',
+                . 'Anlage, jedes mit eigenem Zugang. Neue Telefone kommen über den Dienst des Herstellers oder den '
+                . 'Erstzugang (DHCP-Option 66) zu ihrer Konfiguration.',
         );
     }
 
     protected function searchColumns(): array
     {
-        return ['mac', 'label', 'model'];
+        return ['mac', 'label', 'model', 'serial_number'];
     }
 
     protected function orderBy(): string
@@ -117,6 +121,12 @@ final class PhonesModule extends Module
                 placeholder: '101, 102, 600',
                 hint: t('Nummern für Besetztlampenfeld und Kurzwahl, durch Komma getrennt')
             ),
+            new Field(
+                'serial_number',
+                t('Seriennummer'),
+                max: 64,
+                hint: t('Nur für Grandstream GDMS nötig, steht auf dem Etikett des Telefons')
+            ),
         ];
     }
 
@@ -128,6 +138,7 @@ final class PhonesModule extends Module
             'device' => t('Gerät'),
             'extension' => t('Nebenstelle'),
             'state' => t('Status'),
+            'access' => t('Provisionierung'),
             'last_provisioned_at' => t('Zuletzt provisioniert'),
         ];
     }
@@ -156,6 +167,7 @@ final class PhonesModule extends Module
             'mac' => self::formatMac((string) $row['mac']),
             'device' => trim((self::vendors()[$row['vendor']] ?? '') . ' ' . $row['model']),
             'state' => $this->state($row),
+            'access' => $row['enrolled_at'] !== null ? t('eigener Zugang') : t('wartet auf ersten Abruf'),
             'last_provisioned_at' => (string) ($row['last_provisioned_at'] ?? '') === ''
                 ? t('noch nie')
                 : $row['last_provisioned_at'] . ' UTC',
@@ -188,6 +200,11 @@ final class PhonesModule extends Module
         return $this->contacts ??= $this->engine?->contacts() ?? [];
     }
 
+    public function headerLinks(User $user): array
+    {
+        return $this->canEdit($user) ? [t('Provisionierung') => '/phones/provisioning'] : [];
+    }
+
     public function rowLinks(array $row, User $user): array
     {
         return $this->canEdit($user) ? [t('Konfiguration') => '/phones/config?id=' . (int) $row['id']] : [];
@@ -199,13 +216,33 @@ final class PhonesModule extends Module
         foreach ($this->pdo->query('SELECT number, display_name, sip_username FROM extensions')->fetchAll() as $e) {
             $extensions[ConfigGenerator::endpointName($e)] = $e['number'] . ' ' . $e['display_name'];
         }
+        $canEdit = $this->canEdit($user);
 
         return ['phones/extra', [
-            'provisioning' => $this->canEdit($user) ? $this->provisioning?->access() : null,
+            'provisioning' => $canEdit ? $this->provisioning?->access() : null,
+            'discoveries' => $canEdit ? $this->provisioning?->discoveries() ?? [] : [],
             'contacts' => $this->contacts(),
             'extensionNames' => $extensions,
             'connected' => $this->engine !== null && $this->engine->status()->connected,
         ]];
+    }
+
+    public function prefill(Request $request): array
+    {
+        $mac = strtolower((string) preg_replace('/[^0-9A-Fa-f]/', '', $request->query('mac')));
+        if (strlen($mac) !== 12) {
+            return [];
+        }
+        $values = ['mac' => self::formatMac($mac)];
+        if (array_key_exists($request->query('vendor'), self::vendors())) {
+            $values['vendor'] = $request->query('vendor');
+        }
+        $model = $request->query('model');
+        if (preg_match('/^[A-Za-z0-9 ._-]{1,64}$/', $model)) {
+            $values['model'] = $model;
+        }
+
+        return $values;
     }
 
     protected function check(array $values, Request $request, ?array $existing): array
@@ -232,8 +269,53 @@ final class PhonesModule extends Module
             throw new InvalidArgumentException(t('Höchstens 40 Funktionstasten.'));
         }
         $values['blf_keys'] = implode(',', $keys);
+        $values['serial_number'] = trim((string) $values['serial_number']);
+        if ($values['serial_number'] !== '' && !preg_match('/^[A-Za-z0-9-]{1,64}$/', $values['serial_number'])) {
+            throw new InvalidArgumentException(t('Die Seriennummer besteht aus Buchstaben und Ziffern.'));
+        }
 
         return $values;
+    }
+
+    public function save(Request $request, ?int $id): int
+    {
+        $existing = $id === null ? null : $this->find($id);
+        $savedId = parent::save($request, $id);
+        // Nach dem Speichern (außerhalb der Transaktion): beim Hersteller-Dienst eintragen
+        $phone = $this->find($savedId);
+        if ($phone === null || !($this->redirector?->configured((string) $phone['vendor']) ?? false)) {
+            return $savedId;
+        }
+        $changed = $existing === null
+            || $existing['mac'] !== $phone['mac']
+            || $existing['vendor'] !== $phone['vendor']
+            || $existing['serial_number'] !== $phone['serial_number']
+            || $existing['redirect_status'] !== 'ok';
+        if ($changed) {
+            $this->redirector?->register($savedId);
+        }
+
+        return $savedId;
+    }
+
+    protected function afterSave(int $id, Request $request, ?array $existing): void
+    {
+        $stmt = $this->pdo->prepare('SELECT mac FROM phones WHERE id = ?');
+        $stmt->execute([$id]);
+        $mac = (string) $stmt->fetchColumn();
+        $this->provisioning?->dismissDiscovery($mac);
+        if ($existing !== null && $existing['mac'] !== $mac) {
+            // Neue MAC-Adresse: anderes Gerät, also auch ein neuer Zugang
+            $this->provisioning?->regenerateSecret($id);
+        }
+    }
+
+    public function auditValues(array $row): array
+    {
+        // Das Provisionierungs-Passwort gehört nicht ins Protokoll
+        unset($row['prov_secret']);
+
+        return parent::auditValues($row);
     }
 
     public static function formatMac(string $mac): string
