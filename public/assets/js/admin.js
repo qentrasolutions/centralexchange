@@ -263,6 +263,17 @@
         });
     });
 
+    // --- Lange Aktionen: Knopf sperren und Hinweis zeigen -----------------
+    document.querySelectorAll('form[data-busy]').forEach(function (form) {
+        form.addEventListener('submit', function () {
+            var button = form.querySelector('button[type="submit"]');
+            if (button) {
+                button.disabled = true;
+                button.textContent = form.getAttribute('data-busy');
+            }
+        });
+    });
+
     // --- Ziele: Feld für die externe Rufnummer nur bei "Externe Nummer" ----
     document.querySelectorAll('[data-destination]').forEach(function (box) {
         var select = box.querySelector('[data-destination-type]');

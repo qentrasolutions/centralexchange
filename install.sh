@@ -294,6 +294,13 @@ if [ ! -f "$TLS_DIR/fullchain.pem" ]; then
     install -m 0644 -o root -g root /etc/ssl/certs/ssl-cert-snakeoil.pem "$TLS_DIR/fullchain.pem"
     install -m 0640 -o root -g asterisk /etc/ssl/private/ssl-cert-snakeoil.key "$TLS_DIR/privkey.pem"
 fi
+# Kennung dieses Servers für die Firewall-Prüfung: Die Gegenstelle ruft sie
+# über Port 80 ab, so ist sicher, dass die Weiterleitung auf diesen Server zeigt.
+install -d -m 0755 "$ACME_DIR/.well-known/acme-challenge"
+if [ ! -s "$ACME_DIR/.well-known/acme-challenge/cenx-id" ]; then
+    od -An -N16 -tx1 /dev/urandom | tr -d ' \n' >"$ACME_DIR/.well-known/acme-challenge/cenx-id"
+    chmod 0644 "$ACME_DIR/.well-known/acme-challenge/cenx-id"
+fi
 
 svc enable asterisk || true
 svc restart asterisk || svc start asterisk

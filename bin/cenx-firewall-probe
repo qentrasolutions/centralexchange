@@ -1,0 +1,525 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * CENX – Gegenstelle für die Firewall-Prüfung (Einstellungen > Firewall-Prüfung).
+ *
+ * Läuft auf einem Rechner AUSSERHALB des Netzes der Telefonanlage, z. B. auf
+ * einem kleinen Cloud-Server, einem Webhosting mit SSH oder einem Laptop am
+ * Handy-Hotspot. CENX schickt eine signierte Anfrage, und dieses Skript prüft
+ * von außen, ob die Ports der Anlage wirklich erreichbar sind. Außerdem schickt
+ * es Test-INVITEs zurück, damit CENX ein SIP-ALG im Router erkennen kann.
+ *
+ * Einzelne Datei, keine Abhängigkeiten, PHP 7.4 oder neuer mit openssl.
+ *
+ *   CENX_PROBE_TOKEN='langer-zufälliger-schlüssel' php cenx-firewall-probe
+ *
+ * Optionen:
+ *   --http-port=8099   Port für die Anfragen von CENX (TCP)
+ *   --sip-port=5060    Port für den SIP-ALG-Test (UDP). An 5060 erkennt man ein
+ *                      ALG am zuverlässigsten, weil Router meist nur diesen
+ *                      Port umschreiben. Root-Rechte braucht das Skript nicht.
+ *   --listen=0.0.0.0   Adresse, auf der gelauscht wird
+ *   --any-target       Auch andere Adressen prüfen als die, von der die Anfrage
+ *                      kommt. Standardmäßig prüft die Gegenstelle nur den
+ *                      Absender selbst, damit sie niemand als Portscanner
+ *                      missbrauchen kann.
+ *   --token=…          statt CENX_PROBE_TOKEN (dann aber in der Prozessliste sichtbar)
+ *
+ * In der Firewall dieses Rechners müssen --http-port/tcp und --sip-port/udp offen sein.
+ */
+
+declare(strict_types=1);
+
+const PROBE_VERSION = 1;
+const PROBE_MAX_AGE = 300;
+const PROBE_TIMEOUT = 4.0;
+const PROBE_MAX_BODY = 65536;
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+$options = getopt('', ['token:', 'listen:', 'http-port:', 'sip-port:', 'any-target', 'help']);
+if (isset($options['help'])) {
+    $help = (string) file_get_contents(__FILE__);
+    preg_match('#/\*(.+?)\*/#s', $help, $m);
+    echo preg_replace('/^ \* ?/m', '', $m[1] ?? '') . "\n";
+    exit(0);
+}
+$token = (string) ($options['token'] ?? getenv('CENX_PROBE_TOKEN') ?: '');
+if (strlen($token) < 16) {
+    fwrite(STDERR, "Bitte einen Schlüssel mit mindestens 16 Zeichen in CENX_PROBE_TOKEN angeben (siehe --help).\n");
+    exit(2);
+}
+$listen = (string) ($options['listen'] ?? '0.0.0.0');
+$httpPort = (int) ($options['http-port'] ?? 8099);
+$sipPort = (int) ($options['sip-port'] ?? 5060);
+$anyTarget = isset($options['any-target']);
+$host = strpos($listen, ':') !== false ? "[{$listen}]" : $listen;
+
+$http = @stream_socket_server("tcp://{$host}:{$httpPort}", $errno, $errstr);
+if ($http === false) {
+    fwrite(STDERR, "Kann nicht auf {$listen}:{$httpPort}/tcp lauschen: {$errstr}\n");
+    exit(1);
+}
+$udp = @stream_socket_server("udp://{$host}:{$sipPort}", $errno, $errstr, STREAM_SERVER_BIND);
+if ($udp === false) {
+    fwrite(STDERR, "Kann nicht auf {$listen}:{$sipPort}/udp lauschen: {$errstr}\n");
+    exit(1);
+}
+probe_log("CENX-Gegenstelle bereit: Anfragen auf {$listen}:{$httpPort}/tcp, SIP-ALG-Test auf {$listen}:{$sipPort}/udp");
+
+/** @var array<string, int> $seen Nonces der letzten Minuten gegen Wiederholung */
+$seen = [];
+while (true) {
+    $read = [$http, $udp];
+    $write = $except = null;
+    if (@stream_select($read, $write, $except, 60) < 1) {
+        continue;
+    }
+    foreach ($read as $socket) {
+        if ($socket === $udp) {
+            probe_alg_echo($udp, $token, $seen);
+        } else {
+            $conn = @stream_socket_accept($http, 1.0, $peer);
+            if ($conn !== false) {
+                probe_http($conn, (string) $peer, $token, $anyTarget, $seen);
+                @fclose($conn);
+            }
+        }
+    }
+    foreach ($seen as $nonce => $time) {
+        if ($time < time() - PROBE_MAX_AGE * 2) {
+            unset($seen[$nonce]);
+        }
+    }
+}
+
+function probe_log(string $message): void
+{
+    echo date('Y-m-d H:i:s') . ' ' . $message . "\n";
+}
+
+/** Adresse ohne Port, IPv4-gemappte IPv6-Adressen als IPv4 */
+function probe_peer_ip(string $peer): string
+{
+    $ip = preg_match('/^\[(.+)\]:\d+$/', $peer, $m) ? $m[1] : (string) preg_replace('/:\d+$/', '', $peer);
+
+    return stripos($ip, '::ffff:') === 0 && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+        ? substr($ip, 7)
+        : $ip;
+}
+
+/**
+ * @param array<string, int> $seen
+ */
+function probe_fresh(string $nonce, array &$seen): bool
+{
+    if (!preg_match('/^(\d{9,12})-[0-9a-f]{8,64}$/', $nonce, $m) || abs(time() - (int) $m[1]) > PROBE_MAX_AGE) {
+        return false;
+    }
+    if (isset($seen[$nonce])) {
+        return false;
+    }
+    $seen[$nonce] = time();
+
+    return true;
+}
+
+/**
+ * @param resource $conn
+ * @param array<string, int> $seen
+ */
+function probe_http($conn, string $peer, string $token, bool $anyTarget, array &$seen): void
+{
+    stream_set_timeout($conn, 5);
+    $head = '';
+    while (strpos($head, "\r\n\r\n") === false && strlen($head) < 8192) {
+        $chunk = fread($conn, 8192 - strlen($head));
+        if ($chunk === false || $chunk === '') {
+            return;
+        }
+        $head .= $chunk;
+    }
+    [$headers, $body] = explode("\r\n\r\n", $head, 2) + [1 => ''];
+    $lines = explode("\r\n", $headers);
+    $request = explode(' ', (string) array_shift($lines));
+    $fields = [];
+    foreach ($lines as $line) {
+        $parts = explode(':', $line, 2);
+        if (count($parts) === 2) {
+            $fields[strtolower(trim($parts[0]))] = trim($parts[1]);
+        }
+    }
+    $method = $request[0] ?? '';
+    $path = $request[1] ?? '';
+    $ip = probe_peer_ip($peer);
+
+    if ($method === 'GET' && $path === '/') {
+        probe_respond($conn, 200, "CENX-Gegenstelle für die Firewall-Prüfung. Deine Adresse: {$ip}\n", 'text/plain');
+
+        return;
+    }
+    if ($method !== 'POST' || $path !== '/check') {
+        probe_respond($conn, 404, "Nicht gefunden\n", 'text/plain');
+
+        return;
+    }
+    $length = (int) ($fields['content-length'] ?? 0);
+    if ($length < 1 || $length > PROBE_MAX_BODY) {
+        probe_respond($conn, 413, json_encode(['error' => 'Anfrage zu groß oder leer.']) ?: '');
+
+        return;
+    }
+    while (strlen($body) < $length) {
+        $chunk = fread($conn, $length - strlen($body));
+        if ($chunk === false || $chunk === '') {
+            return;
+        }
+        $body .= $chunk;
+    }
+    $signature = $fields['x-cenx-signature'] ?? '';
+    if (!hash_equals(hash_hmac('sha256', $body, $token), $signature)) {
+        probe_log("{$ip}: falsche Signatur, abgelehnt");
+        probe_respond($conn, 403, json_encode(['error' => 'Die Gegenstelle hat die Anfrage abgelehnt: Der Schlüssel stimmt nicht.']) ?: '');
+
+        return;
+    }
+    $data = json_decode($body, true);
+    $nonce = is_array($data) && is_string($data['nonce'] ?? null) ? $data['nonce'] : '';
+    $reply = static function (array $answer) use ($conn, $token, $nonce): void {
+        $answer = ['version' => PROBE_VERSION, 'nonce' => $nonce] + $answer;
+        $json = json_encode($answer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
+        probe_respond($conn, 200, $json, 'application/json', ['X-Cenx-Signature: ' . hash_hmac('sha256', $json, $token)]);
+    };
+    if (!is_array($data) || ($data['version'] ?? null) !== PROBE_VERSION || !is_array($data['checks'] ?? null)) {
+        $reply(['error' => 'Unbekanntes Anfrageformat. Gegenstelle und CENX auf denselben Stand bringen.']);
+
+        return;
+    }
+    if (!probe_fresh($nonce, $seen)) {
+        $reply(['error' => 'Anfrage zu alt oder wiederholt. Uhrzeit beider Rechner prüfen.']);
+
+        return;
+    }
+    $target = is_string($data['target'] ?? null) ? $data['target'] : '';
+    if (filter_var($target, FILTER_VALIDATE_IP) === false) {
+        $reply(['error' => 'Ungültige Zieladresse.', 'seen_ip' => $ip]);
+
+        return;
+    }
+    if (!$anyTarget && $target !== $ip) {
+        $reply([
+            'error' => "Die Gegenstelle prüft nur die Adresse, von der die Anfrage kommt ({$ip}), nicht {$target}. "
+                . 'Für andere Ziele mit --any-target starten.',
+            'seen_ip' => $ip,
+        ]);
+
+        return;
+    }
+
+    probe_log("{$ip}: prüfe {$target}");
+    $results = [];
+    foreach (array_slice($data['checks'], 0, 16) as $check) {
+        if (!is_array($check) || !is_string($check['id'] ?? null) || !is_string($check['type'] ?? null)) {
+            continue;
+        }
+        $results[$check['id']] = probe_check($target, $check);
+        probe_log("  {$check['id']}: " . json_encode($results[$check['id']], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+    $reply(['seen_ip' => $ip, 'target' => $target, 'results' => $results]);
+}
+
+/**
+ * @param resource $conn
+ * @param list<string> $extra
+ */
+function probe_respond($conn, int $status, string $body, string $type = 'application/json', array $extra = []): void
+{
+    $reason = [200 => 'OK', 403 => 'Forbidden', 404 => 'Not Found', 413 => 'Payload Too Large'][$status] ?? 'Error';
+    $head = "HTTP/1.1 {$status} {$reason}\r\nContent-Type: {$type}; charset=utf-8\r\nContent-Length: " . strlen($body)
+        . "\r\nConnection: close\r\n";
+    foreach ($extra as $line) {
+        $head .= $line . "\r\n";
+    }
+    @fwrite($conn, $head . "\r\n" . $body);
+}
+
+/**
+ * @param array<string, mixed> $check
+ * @return array<string, mixed>
+ */
+function probe_check(string $target, array $check): array
+{
+    $port = (int) ($check['port'] ?? 0);
+    $host = is_string($check['host'] ?? null) && preg_match('/^[A-Za-z0-9.:-]{1,253}$/', $check['host'])
+        ? $check['host'] : $target;
+    $path = is_string($check['path'] ?? null) && preg_match('#^/[A-Za-z0-9._/-]{0,200}$#', $check['path'])
+        ? $check['path'] : '/';
+    if ($check['type'] !== 'udp-send' && ($port < 1 || $port > 65535)) {
+        return ['reachable' => false, 'error' => 'ungültiger Port'];
+    }
+    $addr = strpos($target, ':') !== false ? "[{$target}]" : $target;
+
+    switch ($check['type']) {
+        case 'http':
+            [$conn, $error] = probe_connect("tcp://{$addr}:{$port}");
+            if ($conn === null) {
+                return ['reachable' => false, 'error' => $error];
+            }
+            fwrite($conn, "GET {$path} HTTP/1.0\r\nHost: {$host}\r\nUser-Agent: CENX-Firewall-Probe\r\nConnection: close\r\n\r\n");
+            $response = probe_read($conn, 16384);
+            fclose($conn);
+            [$status, $body] = probe_http_parse($response);
+
+            return ['reachable' => true, 'status' => $status, 'body' => substr($body, 0, 512)];
+
+        case 'tls':
+            [$conn, $error, $tls, $fingerprint] = probe_tls($addr, $port, $host);
+            if ($conn !== null) {
+                fclose($conn);
+            }
+
+            return ['reachable' => $error === '' || $tls !== null, 'tls' => (bool) $tls, 'fingerprint' => $fingerprint, 'error' => $error];
+
+        case 'websocket':
+            [$conn, $error, $tls] = probe_tls($addr, $port, $host);
+            if ($conn === null || !$tls) {
+                return ['reachable' => $tls !== null, 'tls' => (bool) $tls, 'error' => $error];
+            }
+            $key = base64_encode(random_bytes(16));
+            fwrite($conn, "GET {$path} HTTP/1.1\r\nHost: {$host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: sip\r\n"
+                . "User-Agent: CENX-Firewall-Probe\r\n\r\n");
+            [$status] = probe_http_parse(probe_read($conn, 4096, true));
+            fclose($conn);
+
+            return ['reachable' => true, 'tls' => true, 'status' => $status];
+
+        case 'sip-udp':
+            $conn = @stream_socket_client("udp://{$addr}:{$port}", $errno, $errstr, PROBE_TIMEOUT);
+            if ($conn === false) {
+                return ['reachable' => false, 'error' => $errstr];
+            }
+            $message = probe_options($conn, $target, 'UDP');
+            $response = '';
+            for ($try = 0; $try < 3 && $response === ''; $try++) {
+                @fwrite($conn, $message);
+                $read = [$conn];
+                $write = $except = null;
+                if (@stream_select($read, $write, $except, 1, 500000) > 0) {
+                    $packet = (string) @fread($conn, 65535);
+                    if (strpos($packet, 'SIP/2.0 ') === 0) {
+                        $response = strtok($packet, "\r\n") ?: '';
+                    }
+                }
+            }
+            fclose($conn);
+
+            return ['reachable' => $response !== '', 'response' => $response, 'error' => $response === '' ? 'keine Antwort' : ''];
+
+        case 'sip-tcp':
+            [$conn, $error] = probe_connect("tcp://{$addr}:{$port}");
+            if ($conn === null) {
+                return ['reachable' => false, 'error' => $error];
+            }
+            fwrite($conn, probe_options($conn, $target, 'TCP'));
+            $response = probe_first_line(probe_read($conn, 4096, true));
+            fclose($conn);
+
+            return ['reachable' => true, 'response' => $response];
+
+        case 'sip-tls':
+            [$conn, $error, $tls, $fingerprint] = probe_tls($addr, $port, $host);
+            if ($conn === null || !$tls) {
+                if ($conn !== null) {
+                    fclose($conn);
+                }
+
+                return ['reachable' => $tls !== null, 'tls' => (bool) $tls, 'error' => $error];
+            }
+            fwrite($conn, probe_options($conn, $target, 'TLS'));
+            $response = probe_first_line(probe_read($conn, 4096, true));
+            fclose($conn);
+
+            return ['reachable' => true, 'tls' => true, 'fingerprint' => $fingerprint, 'response' => $response];
+
+        case 'udp-send':
+            $payload = is_string($check['payload'] ?? null) ? substr($check['payload'], 0, 100) : '';
+            $sent = 0;
+            foreach (array_slice((array) ($check['ports'] ?? []), 0, 64) as $p) {
+                $p = (int) $p;
+                if ($p < 1024 || $p > 65535) {
+                    continue;
+                }
+                $conn = @stream_socket_client("udp://{$addr}:{$p}", $errno, $errstr, 1.0);
+                if ($conn === false) {
+                    continue;
+                }
+                for ($i = 0; $i < 3; $i++) {
+                    @fwrite($conn, "{$payload} {$p}");
+                }
+                fclose($conn);
+                $sent++;
+            }
+
+            return ['sent' => $sent];
+    }
+
+    return ['reachable' => false, 'error' => 'unbekannte Prüfung'];
+}
+
+/**
+ * @return array{0: resource|null, 1: string}
+ */
+function probe_connect(string $uri): array
+{
+    $conn = @stream_socket_client($uri, $errno, $errstr, PROBE_TIMEOUT);
+    if ($conn === false) {
+        $error = $errstr !== '' ? $errstr : 'Zeitüberschreitung';
+        if (stripos($error, 'timed out') !== false) {
+            $error = 'Zeitüberschreitung, Pakete werden verworfen';
+        } elseif (stripos($error, 'refused') !== false) {
+            $error = 'Verbindung abgelehnt';
+        }
+
+        return [null, $error];
+    }
+    stream_set_timeout($conn, (int) PROBE_TIMEOUT);
+
+    return [$conn, ''];
+}
+
+/**
+ * TCP verbinden, dann TLS aushandeln. Zertifikate werden absichtlich nicht
+ * geprüft: Es geht um Erreichbarkeit, die Zuordnung prüft CENX über den Fingerabdruck.
+ *
+ * @return array{0: resource|null, 1: string, 2: bool|null, 3: string} Verbindung, Fehler, TLS ok (null = kein TCP), Fingerabdruck
+ */
+function probe_tls(string $addr, int $port, string $host): array
+{
+    [$conn, $error] = probe_connect("tcp://{$addr}:{$port}");
+    if ($conn === null) {
+        return [null, $error, null, ''];
+    }
+    $sni = filter_var($host, FILTER_VALIDATE_IP) === false ? $host : '';
+    stream_context_set_option($conn, 'ssl', 'verify_peer', false);
+    stream_context_set_option($conn, 'ssl', 'verify_peer_name', false);
+    stream_context_set_option($conn, 'ssl', 'allow_self_signed', true);
+    stream_context_set_option($conn, 'ssl', 'capture_peer_cert', true);
+    stream_context_set_option($conn, 'ssl', 'SNI_enabled', $sni !== '');
+    if ($sni !== '') {
+        stream_context_set_option($conn, 'ssl', 'peer_name', $sni);
+    }
+    $ok = @stream_socket_enable_crypto($conn, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
+    if ($ok !== true) {
+        fclose($conn);
+
+        return [null, 'TLS-Aushandlung fehlgeschlagen', false, ''];
+    }
+    $params = stream_context_get_params($conn);
+    $cert = $params['options']['ssl']['peer_certificate'] ?? null;
+    $fingerprint = $cert !== null ? (string) openssl_x509_fingerprint($cert, 'sha256') : '';
+
+    return [$conn, '', true, $fingerprint];
+}
+
+/**
+ * @param resource $conn
+ */
+function probe_read($conn, int $max, bool $headersOnly = false): string
+{
+    $data = '';
+    $deadline = microtime(true) + PROBE_TIMEOUT;
+    while (strlen($data) < $max && microtime(true) < $deadline && !feof($conn)) {
+        $chunk = fread($conn, $max - strlen($data));
+        if ($chunk === false || $chunk === '') {
+            $meta = stream_get_meta_data($conn);
+            if ($meta['timed_out'] || feof($conn)) {
+                break;
+            }
+            continue;
+        }
+        $data .= $chunk;
+        if ($headersOnly && strpos($data, "\r\n\r\n") !== false) {
+            break;
+        }
+    }
+
+    return $data;
+}
+
+/**
+ * @return array{0: int|null, 1: string}
+ */
+function probe_http_parse(string $response): array
+{
+    $status = preg_match('#^HTTP/\d(?:\.\d)? (\d{3})#', $response, $m) ? (int) $m[1] : null;
+    $parts = explode("\r\n\r\n", $response, 2);
+
+    return [$status, $parts[1] ?? ''];
+}
+
+function probe_first_line(string $response): string
+{
+    return strpos($response, 'SIP/2.0 ') === 0 ? (string) strtok($response, "\r\n") : '';
+}
+
+/**
+ * @param resource $conn
+ */
+function probe_options($conn, string $target, string $transport): string
+{
+    $local = (string) stream_socket_get_name($conn, false);
+    $id = bin2hex(random_bytes(8));
+
+    return "OPTIONS sip:{$target} SIP/2.0\r\n"
+        . "Via: SIP/2.0/{$transport} {$local};branch=z9hG4bK{$id};rport\r\n"
+        . "Max-Forwards: 70\r\n"
+        . "From: <sip:cenx-probe@{$local}>;tag={$id}\r\n"
+        . "To: <sip:{$target}>\r\n"
+        . "Call-ID: {$id}@cenx-probe\r\n"
+        . "CSeq: 1 OPTIONS\r\n"
+        . "User-Agent: CENX-Firewall-Probe\r\n"
+        . "Content-Length: 0\r\n\r\n";
+}
+
+/**
+ * SIP-ALG-Test: Das Test-INVITE von CENX so zurückschicken, wie es hier ankam.
+ * Nur für Pakete mit gültiger Signatur, damit die Gegenstelle kein offener Reflektor ist.
+ *
+ * @param resource $udp
+ * @param array<string, int> $seen
+ */
+function probe_alg_echo($udp, string $token, array &$seen): void
+{
+    $packet = @stream_socket_recvfrom($udp, 65535, 0, $peer);
+    if (!is_string($packet) || $packet === '' || strlen($packet) > 4000) {
+        return;
+    }
+    if (!preg_match('/^X-Cenx-Probe:[ \t]*([0-9a-f-]+)\.([0-9a-f]{64})[ \t\r]*$/mi', $packet, $m)) {
+        return;
+    }
+    if (!hash_equals(hash_hmac('sha256', 'alg:' . $m[1], $token), $m[2])) {
+        return;
+    }
+    // Wiederholungen desselben Tests (UDP-Retransmit) dürfen erneut beantwortet werden
+    $key = 'alg:' . $m[1];
+    if (!isset($seen[$key]) && !probe_fresh($m[1], $seen)) {
+        return;
+    }
+    $seen[$key] = time();
+
+    $copy = '';
+    foreach (preg_split('/\r?\n/', $packet) ?: [] as $line) {
+        if (preg_match('/^(Via|From|To|Call-ID|CSeq):/i', $line)) {
+            $copy .= $line . (stripos($line, 'To:') === 0 ? ';tag=cenxprobe' : '') . "\r\n";
+        }
+    }
+    $answer = "SIP/2.0 486 Busy Here\r\n" . $copy
+        . 'X-Cenx-Echo: ' . base64_encode($packet) . "\r\n"
+        . "Content-Length: 0\r\n\r\n";
+    @stream_socket_sendto($udp, $answer, 0, (string) $peer);
+    probe_log(probe_peer_ip((string) $peer) . ': SIP-ALG-Test beantwortet');
+}

@@ -19,6 +19,7 @@ use Cenx\Backup\BackupFactory;
 use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
 use Cenx\Controller\FeatureCodesController;
+use Cenx\Controller\FirewallCheckController;
 use Cenx\Controller\NetworkController;
 use Cenx\Controller\BrandingController;
 use Cenx\Controller\ModuleController;
@@ -65,6 +66,8 @@ use Cenx\Provisioning\Provisioning;
 use Cenx\Navigation\AdminNavigation;
 use Cenx\Navigation\QuickSearch;
 use Cenx\Network\DnsLookupResult;
+use Cenx\Network\DnsResolver;
+use Cenx\Network\Firewall\FirewallCheck;
 use Cenx\Pbx\NullEngine;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Security\SecretBox;
@@ -216,6 +219,27 @@ final class Kernel
             static fn (Request $r, User $u): Response => $network->show($r, $u),
         ));
         $this->router->post('/settings/network', $this->admin($network->save(...)));
+        $firewallCheck = new FirewallCheckController(
+            new SettingsRepository($pdo),
+            self::secretBox($config),
+            static fn (): FirewallCheck => new FirewallCheck(
+                (string) ($config['acme_dir'] ?? '/var/lib/cenx/acme'),
+                (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
+                // Öffentlicher DNS wie bei Let's Encrypt: Der Router löst den eigenen Namen oft intern auf
+                resolveDomain: ($config['dns_lookup'] ?? true)
+                    ? static fn (string $domain): array => (new DnsResolver())->lookup($domain)->addresses
+                    : static fn (string $domain): array => [],
+            ),
+            $audit,
+            $this->view,
+            dirname(__DIR__) . '/bin/cenx-firewall-probe',
+        );
+        $this->router->get('/settings/firewall-check', $this->admin(
+            static fn (Request $r, User $u): Response => $firewallCheck->show($r, $u),
+        ));
+        $this->router->post('/settings/firewall-check', $this->admin($firewallCheck->save(...)));
+        $this->router->post('/settings/firewall-check/run', $this->admin($firewallCheck->run(...)));
+        $this->router->get('/settings/firewall-check/probe', $this->admin($firewallCheck->probeScript(...)));
         $this->router->get('/settings/certificate', $this->admin(
             static fn (Request $r, User $u): Response => $certificate->show($r, $u),
         ));

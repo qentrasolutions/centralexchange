@@ -36,6 +36,8 @@ return [
     // den das Webinterface über sudo aufruft. Die Vorgaben passen zu install.sh.
     // 'tls_dir' => '/etc/cenx/tls',
     // 'system_helper' => '/usr/local/sbin/cenx-system',
+    // Webroot für Let's Encrypt; dort liegt auch die Kennung für die Firewall-Prüfung.
+    // 'acme_dir' => '/var/lib/cenx/acme',
 
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=cenx;charset=utf8mb4',

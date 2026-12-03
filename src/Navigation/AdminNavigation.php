@@ -52,6 +52,7 @@ final class AdminNavigation
             '/settings' => 'Allgemein',
             '/settings/feature-codes' => 'Funktionscodes',
             '/settings/network' => 'Netzwerk und Server-Firewall',
+            '/settings/firewall-check' => 'Firewall-Prüfung',
             '/settings/certificate' => 'Zertifikat',
             '/settings/meetings' => 'Videokonferenzen',
         ];
