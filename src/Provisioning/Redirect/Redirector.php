@@ -58,7 +58,8 @@ final class Redirector
         };
         if ($access['host'] === 'localhost') {
             $this->store($phoneId, 'error', t(
-                'Die Anlage hat noch keine öffentliche Adresse. Unter Einstellungen > Netzwerk den Hostnamen eintragen.',
+                'Die Anlage hat noch keine öffentliche Adresse. '
+                    . 'Unter Einstellungen > Netzwerk den Hostnamen eintragen.',
             ));
 
             return false;

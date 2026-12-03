@@ -81,7 +81,8 @@ final class PhoneConfig
             'features.pickup.direct_pickup_code = ' . $this->directedPickupCode,
         ];
         if ($this->provisioningSecret !== '') {
-            $lines[] = 'static.auto_provision.server.url = ' . self::line('https://' . $this->provisioningHost . '/provision/');
+            $lines[] = 'static.auto_provision.server.url = '
+                . self::line('https://' . $this->provisioningHost . '/provision/');
             $lines[] = 'static.auto_provision.server.username = ' . self::line($this->mac);
             $lines[] = 'static.auto_provision.server.password = ' . self::line($this->provisioningSecret);
         }
@@ -120,8 +121,9 @@ final class PhoneConfig
             ['tbook_url', null, $this->phonebookBase . 'phonebook-snom-' . $this->mac . '.xml'],
         ];
         if ($this->provisioningSecret !== '') {
-            $settings[] = ['setting_server', null, 'https://' . $this->mac . ':' . rawurlencode($this->provisioningSecret)
-                . '@' . $this->provisioningHost . '/provision/snom' . $this->mac . '.xml'];
+            $server = 'https://' . $this->mac . ':' . rawurlencode($this->provisioningSecret)
+                . '@' . $this->provisioningHost . '/provision/snom' . $this->mac . '.xml';
+            $settings[] = ['setting_server', null, $server];
         }
         if ($this->adminPassword !== '') {
             $settings[] = ['admin_mode_password', null, $this->adminPassword];

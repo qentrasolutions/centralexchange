@@ -21,6 +21,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Funktionscodes (Kennziffern wie `*97`, `*77`, Heranholen, Nicht stören, Rufumleitung) systemweit einstellbar (Einstellungen > Funktionscodes) | fertig |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
+| Auto-Provisioning der Tischtelefone: eigener Zugang je Telefon, zeitlich begrenzter Erstzugang, Hersteller-Dienste Yealink YMCS/RPS, Snom SRAPS und Grandstream GDMS, unbekannte Telefone mit „Hinzufügen“, Konfiguration neu laden und Neustart per Knopfdruck, Passwort der Telefon-Weboberfläche | fertig, Hersteller-Dienste noch nicht mit echten Konten getestet |
 | Telefonbuch: Firmentelefonbuch und persönliches Telefonbuch je Konto, am Tischtelefon (Yealink, Snom, Grandstream), im Webclient und über `/app/api/contacts` für die spätere App; Recht „Firmentelefonbuch bearbeiten“ je Konto | fertig |
 | Videokonferenzen mit Jitsi Meet (bis 12 Personen): Meetings im Webclient, Einladungslinks für Gäste, Firmenlogo im Meeting, Installation per `install.sh`, Einstellungen > Videokonferenzen | fertig; Webclient, Gastseite und Token getestet, Einrichtung von Jitsi auf echtem Server steht aus |
 | Webclient Ausbaustufe 2: interner Chat (Einzel- und Gruppenchats, ungelesen-Zähler, Lesebestätigung, Präsenz, Long-Polling) | fertig, mit zwei Browsern und am Smartphone-Layout getestet |
@@ -225,6 +226,17 @@ Tischtelefone bekommen bei der Provisionierung beide Telefonbücher. „Persönl
 | Grandstream | gemeinsam in `pb-<mac>/phonebook.xml` (Phonebook-XML-Download, P331) | |
 
 Webclient und spätere App lesen und schreiben über dieselbe Schnittstelle: `GET /app/api/contacts?book=all|company|personal&q=…` liefert je Eintrag `personal` und `editable`, `POST /app/api/contacts/save` (mit `book=company` für einen neuen Firmeneintrag) und `POST /app/api/contacts/delete`. `GET /app/api/bootstrap` meldet unter `user.can_edit_phonebook`, ob das Konto das Firmentelefonbuch ändern darf.
+
+### Auto-Provisioning der Tischtelefone
+
+Jedes Telefon holt seine Konfiguration unter `https://<host>/provision/` mit **eigenem Zugang** (HTTP Basic: Benutzername ist die MAC-Adresse, das Passwort erzeugt CENX). Damit bekommt es nur seine eigene Konfiguration, sein persönliches Telefonbuch und das Firmentelefonbuch; Abrufe fremder Dateien werden abgelehnt und im Ereignisprotokoll vermerkt.
+
+Neue Telefone kommen auf zwei Wegen zu ihrem Zugang (**Telefone → Provisionierung**):
+
+- **Hersteller-Dienst (Zero-Touch):** Mit hinterlegtem API-Zugang trägt CENX jedes angelegte Telefon beim Dienst des Herstellers ein. Yealink YMCS/RPS bekommt Adresse und Zugang je Telefon, Snom SRAPS die Einstellung `setting_server` mit Zugang. Grandstream GDMS bekommt das Gerät mit Seriennummer in den Standort; den Konfigurationsserver setzt man in GDMS einmal im Standort auf die Adresse mit Erstzugang.
+- **Erstzugang:** der gemeinsame Zugang für DHCP-Option 66 oder die Eingabe am Telefon. Er gilt nur, solange er geöffnet ist (24 Stunden, verlängerbar), und nur für angelegte Telefone, die sich noch nie mit eigenem Zugang gemeldet haben. Die ausgelieferte Konfiguration enthält den eigenen Zugang (Yealink `static.auto_provision.server.*`, Snom `setting_server`, Grandstream P237/P1360/P1361), danach wechselt das Telefon von selbst. Bestehende Anlagen öffnen ihn nach dem Update für 14 Tage, damit bereits eingerichtete Telefone umsteigen.
+
+Telefone, die eine Konfiguration abrufen wollen, aber nicht angelegt sind, erscheinen unter **Telefone** als „Unbekannte Telefone“ mit Hersteller, Modell (aus der Kennung) und Adresse und lassen sich mit einem Klick übernehmen. **Konfiguration neu laden** und **Telefon neu starten** schicken ein SIP NOTIFY `check-sync` an das angemeldete Telefon (auch für alle Telefone auf einmal). Ein unter Provisionierung eingetragenes Passwort setzt CENX auf allen Telefonen für die Weboberfläche (Benutzer `admin`).
 
 ## Backup und Wiederherstellung
 

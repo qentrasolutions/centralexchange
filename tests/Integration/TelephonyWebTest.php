@@ -223,16 +223,17 @@ final class TelephonyWebTest extends DatabaseTestCase
         $this->pdo()->exec(
             "INSERT INTO phones (mac, vendor, model, extension_id) VALUES ('001565aabbcc', 'yealink', 'T54W', {$ext})",
         );
-        $this->pdo()->exec("UPDATE settings SET value = 'prov' WHERE name = 'provisioning_username'");
-        $this->pdo()->exec("UPDATE settings SET value = 'pw-123' WHERE name = 'provisioning_password'");
+        $this->pdo()->exec("UPDATE phones SET prov_secret = 'eigenes-pw-1' WHERE mac = '001565aabbcc'");
 
         self::assertSame(401, $this->get('/provision/001565aabbcc.cfg')->status);
 
-        $auth = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('prov:pw-123')];
+        // Eigener Zugang des Telefons: Benutzername ist die MAC-Adresse
+        $auth = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('001565aabbcc:eigenes-pw-1')];
         $config = $this->get('/provision/001565aabbcc.cfg', $auth);
         self::assertSame(200, $config->status, $config->body);
         self::assertStringContainsString('e103', $config->body);
-        self::assertSame(404, $this->get('/provision/001565000000.cfg', $auth)->status);
+        // Fremde Dateien gibt es mit dem eigenen Zugang nicht
+        self::assertSame(403, $this->get('/provision/001565000000.cfg', $auth)->status);
     }
 
     public function testPhonesGetCompanyAndPersonalPhonebook(): void
@@ -254,14 +255,14 @@ final class TelephonyWebTest extends DatabaseTestCase
             . " (NULL, 'Max', 'Muster', 'Muster GmbH', '+4312345', ''),"
             . " ({$owner}, 'Oma', '', '', '', '06641234567')",
         );
-        $this->pdo()->exec("UPDATE settings SET value = 'prov' WHERE name = 'provisioning_username'");
-        $this->pdo()->exec("UPDATE settings SET value = 'pw-123' WHERE name = 'provisioning_password'");
-        $auth = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('prov:pw-123')];
+        $this->pdo()->exec("UPDATE phones SET prov_secret = CONCAT('pw-', mac)");
+        $as = static fn (string $mac): array => ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode("{$mac}:pw-{$mac}")];
+        $auth = $as('001565aabbcc');
 
         // Die Konfiguration verweist auf die Telefonbücher dieses Telefons
         self::assertStringContainsString('phonebook-yealink-001565aabbcc.xml', $this->get('/provision/001565aabbcc.cfg', $auth)->body);
-        self::assertStringContainsString('phonebook-snom-000413aabbcc.xml', $this->get('/provision/snom000413aabbcc.xml', $auth)->body);
-        self::assertStringContainsString('/provision/pb-000b82aabbcc<', $this->get('/provision/cfg000b82aabbcc.xml', $auth)->body);
+        self::assertStringContainsString('phonebook-snom-000413aabbcc.xml', $this->get('/provision/snom000413aabbcc.xml', $as('000413aabbcc'))->body);
+        self::assertStringContainsString('/provision/pb-000b82aabbcc<', $this->get('/provision/cfg000b82aabbcc.xml', $as('000b82aabbcc'))->body);
 
         $company = $this->get('/provision/phonebook-yealink.xml', $auth)->body;
         self::assertStringContainsString('Max Muster (Muster GmbH)', $company);
@@ -272,14 +273,14 @@ final class TelephonyWebTest extends DatabaseTestCase
         self::assertStringContainsString('<Name>Oma</Name><Telephone>06641234567</Telephone>', $personal->body);
         self::assertStringNotContainsString('Muster', $personal->body);
 
-        foreach (['/provision/phonebook-snom-000413aabbcc.xml', '/provision/pb-000b82aabbcc/phonebook.xml'] as $path) {
-            $both = $this->get($path, $auth)->body;
+        foreach (['000413aabbcc' => '/provision/phonebook-snom-000413aabbcc.xml', '000b82aabbcc' => '/provision/pb-000b82aabbcc/phonebook.xml'] as $mac => $path) {
+            $both = $this->get($path, $as($mac))->body;
             self::assertStringContainsString('Max Muster', $both, $path);
             self::assertStringContainsString('Oma', $both, $path);
             self::assertStringContainsString('Lager', $both, $path);
         }
-        // Unbekanntes Telefon: nur das Firmentelefonbuch, keine fremden Kontakte
-        self::assertStringNotContainsString('Oma', $this->get('/provision/phonebook-snom-001122334455.xml', $auth)->body);
+        // Persönliches Telefonbuch eines anderen Telefons: verweigert
+        self::assertSame(403, $this->get('/provision/phonebook-snom-000413aabbcc.xml', $auth)->status);
         self::assertSame(401, $this->get('/provision/phonebook-yealink-001565aabbcc.xml')->status);
     }
 

@@ -38,14 +38,14 @@ final class SnomSraps implements RedirectService
         $company = $this->json('GET', (string) ($token['links']['company'] ?? ''));
         $endpoints = (string) ($company['links']['endpoints'] ?? '');
         if ($endpoints === '') {
-            throw new RuntimeException(t('{service}: keine Firma zum API-Zugang gefunden.', ['service' => $this->name()]));
+            throw new RuntimeException(
+                t('{service}: keine Firma zum API-Zugang gefunden.', ['service' => $this->name()]),
+            );
         }
         // Benutzername und Passwort stehen in der Adresse: Snom übernimmt sie für alle weiteren Abrufe.
-        $withAuth = (string) preg_replace(
-            '#^(https?://)#',
-            '$1' . rawurlencode($username) . ':' . rawurlencode($password) . '@',
-            $url,
-        );
+        $scheme = str_starts_with($url, 'http://') ? 'http://' : 'https://';
+        $withAuth = $scheme . rawurlencode($username) . ':' . rawurlencode($password) . '@'
+            . substr($url, strlen($scheme));
         $this->json('PUT', rtrim($endpoints, '/') . '/' . $mac, [
             'mac' => $mac,
             'autoprovisioning_enabled' => true,
@@ -67,7 +67,9 @@ final class SnomSraps implements RedirectService
             }
             $next = preg_match('/<([^>]+)>;\s*rel="next"/', $headers, $m) ? $m[1] : '';
         }
-        throw new RuntimeException(t('{service}: Einstellung setting_server nicht gefunden.', ['service' => $this->name()]));
+        throw new RuntimeException(
+            t('{service}: Einstellung setting_server nicht gefunden.', ['service' => $this->name()]),
+        );
     }
 
     /**
@@ -93,7 +95,16 @@ final class SnomSraps implements RedirectService
         $payload = $body === null ? null : (string) json_encode($body, JSON_UNESCAPED_SLASHES);
         $headers = [
             'Accept' => 'application/json',
-            'Authorization' => self::hawk($this->keyId, $this->secret, $method, $url, $payload, time(), self::nonce()),
+            'Authorization' => self::hawk(
+                $this->keyId,
+                $this->secret,
+                $method,
+                $url,
+                // Wie der Snom-Client: auch ohne Inhalt eine Prüfsumme (über den leeren Inhalt)
+                self::payloadHash($payload === null ? '' : 'application/json', $payload ?? ''),
+                time(),
+                self::nonce(),
+            ),
         ];
         if ($payload !== null) {
             $headers['Content-Type'] = 'application/json';
@@ -122,27 +133,37 @@ final class SnomSraps implements RedirectService
     }
 
     /**
-     * Hawk-Kopfzeile (https://github.com/mozilla/hawk) mit Prüfsumme über den Inhalt.
+     * Prüfsumme über den Inhalt für Hawk.
+     */
+    public static function payloadHash(string $contentType, string $payload): string
+    {
+        return base64_encode(hash('sha256', "hawk.1.payload\n{$contentType}\n{$payload}\n", true));
+    }
+
+    /**
+     * Hawk-Kopfzeile (https://github.com/mozilla/hawk).
      */
     public static function hawk(
         string $id,
         string $key,
         string $method,
         string $url,
-        ?string $payload,
+        string $hash,
         int $timestamp,
         string $nonce,
+        string $ext = '',
     ): string {
         $parts = parse_url($url);
         $host = (string) ($parts['host'] ?? '');
         $port = (string) ($parts['port'] ?? (($parts['scheme'] ?? '') === 'http' ? 80 : 443));
         $uri = ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
-        $contentType = $payload === null ? '' : 'application/json';
-        $hash = base64_encode(hash('sha256', "hawk.1.payload\n{$contentType}\n" . ($payload ?? '') . "\n", true));
         $normalized = "hawk.1.header\n{$timestamp}\n{$nonce}\n" . strtoupper($method) . "\n{$uri}\n{$host}\n{$port}\n"
-            . "{$hash}\n\n";
+            . "{$hash}\n{$ext}\n";
         $mac = base64_encode(hash_hmac('sha256', $normalized, $key, true));
 
-        return sprintf('Hawk id="%s", ts="%d", nonce="%s", hash="%s", mac="%s"', $id, $timestamp, $nonce, $hash, $mac);
+        return sprintf('Hawk id="%s", ts="%d", nonce="%s"', $id, $timestamp, $nonce)
+            . ($hash !== '' ? sprintf(', hash="%s"', $hash) : '')
+            . ($ext !== '' ? sprintf(', ext="%s"', $ext) : '')
+            . sprintf(', mac="%s"', $mac);
     }
 }
