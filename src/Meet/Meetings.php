@@ -140,6 +140,20 @@ final class Meetings
         return ($slug === '' ? 'meeting' : $slug) . '-' . self::random(10);
     }
 
+    /**
+     * Raumname, unter dem das Meeting in Jitsi läuft: nur Kleinbuchstaben und
+     * Ziffern. Die Apache-Seite von Jitsi leitet nur solche Pfade an die
+     * Jitsi-App weiter (RewriteRule ^/([a-zA-Z0-9]+)$). Mit Bindestrich kam
+     * der Raum nie an: Jitsi öffnete einen zufälligen Raum ohne Token und
+     * fragte nach Benutzername und Passwort.
+     */
+    public static function jitsiRoom(string $room): string
+    {
+        $name = (string) preg_replace('/[^a-z0-9]+/', '', strtolower($room));
+
+        return $name === '' ? 'meeting' : $name;
+    }
+
     public static function title(string $title): string
     {
         $title = trim((string) preg_replace('/\s+/u', ' ', $title));

@@ -235,13 +235,15 @@ final class MeetController
      */
     private function joinData(array $meeting, string $name, bool $moderator, string $id, string $email = ''): array
     {
+        $room = Meetings::jitsiRoom($meeting['room']);
+
         return [
             'domain' => $this->settings->domain,
-            'room' => $meeting['room'],
+            'room' => $room,
             'title' => $meeting['title'],
             'name' => $name,
             'moderator' => $moderator,
-            'jwt' => MeetingToken::issue($this->settings, $meeting['room'], $name, $moderator, $id, $email),
+            'jwt' => MeetingToken::issue($this->settings, $room, $name, $moderator, $id, $email),
         ];
     }
 

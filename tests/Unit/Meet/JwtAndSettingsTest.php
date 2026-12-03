@@ -104,6 +104,10 @@ final class JwtAndSettingsTest extends TestCase
         self::assertMatchesRegularExpression('/^meeting-[a-z0-9]{10}$/', Meetings::roomName('!!!'));
         self::assertNotSame(Meetings::roomName('Team'), Meetings::roomName('Team'));
         self::assertLessThanOrEqual(64, strlen(Meetings::roomName(str_repeat('lang ', 40))));
+        // In Jitsi nur Buchstaben und Ziffern, sonst leitet Apache den Raum nicht an Jitsi weiter
+        self::assertSame('aeoeuestrasseabc234', Meetings::jitsiRoom('aeoeue-strasse-abc234'));
+        self::assertMatchesRegularExpression('/^[a-z0-9]+$/', Meetings::jitsiRoom(Meetings::roomName('Team Süd')));
+        self::assertSame('meeting', Meetings::jitsiRoom('---'));
     }
 
     public function testFirewallOpensJitsiMediaPort(): void
