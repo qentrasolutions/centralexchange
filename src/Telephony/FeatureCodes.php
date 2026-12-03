@@ -31,6 +31,7 @@ final class FeatureCodes
     public const SPY_LISTEN = 'spy_listen';
     public const SPY_WHISPER = 'spy_whisper';
     public const SPY_BARGE = 'spy_barge';
+    public const PARK = 'park';
 
     /** Schlüssel => Standardcode, in der Reihenfolge der Anzeige */
     public const DEFAULTS = [
@@ -49,10 +50,17 @@ final class FeatureCodes
         self::SPY_LISTEN => '*90',
         self::SPY_WHISPER => '*91',
         self::SPY_BARGE => '*92',
+        self::PARK => '*0',
     ];
 
     /** Codes, die es erst seit einem Update gibt (siehe fromSettings). */
-    private const ADDED_LATER = [self::FOLLOWME_TOGGLE, self::SPY_LISTEN, self::SPY_WHISPER, self::SPY_BARGE];
+    private const ADDED_LATER = [
+        self::PARK,
+        self::FOLLOWME_TOGGLE,
+        self::SPY_LISTEN,
+        self::SPY_WHISPER,
+        self::SPY_BARGE,
+    ];
 
     public const SETTING_PREFIX = 'feature_code_';
 
@@ -221,6 +229,7 @@ final class FeatureCodes
             self::SPY_LISTEN => t('Mithören'),
             self::SPY_WHISPER => t('Flüstern'),
             self::SPY_BARGE => t('Aufschalten'),
+            self::PARK => t('Anruf parken'),
         ];
     }
 
@@ -253,6 +262,10 @@ final class FeatureCodes
             self::SPY_LISTEN => t('{code} + Nebenstelle (z. B. {code}201) hört ein laufendes Gespräch still mit.'),
             self::SPY_WHISPER => t('{code} + Nebenstelle: nur die Nebenstelle hört Sie, der Gesprächspartner nicht.'),
             self::SPY_BARGE => t('{code} + Nebenstelle schaltet sich ins Gespräch auf, beide Seiten hören Sie.'),
+            self::PARK => t(
+                'Gespräch an {code} weiterverbinden: Der Anrufer wartet auf der ersten freien Parkposition, '
+                    . 'abholen durch Wählen der Position (z. B. 701).',
+            ),
         ];
     }
 }

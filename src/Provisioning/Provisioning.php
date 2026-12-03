@@ -15,9 +15,20 @@ use Cenx\Telephony\SecretGenerator;
 use PDO;
 
 /**
- * Provisionierung von Tischtelefonen per HTTPS (F-END-02). Telefone melden
- * sich mit einem gemeinsamen Zugang (HTTP Basic Auth) an, den die Anlage
- * beim ersten Aufruf erzeugt; ohne ihn gibt es keine Zugangsdaten.
+ * Provisionierung von Tischtelefonen per HTTPS (F-END-02).
+ *
+ * Jedes Telefon hat einen eigenen Zugang (HTTP Basic Auth): Benutzername ist
+ * seine MAC-Adresse, das Passwort erzeugt die Anlage. Damit bekommt es nur
+ * seine eigene Konfiguration, sein persönliches Telefonbuch und das
+ * Firmentelefonbuch. Wer den Zugang eines Telefons kennt, sieht also nie die
+ * SIP-Passwörter anderer Nebenstellen.
+ *
+ * Der gemeinsame „Erstzugang“ ist für Telefone, die ihren eigenen Zugang noch
+ * nicht kennen (DHCP-Option 66, GDMS, ältere Einrichtungen). Er gilt nur,
+ * solange er im Webinterface geöffnet ist, und liefert nur die Konfiguration
+ * von Telefonen, die sich noch nie mit eigenem Zugang gemeldet haben. Diese
+ * Konfiguration enthält den eigenen Zugang, das Telefon wechselt also beim
+ * nächsten Abruf von selbst.
  *
  *   /provision/<mac>.cfg          Yealink
  *   /provision/snom<mac>.xml      Snom
@@ -28,11 +39,17 @@ use PDO;
  *   /provision/phonebook-snom-<mac>.xml      Firma und persönlich (Snom kennt nur eines)
  *   /provision/pb-<mac>/phonebook.xml        Firma und persönlich (Grandstream)
  *
- * Persönlich heißt: die Kontakte des Kontos, dem die Nebenstelle des Telefons
- * gehört (extensions.user_id).
+ * Telefone, die eine Konfiguration abrufen, aber nicht angelegt sind,
+ * erscheinen im Webinterface unter „Unbekannte Telefone“.
  */
 final class Provisioning
 {
+    /** So lange bleibt der Erstzugang nach dem Öffnen gültig. */
+    public const ENROLLMENT_HOURS = 24;
+
+    /** Höchstens so viele unbekannte Telefone merken (Schutz vor Müll in der Datenbank). */
+    private const MAX_DISCOVERIES = 500;
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly SettingsRepository $settings,
@@ -41,9 +58,9 @@ final class Provisioning
     }
 
     /**
-     * Zugang und Adresse für die Anzeige im Webinterface.
+     * Erstzugang und Adresse für die Anzeige im Webinterface.
      *
-     * @return array{url: string, username: string, password: string, host: string}
+     * @return array{url: string, username: string, password: string, host: string, open_until: string}
      */
     public function access(string $fallbackHost = ''): array
     {
@@ -62,58 +79,195 @@ final class Provisioning
             'username' => $username,
             'password' => $password,
             'host' => $host,
+            'open_until' => $this->enrollmentOpen() ? $this->settings->get('provisioning_enrollment_until') : '',
         ];
+    }
+
+    public function enrollmentOpen(): bool
+    {
+        $until = $this->settings->get('provisioning_enrollment_until');
+
+        return $until !== '' && $until > gmdate('Y-m-d H:i:s');
+    }
+
+    public function openEnrollment(int $hours = self::ENROLLMENT_HOURS): string
+    {
+        $until = gmdate('Y-m-d H:i:s', time() + $hours * 3600);
+        $this->settings->set('provisioning_enrollment_until', $until);
+
+        return $until;
+    }
+
+    public function closeEnrollment(): void
+    {
+        $this->settings->set('provisioning_enrollment_until', '');
+    }
+
+    /** Neuer Erstzugang; der alte gilt sofort nicht mehr. */
+    public function regenerateAccess(): void
+    {
+        $this->settings->set('provisioning_username', '');
+        $this->settings->set('provisioning_password', '');
+        $this->access();
+    }
+
+    /**
+     * Eigener Zugang eines Telefons; das Passwort wird beim ersten Bedarf erzeugt.
+     *
+     * @return array{username: string, password: string, url: string, url_with_auth: string, host: string}
+     */
+    public function phoneAccess(int $phoneId, string $fallbackHost = ''): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT id, mac, prov_secret FROM phones WHERE id = ?');
+        $stmt->execute([$phoneId]);
+        $phone = $stmt->fetch();
+        if ($phone === false) {
+            return null;
+        }
+        $host = $this->host($fallbackHost);
+        $mac = (string) $phone['mac'];
+        $secret = $this->ensureSecret($phone);
+
+        return [
+            'username' => $mac,
+            'password' => $secret,
+            'url' => 'https://' . $host . '/provision/',
+            'url_with_auth' => 'https://' . $mac . ':' . rawurlencode($secret) . '@' . $host . '/provision/',
+            'host' => $host,
+        ];
+    }
+
+    /**
+     * Neues Passwort für ein Telefon. Es muss sich danach einmal über den
+     * Erstzugang oder den Hersteller-Dienst neu melden.
+     */
+    public function regenerateSecret(int $phoneId): void
+    {
+        $this->pdo->prepare('UPDATE phones SET prov_secret = ?, enrolled_at = NULL WHERE id = ?')
+            ->execute([SecretGenerator::generate(20), $phoneId]);
+    }
+
+    /**
+     * Passwort, das CENX den Telefonen für ihre Weboberfläche setzt (leer: nicht ändern).
+     */
+    public function adminPassword(): string
+    {
+        return $this->settings->get('phone_admin_password');
     }
 
     public function serve(Request $request): Response
     {
-        $access = $this->access((string) ($request->header('Host') ?? ''));
-        $credentials = $request->basicAuth();
-        if (
-            $credentials === null
-            || !hash_equals($access['username'], $credentials[0])
-            || !hash_equals($access['password'], $credentials[1])
-        ) {
-            if ($credentials !== null) {
-                $this->events->record(Severity::Warning, t('Provisionierung'), 'CENX-5001', t(
-                    'Abruf mit falschem Zugang von {ip}',
-                    ['ip' => $request->clientIp()],
-                ));
-            }
-
-            return new Response('Unauthorized', 401, [
-                'Content-Type' => 'text/plain; charset=utf-8',
-                'WWW-Authenticate' => 'Basic realm="CENX Provisioning"',
-            ]);
+        $host = $this->host((string) ($request->header('Host') ?? ''));
+        $file = substr($request->path, strlen('/provision/'));
+        $route = self::route($file);
+        if ($route !== null && $route['type'] === 'config') {
+            $this->discover($route['mac'], $route['vendor'], $request);
         }
 
-        $file = substr($request->path, strlen('/provision/'));
-        $host = $access['host'];
+        $credentials = $request->basicAuth();
+        $self = $credentials === null ? null : $this->authenticatePhone($credentials[0], $credentials[1]);
+        $shared = $credentials !== null && $self === null && $this->isSharedAccess($credentials[0], $credentials[1]);
+        if ($self === null && !$shared) {
+            if ($credentials !== null) {
+                $this->warn(t('Abruf mit falschem Zugang von {ip}', ['ip' => $request->clientIp()]));
+            }
 
-        return match (true) {
-            $file === 'phonebook-yealink.xml' => self::xml(Phonebook::yealink($this->entries())),
-            $file === 'phonebook-snom.xml' => self::xml(Phonebook::snom($this->entries())),
-            $file === 'phonebook.xml' => self::xml(Phonebook::grandstream($this->entries())),
-            (bool) preg_match('/^phonebook-yealink-([0-9a-f]{12})\.xml$/i', $file, $m)
-                => self::xml(Phonebook::yealink($this->personalEntries($m[1]))),
-            (bool) preg_match('/^phonebook-snom-([0-9a-f]{12})\.xml$/i', $file, $m)
-                => self::xml(Phonebook::snom([...$this->entries(), ...$this->personalEntries($m[1])])),
-            (bool) preg_match('/^pb-([0-9a-f]{12})\/phonebook\.xml$/i', $file, $m)
-                => self::xml(Phonebook::grandstream([...$this->entries(), ...$this->personalEntries($m[1])])),
-            (bool) preg_match('/^y0{12}\.cfg$/', $file) => self::text("#!version:1.0.0.1\n"),
-            (bool) preg_match('/^([0-9a-f]{12})\.cfg$/i', $file, $m) => $this->phone(
-                $m[1],
-                'yealink',
-                $host,
-                $access,
-                $request,
-            ),
-            (bool) preg_match('/^snom[^0-9a-f]*([0-9a-f]{12})\.xml$/i', $file, $m)
-                => $this->phone($m[1], 'snom', $host, $access, $request),
-            (bool) preg_match('/^cfg([0-9a-f]{12})(\.xml)?$/i', $file, $m)
-                => $this->phone($m[1], 'grandstream', $host, $access, $request),
-            default => new Response('Not found', 404, ['Content-Type' => 'text/plain; charset=utf-8']),
+            return self::unauthorized();
+        }
+        if ($route === null) {
+            return self::notFound();
+        }
+
+        if ($self !== null) {
+            // Eigener Zugang: nur die eigenen Dateien und das Firmentelefonbuch
+            if ($route['mac'] !== null && $route['mac'] !== $self['mac']) {
+                $this->warn(t('Telefon {mac} wollte die Datei {file} eines anderen Telefons abrufen ({ip}).', [
+                    'mac' => self::formatMac((string) $self['mac']),
+                    'file' => $file,
+                    'ip' => $request->clientIp(),
+                ]));
+
+                return self::forbidden();
+            }
+            if ($self['enrolled_at'] === null) {
+                $this->pdo->prepare('UPDATE phones SET enrolled_at = ? WHERE id = ?')
+                    ->execute([gmdate('Y-m-d H:i:s'), (int) $self['id']]);
+            }
+        } else {
+            // Erstzugang: nur Konfigurationen von Telefonen ohne eigenen Zugang, nur solange geöffnet
+            if (!$this->enrollmentOpen()) {
+                $this->warn(t('Abruf über den geschlossenen Erstzugang von {ip}', ['ip' => $request->clientIp()]));
+
+                return self::unauthorized();
+            }
+            if ($route['type'] === 'common') {
+                return self::text("#!version:1.0.0.1\n");
+            }
+            if ($route['type'] !== 'config') {
+                return self::forbidden();
+            }
+            $stmt = $this->pdo->prepare('SELECT enrolled_at FROM phones WHERE mac = ?');
+            $stmt->execute([$route['mac']]);
+            $enrolled = $stmt->fetchColumn();
+            if ($enrolled === false) {
+                return self::notFound();
+            }
+            if ($enrolled !== null) {
+                $this->warn(t(
+                    'Erstzugang für {mac} abgelehnt: Das Telefon hat schon einen eigenen Zugang ({ip}).',
+                    ['mac' => self::formatMac((string) $route['mac']), 'ip' => $request->clientIp()],
+                ));
+
+                return self::forbidden();
+            }
+        }
+
+        $mac = $route['mac'];
+
+        return match ($route['type']) {
+            'common' => self::text("#!version:1.0.0.1\n"),
+            'phonebook' => match ($route['vendor']) {
+                'yealink' => self::xml(Phonebook::yealink(
+                    $mac === null ? $this->entries() : $this->personalEntries($mac),
+                )),
+                'snom' => self::xml(Phonebook::snom(
+                    $mac === null ? $this->entries() : [...$this->entries(), ...$this->personalEntries($mac)],
+                )),
+                default => self::xml(Phonebook::grandstream(
+                    $mac === null ? $this->entries() : [...$this->entries(), ...$this->personalEntries($mac)],
+                )),
+            },
+            default => $this->phone((string) $mac, $route['vendor'], $host, $request),
         };
+    }
+
+    /**
+     * Welche Datei ist gemeint?
+     *
+     * @return array{type: string, vendor: string, mac: string|null}|null
+     *   type: config, phonebook (mac null = Firmentelefonbuch) oder common
+     */
+    public static function route(string $file): ?array
+    {
+        $routes = [
+            '/^phonebook-yealink\.xml$/' => ['phonebook', 'yealink'],
+            '/^phonebook-snom\.xml$/' => ['phonebook', 'snom'],
+            '/^phonebook\.xml$/' => ['phonebook', 'grandstream'],
+            '/^phonebook-yealink-([0-9a-f]{12})\.xml$/i' => ['phonebook', 'yealink'],
+            '/^phonebook-snom-([0-9a-f]{12})\.xml$/i' => ['phonebook', 'snom'],
+            '/^pb-([0-9a-f]{12})\/phonebook\.xml$/i' => ['phonebook', 'grandstream'],
+            '/^y0{12}\.cfg$/' => ['common', 'yealink'],
+            '/^([0-9a-f]{12})\.cfg$/i' => ['config', 'yealink'],
+            '/^snom[^0-9a-f]*([0-9a-f]{12})\.xml$/i' => ['config', 'snom'],
+            '/^cfg([0-9a-f]{12})(?:\.xml)?$/i' => ['config', 'grandstream'],
+        ];
+        foreach ($routes as $pattern => [$type, $vendor]) {
+            if (preg_match($pattern, $file, $m)) {
+                return ['type' => $type, 'vendor' => $vendor, 'mac' => isset($m[1]) ? strtolower($m[1]) : null];
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -127,20 +281,136 @@ final class Provisioning
         if ($phone === false) {
             return null;
         }
-        $access = $this->access($fallbackHost);
 
-        return $this->render((string) $phone['mac'], (string) $phone['vendor'], $access['host'], $access);
+        return $this->render((string) $phone['mac'], (string) $phone['vendor'], $this->host($fallbackHost));
     }
 
     /**
-     * @param array{url: string, username: string, password: string, host: string} $access
+     * Telefone, die Dateien abgerufen haben, aber nicht angelegt sind (neueste zuerst).
+     *
+     * @return list<array<string, mixed>>
      */
-    private function phone(string $mac, string $vendor, string $host, array $access, Request $request): Response
+    public function discoveries(): array
     {
-        $mac = strtolower($mac);
-        $content = $this->render($mac, $vendor, $host, $access);
+        return $this->pdo->query(
+            'SELECT d.* FROM phone_discoveries d LEFT JOIN phones p ON p.mac = d.mac'
+            . ' WHERE p.id IS NULL ORDER BY d.last_seen_at DESC LIMIT 100',
+        )->fetchAll();
+    }
+
+    public function dismissDiscovery(string $mac): void
+    {
+        $this->pdo->prepare('DELETE FROM phone_discoveries WHERE mac = ?')->execute([strtolower($mac)]);
+    }
+
+    /**
+     * Modell aus der Kennung (User-Agent), mit der das Telefon abruft.
+     */
+    public static function modelFromUserAgent(string $userAgent): string
+    {
+        $patterns = [
+            '/Yealink\s+(?:SIP[- ])?(?:VP-?)?([A-Z]+[0-9]+[A-Z0-9]*)/i',
+            '/snom[ -]?([A-Z]?[0-9]{3,4}[A-Z]*)/i',
+            '/Grandstream\s+Model\s+HW\s+([A-Z]+[0-9]+[A-Z0-9]*)/i',
+            '/\b((?:GXP|GRP|GXV|WP|HT|DP)[0-9]{3,4}[A-Z]*)\b/i',
+        ];
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $userAgent, $m)) {
+                return strtoupper($m[1]);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @param array<string, mixed> $phone mit id und prov_secret
+     */
+    private function ensureSecret(array $phone): string
+    {
+        $secret = (string) $phone['prov_secret'];
+        if ($secret === '') {
+            $secret = SecretGenerator::generate(20);
+            $this->pdo->prepare("UPDATE phones SET prov_secret = ? WHERE id = ? AND prov_secret = ''")
+                ->execute([$secret, (int) $phone['id']]);
+            // Gleichzeitiger Abruf: das gespeicherte Passwort gilt
+            $stmt = $this->pdo->prepare('SELECT prov_secret FROM phones WHERE id = ?');
+            $stmt->execute([(int) $phone['id']]);
+            $secret = (string) $stmt->fetchColumn();
+        }
+
+        return $secret;
+    }
+
+    /**
+     * @return array<string, mixed>|null Telefon, wenn MAC und Passwort stimmen
+     */
+    private function authenticatePhone(string $username, string $password): ?array
+    {
+        $mac = strtolower((string) preg_replace('/[^0-9A-Fa-f]/', '', $username));
+        if (strlen($mac) !== 12 || $password === '') {
+            return null;
+        }
+        $stmt = $this->pdo->prepare('SELECT id, mac, prov_secret, enrolled_at FROM phones WHERE mac = ?');
+        $stmt->execute([$mac]);
+        $phone = $stmt->fetch();
+        if ($phone === false || (string) $phone['prov_secret'] === '') {
+            return null;
+        }
+
+        return hash_equals((string) $phone['prov_secret'], $password) ? $phone : null;
+    }
+
+    private function isSharedAccess(string $username, string $password): bool
+    {
+        $expectedUser = $this->settings->get('provisioning_username');
+        $expectedPassword = $this->settings->get('provisioning_password');
+
+        return $expectedUser !== '' && $expectedPassword !== ''
+            && hash_equals($expectedUser, $username) && hash_equals($expectedPassword, $password);
+    }
+
+    private function discover(?string $mac, string $vendor, Request $request): void
+    {
+        if ($mac === null) {
+            return;
+        }
+        $known = $this->pdo->prepare('SELECT 1 FROM phones WHERE mac = ?');
+        $known->execute([$mac]);
+        if ($known->fetchColumn() !== false) {
+            return;
+        }
+        $userAgent = mb_substr((string) ($request->header('User-Agent') ?? ''), 0, 255);
+        $now = gmdate('Y-m-d H:i:s');
+        $update = $this->pdo->prepare(
+            'UPDATE phone_discoveries SET vendor = ?, ip = ?, user_agent = ?, requests = requests + 1,'
+            . ' last_seen_at = ?, model = IF(? <> \'\', ?, model) WHERE mac = ?',
+        );
+        $model = self::modelFromUserAgent($userAgent);
+        $update->execute([$vendor, $request->clientIp(), $userAgent, $now, $model, $model, $mac]);
+        if ($update->rowCount() > 0) {
+            return;
+        }
+        $exists = $this->pdo->prepare('SELECT 1 FROM phone_discoveries WHERE mac = ?');
+        $exists->execute([$mac]);
+        if ($exists->fetchColumn() !== false) {
+            return;
+        }
+        if ((int) $this->pdo->query('SELECT COUNT(*) FROM phone_discoveries')->fetchColumn() >= self::MAX_DISCOVERIES) {
+            // Älteste vergessen, damit neue Telefone sichtbar bleiben
+            $this->pdo->exec('DELETE FROM phone_discoveries ORDER BY last_seen_at LIMIT 50');
+        }
+        $this->pdo->prepare(
+            'INSERT IGNORE INTO phone_discoveries'
+            . ' (mac, vendor, model, ip, user_agent, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        )->execute([$mac, $vendor, $model, $request->clientIp(), $userAgent, $now, $now]);
+    }
+
+    private function phone(string $mac, string $vendor, string $host, Request $request): Response
+    {
+        $content = $this->render($mac, $vendor, $host);
         if ($content === null) {
-            return new Response('Not found', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+            return self::notFound();
         }
         $this->pdo->prepare('UPDATE phones SET last_provisioned_at = ?, last_provisioned_ip = ? WHERE mac = ?')
             ->execute([gmdate('Y-m-d H:i:s'), $request->clientIp(), $mac]);
@@ -148,10 +418,7 @@ final class Provisioning
         return $vendor === 'yealink' ? self::text($content) : self::xml($content);
     }
 
-    /**
-     * @param array{url: string, username: string, password: string, host: string} $access
-     */
-    private function render(string $mac, string $vendor, string $host, array $access): ?string
+    private function render(string $mac, string $vendor, string $host): ?string
     {
         $stmt = $this->pdo->prepare(
             'SELECT p.*, e.number, e.display_name, e.sip_username, e.sip_secret, e.enabled AS ext_enabled'
@@ -162,6 +429,7 @@ final class Provisioning
         if ($phone === false) {
             return null;
         }
+        $secret = $this->ensureSecret($phone);
         $keys = array_values(array_filter(explode(',', (string) $phone['blf_keys'])));
         $names = [];
         if ($keys !== []) {
@@ -180,12 +448,13 @@ final class Provisioning
             username: (int) ($phone['ext_enabled'] ?? 0) === 1 ? (string) $phone['sip_username'] : '',
             secret: (int) ($phone['ext_enabled'] ?? 0) === 1 ? (string) $phone['sip_secret'] : '',
             keys: array_map(static fn (string $k): array => [$k, (string) ($names[$k] ?? $k)], $keys),
-            phonebookBase: 'https://' . rawurlencode($access['username']) . ':' . rawurlencode($access['password'])
-                . '@' . $host . '/provision/',
+            phonebookBase: 'https://' . $mac . ':' . rawurlencode($secret) . '@' . $host . '/provision/',
             provisioningHost: $host,
             voicemailCode: $codes->get(FeatureCodes::VOICEMAIL),
             pickupCode: $codes->get(FeatureCodes::PICKUP),
             directedPickupCode: $codes->get(FeatureCodes::DIRECTED_PICKUP),
+            provisioningSecret: $secret,
+            adminPassword: $this->adminPassword(),
         );
 
         return match ($vendor) {
@@ -261,7 +530,7 @@ final class Provisioning
         return $entries;
     }
 
-    private function host(string $fallback): string
+    public function host(string $fallback = ''): string
     {
         $host = trim($this->settings->get('fqdn'));
         if ($host === '') {
@@ -272,6 +541,34 @@ final class Provisioning
         }
 
         return preg_match('/^[A-Za-z0-9.:\[\]-]{1,253}$/', $host) ? $host : 'localhost';
+    }
+
+    private function warn(string $message): void
+    {
+        $this->events->record(Severity::Warning, t('Provisionierung'), 'CENX-5011', $message);
+    }
+
+    private static function formatMac(string $mac): string
+    {
+        return strtoupper(implode(':', str_split($mac, 2)));
+    }
+
+    private static function unauthorized(): Response
+    {
+        return new Response('Unauthorized', 401, [
+            'Content-Type' => 'text/plain; charset=utf-8',
+            'WWW-Authenticate' => 'Basic realm="CENX Provisioning"',
+        ]);
+    }
+
+    private static function forbidden(): Response
+    {
+        return new Response('Forbidden', 403, ['Content-Type' => 'text/plain; charset=utf-8']);
+    }
+
+    private static function notFound(): Response
+    {
+        return new Response('Not found', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 
     private static function text(string $content): Response

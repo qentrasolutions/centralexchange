@@ -11,11 +11,11 @@ use Cenx\Backup\Target\HttpClient;
  */
 final class RecordingHttpClient extends HttpClient
 {
-    /** @var list<array{method: string, url: string, headers: array<string, string>, auth: mixed}> */
+    /** @var list<array{method: string, url: string, headers: array<string, string>, auth: mixed, body: ?string}> */
     public array $requests = [];
 
     /**
-     * @param list<array{status: int, body: string}> $responses
+     * @param list<array{status: int, body: string, headers?: array<string, string>}> $responses
      */
     public function __construct(private array $responses)
     {
@@ -30,7 +30,13 @@ final class RecordingHttpClient extends HttpClient
         ?array $basicAuth = null,
         bool $verifyTls = true,
     ): array {
-        $this->requests[] = ['method' => $method, 'url' => $url, 'headers' => $headers, 'auth' => $basicAuth];
+        $this->requests[] = [
+            'method' => $method,
+            'url' => $url,
+            'headers' => $headers,
+            'auth' => $basicAuth,
+            'body' => $body,
+        ];
 
         return array_shift($this->responses) ?? ['status' => 500, 'body' => ''];
     }

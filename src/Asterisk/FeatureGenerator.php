@@ -53,6 +53,7 @@ final class FeatureGenerator
             Destination::RING_GROUP => $data->ringGroups,
             Destination::QUEUE => $data->queues,
             Destination::IVR => $data->ivrs,
+            Destination::CONFERENCE => $data->conferenceRooms,
             ] as $type => $rows
         ) {
             foreach ($rows as $row) {

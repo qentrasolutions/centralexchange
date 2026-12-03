@@ -16,13 +16,16 @@ use Cenx\Controller\AuthController;
 use Cenx\Controller\BackupController;
 use Cenx\Controller\CallRestrictionsController;
 use Cenx\Backup\BackupFactory;
+use Cenx\Backup\Target\HttpClient;
 use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
+use Cenx\Controller\DesignController;
 use Cenx\Controller\FeatureCodesController;
 use Cenx\Controller\FirewallCheckController;
 use Cenx\Controller\NetworkController;
 use Cenx\Controller\BrandingController;
 use Cenx\Controller\ModuleController;
+use Cenx\Controller\PhoneProvisioningController;
 use Cenx\Controller\ReportsController;
 use Cenx\Controller\TelephonyController;
 use Cenx\Controller\SettingsController;
@@ -47,12 +50,14 @@ use Cenx\Installer\InstallState;
 use Cenx\Installer\SystemCheck;
 use Cenx\Admin\Modules\BlockedNumbersModule;
 use Cenx\Admin\Modules\CallRestrictionsModule;
+use Cenx\Admin\Modules\ConferenceRoomsModule;
 use Cenx\Admin\Modules\ContactsModule;
 use Cenx\Admin\Modules\ExtensionsModule;
 use Cenx\Admin\Modules\GroupsModule;
 use Cenx\Admin\Modules\InboundRulesModule;
 use Cenx\Admin\Modules\IvrModule;
 use Cenx\Admin\Modules\OutboundRulesModule;
+use Cenx\Admin\Modules\ParkingLotsModule;
 use Cenx\Admin\Modules\PhonesModule;
 use Cenx\Admin\Modules\PromptsModule;
 use Cenx\Admin\Modules\QueuesModule;
@@ -65,6 +70,8 @@ use Cenx\Asterisk\AsteriskConfigurator;
 use Cenx\Asterisk\AsteriskFactory;
 use Cenx\Branding\Logo;
 use Cenx\Provisioning\Provisioning;
+use Cenx\Provisioning\Redirect\RedirectSettings;
+use Cenx\Provisioning\Redirect\Redirector;
 use Cenx\Navigation\AdminNavigation;
 use Cenx\Navigation\QuickSearch;
 use Cenx\Network\DnsLookupResult;
@@ -78,10 +85,12 @@ use Cenx\System\SudoRunner;
 use Cenx\System\SystemRunner;
 use Cenx\Telephony\AudioFile;
 use Cenx\Telephony\PromptInbox;
+use Cenx\View\UiDesign;
 use Cenx\View\View;
 use Cenx\Webclient\CallHistory;
 use Cenx\Webclient\Chat;
 use Cenx\Webclient\ChatController;
+use Cenx\Webclient\ConferenceController;
 use Cenx\Webclient\ContactBook;
 use Cenx\Webclient\Presence;
 use Cenx\Webclient\Team;
@@ -107,6 +116,7 @@ final class Kernel
     private readonly View $view;
     private readonly Translator $translator;
     private readonly SettingsRepository $settings;
+    private readonly UiDesign $designs;
     private JitsiSettings $jitsi;
     private MeetController $meet;
 
@@ -149,6 +159,8 @@ final class Kernel
         $this->view->share('navigation', AdminNavigation::items());
         $logo = new Logo($pdo);
         $this->view->share('logoVersion', $logo->version());
+        $this->designs = new UiDesign($pdo);
+        $this->view->share('uiDesign', UiDesign::CLASSIC);
         $this->router = new Router();
 
         if ($install->isPending()) {
@@ -207,6 +219,9 @@ final class Kernel
         $this->router->post('/account/two-factor/enable', $this->admin($account->enable(...)));
         $this->router->post('/account/two-factor/disable', $this->admin($account->disable(...)));
         $this->router->post('/account/two-factor/recovery-codes', $this->admin($account->regenerateCodes(...)));
+        $design = new DesignController($this->designs);
+        $this->router->post('/account/design', $this->admin($design->save(...)));
+        $this->router->post('/app/api/design', $this->webclient($design->api(...), true));
         $this->router->get('/settings', $this->admin(
             static fn (Request $r, User $u): Response => $settings->show($r, $u),
         ));
@@ -290,7 +305,7 @@ final class Kernel
         $this->registerBackup(
             new BackupController(new BackupFactory($config, $pdo, dirname(__DIR__)), $audit, $this->view),
         );
-        $this->registerTelephony($pdo, $engine, $configurator, $audit, $events);
+        $this->registerTelephony($pdo, $engine, $configurator, $audit, $events, $box);
         $this->registerWebclient($pdo, $engine, $configurator, $audit);
     }
 
@@ -357,6 +372,11 @@ final class Kernel
         $this->router->post('/app/api/queues/login', $api($app->queueLogin(...)));
         $this->router->post('/app/api/forwarding', $api($app->saveForwarding(...)));
         $this->router->post('/app/api/followme', $api($app->saveFollowMe(...)));
+        // Audio-Konferenzräume
+        $conferences = new ConferenceController($pdo, $engine, $audit);
+        $this->router->get('/app/api/conferences', $api($conferences->list(...)));
+        $this->router->post('/app/api/conferences/action', $api($conferences->action(...)));
+        $this->router->post('/app/api/conferences/invite', $api($conferences->invite(...)));
         // Interner Chat
         $chats = new ChatController(
             $chat,
@@ -410,6 +430,9 @@ final class Kernel
                 }
             }
             $this->view->share('currentUser', $user);
+            if (!$json) {
+                $this->view->share('uiDesign', $this->designs->forUser($user->id));
+            }
 
             return $handler($request, $user);
         };
@@ -425,15 +448,25 @@ final class Kernel
         AsteriskConfigurator $configurator,
         AuditLogger $audit,
         EventLog $events,
+        ?SecretBox $box,
     ): void {
         $settings = new SettingsRepository($pdo);
         $provisioning = new Provisioning($pdo, $settings, $events);
+        $redirector = new Redirector(
+            $pdo,
+            $provisioning,
+            RedirectSettings::fromSettings($settings->all(), $box),
+            // Tests reichen einen eigenen HTTP-Client herein
+            ($this->config['provisioning_http'] ?? null) instanceof HttpClient
+                ? $this->config['provisioning_http']
+                : new HttpClient(),
+        );
         $modules = new ModuleController($configurator, $audit, $this->session, $this->view);
         $guard = fn (callable $handler): callable => $this->admin($handler);
 
         $extensions = new ExtensionsModule($pdo);
         $contacts = new ContactsModule($pdo);
-        $phones = new PhonesModule($pdo, $engine, $provisioning);
+        $phones = new PhonesModule($pdo, $engine, $provisioning, $redirector);
         $prompts = new PromptsModule(
             $pdo,
             new AudioFile(),
@@ -463,6 +496,27 @@ final class Kernel
         $this->router->get('/contacts/import', $this->admin($telephony->importForm(...)));
         $this->router->post('/contacts/import', $this->admin($telephony->import(...)));
         $this->router->get('/phones/config', $this->admin($telephony->phoneConfig(...)));
+        $phonePages = new PhoneProvisioningController(
+            $pdo,
+            $phones,
+            $provisioning,
+            $redirector,
+            $settings,
+            $box,
+            $engine,
+            $modules,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/phones/provisioning', $this->admin(
+            static fn (Request $r, User $u): Response => $phonePages->show($r, $u),
+        ));
+        $this->router->post('/phones/provisioning', $this->admin($phonePages->save(...)));
+        $this->router->post('/phones/enrollment', $this->admin($phonePages->enrollment(...)));
+        $this->router->post('/phones/resync', $this->admin($phonePages->resync(...)));
+        $this->router->post('/phones/redirect', $this->admin($phonePages->redirect(...)));
+        $this->router->post('/phones/secret', $this->admin($phonePages->newSecret(...)));
+        $this->router->post('/phones/discoveries/dismiss', $this->admin($phonePages->dismissDiscovery(...)));
         $this->router->get('/prompts/play', $this->admin($telephony->playPrompt(...)));
         $this->router->post('/prompts/import', $this->admin($telephony->importPhonePrompts(...)));
         $this->router->get('/users/avatar', $this->admin(
@@ -504,6 +558,8 @@ final class Kernel
             $prompts,
             new RingGroupsModule($pdo),
             new QueuesModule($pdo),
+            new ParkingLotsModule($pdo),
+            new ConferenceRoomsModule($pdo),
             new SiteLinksModule($pdo),
         ];
         foreach ($registered as $module) {
@@ -639,6 +695,8 @@ final class Kernel
     {
         Translator::setCurrent($this->translator);
         $chosen = $this->resolveLocale($request);
+        // Vor der Anmeldung gilt das im Browser gemerkte Design, danach das des Kontos
+        $this->view->share('uiDesign', UiDesign::fromCookie($request));
 
         if ($this->installerActive && !str_starts_with($request->path, '/install')) {
             return SecurityHeaders::apply(Response::redirect('/install'), $request->isHttps());
@@ -742,6 +800,7 @@ final class Kernel
 
             $this->view->share('currentUser', $user);
             $this->view->share('currentPath', $request->path);
+            $this->view->share('uiDesign', $this->designs->forUser($user->id));
 
             return $handler($request, $user);
         };

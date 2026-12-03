@@ -32,6 +32,7 @@ final class ConfigGenerator
     private SpyGenerator $spy;
 
     private FollowMeGenerator $followMe;
+    private ParkConferenceGenerator $parkConf;
 
     /** @var list<array<string, mixed>> */
     private array $rules = [];
@@ -62,9 +63,11 @@ final class ConfigGenerator
         foreach ($extensions as $ext) {
             $byId[(int) $ext['id']] = $ext;
         }
-        $this->features = new FeatureGenerator($data ?? new PbxData(), $byId, $settings);
-        $this->spy = new SpyGenerator($data ?? new PbxData(), $byId, $this->features);
-        $this->followMe = new FollowMeGenerator($data ?? new PbxData(), $byId, self::outboundPrefix($settings));
+        $data ??= new PbxData();
+        $this->features = new FeatureGenerator($data, $byId, $settings);
+        $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
+        $this->spy = new SpyGenerator($data, $byId, $this->features);
+        $this->followMe = new FollowMeGenerator($data, $byId, self::outboundPrefix($settings));
         $this->rules = $data?->outboundRules ?? [];
         $this->callerIdBlocks = array_values(array_filter(
             $dids,
@@ -84,6 +87,8 @@ final class ConfigGenerator
             'voicemail.conf' => $this->voicemail($extensions, $settings),
             'queues.conf' => $this->features->queuesConf(self::HEADER),
             'musiconhold.conf' => $this->features->mohConf(self::HEADER),
+            'res_parking.conf' => $this->parkConf->resParkingConf(self::HEADER),
+            'confbridge.conf' => $this->parkConf->confbridgeConf(self::HEADER),
             'transports.conf' => $this->transports($settings),
             'rtp.conf' => $this->rtp($settings),
         ];
@@ -482,8 +487,9 @@ final class ConfigGenerator
         $out .= $this->features->internalLines();
         $out .= $this->spy->internalLines();
         $out .= FollowMeGenerator::toggleLines($this->features->code(FeatureCodes::FOLLOWME_TOGGLE));
+        $out .= $this->parkConf->internalLines();
         $out .= "exten => i,1,Congestion(3)\n\n";
-        $out .= $this->features->localContext($extensions);
+        $out .= rtrim($this->features->localContext($extensions), "\n") . "\n" . $this->parkConf->localLines() . "\n";
 
         // --- Ausgehend: Einordnung
         $out .= "[cenx-outbound]\n";
@@ -569,7 +575,8 @@ final class ConfigGenerator
             $out .= $this->extensionContext($ext);
         }
 
-        return $out . $this->features->contexts() . $this->spy->contexts() . $this->followMe->contexts();
+        return $out . $this->features->contexts() . $this->parkConf->contexts() . $this->spy->contexts()
+            . $this->followMe->contexts();
     }
 
     /**

@@ -135,6 +135,11 @@ final class AsteriskConfigurator
             followMe: FollowMe::loadAll($this->pdo),
             spyTargets: $spy['targets'],
             spyGroups: $spy['groups'],
+            parkingLots: $this->pdo->query('SELECT * FROM parking_lots ORDER BY id')->fetchAll(),
+            conferenceRooms: $withMembers(
+                $this->pdo->query('SELECT * FROM conference_rooms ORDER BY id')->fetchAll(),
+                $members('conference_moderators', 'room_id'),
+            ),
         );
     }
 

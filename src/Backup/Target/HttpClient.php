@@ -15,7 +15,7 @@ class HttpClient
     /**
      * @param array<string, string> $headers
      * @param array{0: string, 1: string}|null $basicAuth
-     * @return array{status: int, body: string}
+     * @return array{status: int, body: string, headers?: array<string, string>} Kopfzeilen klein geschrieben
      */
     public function request(
         string $method,
@@ -55,6 +55,15 @@ class HttpClient
         // Kein "Expect: 100-continue": manche Server antworten darauf nicht.
         $lines[] = 'Expect:';
         curl_setopt($curl, CURLOPT_HTTPHEADER, $lines);
+        $received = [];
+        curl_setopt($curl, CURLOPT_HEADERFUNCTION, static function ($c, string $line) use (&$received): int {
+            $pos = strpos($line, ':');
+            if ($pos !== false) {
+                $received[strtolower(trim(substr($line, 0, $pos)))] = trim(substr($line, $pos + 1));
+            }
+
+            return strlen($line);
+        });
 
         $response = curl_exec($curl);
         if ($file !== null) {
@@ -65,7 +74,11 @@ class HttpClient
             throw new RuntimeException(t('Verbindung fehlgeschlagen: {error}', ['error' => $error]));
         }
 
-        return ['status' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'body' => (string) $response];
+        return [
+            'status' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE),
+            'body' => (string) $response,
+            'headers' => $received,
+        ];
     }
 
     protected function init(string $url, bool $verifyTls): CurlHandle

@@ -73,4 +73,88 @@ final class AsteriskTest extends DatabaseTestCase
 
         self::assertFalse($status->connected);
     }
+
+    /**
+     * Parken über den Funktionscode, Anzeige als geparkter Anruf mit BLF-Zustand
+     * der Position; Konferenzraum mit Teilnehmerliste und Stummschalten.
+     */
+    public function testParkingAndConferenceWork(): void
+    {
+        $pdo = $this->pdo();
+        $pdo->exec(
+            "INSERT INTO extensions (id, number, display_name, sip_username, sip_secret, voicemail_pin)"
+            . " VALUES (51, '251', 'Park 251', 'cxtest251', 'TestSecret251TestSecret', '1234')",
+        );
+        $pdo->exec(
+            "INSERT INTO parking_lots (id, name, number, slot_start, slot_count, timeout_seconds)"
+            . " VALUES (3, 'Empfang', '770', '771', 3, 60)",
+        );
+        $pdo->exec("INSERT INTO conference_rooms (id, name, number, pin) VALUES (4, 'Team', '880', '4711')");
+        $pdo->exec('INSERT INTO conference_moderators (room_id, extension_id, position) VALUES (4, 51, 1)');
+
+        $engine = new AsteriskEngine($this->ami);
+        $configurator = new AsteriskConfigurator(
+            $pdo,
+            new ConfigGenerator(),
+            $engine,
+            new SettingsRepository($pdo),
+            new EventLog($pdo),
+            $this->dir,
+        );
+        self::assertTrue($configurator->apply(true));
+
+        $state = $this->ami->action('ExtensionState', ['Exten' => '771', 'Context' => 'cenx-internal']);
+        self::assertSame('park:771@cenx-park-3', $state['Hint'] ?? null, 'Position mit Hinweis für BLF');
+
+        // *0 parkt den Anrufer im ersten Parkplatz
+        $this->ami->action('Originate', [
+            'Channel' => 'Local/*0@cenx-internal',
+            'Application' => 'Wait',
+            'Data' => '20',
+            'CallerID' => '"Kunde" <06641234567>',
+            'Async' => 'true',
+        ]);
+        $parked = $this->waitFor(static fn (): array => $engine->parkedCalls());
+        self::assertSame('cenx-lot-3', $parked[0]['lot']);
+        self::assertSame('771', $parked[0]['space']);
+        self::assertSame('06641234567', $parked[0]['number']);
+        $state = $this->ami->action('ExtensionState', ['Exten' => '771', 'Context' => 'cenx-internal']);
+        self::assertSame('1', $state['Status'] ?? null, 'Position belegt');
+
+        // Eingeladen: ohne PIN als Teilnehmer im Raum
+        $this->ami->action('Originate', [
+            'Channel' => 'Local/invited@cenx-conf-4',
+            'Application' => 'Wait',
+            'Data' => '20',
+            'CallerID' => '"Gast" <06607654321>',
+            'Async' => 'true',
+        ]);
+        $rooms = $this->waitFor(static fn (): array => $engine->conferences());
+        $participant = $rooms['cenx-room-4']['participants'][0];
+        self::assertFalse($participant['moderator']);
+        self::assertFalse($participant['muted']);
+        $engine->conferenceAction('cenx-room-4', 'mute', $participant['channel']);
+        self::assertTrue($engine->conferences()['cenx-room-4']['participants'][0]['muted']);
+        $engine->conferenceAction('cenx-room-4', 'lock');
+        self::assertTrue($engine->conferences()['cenx-room-4']['locked']);
+        $engine->conferenceAction('cenx-room-4', 'kick', $participant['channel']);
+        $this->ami->action('Hangup', ['Channel' => '/^Local/']);
+    }
+
+    /**
+     * @param callable(): array<mixed> $probe
+     * @return array<mixed>
+     */
+    private function waitFor(callable $probe): array
+    {
+        $deadline = microtime(true) + 6;
+        do {
+            $result = $probe();
+            if ($result !== []) {
+                return $result;
+            }
+            usleep(200_000);
+        } while (microtime(true) < $deadline);
+        self::fail('Asterisk hat nicht rechtzeitig geantwortet.');
+    }
 }

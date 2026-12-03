@@ -272,6 +272,8 @@ final class WebclientController
                 'forwarding' => $this->forwarding($ext, $presence['away_target']),
                 'followme' => $this->followMe($ext),
                 'supervision' => $this->supervision($ext),
+                'park_code' => FeatureCodes::fromSettings($this->settings->all())->get(FeatureCodes::PARK),
+                'can_park' => (int) $this->pdo->query('SELECT COUNT(*) FROM parking_lots')->fetchColumn() > 0,
             ];
             $data['sip'] = [
                 'ws_url' => $this->wsUrl($request),
@@ -317,6 +319,7 @@ final class WebclientController
         return self::json([
             'members' => $members,
             'presence' => $this->presenceOf($user),
+            'parked' => $ext === null ? [] : $this->team->parked(),
             'counters' => [
                 'missed' => $missed,
                 'voicemail' => $voicemail,

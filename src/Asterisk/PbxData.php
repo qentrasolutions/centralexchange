@@ -29,6 +29,8 @@ final class PbxData
      * @param array<int, list<array{number: string, ring_seconds: int}>> $followMe Nebenstellen-ID => Ziele
      * @param array<int, list<int>> $spyTargets Nebenstellen-ID der Teamleitung => erlaubte Nebenstellen
      * @param array<int, list<int>> $spyGroups Nebenstellen-ID der Teamleitung => erlaubte Gruppen
+     * @param list<array<string, mixed>> $parkingLots nach ID sortiert
+     * @param list<array<string, mixed>> $conferenceRooms mit members (Moderatoren-Nebenstellen)
      */
     public function __construct(
         public readonly array $groups = [],
@@ -47,6 +49,8 @@ final class PbxData
         public readonly array $followMe = [],
         public readonly array $spyTargets = [],
         public readonly array $spyGroups = [],
+        public readonly array $parkingLots = [],
+        public readonly array $conferenceRooms = [],
     ) {
     }
 }

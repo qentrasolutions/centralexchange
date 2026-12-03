@@ -109,7 +109,52 @@ final class Team
      */
     public function liveStates(): array
     {
-        $cached = @file_get_contents($this->cacheFile);
+        return $this->cached($this->cacheFile, fn (): array => $this->engine->extensionStates());
+    }
+
+    /**
+     * Geparkte Anrufe mit Namen des Parkplatzes, gemeinsam zwischengespeichert wie die Zustände.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function parked(): array
+    {
+        $calls = $this->cached(
+            (string) preg_replace('/\.json$/', '', $this->cacheFile) . '-parked.json',
+            fn (): array => $this->engine->parkedCalls(),
+        );
+        if ($calls === []) {
+            return [];
+        }
+        $lots = [];
+        foreach ($this->pdo->query('SELECT id, name FROM parking_lots')->fetchAll() as $row) {
+            $lots['cenx-lot-' . (int) $row['id']] = (string) $row['name'];
+        }
+        $out = [];
+        foreach ($calls as $call) {
+            if (!isset($lots[$call['lot'] ?? ''])) {
+                continue;
+            }
+            $out[] = [
+                'space' => (string) $call['space'],
+                'lot' => $lots[$call['lot']],
+                'number' => (string) $call['number'],
+                'name' => (string) $call['name'],
+                'duration' => (int) $call['duration'],
+                'timeout' => (int) $call['timeout'],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param callable(): array<mixed> $load
+     * @return array<mixed>
+     */
+    private function cached(string $file, callable $load): array
+    {
+        $cached = @file_get_contents($file);
         if (is_string($cached)) {
             $data = json_decode($cached, true);
             $fresh = is_array($data) && is_float($data['at'] ?? null)
@@ -119,12 +164,12 @@ final class Team
             }
         }
 
-        $states = $this->engine->extensionStates();
-        $dir = dirname($this->cacheFile);
+        $states = $load();
+        $dir = dirname($file);
         if (is_dir($dir) || @mkdir($dir, 0770, true)) {
-            $tmp = $this->cacheFile . '.' . bin2hex(random_bytes(4));
+            $tmp = $file . '.' . bin2hex(random_bytes(4));
             if (@file_put_contents($tmp, json_encode(['at' => microtime(true), 'states' => $states])) !== false) {
-                @rename($tmp, $this->cacheFile);
+                @rename($tmp, $file);
             }
         }
 

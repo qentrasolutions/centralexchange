@@ -5,6 +5,7 @@
  * - Browser-Telefon über WebRTC mit SIP.js (F-WC-04, F-WC-05), Benachrichtigungen (F-WC-09)
  * - Anrufliste (F-WC-15), Kontakte (F-WC-16), Voicemail (F-WC-17), Warteschlangen (F-WC-24)
  * - Interner Chat: Einzel- und Gruppenchats, ungelesen-Zähler, Lesebestätigung, Long-Polling
+ * - Anruf parken und geparkte Anrufe abholen, Audio-Konferenzräume mit Moderation
  * - Umleitungen selbst einstellen (F-WC-13), hell/dunkel (F-WC-25)
  *
  * Kein Framework, keine Inline-Skripte (Content-Security-Policy). Texte laufen
@@ -99,6 +100,9 @@
         bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
         'bell-off': 'M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l2 2H8M10 21h4M3 3l18 18',
         back: 'M15 5l-7 7 7 7',
+        parking: 'M5 3h9a5 5 0 0 1 0 10H9v8H5zM9 7v2h5a1 1 0 0 0 0-2z',
+        conference: 'M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 9a2.5 2.5 0 1 0 0 5M20 9a2.5 2.5 0 1 0 0 5M7 21v-3a5 5 0 0 1 10 0v3',
+        lock: 'M6 11h12v10H6zM9 11V7a3 3 0 0 1 6 0v4',
         logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
         headset: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z'
     };
@@ -290,6 +294,7 @@
         contacts: t('Kontakte'),
         voicemail: t('Voicemail'),
         queues: t('Warteschlangen'),
+        conferences: t('Konferenzen'),
         chat: t('Chat'),
         meet: t('Meet'),
         settings: t('Einstellungen')
@@ -768,6 +773,140 @@
             root.appendChild(list);
         }).catch(failed);
     };
+
+    // Audio-Konferenzräume: Beitreten per Anruf, Moderatoren steuern und laden ein
+    var conferenceTimer = null;
+    views.conferences = function () {
+        clearTimeout(conferenceTimer);
+        if (!state.boot.extension) {
+            root.appendChild(empty(t('Diesem Konto ist keine Nebenstelle zugeordnet.')));
+            return;
+        }
+        function load() {
+            api('conferences').then(function (data) {
+                if (state.view !== 'conferences') {
+                    return;
+                }
+                renderConferences(data.rooms);
+                conferenceTimer = setTimeout(load, document.hidden ? 20000 : 4000);
+            }).catch(failed);
+        }
+        load();
+    };
+
+    function conferenceAction(room, action, channel) {
+        return api('conferences/action', { room_id: room.id, action: action, channel: channel || '' }).then(function () {
+            show('conferences');
+        }).catch(failed);
+    }
+
+    function inviteToConference(room) {
+        var input = h('input', { type: 'tel', placeholder: t('Nummer oder Nebenstelle') });
+        dialog(t('In „{name}“ einladen', { name: room.name }), h('div', { class: 'wc-form' }, input,
+            h('p', { class: 'wc-list__sub', text: t('Die Nummer wird angerufen und kommt nach dem Abheben in die Konferenz.') })),
+        t('Einladen'), function () {
+            var number = cleanNumber(input.value);
+            return api('conferences/invite', { room_id: room.id, number: number }).then(function () {
+                toast(t('{number} wird angerufen.', { number: number }));
+            });
+        });
+        setTimeout(function () {
+            input.focus();
+        }, 50);
+    }
+
+    function renderConferences(rooms) {
+        root.textContent = '';
+        if (rooms.length === 0) {
+            root.appendChild(empty(t('Es gibt keine Konferenzräume.')));
+            return;
+        }
+        var list = h('ul', { class: 'wc-list wc-conferences' });
+        rooms.forEach(function (room) {
+            var sub = room.count === 0
+                ? t('leer')
+                : (room.count === 1 ? t('1 Teilnehmer') : t('{count} Teilnehmer', { count: room.count }));
+            if (room.has_pin) {
+                sub += ' · ' + t('mit PIN');
+            }
+            if (room.locked) {
+                sub += ' · ' + t('gesperrt');
+            }
+            var controls = h('div', { class: 'wc-list__actions' });
+            if (room.moderator) {
+                controls.appendChild(iconButton('add', t('Einladen'), function () {
+                    inviteToConference(room);
+                }));
+                if (room.count > 0) {
+                    controls.appendChild(iconButton('lock', room.locked ? t('Konferenz entsperren') : t('Konferenz sperren'), function () {
+                        conferenceAction(room, room.locked ? 'unlock' : 'lock');
+                    }, { 'aria-pressed': room.locked ? 'true' : 'false' }));
+                }
+            }
+            controls.appendChild(h('button', {
+                type: 'button',
+                class: 'wc-button wc-button--primary',
+                text: t('Beitreten'),
+                onclick: function () {
+                    phone.call(room.number, room.name);
+                }
+            }));
+            var item = h('li', null,
+                h('span', { class: 'wc-avatar wc-avatar--small' }, icon('conference')),
+                h('div', { class: 'wc-list__main' },
+                    h('span', { class: 'wc-list__title', text: room.name + ' · ' + room.number }),
+                    h('span', { class: 'wc-list__sub', text: sub })),
+                controls);
+            list.appendChild(item);
+            if (room.participants.length > 0) {
+                var people = h('ul', { class: 'wc-list wc-conference__people' });
+                room.participants.forEach(function (p) {
+                    var who = p.name && p.name !== p.number ? p.name + ' · ' + p.number : (p.number || t('Unbekannt'));
+                    people.appendChild(h('li', null,
+                        avatar(p.name || p.number, null, 'wc-avatar--small'),
+                        h('div', { class: 'wc-list__main' },
+                            h('span', { class: 'wc-list__title', text: who }),
+                            h('span', { class: 'wc-list__sub', text: [p.moderator ? t('Moderator') : '', p.muted ? t('stumm') : '', duration(p.duration)].filter(Boolean).join(' · ') })),
+                        h('div', { class: 'wc-list__actions' },
+                            iconButton('mic', p.muted ? t('Ton an') : t('Stumm'), function () {
+                                conferenceAction(room, p.muted ? 'unmute' : 'mute', p.channel);
+                            }, { 'aria-pressed': p.muted ? 'true' : 'false' }),
+                            iconButton('hangup', t('Entfernen'), function () {
+                                conferenceAction(room, 'kick', p.channel);
+                            }))));
+                });
+                list.appendChild(h('li', { class: 'wc-conference__sub' }, people));
+            }
+        });
+        root.appendChild(list);
+        root.appendChild(h('p', { class: 'wc-empty', text: t('Am Telefon öffnet * in der Konferenz das Menü: 1 stumm, 4/6 leiser/lauter hören, 8 verlassen; Moderatoren: 2 sperren, 3 letzten entfernen.') }));
+    }
+
+    // Geparkte Anrufe: Leiste über jeder Ansicht, Abholen = Parkposition anrufen
+    var parkedEl = $('[data-parked]');
+    function renderParked(calls) {
+        if (!parkedEl) {
+            return;
+        }
+        parkedEl.textContent = '';
+        parkedEl.hidden = !calls || calls.length === 0;
+        (calls || []).forEach(function (c) {
+            var who = c.name && c.name !== c.number ? c.name + ' ' + c.number : (c.number || t('Unbekannt'));
+            parkedEl.appendChild(h('div', { class: 'wc-parked__call', title: c.lot },
+                icon('parking'),
+                h('strong', { text: c.space }),
+                h('span', { class: 'wc-parked__who', text: who }),
+                h('span', { class: 'wc-parked__time', text: duration(c.duration) }),
+                h('button', {
+                    type: 'button',
+                    class: 'wc-button wc-button--primary',
+                    text: t('Abholen'),
+                    onclick: function () {
+                        phone.call(c.space, t('Geparkt: {who}', { who: who }));
+                    }
+                })));
+        });
+    }
 
     function placeholder(iconName, title, text) {
         return h('div', { class: 'wc-placeholder' }, icon(iconName), h('h2', { text: title }), h('p', { text: text }));
@@ -1686,6 +1825,10 @@
             applyTheme();
         } }, h('option', { value: '', text: t('wie das System') }), h('option', { value: 'light', text: t('hell') }), h('option', { value: 'dark', text: t('dunkel') }));
         theme.value = storage('theme') || '';
+        var design = h('select', { 'data-design-select': '', onchange: function () {
+            setDesign(design.value);
+        } }, h('option', { value: 'classic', text: t('Klassisch') }), h('option', { value: 'modern', text: t('Modern') }));
+        design.value = currentDesign();
         var ringer = h('input', { type: 'checkbox', onchange: function () {
             setRinger(ringer.checked);
         } });
@@ -1725,6 +1868,7 @@
                 h('label', { class: 'wc-switch' }, ringer, h('span', { text: t('Klingelton im Browser') })),
                 h('label', { class: 'wc-switch' }, chatSoundBox, h('span', { text: t('Ton bei neuen Chatnachrichten') })),
                 h('label', null, h('span', { text: t('Darstellung') }), theme),
+                h('label', null, h('span', { text: t('Design') }), design),
                 notify)));
     };
 
@@ -1909,6 +2053,43 @@
             ringtone.stop();
         }
     }
+    // Design (klassisch/modern) am Konto speichern und sofort umschalten, ohne
+    // Neuladen: Ein laufendes Gespräch bleibt bestehen.
+    function currentDesign() {
+        return document.documentElement.getAttribute('data-design') === 'modern' ? 'modern' : 'classic';
+    }
+    function applyDesign(design) {
+        if (design === 'modern') {
+            document.documentElement.setAttribute('data-design', 'modern');
+        } else {
+            document.documentElement.removeAttribute('data-design');
+        }
+        var toggle = $('[data-design-toggle]');
+        if (toggle) {
+            $('[data-design-label]').textContent = design === 'modern'
+                ? toggle.getAttribute('data-label-classic')
+                : toggle.getAttribute('data-label-modern');
+        }
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+            meta.setAttribute('content', design === 'modern' ? '#0a0a0a' : '#1d2733');
+        }
+        document.querySelectorAll('[data-design-select]').forEach(function (select) {
+            select.value = design;
+        });
+    }
+    function setDesign(design) {
+        var previous = currentDesign();
+        applyDesign(design);
+        return api('design', { design: design }).catch(function (error) {
+            applyDesign(previous);
+            failed(error);
+        });
+    }
+    $('[data-design-toggle]').addEventListener('click', function () {
+        setDesign(currentDesign() === 'modern' ? 'classic' : 'modern');
+        setMenu(false);
+    });
     $('[data-ringer-toggle]').addEventListener('click', function () {
         setRinger(!state.ringer);
         setMenu(false);
@@ -1928,6 +2109,7 @@
             state.members = data.members;
             state.presence = data.presence;
             state.counters = data.counters;
+            renderParked(data.parked);
             renderMe();
             renderBadges();
             renderTeam();
@@ -2854,6 +3036,21 @@
             }, 50);
         }
 
+        // Parken: blind an den Funktionscode weiterverbinden; die Position zeigt die Leiste
+        function park(c) {
+            c.session.refer(target(state.boot.extension.park_code), {
+                requestDelegate: {
+                    onAccept: function () {
+                        toast(t('Geparkt. Abholen über die Parkposition oben.'));
+                        setTimeout(refreshTeam, 1200);
+                    },
+                    onReject: function () {
+                        toast(t('Parken nicht möglich.'), true);
+                    }
+                }
+            }).catch(failed);
+        }
+
         // Weiterverbinden mit Rückfrage: zweites Gespräch aufbauen, dann verbinden
         function attendedTransfer(c) {
             var other = calls.filter(function (o) {
@@ -2985,6 +3182,11 @@
                         buttons.appendChild(button(t('Mit Rückfrage'), 'transfer', function () {
                             attendedTransfer(c);
                         }));
+                        if (state.boot && state.boot.extension && state.boot.extension.can_park) {
+                            buttons.appendChild(button(t('Parken'), 'parking', function () {
+                                park(c);
+                            }));
+                        }
                         if (!mixer && calls.filter(function (o) {
                             return o.established;
                         }).length >= 2) {

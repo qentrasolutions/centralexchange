@@ -13,6 +13,7 @@
  * @var callable(): string $csrfToken
  * @var \Cenx\I18n\Translator $translator
  * @var string|null $logoVersion
+ * @var string $uiDesign classic oder modern
  */
 $name = $profile?->name() ?? $user->name();
 $nav = [
@@ -21,17 +22,18 @@ $nav = [
     ['contacts', t('Kontakte'), 'contacts'],
     ['voicemail', t('Voicemail'), 'voicemail'],
     ['queues', t('Warteschlangen'), 'queue'],
+    ['conferences', t('Konferenzen'), 'conference'],
     ['chat', t('Chat'), 'chat'],
     ['meet', t('Meet'), 'video'],
     ['settings', t('Einstellungen'), 'settings'],
 ];
 ?><!DOCTYPE html>
-<html lang="<?= e($translator->locale()) ?>">
+<html lang="<?= e($translator->locale()) ?>"<?= ($uiDesign ?? 'classic') === 'modern' ? ' data-design="modern"' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="csrf-token" content="<?= e($csrfToken()) ?>">
-    <meta name="theme-color" content="#1d2733">
+    <meta name="theme-color" content="<?= ($uiDesign ?? 'classic') === 'modern' ? '#0a0a0a' : '#1d2733' ?>">
     <title><?= e(t('Webclient')) ?> · <?= e($appName) ?></title>
     <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
     <link rel="manifest" href="/app/manifest.webmanifest">
@@ -43,6 +45,7 @@ $nav = [
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="<?= e($appName) ?>">
     <link rel="stylesheet" href="/assets/css/webclient.css">
+    <link rel="stylesheet" href="/assets/css/modern-webclient.css">
     <script src="/assets/vendor/sipjs/sip-0.21.2.min.js" defer></script>
     <script src="/assets/js/meet.js" defer></script>
     <script src="/assets/js/webclient.js" defer></script>
@@ -92,6 +95,11 @@ $nav = [
         <button type="button" role="menuitem" class="wc-menu__item" data-ringer-toggle>
             <?= $view->partial('partials/icon', ['name' => 'ring']) ?><span data-ringer-label><?= e(t('Klingelton aus')) ?></span>
         </button>
+        <?php $modern = ($uiDesign ?? 'classic') === 'modern'; ?>
+        <button type="button" role="menuitem" class="wc-menu__item" data-design-toggle
+                data-label-modern="<?= e(t('Modernes Design')) ?>" data-label-classic="<?= e(t('Klassisches Design')) ?>">
+            <?= $view->partial('partials/icon', ['name' => 'design']) ?><span data-design-label><?= e($modern ? t('Klassisches Design') : t('Modernes Design')) ?></span>
+        </button>
         <button type="button" role="menuitem" class="wc-menu__item" data-go="settings">
             <?= $view->partial('partials/icon', ['name' => 'settings']) ?><?= e(t('Einstellungen')) ?>
         </button>
@@ -137,6 +145,7 @@ $nav = [
         <div class="wc-toolbar__extra" data-toolbar-extra></div>
     </div>
     <div class="wc-banner" data-banner hidden></div>
+    <div class="wc-parked" data-parked hidden aria-label="<?= e(t('Geparkte Anrufe')) ?>"></div>
     <section class="wc-view" data-view-root aria-live="polite"></section>
     <?= $view->partial('partials/footer', ['class' => 'wc-footer']) ?>
 </main>

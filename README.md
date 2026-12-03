@@ -19,11 +19,14 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Zentrale Anrufbeschränkungen (Ausgehende Regeln > Beschränkungen): Vorlagen für Mehrwertnummern, Satellitennetze, Betrugsziele, Länderauswahl, eigene Präfixe, Ausnahmen je Nebenstelle oder Gruppe; Sperrliste einzelner Nummern ein- und/oder ausgehend mit Import (CSV oder Liste) und Export | fertig, mit echtem Asterisk 20 getestet |
 | Eigenes Logo, auch als Browser-Icon (Einstellungen > Allgemein) | fertig |
 | Ansagen-Bibliothek: Hochladen, Aufnahme im Browser und per Telefon (`*77`), Einsatz in Sprachmenüs, eingehenden Regeln (Begrüßung, Tag/Nacht), Klingelgruppen, Warteschlangen und als Ziel | fertig |
+| Anruf parken (Parken): Parkplätze mit Parknummer und Positionen, Funktionscode `*0`, Besetztlampen (BLF) an den Positionen, Rückruf an den Parkenden und Ziel bei Nichtabholen; im Webclient Knopf „Parken“ und Leiste mit geparkten Anrufen zum Abholen | fertig, mit echtem Asterisk 20 getestet |
+| Audio-Konferenzräume (ConfBridge): Teilnehmer- und Moderatoren-PIN, Moderatoren-Nebenstellen ohne PIN, Warten auf Moderator, Tastenmenü, als Ziel eingehender Regeln und Sprachmenüs; im Webclient Räume mit Teilnehmern, Stummschalten, Entfernen, Sperren und Einladen | fertig, mit echtem Asterisk 20 getestet |
 | Funktionscodes (Kennziffern wie `*97`, `*77`, Heranholen, Nicht stören, Rufumleitung) systemweit einstellbar (Einstellungen > Funktionscodes) | fertig |
 | Mithören, Flüstern, Aufschalten für Teamleitungen (ChanSpy): Stufe und erlaubte Nebenstellen/Gruppen je Nebenstelle, geschützte Nebenstellen, Funktionscodes `*90`/`*91`/`*92` und Knopf in der Team-Ansicht des Webclients | fertig, Wählplan mit Unit-Tests geprüft |
 | Follow Me: nach den eigenen Geräten weitere Ziele (intern oder extern) nacheinander oder gleichzeitig, Annahme mit Taste 1 bei externen Zielen, im Admin und im Webclient einstellbar, am Telefon mit `*21` aus/ein | fertig, Wählplan mit Unit-Tests geprüft |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
+| Auto-Provisioning der Tischtelefone: eigener Zugang je Telefon, zeitlich begrenzter Erstzugang, Hersteller-Dienste Yealink YMCS/RPS, Snom SRAPS und Grandstream GDMS, unbekannte Telefone mit „Hinzufügen“, Konfiguration neu laden und Neustart per Knopfdruck, Passwort der Telefon-Weboberfläche | fertig, Hersteller-Dienste noch nicht mit echten Konten getestet |
 | Telefonbuch: Firmentelefonbuch und persönliches Telefonbuch je Konto, am Tischtelefon (Yealink, Snom, Grandstream), im Webclient und über `/app/api/contacts` für die spätere App; Recht „Firmentelefonbuch bearbeiten“ je Konto | fertig |
 | Videokonferenzen mit Jitsi Meet (bis 12 Personen): Meetings im Webclient, Einladungslinks für Gäste, Firmenlogo im Meeting, Installation per `install.sh`, Einstellungen > Videokonferenzen | fertig; Webclient, Gastseite und Token getestet, Einrichtung von Jitsi auf echtem Server steht aus |
 | Webclient Ausbaustufe 2: interner Chat (Einzel- und Gruppenchats, ungelesen-Zähler, Lesebestätigung, Präsenz, Long-Polling) | fertig, mit zwei Browsern und am Smartphone-Layout getestet |
@@ -33,6 +36,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Firewall-Prüfung (Einstellungen > Firewall-Prüfung): öffentliche Adresse und NAT-Verhalten per STUN, DNS, Ports 80/443/5060/5061/RTP und WebSocket von außen, SIP-ALG-Erkennung. Prüfungen von außen über eine Gegenstelle `bin/cenx-firewall-probe` auf einem fremden Rechner; ohne sie „nicht geprüft“ statt falschem OK | fertig, mit nachgestellten Diensten und Gegenstelle getestet |
 | E-Mail-Versand (Einstellungen > E-Mail): eigener SMTP-Client mit STARTTLS/SSL und Anmeldung, Testnachricht mit Serverantwort, Warteschlange mit Wiederholungen. Sprachnachrichten als WAV-Anhang an die Adresse der Nebenstelle, verpasste Anrufe je Nebenstelle, Systembenachrichtigungen aus dem Ereignisprotokoll (fehlgeschlagene Sicherung, ablaufendes Zertifikat …) an die Administratoren | fertig, Sprachnachricht per E-Mail mit echtem Asterisk 20 getestet |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
+| Zwei Designs zum Umschalten: klassisch (bisher) und modern (schwarze Kopfleiste, kräftige Schrift, kantige Flächen); Wahl je Konto über die Kopfleiste, Mein Konto oder das Statusmenü im Webclient, gilt für Admin-Webinterface, Webclient (hell/dunkel) und Anmeldung. Umgesetzt als Theme-Schicht `modern-*.css`, die nur unter `<html data-design="modern">` greift | fertig |
 | Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | fertig für alle Seiten; Protokolle des Backup-Dienstes bleiben deutsch |
 
 ## Architektur
@@ -247,6 +251,17 @@ Tischtelefone bekommen bei der Provisionierung beide Telefonbücher. „Persönl
 | Grandstream | gemeinsam in `pb-<mac>/phonebook.xml` (Phonebook-XML-Download, P331) | |
 
 Webclient und spätere App lesen und schreiben über dieselbe Schnittstelle: `GET /app/api/contacts?book=all|company|personal&q=…` liefert je Eintrag `personal` und `editable`, `POST /app/api/contacts/save` (mit `book=company` für einen neuen Firmeneintrag) und `POST /app/api/contacts/delete`. `GET /app/api/bootstrap` meldet unter `user.can_edit_phonebook`, ob das Konto das Firmentelefonbuch ändern darf.
+
+### Auto-Provisioning der Tischtelefone
+
+Jedes Telefon holt seine Konfiguration unter `https://<host>/provision/` mit **eigenem Zugang** (HTTP Basic: Benutzername ist die MAC-Adresse, das Passwort erzeugt CENX). Damit bekommt es nur seine eigene Konfiguration, sein persönliches Telefonbuch und das Firmentelefonbuch; Abrufe fremder Dateien werden abgelehnt und im Ereignisprotokoll vermerkt.
+
+Neue Telefone kommen auf zwei Wegen zu ihrem Zugang (**Telefone → Provisionierung**):
+
+- **Hersteller-Dienst (Zero-Touch):** Mit hinterlegtem API-Zugang trägt CENX jedes angelegte Telefon beim Dienst des Herstellers ein. Yealink YMCS/RPS bekommt Adresse und Zugang je Telefon, Snom SRAPS die Einstellung `setting_server` mit Zugang. Grandstream GDMS bekommt das Gerät mit Seriennummer in den Standort; den Konfigurationsserver setzt man in GDMS einmal im Standort auf die Adresse mit Erstzugang.
+- **Erstzugang:** der gemeinsame Zugang für DHCP-Option 66 oder die Eingabe am Telefon. Er gilt nur, solange er geöffnet ist (24 Stunden, verlängerbar), und nur für angelegte Telefone, die sich noch nie mit eigenem Zugang gemeldet haben. Die ausgelieferte Konfiguration enthält den eigenen Zugang (Yealink `static.auto_provision.server.*`, Snom `setting_server`, Grandstream P237/P1360/P1361), danach wechselt das Telefon von selbst. Bestehende Anlagen öffnen ihn nach dem Update für 14 Tage, damit bereits eingerichtete Telefone umsteigen.
+
+Telefone, die eine Konfiguration abrufen wollen, aber nicht angelegt sind, erscheinen unter **Telefone** als „Unbekannte Telefone“ mit Hersteller, Modell (aus der Kennung) und Adresse und lassen sich mit einem Klick übernehmen. **Konfiguration neu laden** und **Telefon neu starten** schicken ein SIP NOTIFY `check-sync` an das angemeldete Telefon (auch für alle Telefone auf einmal). Ein unter Provisionierung eingetragenes Passwort setzt CENX auf allen Telefonen für die Weboberfläche (Benutzer `admin`).
 
 ## Backup und Wiederherstellung
 
