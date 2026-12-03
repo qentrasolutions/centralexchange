@@ -128,6 +128,11 @@ final class AsteriskConfigurator
             blockedOutbound: $blocked('outbound'),
             restrictions: $restrictions,
             year: (int) gmdate('Y'),
+            parkingLots: $this->pdo->query('SELECT * FROM parking_lots ORDER BY id')->fetchAll(),
+            conferenceRooms: $withMembers(
+                $this->pdo->query('SELECT * FROM conference_rooms ORDER BY id')->fetchAll(),
+                $members('conference_moderators', 'room_id'),
+            ),
         );
     }
 

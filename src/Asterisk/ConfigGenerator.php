@@ -29,6 +29,8 @@ final class ConfigGenerator
 {
     private FeatureGenerator $features;
 
+    private ParkConferenceGenerator $parkConf;
+
     /** @var list<array<string, mixed>> */
     private array $rules = [];
 
@@ -58,7 +60,9 @@ final class ConfigGenerator
         foreach ($extensions as $ext) {
             $byId[(int) $ext['id']] = $ext;
         }
-        $this->features = new FeatureGenerator($data ?? new PbxData(), $byId, $settings);
+        $data ??= new PbxData();
+        $this->features = new FeatureGenerator($data, $byId, $settings);
+        $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
         $this->rules = $data?->outboundRules ?? [];
         $this->callerIdBlocks = array_values(array_filter(
             $dids,
@@ -78,6 +82,8 @@ final class ConfigGenerator
             'voicemail.conf' => $this->voicemail($extensions, $settings),
             'queues.conf' => $this->features->queuesConf(self::HEADER),
             'musiconhold.conf' => $this->features->mohConf(self::HEADER),
+            'res_parking.conf' => $this->parkConf->resParkingConf(self::HEADER),
+            'confbridge.conf' => $this->parkConf->confbridgeConf(self::HEADER),
             'transports.conf' => $this->transports($settings),
             'rtp.conf' => $this->rtp($settings),
         ];
@@ -461,8 +467,9 @@ final class ConfigGenerator
         $out .= " same => n(nomailbox),Congestion(3)\n";
         $out .= "exten => _{$prefix}X.,1,Goto(cenx-outbound,\${EXTEN:1},1)\n";
         $out .= $this->features->internalLines();
+        $out .= $this->parkConf->internalLines();
         $out .= "exten => i,1,Congestion(3)\n\n";
-        $out .= $this->features->localContext($extensions);
+        $out .= rtrim($this->features->localContext($extensions), "\n") . "\n" . $this->parkConf->localLines() . "\n";
 
         // --- Ausgehend: Einordnung
         $out .= "[cenx-outbound]\n";
@@ -548,7 +555,7 @@ final class ConfigGenerator
             $out .= $this->extensionContext($ext);
         }
 
-        return $out . $this->features->contexts();
+        return $out . $this->features->contexts() . $this->parkConf->contexts();
     }
 
     /**

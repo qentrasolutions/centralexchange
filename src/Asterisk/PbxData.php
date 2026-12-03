@@ -26,6 +26,8 @@ final class PbxData
      * @param list<array<string, mixed>> $restrictions aktive Anrufbeschränkungen mit
      *        exempt_extensions und exempt_groups (IDs)
      * @param array<int, array{kind: string, rate: int}> $prompts
+     * @param list<array<string, mixed>> $parkingLots nach ID sortiert
+     * @param list<array<string, mixed>> $conferenceRooms mit members (Moderatoren-Nebenstellen)
      */
     public function __construct(
         public readonly array $groups = [],
@@ -41,6 +43,8 @@ final class PbxData
         public readonly array $blockedOutbound = [],
         public readonly array $restrictions = [],
         public readonly int $year = 2026,
+        public readonly array $parkingLots = [],
+        public readonly array $conferenceRooms = [],
     ) {
     }
 }

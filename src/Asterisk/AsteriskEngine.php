@@ -74,8 +74,8 @@ final class AsteriskEngine implements PbxEngine
                 throw new RuntimeException("Asterisk-Reload von {$module} fehlgeschlagen: {$reason}");
             }
         }
-        // Warteschlangen und Wartemusik: fehlt ein Modul, telefoniert die Anlage trotzdem.
-        foreach (['app_queue.so', 'res_musiconhold.so'] as $module) {
+        // Warteschlangen, Wartemusik, Parken, Konferenzen: fehlt ein Modul, telefoniert die Anlage trotzdem.
+        foreach (['app_queue.so', 'res_musiconhold.so', 'res_parking.so', 'app_confbridge.so'] as $module) {
             $this->ami->action('Reload', ['Module' => $module]);
         }
     }
@@ -291,6 +291,91 @@ final class AsteriskEngine implements PbxEngine
             'Timeout' => '30000',
             'Async' => 'true',
         ]);
+    }
+
+    public function parkedCalls(): array
+    {
+        try {
+            $this->ami->connect();
+            $items = $this->ami->listAction('ParkedCalls');
+        } catch (Throwable) {
+            return [];
+        }
+        $calls = [];
+        foreach ($items as $item) {
+            if (($item['Event'] ?? '') !== 'ParkedCall') {
+                continue;
+            }
+            $number = (string) ($item['ParkeeCallerIDNum'] ?? '');
+            $name = (string) ($item['ParkeeCallerIDName'] ?? '');
+            $calls[] = [
+                'lot' => (string) ($item['Parkinglot'] ?? ''),
+                'space' => (string) ($item['ParkingSpace'] ?? ''),
+                'number' => $number === '<unknown>' ? '' : $number,
+                'name' => $name === '<unknown>' ? '' : $name,
+                'duration' => (int) ($item['ParkingDuration'] ?? 0),
+                'timeout' => (int) ($item['ParkingTimeout'] ?? 0),
+            ];
+        }
+        usort($calls, static fn (array $a, array $b): int => [$a['lot'], (int) $a['space']]
+            <=> [$b['lot'], (int) $b['space']]);
+
+        return $calls;
+    }
+
+    public function conferences(): array
+    {
+        try {
+            $this->ami->connect();
+            $rooms = $this->ami->listAction('ConfbridgeListRooms');
+            $result = [];
+            foreach ($rooms as $room) {
+                $name = (string) ($room['Conference'] ?? '');
+                if (($room['Event'] ?? '') !== 'ConfbridgeListRooms' || !str_starts_with($name, 'cenx-room-')) {
+                    continue;
+                }
+                $participants = [];
+                foreach ($this->ami->listAction('ConfbridgeList', ['Conference' => $name]) as $item) {
+                    if (($item['Event'] ?? '') !== 'ConfbridgeList') {
+                        continue;
+                    }
+                    $number = (string) ($item['CallerIDNum'] ?? '');
+                    $callerName = (string) ($item['CallerIDName'] ?? '');
+                    $participants[] = [
+                        'channel' => (string) ($item['Channel'] ?? ''),
+                        'number' => $number === '<unknown>' ? '' : $number,
+                        'name' => $callerName === '<unknown>' ? '' : $callerName,
+                        'moderator' => ($item['Admin'] ?? 'No') === 'Yes',
+                        'muted' => ($item['Muted'] ?? 'No') === 'Yes',
+                        'duration' => (int) ($item['AnsweredTime'] ?? 0),
+                    ];
+                }
+                $result[$name] = ['locked' => ($room['Locked'] ?? 'No') === 'Yes', 'participants' => $participants];
+            }
+        } catch (Throwable) {
+            return [];
+        }
+
+        return $result;
+    }
+
+    public function conferenceAction(string $room, string $action, string $channel = ''): void
+    {
+        $actions = [
+            'mute' => 'ConfbridgeMute',
+            'unmute' => 'ConfbridgeUnmute',
+            'kick' => 'ConfbridgeKick',
+            'lock' => 'ConfbridgeLock',
+            'unlock' => 'ConfbridgeUnlock',
+        ];
+        if (!isset($actions[$action])) {
+            throw new RuntimeException("Unbekannte Konferenz-Aktion: {$action}");
+        }
+        $fields = ['Conference' => $room];
+        if (in_array($action, ['mute', 'unmute', 'kick'], true)) {
+            $fields['Channel'] = $channel;
+        }
+        $this->expectSuccess($actions[$action], $fields);
     }
 
     /**
