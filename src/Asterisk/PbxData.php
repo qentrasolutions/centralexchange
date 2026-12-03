@@ -26,6 +26,9 @@ final class PbxData
      * @param list<array<string, mixed>> $restrictions aktive Anrufbeschränkungen mit
      *        exempt_extensions und exempt_groups (IDs)
      * @param array<int, array{kind: string, rate: int}> $prompts
+     * @param array<int, list<array{number: string, ring_seconds: int}>> $followMe Nebenstellen-ID => Ziele
+     * @param array<int, list<int>> $spyTargets Nebenstellen-ID der Teamleitung => erlaubte Nebenstellen
+     * @param array<int, list<int>> $spyGroups Nebenstellen-ID der Teamleitung => erlaubte Gruppen
      */
     public function __construct(
         public readonly array $groups = [],
@@ -41,6 +44,9 @@ final class PbxData
         public readonly array $blockedOutbound = [],
         public readonly array $restrictions = [],
         public readonly int $year = 2026,
+        public readonly array $followMe = [],
+        public readonly array $spyTargets = [],
+        public readonly array $spyGroups = [],
     ) {
     }
 }

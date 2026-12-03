@@ -27,6 +27,10 @@ final class FeatureCodes
     public const QUEUE_LOGIN = 'queue_login';
     public const QUEUE_LOGOUT = 'queue_logout';
     public const DAY_NIGHT = 'day_night';
+    public const FOLLOWME_TOGGLE = 'followme_toggle';
+    public const SPY_LISTEN = 'spy_listen';
+    public const SPY_WHISPER = 'spy_whisper';
+    public const SPY_BARGE = 'spy_barge';
 
     /** Schlüssel => Standardcode, in der Reihenfolge der Anzeige */
     public const DEFAULTS = [
@@ -41,6 +45,10 @@ final class FeatureCodes
         self::QUEUE_LOGIN => '*45',
         self::QUEUE_LOGOUT => '*46',
         self::DAY_NIGHT => '*28',
+        self::FOLLOWME_TOGGLE => '*21',
+        self::SPY_LISTEN => '*90',
+        self::SPY_WHISPER => '*91',
+        self::SPY_BARGE => '*92',
     ];
 
     public const SETTING_PREFIX = 'feature_code_';
@@ -160,6 +168,10 @@ final class FeatureCodes
             self::QUEUE_LOGIN => t('Warteschlange anmelden'),
             self::QUEUE_LOGOUT => t('Warteschlange abmelden'),
             self::DAY_NIGHT => t('Tag/Nacht umschalten'),
+            self::FOLLOWME_TOGGLE => t('Follow Me ein/aus'),
+            self::SPY_LISTEN => t('Mithören'),
+            self::SPY_WHISPER => t('Flüstern'),
+            self::SPY_BARGE => t('Aufschalten'),
         ];
     }
 
@@ -186,6 +198,12 @@ final class FeatureCodes
             self::QUEUE_LOGIN => t('{code} + Nummer der Warteschlange meldet die eigene Nebenstelle als Agent an.'),
             self::QUEUE_LOGOUT => t('{code} + Nummer der Warteschlange meldet wieder ab.'),
             self::DAY_NIGHT => t('{code} + Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.'),
+            self::FOLLOWME_TOGGLE => t(
+                '{code} schaltet das eingerichtete Follow Me der eigenen Nebenstelle aus und wieder ein.',
+            ),
+            self::SPY_LISTEN => t('{code} + Nebenstelle (z. B. {code}201) hört ein laufendes Gespräch still mit.'),
+            self::SPY_WHISPER => t('{code} + Nebenstelle: nur die Nebenstelle hört Sie, der Gesprächspartner nicht.'),
+            self::SPY_BARGE => t('{code} + Nebenstelle schaltet sich ins Gespräch auf, beide Seiten hören Sie.'),
         ];
     }
 }

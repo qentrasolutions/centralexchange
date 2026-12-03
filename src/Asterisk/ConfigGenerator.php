@@ -28,6 +28,10 @@ final class ConfigGenerator
 {
     private FeatureGenerator $features;
 
+    private SpyGenerator $spy;
+
+    private FollowMeGenerator $followMe;
+
     /** @var list<array<string, mixed>> */
     private array $rules = [];
 
@@ -55,6 +59,8 @@ final class ConfigGenerator
             $byId[(int) $ext['id']] = $ext;
         }
         $this->features = new FeatureGenerator($data ?? new PbxData(), $byId, $settings);
+        $this->spy = new SpyGenerator($data ?? new PbxData(), $byId, $this->features);
+        $this->followMe = new FollowMeGenerator($data ?? new PbxData(), $byId, self::outboundPrefix($settings));
         $this->rules = $data?->outboundRules ?? [];
         $this->restrictions = new CallRestrictions(
             $data?->restrictions ?? [],
@@ -71,6 +77,14 @@ final class ConfigGenerator
             'transports.conf' => $this->transports($settings),
             'rtp.conf' => $this->rtp($settings),
         ];
+    }
+
+    /**
+     * @param array<string, string> $settings
+     */
+    public static function outboundPrefix(array $settings): string
+    {
+        return preg_match('/^[0-9]$/', $settings['outbound_prefix'] ?? '') === 1 ? $settings['outbound_prefix'] : '0';
     }
 
     public static function endpointName(array $extension): string
@@ -150,6 +164,11 @@ final class ConfigGenerator
             if ($exempt !== '') {
                 // Ausnahmen von zentralen Anrufbeschränkungen
                 $setVars[] = 'CENX_EXEMPT=' . $exempt;
+            }
+            $spy = SpyGenerator::setVar($ext);
+            if ($spy !== null) {
+                // Mithören, Flüstern, Aufschalten: höchste erlaubte Stufe
+                $setVars[] = $spy;
             }
             $out .= $this->section($name, $endpoint, $setVars);
             $out .= $this->section($name . '-auth', [
@@ -409,7 +428,7 @@ final class ConfigGenerator
      */
     private function dialplan(array $extensions, array $trunks, array $dids, array $byId, array $settings): string
     {
-        $prefix = preg_match('/^[0-9]$/', $settings['outbound_prefix'] ?? '') ? $settings['outbound_prefix'] : '0';
+        $prefix = self::outboundPrefix($settings);
         $maxCalls = max(0, (int) ($settings['max_concurrent_calls'] ?? 0));
         $out = self::HEADER . "\n";
 
@@ -431,6 +450,8 @@ final class ConfigGenerator
         $out .= " same => n(nomailbox),Congestion(3)\n";
         $out .= "exten => _{$prefix}X.,1,Goto(cenx-outbound,\${EXTEN:1},1)\n";
         $out .= $this->features->internalLines();
+        $out .= $this->spy->internalLines();
+        $out .= FollowMeGenerator::toggleLines($this->features->code(FeatureCodes::FOLLOWME_TOGGLE));
         $out .= "exten => i,1,Congestion(3)\n\n";
         $out .= $this->features->localContext($extensions);
 
@@ -508,7 +529,7 @@ final class ConfigGenerator
             $out .= $this->extensionContext($ext);
         }
 
-        return $out . $this->features->contexts();
+        return $out . $this->features->contexts() . $this->spy->contexts() . $this->followMe->contexts();
     }
 
     /**
@@ -532,7 +553,8 @@ final class ConfigGenerator
             if ((int) ($trunk['record_calls'] ?? 0) === 1) {
                 $out .= " same => n,Gosub(cenx-record,s,1)\n";
             }
-            $out .= " same => n,Dial(PJSIP/{$number}@{$name},,T)\n";
+            // CENX_DIALOPT: zusätzliche Dial-Optionen, z. B. Annahme mit Taste 1 bei Follow Me
+            $out .= " same => n,Dial(PJSIP/{$number}@{$name},,T\${CENX_DIALOPT})\n";
             if ($i < $last) {
                 // Nur bei technischem Fehler auf den nächsten Trunk ausweichen, nicht bei besetzt
                 $out .= ' same => n,GotoIf($["${DIALSTATUS}" != "CHANUNAVAIL"'
@@ -673,6 +695,9 @@ final class ConfigGenerator
         }
         if ((int) ($ext['recording_enabled'] ?? 0) === 1) {
             $out .= " same => n,Gosub(cenx-record,s,1)\n";
+        }
+        if ($this->followMe->active($ext)) {
+            $out .= $this->followMe->lines($ext, $timeout);
         }
         $out .= ' same => n,Dial(' . self::dialTarget($ext) . ",{$timeout},t)\n";
         $out .= " same => n,GotoIf(\$[\"\${DIALSTATUS}\" = \"BUSY\"]?busy)\n";
