@@ -9,6 +9,8 @@ use Cenx\Event\Severity;
 use Cenx\Mail\MailSettings;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Settings\SettingsRepository;
+use Cenx\Telephony\FollowMe;
+use Cenx\Telephony\Supervision;
 use PDO;
 use RuntimeException;
 
@@ -103,6 +105,8 @@ final class AsteriskConfigurator
             $prompts[(int) $row['id']] = ['kind' => (string) $row['kind'], 'rate' => (int) $row['sample_rate']];
         }
 
+        $spy = Supervision::loadAll($this->pdo);
+
         return new PbxData(
             groups: $withMembers(
                 $this->pdo->query('SELECT * FROM extension_groups ORDER BY id')->fetchAll(),
@@ -128,6 +132,9 @@ final class AsteriskConfigurator
             blockedOutbound: $blocked('outbound'),
             restrictions: $restrictions,
             year: (int) gmdate('Y'),
+            followMe: FollowMe::loadAll($this->pdo),
+            spyTargets: $spy['targets'],
+            spyGroups: $spy['groups'],
             parkingLots: $this->pdo->query('SELECT * FROM parking_lots ORDER BY id')->fetchAll(),
             conferenceRooms: $withMembers(
                 $this->pdo->query('SELECT * FROM conference_rooms ORDER BY id')->fetchAll(),

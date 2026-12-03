@@ -370,6 +370,7 @@ a.topbar__user:hover { color: var(--cenx-brand); }
 .hours__row { display: grid !important; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; }
 .ivr-options__row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; }
 .ivr-options__row[data-external="0"] [data-destination-number] { visibility: hidden; }
+.followme__row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) 6rem auto; gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; }
 .ivr-options__digit {
     display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 6px;
     background: var(--cenx-bg); font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

@@ -371,6 +371,7 @@ final class Kernel
         $this->router->get('/app/api/queues', $api($app->queues(...)));
         $this->router->post('/app/api/queues/login', $api($app->queueLogin(...)));
         $this->router->post('/app/api/forwarding', $api($app->saveForwarding(...)));
+        $this->router->post('/app/api/followme', $api($app->saveFollowMe(...)));
         // Audio-Konferenzräume
         $conferences = new ConferenceController($pdo, $engine, $audit);
         $this->router->get('/app/api/conferences', $api($conferences->list(...)));

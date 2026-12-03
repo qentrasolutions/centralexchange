@@ -103,7 +103,8 @@
         parking: 'M5 3h9a5 5 0 0 1 0 10H9v8H5zM9 7v2h5a1 1 0 0 0 0-2z',
         conference: 'M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 9a2.5 2.5 0 1 0 0 5M20 9a2.5 2.5 0 1 0 0 5M7 21v-3a5 5 0 0 1 10 0v3',
         lock: 'M6 11h12v10H6zM9 11V7a3 3 0 0 1 6 0v4',
-        logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10'
+        logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+        headset: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z'
     };
 
     function icon(name) {
@@ -434,6 +435,11 @@
                         phone.call(m.mobile, m.name);
                     }));
                 }
+                if (m.can_spy && (m.live === 'inuse' || m.live === 'busy' || m.live === 'onhold')) {
+                    actions.appendChild(iconButton('headset', t('Gespräch von {name} mithören', { name: m.name }), function () {
+                        spyDialog(m);
+                    }));
+                }
             }
             actions.appendChild(iconButton('star', m.favorite ? t('Aus Favoriten entfernen') : t('Zu Favoriten'), function () {
                 m.favorite = !m.favorite;
@@ -449,6 +455,32 @@
                 actions));
         });
         return grid;
+    }
+
+    // Mithören, Flüstern, Aufschalten: wählt Funktionscode + Nebenstelle; die
+    // Anlage prüft die Berechtigung noch einmal selbst.
+    var SPY_MODES = [
+        ['listen', t('Mithören'), t('Sie hören still mit, niemand hört Sie.')],
+        ['whisper', t('Flüstern'), t('Nur {name} hört Sie, der Gesprächspartner nicht.')],
+        ['barge', t('Aufschalten'), t('Sie sind im Gespräch, beide Seiten hören Sie.')]
+    ];
+    function spyDialog(m) {
+        var codes = (state.boot.extension && state.boot.extension.supervision && state.boot.extension.supervision.codes) || {};
+        var list = h('div', { class: 'wc-spy' });
+        SPY_MODES.forEach(function (mode) {
+            if (!codes[mode[0]]) {
+                return;
+            }
+            list.appendChild(h('button', {
+                type: 'button',
+                class: 'wc-button wc-spy__mode',
+                onclick: function () {
+                    dialogEl.close();
+                    phone.call(codes[mode[0]] + m.number, mode[1] + ': ' + m.name);
+                }
+            }, h('strong', { text: mode[1] }), h('span', { class: 'wc-hint', text: mode[2].replace('{name}', m.name) })));
+        });
+        dialog(t('Gespräch von {name}', { name: m.name }), list, null, function () {});
     }
 
     // Anrufliste (F-WC-15)
@@ -1781,7 +1813,7 @@
                 }).catch(failed);
             });
             root.appendChild(h('div', { class: 'wc-card' },
-                h('h2', { text: t('Umleitungen für Nebenstelle {number}', { number: state.boot.extension.number }) }), form));
+                h('h2', { text: t('Umleitungen für Nebenstelle {number}', { number: state.boot.extension.number }) }), form));            root.appendChild(followMeCard());
         }
 
         var device = h('select', { onchange: function () {
@@ -1839,6 +1871,53 @@
                 h('label', null, h('span', { text: t('Design') }), design),
                 notify)));
     };
+
+    // Follow Me: nach den eigenen Geräten weitere Nummern klingeln lassen
+    function followMeCard() {
+        var fm = state.boot.extension.followme;
+        var form = h('form', { class: 'wc-form' });
+        var enabled = h('input', { type: 'checkbox' });
+        enabled.checked = fm.enabled;
+        var strategy = h('select', null,
+            h('option', { value: 'sequential', text: t('nacheinander') }),
+            h('option', { value: 'simultaneous', text: t('gleichzeitig') }));
+        strategy.value = fm.strategy;
+        var confirm = h('input', { type: 'checkbox' });
+        confirm.checked = fm.confirm;
+        form.appendChild(h('label', { class: 'wc-switch' }, enabled, h('span', { text: t('Follow Me aktiv') })));
+        if (fm.paused) {
+            form.appendChild(h('p', { class: 'wc-hint', text: t('Am Telefon mit {code} vorübergehend ausgeschaltet. Speichern schaltet es wieder ein.', { code: fm.toggle_code }) }));
+        }
+        form.appendChild(h('label', null, h('span', { text: t('Ziele klingeln') }), strategy,
+            h('span', { class: 'wc-hint', text: t('Zuerst klingeln immer Ihre eigenen Geräte. Nacheinander: danach jedes Ziel der Reihe nach.') })));
+        var rows = [];
+        for (var i = 0; i < fm.max_entries; i++) {
+            var entry = fm.entries[i] || { number: '', ring_seconds: '' };
+            var number = h('input', { type: 'tel', placeholder: t('Nummer oder Nebenstelle'), 'aria-label': t('Ziel {nr}', { nr: i + 1 }) });
+            number.value = entry.number;
+            var seconds = h('input', { type: 'number', min: '5', max: '120', placeholder: '20', 'aria-label': t('Klingeldauer in Sekunden') });
+            seconds.value = entry.ring_seconds;
+            rows.push([number, seconds]);
+            form.appendChild(h('div', { class: 'wc-followme__row' }, h('span', { text: (i + 1) + '.' }), number, seconds, h('span', { class: 'wc-hint', text: t('Sek.') })));
+        }
+        form.appendChild(h('label', { class: 'wc-switch' }, confirm, h('span', { text: t('Externe Ziele nehmen mit Taste 1 an') })));
+        form.appendChild(h('p', { class: 'wc-hint', text: t('Mit {code} am Telefon aus- und wieder einschalten. „Sofort umleiten“ und „Nicht stören“ haben Vorrang.', { code: fm.toggle_code }) }));
+        form.appendChild(h('div', { class: 'wc-form__actions' }, h('button', { type: 'submit', class: 'wc-button wc-button--primary', text: t('Speichern') })));
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            var data = { enabled: enabled.checked ? '1' : '0', strategy: strategy.value, confirm: confirm.checked ? '1' : '0' };
+            rows.forEach(function (row, index) {
+                data['numbers[' + index + ']'] = row[0].value;
+                data['seconds[' + index + ']'] = row[1].value;
+            });
+            api('followme', data).then(function (result) {
+                state.boot.extension.followme = result.followme;
+                toast(result.warning || t('Follow Me gespeichert.'), Boolean(result.warning));
+                show('settings');
+            }).catch(failed);
+        });
+        return h('div', { class: 'wc-card' }, h('h2', { text: t('Follow Me') }), form);
+    }
 
     function applyTheme() {
         var theme = storage('theme');

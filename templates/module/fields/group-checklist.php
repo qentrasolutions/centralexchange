@@ -4,7 +4,7 @@
  *
  * @var \Cenx\Admin\Field $field
  * @var list<int>|null $value
- * @var \Cenx\Admin\Modules\CallRestrictionsModule $module
+ * @var \Cenx\Admin\Modules\CallRestrictionsModule|\Cenx\Admin\Modules\ExtensionsModule $module
  */
 $selected = is_array($value) ? $value : [];
 $groupChoices = $module->groupChoices();
@@ -14,7 +14,7 @@ $groupChoices = $module->groupChoices();
     <?php if ($groupChoices === []) : ?>
         <p class="muted"><?= e(t('Es gibt noch keine Gruppen.')) ?></p>
     <?php else : ?>
-        <p class="hint"><?= e(t('Alle Mitglieder dieser Gruppen dürfen trotzdem wählen.')) ?></p>
+        <p class="hint"><?= e($field->hint !== '' ? $field->hint : t('Alle Mitglieder dieser Gruppen dürfen trotzdem wählen.')) ?></p>
         <div class="members__list">
             <?php foreach ($groupChoices as $id => $name) : ?>
                 <label class="check">

@@ -169,4 +169,16 @@ final class FeatureCodesTest extends TestCase
             'ring_timeout_seconds' => 20,
         ];
     }
+
+    public function testNewCodesAfterUpdateDoNotResetCustomCodes(): void
+    {
+        // Vor dem Update auf *21 gelegt; Follow Me hätte standardmäßig auch *21
+        $codes = FeatureCodes::fromSettings(['feature_code_dnd_on' => '*21', 'feature_code_voicemail' => '*9']);
+
+        self::assertSame('*21', $codes->get(FeatureCodes::DND_ON));
+        self::assertSame('*9', $codes->get(FeatureCodes::VOICEMAIL));
+        self::assertNotSame('*21', $codes->get(FeatureCodes::FOLLOWME_TOGGLE));
+        self::assertStringStartsNotWith('*9', $codes->get(FeatureCodes::SPY_LISTEN));
+        self::assertCount(count(FeatureCodes::DEFAULTS), array_unique($codes->all()));
+    }
 }

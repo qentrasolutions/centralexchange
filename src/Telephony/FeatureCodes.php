@@ -27,6 +27,10 @@ final class FeatureCodes
     public const QUEUE_LOGIN = 'queue_login';
     public const QUEUE_LOGOUT = 'queue_logout';
     public const DAY_NIGHT = 'day_night';
+    public const FOLLOWME_TOGGLE = 'followme_toggle';
+    public const SPY_LISTEN = 'spy_listen';
+    public const SPY_WHISPER = 'spy_whisper';
+    public const SPY_BARGE = 'spy_barge';
     public const PARK = 'park';
 
     /** Schlüssel => Standardcode, in der Reihenfolge der Anzeige */
@@ -42,7 +46,20 @@ final class FeatureCodes
         self::QUEUE_LOGIN => '*45',
         self::QUEUE_LOGOUT => '*46',
         self::DAY_NIGHT => '*28',
+        self::FOLLOWME_TOGGLE => '*21',
+        self::SPY_LISTEN => '*90',
+        self::SPY_WHISPER => '*91',
+        self::SPY_BARGE => '*92',
         self::PARK => '*0',
+    ];
+
+    /** Codes, die es erst seit einem Update gibt (siehe fromSettings). */
+    private const ADDED_LATER = [
+        self::PARK,
+        self::FOLLOWME_TOGGLE,
+        self::SPY_LISTEN,
+        self::SPY_WHISPER,
+        self::SPY_BARGE,
     ];
 
     public const SETTING_PREFIX = 'feature_code_';
@@ -71,8 +88,24 @@ final class FeatureCodes
     public static function fromSettings(array $settings): self
     {
         $input = [];
+        $missing = [];
         foreach (self::DEFAULTS as $key => $default) {
-            $input[$key] = (string) ($settings[self::SETTING_PREFIX . $key] ?? $default);
+            if (isset($settings[self::SETTING_PREFIX . $key])) {
+                $input[$key] = (string) $settings[self::SETTING_PREFIX . $key];
+            } else {
+                $missing[] = $key;
+            }
+        }
+        // Neue Funktionen nach einem Update: Kollidiert ihr Standardcode mit einem
+        // selbst eingestellten Code, bekommen sie einen freien statt alle Codes zurückzusetzen.
+        foreach ($missing as $key) {
+            $input[$key] = self::DEFAULTS[$key];
+        }
+        foreach (array_intersect($missing, self::ADDED_LATER) as $key) {
+            $others = array_diff_key($input, [$key => true]);
+            if (!self::isFree($input[$key], $others)) {
+                $input[$key] = self::freeCode($others);
+            }
         }
         try {
             return self::fromInput($input);
@@ -119,6 +152,36 @@ final class FeatureCodes
         return new self($codes);
     }
 
+    /**
+     * @param array<string, string> $taken
+     */
+    private static function isFree(string $code, array $taken): bool
+    {
+        foreach ($taken as $other) {
+            if (str_starts_with($other, $code) || str_starts_with($code, $other)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<string, string> $taken
+     */
+    private static function freeCode(array $taken): string
+    {
+        foreach (['*', '#'] as $start) {
+            for ($i = 10; $i <= 99; $i++) {
+                if (self::isFree($start . $i, $taken)) {
+                    return $start . $i;
+                }
+            }
+        }
+
+        return '#*#*#'; // praktisch unerreichbar; fromInput meldet dann den Konflikt
+    }
+
     public function get(string $key): string
     {
         return $this->codes[$key] ?? throw new InvalidArgumentException("Unbekannter Funktionscode: {$key}");
@@ -162,6 +225,10 @@ final class FeatureCodes
             self::QUEUE_LOGIN => t('Warteschlange anmelden'),
             self::QUEUE_LOGOUT => t('Warteschlange abmelden'),
             self::DAY_NIGHT => t('Tag/Nacht umschalten'),
+            self::FOLLOWME_TOGGLE => t('Follow Me ein/aus'),
+            self::SPY_LISTEN => t('Mithören'),
+            self::SPY_WHISPER => t('Flüstern'),
+            self::SPY_BARGE => t('Aufschalten'),
             self::PARK => t('Anruf parken'),
         ];
     }
@@ -189,6 +256,12 @@ final class FeatureCodes
             self::QUEUE_LOGIN => t('{code} + Nummer der Warteschlange meldet die eigene Nebenstelle als Agent an.'),
             self::QUEUE_LOGOUT => t('{code} + Nummer der Warteschlange meldet wieder ab.'),
             self::DAY_NIGHT => t('{code} + Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.'),
+            self::FOLLOWME_TOGGLE => t(
+                '{code} schaltet das eingerichtete Follow Me der eigenen Nebenstelle aus und wieder ein.',
+            ),
+            self::SPY_LISTEN => t('{code} + Nebenstelle (z. B. {code}201) hört ein laufendes Gespräch still mit.'),
+            self::SPY_WHISPER => t('{code} + Nebenstelle: nur die Nebenstelle hört Sie, der Gesprächspartner nicht.'),
+            self::SPY_BARGE => t('{code} + Nebenstelle schaltet sich ins Gespräch auf, beide Seiten hören Sie.'),
             self::PARK => t(
                 'Gespräch an {code} weiterverbinden: Der Anrufer wartet auf der ersten freien Parkposition, '
                     . 'abholen durch Wählen der Position (z. B. 701).',

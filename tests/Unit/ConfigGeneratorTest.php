@@ -368,12 +368,12 @@ final class ConfigGeneratorTest extends TestCase
             " same => n,Set(CENX_NUM=\${EXTEN})\n"
                 . ' same => n,ExecIf($["${CENX_NUM:0:2}" = "00"]?Set(CENX_NUM=+${CENX_NUM:2}))' . "\n"
                 . ' same => n,ExecIf($["${CENX_NUM:0:1}" = "0"]?Set(CENX_NUM=+43${CENX_NUM:1}))' . "\n"
-                . " same => n,Dial(PJSIP/\${CENX_NUM}@cenx-trunk-1,,T)\n",
+                . " same => n,Dial(PJSIP/\${CENX_NUM}@cenx-trunk-1,,T\${CENX_DIALOPT})\n",
             $plan,
         );
         self::assertStringContainsString('Set(CENX_NUM=0043${CENX_NUM:1})', $plan);
-        self::assertStringContainsString('Dial(PJSIP/${CENX_NUM}@cenx-trunk-2,,T)', $plan);
-        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@cenx-trunk-3,,T)', $plan);
+        self::assertStringContainsString('Dial(PJSIP/${CENX_NUM}@cenx-trunk-2,,T${CENX_DIALOPT})', $plan);
+        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@cenx-trunk-3,,T${CENX_DIALOPT})', $plan);
     }
 
     public function testTrunkRegistersFromUserViaProxyWithSrtp(): void

@@ -12,9 +12,12 @@ use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\Destination;
 use Cenx\Telephony\ExtensionNumber;
 use Cenx\Telephony\FeatureCodes;
+use Cenx\Telephony\FollowMe;
 use Cenx\Telephony\InternalNumbers;
 use Cenx\Telephony\SecretGenerator;
+use Cenx\Telephony\SpyMode;
 use InvalidArgumentException;
+use PDO;
 
 /**
  * Nebenstellen (F-TEL-01, F-TEL-05, F-TEL-06, F-TEL-08, F-VM-01, F-ADM-01).
@@ -101,6 +104,8 @@ final class ExtensionsModule extends Module
         $phone = t('Telefonie');
         $voicemail = t('Voicemail');
         $forward = t('Umleitungen');
+        $followMe = t('Follow Me');
+        $spy = t('Mithören, Flüstern, Aufschalten');
 
         return $this->fields = [
             new Field('number', t('Nummer'), required: true, max: 6, section: $general, hint: t('Interne Kurzwahl')),
@@ -197,6 +202,75 @@ final class ExtensionsModule extends Module
                 nullable: true,
                 hint: t('Interne Nummer oder externe Nummer mit Amtsholung, z. B. 00664…')
             ),
+            new Field(
+                'followme_enabled',
+                t('Follow Me aktiv'),
+                'checkbox',
+                section: $followMe,
+                hint: t(
+                    'Mit {code} lässt es sich am Telefon vorübergehend aus- und wieder einschalten. '
+                        . '„Sofort umleiten“ und „Nicht stören“ haben Vorrang.',
+                    ['code' => $this->featureCode(FeatureCodes::FOLLOWME_TOGGLE)],
+                )
+            ),
+            new Field(
+                'followme_strategy',
+                t('Ziele klingeln'),
+                'select',
+                options: FollowMe::strategies(),
+                default: FollowMe::SEQUENTIAL,
+                section: $followMe,
+                hint: t('Nacheinander: erst die eigenen Geräte (Klingeldauer oben), dann jedes Ziel der Reihe nach.')
+            ),
+            new Field(
+                'followme_confirm',
+                t('Externe Ziele nehmen mit Taste 1 an'),
+                'checkbox',
+                default: '1',
+                section: $followMe,
+                hint: t('Verhindert, dass die Mailbox eines Handys den Anruf annimmt.')
+            ),
+            new Field('followme', t('Follow-Me-Ziele'), 'custom', section: $followMe, partial: 'followme'),
+            new Field(
+                'spy_mode',
+                t('Darf bei anderen'),
+                'select',
+                options: SpyMode::options(),
+                default: SpyMode::None->value,
+                section: $spy,
+                hint: t(
+                    'Am Telefon: {listen} (mithören), {whisper} (flüstern) oder {barge} (aufschalten) + Nebenstelle. '
+                        . 'Im Webclient über die Team-Ansicht.',
+                    [
+                        'listen' => $this->featureCode(FeatureCodes::SPY_LISTEN),
+                        'whisper' => $this->featureCode(FeatureCodes::SPY_WHISPER),
+                        'barge' => $this->featureCode(FeatureCodes::SPY_BARGE),
+                    ],
+                )
+            ),
+            new Field('spy_all', t('bei allen Nebenstellen'), 'checkbox', section: $spy),
+            new Field(
+                'spy_targets',
+                t('bei diesen Nebenstellen'),
+                'members',
+                options: ['table' => 'extension_spy_targets', 'key' => 'supervisor_id'],
+                section: $spy,
+            ),
+            new Field(
+                'spy_groups',
+                t('bei allen Mitgliedern dieser Gruppen'),
+                'custom',
+                section: $spy,
+                partial: 'group-checklist',
+                hint: t('Gilt auch für Nebenstellen, die später in die Gruppe kommen.'),
+            ),
+            new Field(
+                'spy_protected',
+                t('Diese Nebenstelle darf niemand mithören'),
+                'checkbox',
+                section: $spy,
+                hint: t('Z. B. Betriebsrat oder Geschäftsführung. Gilt auch für Teamleitungen mit „alle“.')
+            ),
         ];
     }
 
@@ -283,6 +357,11 @@ final class ExtensionsModule extends Module
             $values['voicemail_pin'] = $existing['voicemail_pin'] ?? null
                 ?: str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         }
+        FollowMe::parse(
+            $request->inputArray('followme_number'),
+            $request->inputArray('followme_seconds'),
+            $number,
+        );
         if ($values['user_id'] !== null) {
             $values['user_id'] = (int) $values['user_id'];
         }
@@ -293,6 +372,68 @@ final class ExtensionsModule extends Module
         }
 
         return $values;
+    }
+
+    // ----------------------------------------------- Follow Me und Gruppen
+
+    protected function loadCustom(Field $field, array $row): mixed
+    {
+        if ($field->name === 'followme') {
+            return FollowMe::load($this->pdo, (int) $row['id']);
+        }
+        $stmt = $this->pdo->prepare('SELECT group_id FROM extension_spy_groups WHERE supervisor_id = ?');
+        $stmt->execute([(int) $row['id']]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    protected function customInput(Field $field, Request $request): mixed
+    {
+        if ($field->name === 'followme') {
+            $seconds = $request->inputArray('followme_seconds');
+            $entries = [];
+            foreach ($request->inputArray('followme_number') as $i => $number) {
+                $entries[] = ['number' => (string) $number, 'ring_seconds' => (string) ($seconds[$i] ?? '')];
+            }
+
+            return $entries;
+        }
+
+        return array_values(array_unique(array_map('intval', $request->inputArray($field->name))));
+    }
+
+    protected function saveCustom(Field $field, int $id, Request $request): void
+    {
+        if ($field->name === 'followme') {
+            FollowMe::save($this->pdo, $id, FollowMe::parse(
+                $request->inputArray('followme_number'),
+                $request->inputArray('followme_seconds'),
+                (string) $this->find($id)['number'],
+            ));
+
+            return;
+        }
+        $this->pdo->prepare('DELETE FROM extension_spy_groups WHERE supervisor_id = ?')->execute([$id]);
+        $groups = $this->groupChoices();
+        $insert = $this->pdo->prepare('INSERT INTO extension_spy_groups (supervisor_id, group_id) VALUES (?, ?)');
+        foreach ($this->customInput($field, $request) as $groupId) {
+            if (isset($groups[$groupId])) {
+                $insert->execute([$id, $groupId]);
+            }
+        }
+    }
+
+    /**
+     * @return array<int, string> Gruppen-ID => Name
+     */
+    public function groupChoices(): array
+    {
+        $groups = [];
+        foreach ($this->pdo->query('SELECT id, name FROM extension_groups ORDER BY name')->fetchAll() as $row) {
+            $groups[(int) $row['id']] = (string) $row['name'];
+        }
+
+        return $groups;
     }
 
     protected function assertDeletable(int $id): void

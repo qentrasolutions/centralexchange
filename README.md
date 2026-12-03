@@ -22,6 +22,8 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Anruf parken (Parken): Parkplätze mit Parknummer und Positionen, Funktionscode `*0`, Besetztlampen (BLF) an den Positionen, Rückruf an den Parkenden und Ziel bei Nichtabholen; im Webclient Knopf „Parken“ und Leiste mit geparkten Anrufen zum Abholen | fertig, mit echtem Asterisk 20 getestet |
 | Audio-Konferenzräume (ConfBridge): Teilnehmer- und Moderatoren-PIN, Moderatoren-Nebenstellen ohne PIN, Warten auf Moderator, Tastenmenü, als Ziel eingehender Regeln und Sprachmenüs; im Webclient Räume mit Teilnehmern, Stummschalten, Entfernen, Sperren und Einladen | fertig, mit echtem Asterisk 20 getestet |
 | Funktionscodes (Kennziffern wie `*97`, `*77`, Heranholen, Nicht stören, Rufumleitung) systemweit einstellbar (Einstellungen > Funktionscodes) | fertig |
+| Mithören, Flüstern, Aufschalten für Teamleitungen (ChanSpy): Stufe und erlaubte Nebenstellen/Gruppen je Nebenstelle, geschützte Nebenstellen, Funktionscodes `*90`/`*91`/`*92` und Knopf in der Team-Ansicht des Webclients | fertig, Wählplan mit Unit-Tests geprüft |
+| Follow Me: nach den eigenen Geräten weitere Ziele (intern oder extern) nacheinander oder gleichzeitig, Annahme mit Taste 1 bei externen Zielen, im Admin und im Webclient einstellbar, am Telefon mit `*21` aus/ein | fertig, Wählplan mit Unit-Tests geprüft |
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
 | Auto-Provisioning der Tischtelefone: eigener Zugang je Telefon, zeitlich begrenzter Erstzugang, Hersteller-Dienste Yealink YMCS/RPS, Snom SRAPS und Grandstream GDMS, unbekannte Telefone mit „Hinzufügen“, Konfiguration neu laden und Neustart per Knopfdruck, Passwort der Telefon-Weboberfläche | fertig, Hersteller-Dienste noch nicht mit echten Konten getestet |
@@ -183,8 +185,26 @@ Unter **Einstellungen → Funktionscodes** stehen alle Kennziffern mit Standardw
 | Ansage aufnehmen | `*77`, `*77` + Nr. |
 | Warteschlange anmelden / abmelden | `*45` / `*46` + Nummer der Warteschlange |
 | Tag/Nacht umschalten | `*28` + Nummer des Zeitplans |
+| Follow Me aus / wieder ein | `*21` |
+| Mithören / Flüstern / Aufschalten | `*90` / `*91` / `*92` + Nebenstelle |
 
 „Nicht stören“ und „Rufumleitung“ per Code liegen in der Asterisk-Datenbank und wirken zusätzlich zu den Einstellungen der Nebenstelle im Webinterface.
+
+Kommen nach einem Update neue Codes dazu und ist ihr Standardwert schon durch einen selbst eingestellten Code belegt, bekommen nur die neuen Codes einen freien Wert; die eigenen Codes bleiben.
+
+### Mithören, Flüstern, Aufschalten
+
+Unter **Nebenstellen → bearbeiten → „Mithören, Flüstern, Aufschalten“** bekommt die Nebenstelle einer Teamleitung eine Stufe (nur mithören, zusätzlich flüstern, zusätzlich aufschalten) und die Nebenstellen, bei denen sie das darf: alle, einzelne Nebenstellen oder alle Mitglieder bestimmter Gruppen. Nebenstellen mit „Diese Nebenstelle darf niemand mithören“ (z. B. Betriebsrat) sind immer ausgenommen.
+
+- Mithören (`*90` + Nebenstelle): still, niemand hört die Teamleitung.
+- Flüstern (`*91` + Nebenstelle): nur die Nebenstelle hört die Teamleitung, der Gesprächspartner nicht (Coaching).
+- Aufschalten (`*92` + Nebenstelle): beide Seiten hören die Teamleitung.
+
+Die Berechtigung prüft der Wählplan selbst (Stufe als Endpunkt-Variable, erlaubte Ziele als eigener Kontext je Teamleitung), egal ob vom Tischtelefon oder aus dem Webclient gewählt. Im Webclient zeigt die Team-Ansicht bei Kolleginnen und Kollegen, die gerade telefonieren, einen Kopfhörer-Knopf mit den erlaubten Stufen. Mithören ist datenschutzrechtlich heikel: Mitarbeitende und ggf. Betriebsrat vorher informieren.
+
+### Follow Me
+
+Unter **Nebenstellen → bearbeiten → „Follow Me“** oder im Webclient unter **Einstellungen** trägt man bis zu sechs Ziele mit eigener Klingeldauer ein: interne Nebenstellen oder externe Nummern (mit Amtsholung oder als `+43…`). Zuerst klingeln immer die eigenen Geräte; danach die Ziele der Reihe nach, oder alles gleichzeitig. Interne Ziele klingeln direkt auf ihren Geräten (ohne deren Umleitung oder Mailbox). Externe Ziele wählen mit der Berechtigung und Rufnummer der Nebenstelle; mit „Externe Ziele nehmen mit Taste 1 an“ muss der Angerufene 1 drücken, sonst klingelt es beim nächsten Ziel weiter, damit keine Handy-Mailbox den Anruf annimmt. Nimmt niemand ab, gilt wie sonst „Bei Nichtmelden“ bzw. die Mailbox. „Sofort umleiten“ und „Nicht stören“ haben Vorrang. Mit `*21` schaltet man Follow Me am Telefon vorübergehend aus und wieder ein; Speichern im Webclient schaltet es wieder ein.
 
 ```bash
 bin/cenx asterisk:show extensions.conf   # erzeugte Datei ansehen
