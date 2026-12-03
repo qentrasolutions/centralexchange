@@ -255,7 +255,7 @@ if [ ! -d "$ASTERISK_DIR.dist" ]; then
     cp -a "$ASTERISK_DIR" "$ASTERISK_DIR.dist"   # Original der Distribution aufheben
 fi
 for f in pjsip.conf extensions.conf voicemail.conf cdr.conf cdr_adaptive_odbc.conf modules.conf \
-         rtp.conf http.conf logger.conf queues.conf musiconhold.conf; do
+         rtp.conf http.conf logger.conf queues.conf musiconhold.conf res_parking.conf confbridge.conf; do
     install -m 0640 -o asterisk -g asterisk "deploy/asterisk/$f" "$ASTERISK_DIR/$f"
 done
 render deploy/asterisk/manager.conf.template "$ASTERISK_DIR/manager.conf" AMI_SECRET "$AMI_SECRET"
@@ -266,7 +266,7 @@ render deploy/asterisk/odbc.ini.template /etc/odbc.ini DB_HOST 127.0.0.1 DB_PORT
 
 # Hier schreibt das Webinterface; Asterisk liest über die Gruppe.
 install -d -m 2770 -o "$WEB_USER" -g asterisk "$ASTERISK_DIR/cenx"
-for f in pjsip.conf extensions.conf voicemail.conf queues.conf musiconhold.conf; do
+for f in pjsip.conf extensions.conf voicemail.conf queues.conf musiconhold.conf res_parking.conf confbridge.conf; do
     [ -f "$ASTERISK_DIR/cenx/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk /dev/null "$ASTERISK_DIR/cenx/$f"
 done
 # Startwerte für Transports und RTP, bis das Webinterface sie mit den eigenen Einstellungen ersetzt
@@ -282,6 +282,9 @@ install -d -m 0755 -o asterisk -g asterisk /var/spool/asterisk/monitor
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/monitor/cenx
 # Per Telefon (*77) aufgenommene Ansagen: Asterisk schreibt, das Webinterface übernimmt und löscht
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-prompts
+# Ausgehende E-Mails: Asterisk legt Sprachnachrichten über bin/cenx-sendmail ab,
+# das Webinterface Benachrichtigungen; bin/cenx mail:run verschickt per SMTP.
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/cenx-mail
 # Webclient: Sprachnachrichten liest das Webinterface direkt aus dem Spool von
 # Asterisk (Löschen und Verschieben laufen über AMI). Wirksam nach dem Neustart
 # des Webservers am Ende der Installation.

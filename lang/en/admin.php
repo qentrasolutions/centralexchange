@@ -137,7 +137,6 @@ return [
     'Voicemail' => 'Voicemail',
     'Umleitungen' => 'Forwarding',
     'Interne Kurzwahl' => 'Internal short number',
-    'Für Voicemail-Benachrichtigungen' => 'For voicemail notifications',
     'Benutzerkonto' => 'User account',
     'Berechtigung nach außen' => 'Outside calls allowed',
     'Notrufe sind immer möglich.' => 'Emergency calls are always possible.',

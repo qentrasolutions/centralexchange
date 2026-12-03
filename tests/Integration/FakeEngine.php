@@ -103,4 +103,25 @@ final class FakeEngine implements PbxEngine
         $this->actions[] = ['action' => 'Originate', 'channel' => $channel, 'context' => $context,
             'exten' => $exten, 'callerid' => $callerId];
     }
+
+    /** @var list<array{lot: string, space: string, number: string, name: string, duration: int, timeout: int}> */
+    public array $parked = [];
+
+    /** @var array<string, array{locked: bool, participants: list<array<string, mixed>>}> */
+    public array $conferences = [];
+
+    public function parkedCalls(): array
+    {
+        return $this->parked;
+    }
+
+    public function conferences(): array
+    {
+        return $this->conferences;
+    }
+
+    public function conferenceAction(string $room, string $action, string $channel = ''): void
+    {
+        $this->actions[] = ['action' => 'Confbridge', 'room' => $room, 'do' => $action, 'channel' => $channel];
+    }
 }

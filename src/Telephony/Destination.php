@@ -24,6 +24,7 @@ final class Destination
     public const EXTERNAL = 'external';
     /** Ansage abspielen, dann auflegen (z. B. Öffnungszeiten) */
     public const PROMPT = 'prompt';
+    public const CONFERENCE = 'conference';
 
     /** Typ => Tabelle für Typen, die auf einen Datensatz zeigen */
     public const TABLES = [
@@ -33,6 +34,7 @@ final class Destination
         self::QUEUE => 'queues',
         self::IVR => 'ivrs',
         self::PROMPT => 'prompts',
+        self::CONFERENCE => 'conference_rooms',
     ];
 
     public function __construct(
@@ -56,6 +58,7 @@ final class Destination
             self::IVR => t('Sprachmenü'),
             self::EXTERNAL => t('Externe Rufnummer'),
             self::PROMPT => t('Ansage, dann auflegen'),
+            self::CONFERENCE => t('Konferenzraum'),
         ];
     }
 
@@ -151,6 +154,7 @@ final class Destination
             self::RING_GROUP => $this->jump('cenx-rg-', $exists),
             self::QUEUE => $this->jump('cenx-queue-', $exists),
             self::IVR => $this->jump('cenx-ivr-', $exists),
+            self::CONFERENCE => $this->jump('cenx-conf-', $exists),
             // Den Pfad zur Ansage kennt nur der Generator (FeatureGenerator::destination)
             self::PROMPT => ['NoOp(Ansage fehlt)', 'Hangup()'],
             // Weiterleitung nach außen mit fester Stufe Ausland, nie Mehrwertnummern (NF-SEC-05)
@@ -210,7 +214,13 @@ final class Destination
                 $options[$labels[self::VOICEMAIL]][self::VOICEMAIL . ':' . $row['id']] = $label;
             }
         }
-        foreach ([self::RING_GROUP => 'ring_groups', self::QUEUE => 'queues', self::IVR => 'ivrs'] as $type => $table) {
+        $tables = [
+            self::RING_GROUP => 'ring_groups',
+            self::QUEUE => 'queues',
+            self::IVR => 'ivrs',
+            self::CONFERENCE => 'conference_rooms',
+        ];
+        foreach ($tables as $type => $table) {
             foreach ($pdo->query("SELECT id, name, number FROM {$table} ORDER BY name")->fetchAll() as $row) {
                 $options[$labels[$type]][$type . ':' . $row['id']] = trim(($row['number'] ?? '') . ' ' . $row['name']);
             }
@@ -258,6 +268,7 @@ final class Destination
             ['ring_groups', 'fallback', 'name', t('Klingelgruppe')],
             ['queues', 'fallback', 'name', t('Warteschlange')],
             ['ivrs', 'timeout', 'name', t('Sprachmenü')],
+            ['parking_lots', 'fallback', 'name', t('Parkplatz')],
         ];
         $found = [];
         foreach ($checks as [$table, $prefix, $label, $what]) {

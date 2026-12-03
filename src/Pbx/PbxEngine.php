@@ -78,4 +78,25 @@ interface PbxEngine
      * an und verbindet nach dem Abheben mit $exten im Kontext $context.
      */
     public function originate(string $channel, string $context, string $exten, string $callerId): void;
+
+    /**
+     * Geparkte Anrufe aller Parkplätze.
+     *
+     * @return list<array{lot: string, space: string, number: string, name: string, duration: int, timeout: int}>
+     */
+    public function parkedCalls(): array;
+
+    /**
+     * Laufende Konferenzen mit Teilnehmern, nach Raumname (cenx-room-<id>).
+     *
+     * @return array<string, array{locked: bool, participants: list<array{
+     *     channel: string, number: string, name: string, moderator: bool, muted: bool, duration: int
+     * }>}>
+     */
+    public function conferences(): array;
+
+    /**
+     * Steuert eine Konferenz: mute, unmute, kick (je Teilnehmer-Kanal), lock, unlock (ganzer Raum).
+     */
+    public function conferenceAction(string $room, string $action, string $channel = ''): void;
 }
