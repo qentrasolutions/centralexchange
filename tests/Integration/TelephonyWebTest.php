@@ -211,6 +211,58 @@ final class TelephonyWebTest extends DatabaseTestCase
         )->fetchColumn());
     }
 
+    public function testTrunkWithFormatAndDidBlockRouteDirectDials(): void
+    {
+        $this->login();
+        $this->pdo()->exec(
+            "INSERT INTO extensions (number, display_name, sip_username, sip_secret, outbound_permission)"
+                . " VALUES ('120', 'Vertrieb', 'ext120', 'GeheimGeheimGeheim1234', 'mobile')",
+        );
+
+        self::assertStringContainsString('siptrunk.a1.net', $this->get('/trunks/edit')->body);
+        $udpSrtp = $this->post('/trunks/save', [
+            'name' => 'A1', 'host' => 'siptrunk.a1.net', 'port' => '5060', 'transport' => 'udp', 'srtp' => '1',
+            'codecs' => 'alaw', 'auth_mode' => 'ip', 'priority' => '10', 'max_channels' => '0',
+            'dial_format' => 'e164', 'enabled' => '1',
+        ]);
+        self::assertSame(422, $udpSrtp->status);
+
+        $response = $this->post('/trunks/save', [
+            'name' => 'A1', 'provider' => 'A1 Telekom Austria', 'host' => 'siptrunk.a1.net', 'port' => '5060',
+            'transport' => 'udp', 'codecs' => 'alaw', 'auth_mode' => 'register', 'username' => '+431234567',
+            'secret' => 'trunkpass', 'from_user' => '+431234567', 'from_domain' => 'siptrunk.a1.net',
+            'priority' => '10', 'max_channels' => '0', 'dial_format' => 'e164', 'enabled' => '1',
+        ]);
+        self::assertSame(303, $response->status, $response->body);
+        $trunkId = (int) $this->pdo()->query("SELECT id FROM trunks WHERE name = 'A1'")->fetchColumn();
+
+        $response = $this->post('/inbound-rules/save', [
+            'number' => '01 234567', 'block_digits' => '2', 'block_prefix' => '1', 'block_unknown' => 'reject',
+            'block_caller_id' => '1', 'trunk_id' => (string) $trunkId, 'description' => 'Firma', 'enabled' => '1',
+            'destination' => 'hangup:', 'closed' => 'hangup:',
+        ]);
+        self::assertSame(303, $response->status, $response->body);
+        $row = $this->pdo()->query("SELECT * FROM dids WHERE number = '+431234567'")->fetch();
+        self::assertSame(2, (int) $row['block_digits']);
+        self::assertSame('1', $row['block_prefix']);
+        self::assertSame('reject', $row['block_unknown']);
+        self::assertStringContainsString('+431234567-XX', $this->get('/inbound-rules')->body);
+
+        $bad = $this->post('/inbound-rules/save', [
+            'number' => '01 7654321', 'block_digits' => '2', 'block_prefix' => '1a', 'block_unknown' => 'reject',
+            'trunk_id' => (string) $trunkId, 'enabled' => '1', 'destination' => 'hangup:', 'closed' => 'hangup:',
+        ]);
+        self::assertSame(422, $bad->status);
+
+        $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
+        self::assertStringContainsString('exten => _+431234567XX,1,NoOp(Durchwahlblock Firma)', $dialplan);
+        self::assertStringContainsString("[cenx-did-ext]\nexten => 120,1,Gosub(cenx-ext-120,s,1)", $dialplan);
+        self::assertStringContainsString('Set(CENX_NUM=+43${CENX_NUM:1})', $dialplan);
+        $pjsip = (string) file_get_contents($this->dir . '/asterisk/pjsip.conf');
+        self::assertStringContainsString('set_var=CENX_OUTBOUND_CID=+43123456720', $pjsip);
+        self::assertStringContainsString('client_uri=sip:+431234567@siptrunk.a1.net', $pjsip);
+    }
+
     public function testExtensionInUseCannotBeDeleted(): void
     {
         $this->login();

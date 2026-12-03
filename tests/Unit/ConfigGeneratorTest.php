@@ -194,9 +194,38 @@ final class ConfigGeneratorTest extends TestCase
             self::extension(['id' => 2, 'number' => '101', 'sip_username' => 'ext101', 'voicemail_pin' => null]),
         ]);
 
-        self::assertStringContainsString("100 => 4711,Empfang,empfang@example.at,,attach=yes|delete=no\n", $files['voicemail.conf']);
+        // Ohne eingerichteten E-Mail-Versand keine Adresse, sonst versucht Asterisk sendmail
+        self::assertStringContainsString("100 => 4711,Empfang,,,attach=yes|delete=no\n", $files['voicemail.conf']);
+        self::assertStringNotContainsString('[general]', $files['voicemail.conf']);
         self::assertStringNotContainsString('101 =>', $files['voicemail.conf']);
         self::assertStringNotContainsString('mailboxes=101@default', $files['pjsip.conf']);
+    }
+
+    public function testVoicemailByEmailThroughCenxQueue(): void
+    {
+        $settings = [
+            'outbound_prefix' => '0',
+            'voicemail_mail' => '1',
+            'mail_from' => 'pbx@example.at',
+            'mail_from_name' => 'Telefonanlage',
+            'mail_command' => '/usr/bin/php /opt/cenx/bin/cenx-sendmail -t --spool=/var/spool/cenx-mail',
+        ];
+        $voicemail = (new ConfigGenerator())->generate([self::extension()], [], [], $settings)['voicemail.conf'];
+
+        self::assertStringContainsString("[general](+)\nserveremail=pbx@example.at\nfromstring=Telefonanlage\n"
+            . "mailcmd=/usr/bin/php /opt/cenx/bin/cenx-sendmail -t --spool=/var/spool/cenx-mail\n", $voicemail);
+        self::assertStringContainsString('emailsubject=Neue Sprachnachricht von ${VM_CALLERID}', $voicemail);
+        self::assertStringContainsString("100 => 4711,Empfang,empfang@example.at,,attach=yes|attachfmt=wav|delete=no\n", $voicemail);
+        self::assertLessThan(strpos($voicemail, '[default]'), strpos($voicemail, '[general](+)'));
+
+        $english = (new ConfigGenerator())->generate([self::extension()], [], [], ['default_language' => 'en'] + $settings);
+        self::assertStringContainsString('emailsubject=New voicemail from ${VM_CALLERID}', $english['voicemail.conf']);
+
+        // Ein manipulierter Befehl landet nie in der Konfiguration
+        $evil = ['mail_command' => '/usr/bin/php x; rm -rf /'] + $settings;
+        $files = (new ConfigGenerator())->generate([self::extension()], [], [], $evil);
+        self::assertStringNotContainsString('mailcmd', $files['voicemail.conf']);
+        self::assertStringNotContainsString('empfang@example.at', $files['voicemail.conf']);
     }
 
     public function testOutputIsDeterministic(): void
@@ -248,5 +277,121 @@ final class ConfigGeneratorTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         (new ConfigGenerator())->generate([], [], [], ['public_ip' => "203.0.113.10\nbind=0.0.0.0:1"]);
+    }
+
+    public function testDidBlockRoutesDirectDialToExtension(): void
+    {
+        $plan = $this->generate(
+            [self::extension(), self::extension(['id' => 2, 'number' => '120', 'sip_username' => 'ext120'])],
+            [self::trunk()],
+            [[
+                'number' => '+431234567', 'description' => 'Block', 'destination_type' => 'extension',
+                'destination_id' => 1, 'block_digits' => 2, 'block_prefix' => '1', 'block_unknown' => 'destination',
+            ]],
+        )['extensions.conf'];
+
+        // Stammnummer allein: Ziel der Regel
+        self::assertStringContainsString("exten => +431234567,1,NoOp(Durchwahl Block)\n same => n,Gosub(cenx-ext-100,s,1)", $plan);
+        foreach (['+431234567' => 10, '431234567' => 9, '01234567' => 8] as $stem => $offset) {
+            self::assertStringContainsString(
+                "exten => _{$stem}XX,1,NoOp(Durchwahlblock Block)\n same => n,Set(CENX_DW=1\${EXTEN:{$offset}})\n"
+                    . ' same => n,GotoIf($[${DIALPLAN_EXISTS(cenx-did-ext,${CENX_DW},1)}]?cenx-did-ext,${CENX_DW},1)'
+                    . "\n same => n,NoOp(Keine Nebenstelle fuer Durchwahl \${CENX_DW})\n same => n,Gosub(cenx-ext-100,s,1)",
+                $plan,
+            );
+        }
+        self::assertStringContainsString("[cenx-did-ext]\nexten => 100,1,Gosub(cenx-ext-100,s,1)\n same => n,Hangup()\n"
+            . "exten => 120,1,Gosub(cenx-ext-120,s,1)\n", $plan);
+    }
+
+    public function testDidBlockCanRejectUnknownAndAcceptAnyLength(): void
+    {
+        $plan = $this->generate(trunks: [self::trunk()], dids: [[
+            'number' => '+431234567', 'description' => 'Block', 'destination_type' => 'extension',
+            'destination_id' => 1, 'block_digits' => 99, 'block_prefix' => '', 'block_unknown' => 'reject',
+        ]])['extensions.conf'];
+
+        self::assertStringContainsString(
+            "exten => _431234567X.,1,NoOp(Durchwahlblock Block)\n same => n,Set(CENX_DW=\${EXTEN:9})\n",
+            $plan,
+        );
+        self::assertMatchesRegularExpression(
+            '/_431234567X\.,1,.*\n.*\n.*\n same => n,NoOp\(Keine Nebenstelle[^\n]*\n same => n,Hangup\(1\)\n/',
+            $plan,
+        );
+    }
+
+    public function testSingleNumbersHaveNoBlockContext(): void
+    {
+        $plan = $this->generate(trunks: [self::trunk()], dids: [
+            ['number' => '+4312345678', 'description' => 'Zentrale', 'destination_type' => 'extension', 'destination_id' => 1],
+        ])['extensions.conf'];
+
+        self::assertStringNotContainsString('cenx-did-ext', $plan);
+        self::assertStringNotContainsString('Durchwahlblock', $plan);
+    }
+
+    public function testExtensionInBlockCallsOutWithDirectDial(): void
+    {
+        $block = [
+            'number' => '+431234567', 'description' => 'Block', 'destination_type' => 'extension',
+            'destination_id' => 1, 'block_digits' => 3, 'block_prefix' => '', 'block_caller_id' => 1,
+        ];
+        $files = $this->generate(
+            [self::extension(), self::extension(['id' => 2, 'number' => '20', 'sip_username' => 'ext20']),
+                self::extension(['id' => 3, 'number' => '101', 'sip_username' => 'ext101', 'outbound_caller_id' => '+4319999'])],
+            [self::trunk()],
+            [$block],
+        );
+
+        self::assertStringContainsString("[ext100]\ntype=endpoint\n", $files['pjsip.conf']);
+        self::assertMatchesRegularExpression('/\[ext100\]\ntype=endpoint\n(.*\n)*?set_var=CENX_OUTBOUND_CID=\+431234567100\n/', $files['pjsip.conf']);
+        // Falsche Länge: keine Durchwahl-ID; eigene Anrufer-ID geht vor
+        self::assertMatchesRegularExpression('/\[ext20\]\ntype=endpoint\n(.*\n)*?set_var=CENX_OUTBOUND_CID=\n/', $files['pjsip.conf']);
+        self::assertMatchesRegularExpression('/\[ext101\]\ntype=endpoint\n(.*\n)*?set_var=CENX_OUTBOUND_CID=\+4319999\n/', $files['pjsip.conf']);
+        self::assertStringContainsString("[cenx-forward-100]\nexten => _X.,1,Set(CENX_PERM=", $files['extensions.conf']);
+        self::assertStringContainsString("Set(CENX_OUTBOUND_CID=+431234567100)", $files['extensions.conf']);
+
+        $off = $this->generate(trunks: [self::trunk()], dids: [['block_caller_id' => 0] + $block])['pjsip.conf'];
+        self::assertStringContainsString("set_var=CENX_OUTBOUND_CID=\n", $off);
+    }
+
+    public function testTrunkNumberFormats(): void
+    {
+        $plan = $this->generate(trunks: [
+            self::trunk(['dial_format' => 'e164']),
+            self::trunk(['id' => 2, 'name' => 'B', 'dial_format' => 'international']),
+            self::trunk(['id' => 3, 'name' => 'C']),
+        ])['extensions.conf'];
+
+        self::assertStringContainsString(
+            " same => n,Set(CENX_NUM=\${EXTEN})\n"
+                . ' same => n,ExecIf($["${CENX_NUM:0:2}" = "00"]?Set(CENX_NUM=+${CENX_NUM:2}))' . "\n"
+                . ' same => n,ExecIf($["${CENX_NUM:0:1}" = "0"]?Set(CENX_NUM=+43${CENX_NUM:1}))' . "\n"
+                . " same => n,Dial(PJSIP/\${CENX_NUM}@cenx-trunk-1,,T\${CENX_DIALOPT})\n",
+            $plan,
+        );
+        self::assertStringContainsString('Set(CENX_NUM=0043${CENX_NUM:1})', $plan);
+        self::assertStringContainsString('Dial(PJSIP/${CENX_NUM}@cenx-trunk-2,,T${CENX_DIALOPT})', $plan);
+        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@cenx-trunk-3,,T${CENX_DIALOPT})', $plan);
+    }
+
+    public function testTrunkRegistersFromUserViaProxyWithSrtp(): void
+    {
+        $pjsip = $this->generate(trunks: [self::trunk([
+            'transport' => 'tcp',
+            'host' => 'sip-trunk.telekom.de',
+            'username' => '551234567890',
+            'from_user' => '+49301234567',
+            'from_domain' => 'sip-trunk.telekom.de',
+            'outbound_proxy' => 'reg.sip-trunk.telekom.de',
+            'srtp' => 1,
+        ])])['pjsip.conf'];
+
+        self::assertStringContainsString('client_uri=sip:+49301234567@sip-trunk.telekom.de' . "\n", $pjsip);
+        self::assertStringContainsString("contact_user=+49301234567\n", $pjsip);
+        self::assertStringContainsString("username=551234567890\n", $pjsip);
+        self::assertMatchesRegularExpression('/type=registration\n(.*\n)*?outbound_proxy=sip:reg\.sip-trunk\.telekom\.de\\\;lr\n/', $pjsip);
+        self::assertStringContainsString("media_encryption=sdes\n", $pjsip);
     }
 }

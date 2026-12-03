@@ -6,6 +6,7 @@ namespace Cenx\Asterisk;
 
 use Cenx\Event\EventLog;
 use Cenx\Event\Severity;
+use Cenx\Mail\MailSettings;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\FollowMe;
@@ -30,6 +31,7 @@ final class AsteriskConfigurator
         private readonly string $soundsDirectory = FeatureGenerator::DEFAULT_SOUNDS_DIR,
         private readonly string $recordingsDirectory = FeatureGenerator::DEFAULT_RECORDINGS_DIR,
         private readonly string $promptInboxDirectory = FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR,
+        private readonly string $mailCommand = '',
     ) {
     }
 
@@ -157,6 +159,14 @@ final class AsteriskConfigurator
         $settings['sounds_dir'] = $this->soundsDirectory;
         $settings['recordings_dir'] = $this->recordingsDirectory;
         $settings['prompt_inbox_dir'] = $this->promptInboxDirectory;
+        // Sprachnachrichten per E-Mail nur mit eingerichtetem Versand (Einstellungen > E-Mail)
+        try {
+            $mail = MailSettings::fromSettings($settings);
+            $settings['voicemail_mail'] = $mail->sendsVoicemail() && $this->mailCommand !== '' ? '1' : '0';
+        } catch (\Throwable) {
+            $settings['voicemail_mail'] = '0';
+        }
+        $settings['mail_command'] = $this->mailCommand;
 
         return $this->generator->generate($extensions, $trunks, $dids, $settings, $this->data());
     }

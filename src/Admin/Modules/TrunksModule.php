@@ -77,6 +77,13 @@ final class TrunksModule extends Module
         $routing = t('Wahl und Rufnummern');
 
         return [
+            new Field(
+                'template',
+                t('Vorlage'),
+                'custom',
+                partial: 'trunk-template',
+                section: $connection,
+            ),
             new Field('name', t('Name'), required: true, max: 64, section: $connection),
             new Field('provider', t('Anbieter'), max: 128, section: $connection),
             new Field(
@@ -105,6 +112,13 @@ final class TrunksModule extends Module
                 section: $connection,
                 hint: t('In Reihenfolge, durch Komma getrennt')
             ),
+            new Field(
+                'srtp',
+                t('Medien verschlüsseln (SRTP)'),
+                'checkbox',
+                section: $connection,
+                hint: t('Meist zusammen mit TLS; nur einschalten, wenn der Anbieter SRTP unterstützt.'),
+            ),
             new Field('enabled', t('Aktiv'), 'checkbox', default: '1', section: $connection),
             new Field('auth_mode', t('Anmeldung beim Anbieter'), 'select', options: [
                 'register' => t('Registrierung mit Benutzername und Passwort'),
@@ -129,6 +143,11 @@ final class TrunksModule extends Module
                 nullable: true,
                 placeholder: '+4312345678'
             ),
+            new Field('dial_format', t('Rufnummernformat zum Anbieter'), 'select', options: [
+                'national' => t('wie gewählt (0664 1234567)'),
+                'e164' => t('international mit + (+43 664 1234567)'),
+                'international' => t('international mit 00 (0043 664 1234567)'),
+            ], default: 'national', section: $routing),
             new Field(
                 'priority',
                 t('Priorität'),
@@ -220,6 +239,9 @@ final class TrunksModule extends Module
                 (string) $values['caller_id_number'],
             );
             ConfigValue::number($values['caller_id_number']);
+        }
+        if ($values['srtp'] === 1 && $values['transport'] === 'udp') {
+            throw new InvalidArgumentException(t('SRTP braucht den Transport TLS (oder TCP).'));
         }
         if ($values['auth_mode'] === 'register') {
             $secret = $values['secret'] ?? ($existing['secret'] ?? '');

@@ -27,6 +27,8 @@ use Cenx\Controller\ReportsController;
 use Cenx\Controller\TelephonyController;
 use Cenx\Controller\SettingsController;
 use Cenx\Controller\MeetingSettingsController;
+use Cenx\Controller\MailSettingsController;
+use Cenx\Mail\MailQueue;
 use Cenx\Meet\JitsiSettings;
 use Cenx\Meet\MeetController;
 use Cenx\Meet\Meetings;
@@ -259,6 +261,19 @@ final class Kernel
             static fn (Request $r, User $u): Response => $meetingSettings->show($r, $u),
         ));
         $this->router->post('/settings/meetings', $this->admin($meetingSettings->save(...)));
+        $mailSettings = new MailSettingsController(
+            new SettingsRepository($pdo),
+            $box,
+            new MailQueue(AsteriskFactory::mailSpool($config)),
+            $configurator,
+            $audit,
+            $this->view,
+            $config['mail_transport'] ?? null,
+        );
+        $this->router->get('/settings/mail', $this->admin(
+            static fn (Request $r, User $u): Response => $mailSettings->show($r, $u),
+        ));
+        $this->router->post('/settings/mail', $this->admin($mailSettings->save(...)));
         $this->jitsi = JitsiSettings::load($config, new SettingsRepository($pdo), $box);
         $this->meet = new MeetController(
             $this->jitsi,

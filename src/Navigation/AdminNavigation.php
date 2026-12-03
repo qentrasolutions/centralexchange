@@ -55,6 +55,7 @@ final class AdminNavigation
             '/settings/firewall-check' => 'Firewall-Prüfung',
             '/settings/certificate' => 'Zertifikat',
             '/settings/meetings' => 'Videokonferenzen',
+            '/settings/mail' => 'E-Mail',
         ];
     }
 }

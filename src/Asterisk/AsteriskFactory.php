@@ -54,6 +54,39 @@ final class AsteriskFactory
             (string) ($config['asterisk']['sounds_dir'] ?? FeatureGenerator::DEFAULT_SOUNDS_DIR),
             (string) ($config['asterisk']['recordings_dir'] ?? FeatureGenerator::DEFAULT_RECORDINGS_DIR),
             (string) ($config['asterisk']['prompt_inbox_dir'] ?? FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR),
+            self::mailCommand($config),
         );
+    }
+
+    /** Warteschlange für ausgehende E-Mails (Sprachnachrichten, Benachrichtigungen) */
+    public const DEFAULT_MAIL_SPOOL = '/var/spool/cenx-mail';
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    public static function mailSpool(array $config): string
+    {
+        return (string) ($config['mail_spool_dir'] ?? self::DEFAULT_MAIL_SPOOL);
+    }
+
+    /**
+     * Aufruf für mailcmd in voicemail.conf: Asterisk übergibt die fertige
+     * Nachricht an bin/cenx-sendmail, das sie in die Warteschlange legt.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function mailCommand(array $config): string
+    {
+        $php = (string) ($config['php_binary'] ?? '/usr/bin/php');
+        $script = dirname(__DIR__, 2) . '/bin/cenx-sendmail';
+        $spool = self::mailSpool($config);
+        foreach ([$php, $script, $spool] as $part) {
+            // Landet ungequotet in einer Shell-Zeile von Asterisk
+            if (!preg_match('#^/[A-Za-z0-9._/-]+$#', $part)) {
+                return '';
+            }
+        }
+
+        return "{$php} {$script} -t --spool={$spool}";
     }
 }

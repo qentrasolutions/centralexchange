@@ -14,6 +14,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Dashboard: Systemstatus, Anlagenstatus, Informationen, Schnellzugriff, Ereignisprotokoll (F-UI-03 bis F-UI-09) | fertig, Live-Werte der Engine folgen |
 | Asterisk-Anbindung: Konfiguration aus der Datenbank, Wählplan mit Berechtigungen und Notruf, Live-Status im Dashboard, CDR in die Datenbank | fertig, mit echtem Asterisk 20 getestet |
 | Verwaltung der Telefonanlage: Telefone (Provisionierung Yealink/Snom/Grandstream), Nebenstellen, Gruppen, Kontakte, SIP-Trunks, eingehende Regeln mit Zeitplänen und Sperrliste, ausgehende Regeln, Sprachmenüs mit Ansagen, Klingelgruppen, Warteschlangen, Standortverbindungen | fertig, Asterisk-Konfiguration wird bei jedem Speichern erzeugt |
+| Mehrere Rufnummern und Trunks: Durchwahlblöcke (Stammnummer + Durchwahl → gleichnamige Nebenstelle, mit Präfix, Verhalten bei unbekannter Durchwahl, Durchwahl als Anrufer-ID), Trunk-Vorlagen für A1, Magenta, sipgate, easybell, Telekom DeutschlandLAN und Swisscom, Rufnummernformat (national, +43, 0043) und SRTP je Trunk | fertig, Wählplan mit echtem Asterisk 20 getestet |
 | Anrufliste, Berichte, Aufzeichnungen (Rechte, Aufbewahrungsfrist, Revisionsprotokoll) | fertig |
 | Zentrale Anrufbeschränkungen (Ausgehende Regeln > Beschränkungen): Vorlagen für Mehrwertnummern, Satellitennetze, Betrugsziele, Länderauswahl, eigene Präfixe, Ausnahmen je Nebenstelle oder Gruppe; Sperrliste einzelner Nummern ein- und/oder ausgehend mit Import (CSV oder Liste) und Export | fertig, mit echtem Asterisk 20 getestet |
 | Eigenes Logo, auch als Browser-Icon (Einstellungen > Allgemein) | fertig |
@@ -30,6 +31,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
 | Firewall-Prüfung (Einstellungen > Firewall-Prüfung): öffentliche Adresse und NAT-Verhalten per STUN, DNS, Ports 80/443/5060/5061/RTP und WebSocket von außen, SIP-ALG-Erkennung. Prüfungen von außen über eine Gegenstelle `bin/cenx-firewall-probe` auf einem fremden Rechner; ohne sie „nicht geprüft“ statt falschem OK | fertig, mit nachgestellten Diensten und Gegenstelle getestet |
+| E-Mail-Versand (Einstellungen > E-Mail): eigener SMTP-Client mit STARTTLS/SSL und Anmeldung, Testnachricht mit Serverantwort, Warteschlange mit Wiederholungen. Sprachnachrichten als WAV-Anhang an die Adresse der Nebenstelle, verpasste Anrufe je Nebenstelle, Systembenachrichtigungen aus dem Ereignisprotokoll (fehlgeschlagene Sicherung, ablaufendes Zertifikat …) an die Administratoren | fertig, Sprachnachricht per E-Mail mit echtem Asterisk 20 getestet |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
 | Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | fertig für alle Seiten; Protokolle des Backup-Dienstes bleiben deutsch |
 
