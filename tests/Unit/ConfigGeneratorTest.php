@@ -194,9 +194,38 @@ final class ConfigGeneratorTest extends TestCase
             self::extension(['id' => 2, 'number' => '101', 'sip_username' => 'ext101', 'voicemail_pin' => null]),
         ]);
 
-        self::assertStringContainsString("100 => 4711,Empfang,empfang@example.at,,attach=yes|delete=no\n", $files['voicemail.conf']);
+        // Ohne eingerichteten E-Mail-Versand keine Adresse, sonst versucht Asterisk sendmail
+        self::assertStringContainsString("100 => 4711,Empfang,,,attach=yes|delete=no\n", $files['voicemail.conf']);
+        self::assertStringNotContainsString('[general]', $files['voicemail.conf']);
         self::assertStringNotContainsString('101 =>', $files['voicemail.conf']);
         self::assertStringNotContainsString('mailboxes=101@default', $files['pjsip.conf']);
+    }
+
+    public function testVoicemailByEmailThroughCenxQueue(): void
+    {
+        $settings = [
+            'outbound_prefix' => '0',
+            'voicemail_mail' => '1',
+            'mail_from' => 'pbx@example.at',
+            'mail_from_name' => 'Telefonanlage',
+            'mail_command' => '/usr/bin/php /opt/cenx/bin/cenx-sendmail -t --spool=/var/spool/cenx-mail',
+        ];
+        $voicemail = (new ConfigGenerator())->generate([self::extension()], [], [], $settings)['voicemail.conf'];
+
+        self::assertStringContainsString("[general](+)\nserveremail=pbx@example.at\nfromstring=Telefonanlage\n"
+            . "mailcmd=/usr/bin/php /opt/cenx/bin/cenx-sendmail -t --spool=/var/spool/cenx-mail\n", $voicemail);
+        self::assertStringContainsString('emailsubject=Neue Sprachnachricht von ${VM_CALLERID}', $voicemail);
+        self::assertStringContainsString("100 => 4711,Empfang,empfang@example.at,,attach=yes|attachfmt=wav|delete=no\n", $voicemail);
+        self::assertLessThan(strpos($voicemail, '[default]'), strpos($voicemail, '[general](+)'));
+
+        $english = (new ConfigGenerator())->generate([self::extension()], [], [], ['default_language' => 'en'] + $settings);
+        self::assertStringContainsString('emailsubject=New voicemail from ${VM_CALLERID}', $english['voicemail.conf']);
+
+        // Ein manipulierter Befehl landet nie in der Konfiguration
+        $evil = ['mail_command' => '/usr/bin/php x; rm -rf /'] + $settings;
+        $files = (new ConfigGenerator())->generate([self::extension()], [], [], $evil);
+        self::assertStringNotContainsString('mailcmd', $files['voicemail.conf']);
+        self::assertStringNotContainsString('empfang@example.at', $files['voicemail.conf']);
     }
 
     public function testOutputIsDeterministic(): void

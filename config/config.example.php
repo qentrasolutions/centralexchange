@@ -38,6 +38,9 @@ return [
     // 'system_helper' => '/usr/local/sbin/cenx-system',
     // Webroot für Let's Encrypt; dort liegt auch die Kennung für die Firewall-Prüfung.
     // 'acme_dir' => '/var/lib/cenx/acme',
+    // Warteschlange für ausgehende E-Mails (Einstellungen > E-Mail); Asterisk legt Sprachnachrichten
+    // über bin/cenx-sendmail dort ab, bin/cenx mail:run verschickt sie.
+    // 'mail_spool_dir' => '/var/spool/cenx-mail',
 
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=cenx;charset=utf8mb4',

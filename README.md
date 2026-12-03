@@ -29,6 +29,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Installation per Skript und webbasierter Installer (NF-BED-03, NF-BED-05) | fertig, auf frischem Ubuntu 24.04 getestet |
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
 | Firewall-Prüfung (Einstellungen > Firewall-Prüfung): öffentliche Adresse und NAT-Verhalten per STUN, DNS, Ports 80/443/5060/5061/RTP und WebSocket von außen, SIP-ALG-Erkennung. Prüfungen von außen über eine Gegenstelle `bin/cenx-firewall-probe` auf einem fremden Rechner; ohne sie „nicht geprüft“ statt falschem OK | fertig, mit nachgestellten Diensten und Gegenstelle getestet |
+| E-Mail-Versand (Einstellungen > E-Mail): eigener SMTP-Client mit STARTTLS/SSL und Anmeldung, Testnachricht mit Serverantwort, Warteschlange mit Wiederholungen. Sprachnachrichten als WAV-Anhang an die Adresse der Nebenstelle, verpasste Anrufe je Nebenstelle, Systembenachrichtigungen aus dem Ereignisprotokoll (fehlgeschlagene Sicherung, ablaufendes Zertifikat …) an die Administratoren | fertig, Sprachnachricht per E-Mail mit echtem Asterisk 20 getestet |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
 | Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | fertig für alle Seiten; Protokolle des Backup-Dienstes bleiben deutsch |
 

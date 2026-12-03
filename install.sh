@@ -282,6 +282,9 @@ install -d -m 0755 -o asterisk -g asterisk /var/spool/asterisk/monitor
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/monitor/cenx
 # Per Telefon (*77) aufgenommene Ansagen: Asterisk schreibt, das Webinterface übernimmt und löscht
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-prompts
+# Ausgehende E-Mails: Asterisk legt Sprachnachrichten über bin/cenx-sendmail ab,
+# das Webinterface Benachrichtigungen; bin/cenx mail:run verschickt per SMTP.
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/cenx-mail
 # Webclient: Sprachnachrichten liest das Webinterface direkt aus dem Spool von
 # Asterisk (Löschen und Verschieben laufen über AMI). Wirksam nach dem Neustart
 # des Webservers am Ende der Installation.

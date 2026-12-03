@@ -112,7 +112,13 @@ final class ExtensionsModule extends Module
                 max: 255,
                 section: $general,
                 nullable: true,
-                hint: t('Für Voicemail-Benachrichtigungen')
+                hint: t('Für Sprachnachrichten und verpasste Anrufe per E-Mail (Einstellungen > E-Mail)')
+            ),
+            new Field(
+                'missed_call_email',
+                t('Verpasste Anrufe per E-Mail melden'),
+                'checkbox',
+                section: $general,
             ),
             new Field('user_id', t('Benutzerkonto'), 'select', options: $users, section: $general, nullable: true),
             new Field('enabled', t('Aktiv'), 'checkbox', default: '1', section: $general),

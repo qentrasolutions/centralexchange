@@ -23,6 +23,10 @@ declare(strict_types=1);
  *                                       Asterisk neu laden (minütlich per Cron)
  *   bin/cenx recordings:cleanup           Aufzeichnungen nach Ablauf der Aufbewahrungsfrist löschen
  *                                       (täglich per Cron, NF-DS-04)
+ *   bin/cenx mail:run                     Benachrichtigungen erzeugen (Ereignisse, verpasste Anrufe,
+ *                                       Zertifikat) und die E-Mail-Warteschlange abarbeiten
+ *                                       (minütlich per Cron)
+ *   bin/cenx mail:test <adresse>          Testnachricht sofort über den SMTP-Server schicken
  */
 
 use Cenx\Asterisk\AsteriskFactory;
@@ -104,6 +108,64 @@ switch ($command) {
             echo 'Übernommen: ' . implode(', ', $result['imported']) . "\n";
         }
         exit($result['errors'] === [] ? 0 : 1);
+
+    case 'mail:run':
+    case 'mail:test':
+        try {
+            $pdo->query('SELECT 1 FROM settings WHERE name = \'mail_enabled\'');
+        } catch (PDOException) {
+            exit(0); // Schema noch nicht aktuell
+        }
+        $store = new \Cenx\Settings\SettingsRepository($pdo);
+        // Texte der Benachrichtigungen in der Standardsprache der Anlage
+        $translator = new \Cenx\I18n\Translator($root . '/lang');
+        $translator->setLocale($store->get('default_language', 'de'));
+        \Cenx\I18n\Translator::setCurrent($translator);
+        try {
+            $box = new SecretBox((string) ($config['app_key'] ?? ''));
+        } catch (InvalidArgumentException) {
+            $box = null;
+        }
+        $mailer = new \Cenx\Mail\Mailer(
+            \Cenx\Mail\MailSettings::load($store, $box),
+            new \Cenx\Mail\MailQueue(AsteriskFactory::mailSpool($config)),
+        );
+        if ($command === 'mail:test') {
+            $to = $argv[2] ?? '';
+            try {
+                $mailer->sendNow((new \Cenx\Mail\Message(
+                    'Testnachricht von ' . ($config['app_name'] ?? 'CENX'),
+                    "Diese Testnachricht wurde mit bin/cenx mail:test verschickt.\n",
+                ))->to($to));
+            } catch (Throwable $e) {
+                fwrite(STDERR, $e->getMessage() . "\n");
+                exit(1);
+            }
+            echo "Verschickt an {$to}.\n";
+            exit(0);
+        }
+        $events = new EventLog($pdo);
+        $notified = (new \Cenx\Mail\MailNotifier(
+            $pdo,
+            $store,
+            $mailer,
+            $events,
+            (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
+            (string) ($config['app_name'] ?? 'CENX'),
+        ))->run();
+        $result = $mailer->flush($events);
+        if ($result['sent'] + $result['deferred'] + $result['failed'] + $notified['events'] + $notified['missed'] > 0) {
+            printf(
+                "%s E-Mail: %d verschickt, %d später erneut, %d nicht zustellbar; %d Meldung(en), %d verpasste(r) Anruf(e).\n",
+                date('Y-m-d H:i:s'),
+                $result['sent'],
+                $result['deferred'],
+                $result['failed'],
+                $notified['events'],
+                $notified['missed'],
+            );
+        }
+        exit(0);
 
     case 'asterisk:show':
         $files = AsteriskFactory::configurator($config, $pdo)->render();
@@ -214,6 +276,6 @@ switch ($command) {
     default:
         echo "Befehle: migrate, key:generate, asterisk:apply [--force], asterisk:show <datei>,"
             . " user:create <benutzername> <email> [rolle], backup:worker, backup:create [--no-upload],"
-            . " backup:restore <archiv> [--yes], backup:list\n";
+            . " backup:restore <archiv> [--yes], backup:list, mail:run, mail:test <adresse>\n";
         exit($command === 'help' ? 0 : 1);
 }

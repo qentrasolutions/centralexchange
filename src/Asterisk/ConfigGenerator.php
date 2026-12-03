@@ -7,6 +7,7 @@ namespace Cenx\Asterisk;
 use Cenx\Network\Cidr;
 use Cenx\Telephony\ExtensionNumber;
 use Cenx\Telephony\FeatureCodes;
+use Cenx\Mail\MailSettings;
 use InvalidArgumentException;
 
 /**
@@ -74,7 +75,7 @@ final class ConfigGenerator
         return [
             'pjsip.conf' => $this->pjsip($extensions, $trunks),
             'extensions.conf' => $this->dialplan($extensions, $trunks, $dids, $byId, $settings),
-            'voicemail.conf' => $this->voicemail($extensions),
+            'voicemail.conf' => $this->voicemail($extensions, $settings),
             'queues.conf' => $this->features->queuesConf(self::HEADER),
             'musiconhold.conf' => $this->features->mohConf(self::HEADER),
             'transports.conf' => $this->transports($settings),
@@ -869,21 +870,29 @@ final class ConfigGenerator
     // -------------------------------------------------------------- Voicemail
 
     /**
+     * Mailboxen; mit eingerichtetem E-Mail-Versand (voicemail_mail = 1) gehen neue
+     * Sprachnachrichten als Anhang an die E-Mail-Adresse der Nebenstelle.
+     *
      * @param list<array<string, mixed>> $extensions
+     * @param array<string, string> $settings
      */
-    private function voicemail(array $extensions): string
+    private function voicemail(array $extensions, array $settings = []): string
     {
-        $out = self::HEADER . "\n[default]\n";
+        $general = ($settings['voicemail_mail'] ?? '0') === '1' ? $this->voicemailMail($settings) : '';
+        $mail = $general !== '';
+        $out = self::HEADER . "\n" . $general . "[default]\n";
         foreach ($extensions as $ext) {
             if (!$this->hasMailbox($ext)) {
                 continue;
             }
-            $email = (string) ($ext['email'] ?? '');
-            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $email = $mail ? (string) ($ext['email'] ?? '') : '';
+            if ($email !== '' && !MailSettings::isAddress($email)) {
                 $email = '';
             }
             $out .= sprintf(
-                "%s => %s,%s,%s,,attach=yes|delete=no\n",
+                // WAV (PCM) statt des kleineren WAV49 (GSM), das nicht jedes Smartphone abspielt;
+                // attachfmt wirkt nur je Mailbox, nicht in [general]
+                "%s => %s,%s,%s,,attach=yes|" . ($email !== '' ? 'attachfmt=wav|' : '') . "delete=no\n",
                 ConfigValue::number((string) $ext['number']),
                 (string) $ext['voicemail_pin'],
                 str_replace(',', ' ', ConfigValue::text((string) $ext['display_name'])),
@@ -892,6 +901,45 @@ final class ConfigGenerator
         }
 
         return $out;
+    }
+
+    /**
+     * Versand über bin/cenx-sendmail in die Warteschlange von CENX; Absender
+     * und Texte aus Einstellungen > E-Mail bzw. der Standardsprache.
+     *
+     * @param array<string, string> $settings
+     */
+    private function voicemailMail(array $settings): string
+    {
+        $from = (string) ($settings['mail_from'] ?? '');
+        $command = (string) ($settings['mail_command'] ?? '');
+        if (!MailSettings::isAddress($from) || !preg_match('#^[A-Za-z0-9._/ =-]+$#', $command)) {
+            return '';
+        }
+        $name = ConfigValue::text((string) ($settings['mail_from_name'] ?? ''));
+        if (($settings['default_language'] ?? '') === 'en') {
+            $subject = 'New voicemail from ${VM_CALLERID}';
+            $body = 'Hello ${VM_NAME},\n\nyou have a new voicemail (${VM_DUR}) from ${VM_CALLERID},'
+                . ' received ${VM_DATE} in mailbox ${VM_MAILBOX}.\n\nThe message is attached and can also'
+                . ' be played in the web client.\n\n' . ($name !== '' ? $name : 'CENX') . '\n';
+            $date = '%Y-%m-%d %H:%M';
+        } else {
+            $subject = 'Neue Sprachnachricht von ${VM_CALLERID}';
+            $body = 'Hallo ${VM_NAME},\n\nSie haben eine neue Sprachnachricht (${VM_DUR}) von ${VM_CALLERID}'
+                . ' erhalten, am ${VM_DATE} in der Mailbox ${VM_MAILBOX}.\n\nDie Nachricht ist angehängt und'
+                . ' auch im Webclient abrufbar.\n\n' . ($name !== '' ? $name : 'CENX') . '\n';
+            $date = '%d.%m.%Y %H:%M';
+        }
+
+        // (+) ergänzt die Sektion [general] aus /etc/asterisk/voicemail.conf
+        return "[general](+)\n"
+            . "serveremail={$from}\n"
+            . ($name !== '' ? "fromstring={$name}\n" : '')
+            . "mailcmd={$command}\n"
+            . "charset=UTF-8\n"
+            . "emaildateformat={$date}\n"
+            . "emailsubject={$subject}\n"
+            . "emailbody={$body}\n\n";
     }
 
     /**
