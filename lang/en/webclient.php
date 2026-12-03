@@ -170,11 +170,32 @@ return [
     '{name} aus dem Firmentelefonbuch löschen? Das betrifft alle Benutzer.'
         => 'Delete {name} from the company phone book? This affects all users.',
     'Keine Berechtigung, das Firmentelefonbuch zu ändern.' => 'You may not change the company phone book.',
+
+    // Browser-Telefon: Mikrofon- und Anruffehler
+    'Telefonieren im Browser ist nur über eine sichere Verbindung (HTTPS) möglich. Bitte den Webclient über https:// aufrufen.'
+        => 'Browser calls only work over a secure connection (HTTPS). Please open the web client via https://.',
+    'Kein Mikrofon gefunden. Bitte ein Headset oder Mikrofon anschließen und erneut versuchen.'
+        => 'No microphone found. Please connect a headset or microphone and try again.',
+    'Der Zugriff auf das Mikrofon wurde verweigert. Bitte das Mikrofon für diese Seite erlauben (Symbol links in der Adresszeile) und erneut versuchen.'
+        => 'Microphone access was denied. Please allow the microphone for this site (icon on the left of the address bar) and try again.',
+    'Das Mikrofon kann nicht verwendet werden, vermutlich ist es von einem anderen Programm belegt (z. B. Teams oder Zoom).'
+        => 'The microphone cannot be used; it is probably in use by another program (e.g. Teams or Zoom).',
+    'Das eingestellte Mikrofon ist nicht verfügbar. Bitte ein anderes Mikrofon wählen.'
+        => 'The selected microphone is not available. Please choose another microphone.',
+    'Das Mikrofon konnte nicht gestartet werden.' => 'The microphone could not be started.',
+    'Kein Mikrofon gefunden: Sie hören die Gegenseite, aber sie hört Sie nicht. Bitte ein Headset oder Mikrofon anschließen.'
+        => 'No microphone found: you can hear the other party, but they cannot hear you. Please connect a headset or microphone.',
+    'Die Rufnummer {number} ist nicht vergeben.' => 'The number {number} does not exist.',
+    '{number} ist zurzeit nicht erreichbar.' => '{number} is currently not reachable.',
+    '{number} ist besetzt.' => '{number} is busy.',
+    '{number} hat den Anruf abgelehnt.' => '{number} declined the call.',
+    'Dieser Anruf ist nicht erlaubt.' => 'This call is not allowed.',
+    'Die Gegenstelle unterstützt die Gesprächsart nicht.' => 'The other party does not support this type of call.',
+    'Die Leitung ist zurzeit nicht verfügbar. Bitte später erneut versuchen.'
+        => 'The line is currently unavailable. Please try again later.',
+    'Der Anruf ist fehlgeschlagen ({code} {reason}).' => 'The call failed ({code} {reason}).',
     'Das Browser-Telefon braucht eine sichere Verbindung (HTTPS). Ohne HTTPS gibt der Browser das Mikrofon nicht frei.'
         => 'The browser phone needs a secure connection (HTTPS). Without HTTPS the browser does not allow microphone access.',
-    'Kein Zugriff auf das Mikrofon. Bitte in den Browser-Einstellungen für diese Seite erlauben.'
-        => 'No access to the microphone. Please allow it for this site in your browser settings.',
-    'Kein Mikrofon gefunden.' => 'No microphone found.',
     'Der Browser hat den Ton blockiert.' => 'The browser blocked the audio.',
     'Ton einschalten' => 'Turn on audio',
 ];
