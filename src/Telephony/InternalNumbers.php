@@ -147,7 +147,11 @@ final class InternalNumbers
                 continue;
             }
             $start = (int) $row['slot_start'];
-            $ranges[] = ['start' => $start, 'end' => $start + (int) $row['slot_count'] - 1, 'name' => (string) $row['name']];
+            $ranges[] = [
+                'start' => $start,
+                'end' => $start + (int) $row['slot_count'] - 1,
+                'name' => (string) $row['name'],
+            ];
         }
 
         return $ranges;

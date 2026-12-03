@@ -32,6 +32,8 @@ final class AdminNavigation
             ['path' => '/ivr', 'label' => 'Sprachmenü (IVR)', 'icon' => 'ivr', 'also' => ['/prompts']],
             ['path' => '/ring-groups', 'label' => 'Klingelgruppen', 'icon' => 'ring'],
             ['path' => '/queues', 'label' => 'Warteschlangen', 'icon' => 'queue'],
+            ['path' => '/parking', 'label' => 'Parken', 'icon' => 'parking'],
+            ['path' => '/conferences', 'label' => 'Konferenzräume', 'icon' => 'conference'],
             ['path' => '/bridges', 'label' => 'Standortverbindungen', 'icon' => 'bridge'],
             ['path' => '/recordings', 'label' => 'Aufzeichnungen', 'icon' => 'record'],
             ['path' => '/backup', 'label' => 'Backup und Wiederherstellung', 'icon' => 'backup'],
