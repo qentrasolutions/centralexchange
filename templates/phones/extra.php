@@ -8,7 +8,9 @@
  * @var list<array{endpoint: string, uri: string, address: string, user_agent: string, status: string, rtt_ms: int|null}> $contacts
  * @var array<string, string> $extensionNames
  * @var bool $connected
+ * @var list<array<string, mixed>> $mobileDevices
  */
+$registered = array_column($contacts, 'endpoint', 'endpoint');
 ?>
 <?php if ($provisioning !== null) : ?>
     <section class="card">
@@ -61,6 +63,53 @@
                                 <input type="hidden" name="mac" value="<?= e((string) $d['mac']) ?>">
                                 <button type="submit" class="link-button"><?= e(t('Ignorieren')) ?></button>
                             </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+<?php endif; ?>
+
+<?php if ($mobileDevices !== []) : ?>
+    <section class="card">
+        <h2><?= e(t('Smartphones')) ?></h2>
+        <p class="muted"><?= e(t('Diese Smartphones wurden im Webclient per QR-Code verbunden. Jedes hat einen eigenen Zugang; „Sperren“ meldet nur dieses Gerät ab.')) ?></p>
+        <div class="table-scroll">
+            <table class="table">
+                <thead><tr>
+                    <th scope="col"><?= e(t('Nebenstelle')) ?></th>
+                    <th scope="col"><?= e(t('Name')) ?></th>
+                    <th scope="col"><?= e(t('App')) ?></th>
+                    <th scope="col"><?= e(t('Verbunden am')) ?></th>
+                    <th scope="col"><?= e(t('Status')) ?></th>
+                    <th scope="col"><span class="visually-hidden"><?= e(t('Aktionen')) ?></span></th>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($mobileDevices as $device) : ?>
+                    <tr>
+                        <td><?= e($device['extension_number'] . ' ' . $device['extension_name']) ?></td>
+                        <td><?= e((string) $device['label']) ?></td>
+                        <td title="<?= e((string) $device['user_agent']) ?>"><?= e(mb_strimwidth((string) $device['user_agent'], 0, 40, '…')) ?></td>
+                        <td><?= e((string) $device['enrolled_at']) ?> UTC</td>
+                        <td>
+                            <?php if ($device['status'] === 'revoked') : ?>
+                                <span class="pill pill--unknown"><?= e(t('gesperrt')) ?></span>
+                            <?php elseif (isset($registered[$device['endpoint']])) : ?>
+                                <span class="pill pill--ok"><?= e(t('angemeldet')) ?></span>
+                            <?php else : ?>
+                                <span class="pill pill--warning"><?= e(t('nicht angemeldet')) ?></span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="table__actions">
+                            <?php if ($device['status'] !== 'revoked') : ?>
+                                <form method="post" action="/phones/mobile/revoke" class="form form--inline">
+                                    <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+                                    <input type="hidden" name="id" value="<?= e((string) $device['id']) ?>">
+                                    <button type="submit" class="button button--danger"><?= e(t('Sperren')) ?></button>
+                                </form>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

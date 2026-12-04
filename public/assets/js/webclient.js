@@ -1814,6 +1814,7 @@
             });
             root.appendChild(h('div', { class: 'wc-card' },
                 h('h2', { text: t('Umleitungen für Nebenstelle {number}', { number: state.boot.extension.number }) }), form));            root.appendChild(followMeCard());
+            root.appendChild(mobileCard());
         }
 
         var device = h('select', { onchange: function () {
@@ -1917,6 +1918,144 @@
             }).catch(failed);
         });
         return h('div', { class: 'wc-card' }, h('h2', { text: t('Follow Me') }), form);
+    }
+
+    // Smartphone per QR-Code verbinden (Softphone-App, z. B. Linphone)
+    function mobileCard() {
+        var list = h('ul', { class: 'wc-list', hidden: true });
+        var none = h('p', { class: 'wc-hint', text: t('Noch kein Smartphone verbunden.') });
+        var card = h('div', { class: 'wc-card', 'data-mobile-card': '' },
+            h('h2', { text: t('Smartphone verbinden') }),
+            h('p', { class: 'wc-hint', text: t('Mit einer Softphone-App wie Linphone telefonieren Sie auch unterwegs über Ihre Nebenstelle. Jedes Smartphone bekommt einen eigenen Zugang.') }),
+            none,
+            list,
+            h('div', { class: 'wc-form__actions' },
+                h('button', { type: 'button', class: 'wc-button wc-button--primary', 'data-mobile-add': '', onclick: function () {
+                    startMobilePairing(load);
+                } }, icon('mobile'), t('Smartphone hinzufügen'))));
+
+        function render(devices) {
+            var active = devices.filter(function (d) {
+                return d.status === 'active';
+            });
+            list.textContent = '';
+            list.hidden = active.length === 0;
+            none.hidden = active.length > 0;
+            active.forEach(function (device) {
+                list.appendChild(h('li', null,
+                    icon('mobile'),
+                    h('div', { class: 'wc-list__main' },
+                        h('span', { class: 'wc-list__title', text: device.label }),
+                        h('span', { class: 'wc-list__sub', text: t('verbunden am {date}', { date: formatTime(utcDate(device.enrolled_at)) }) + (device.user_agent ? ' · ' + device.user_agent.split(' ')[0] : '') })),
+                    h('div', { class: 'wc-list__actions' },
+                        iconButton('trash', t('Entfernen'), function () {
+                            dialog(t('Smartphone entfernen?'), h('p', { text: t('„{label}“ kann danach nicht mehr über Ihre Nebenstelle telefonieren.', { label: device.label }) }), t('Entfernen'), function () {
+                                return api('mobile/delete', { id: device.id }).then(function (result) {
+                                    render(result.devices);
+                                    toast(result.warning || t('Smartphone entfernt.'), Boolean(result.warning));
+                                });
+                            });
+                        }))));
+            });
+        }
+
+        function load() {
+            api('mobile').then(function (result) {
+                render(result.devices || []);
+            }).catch(failed);
+        }
+        load();
+        return card;
+    }
+
+    function utcDate(value) {
+        return value ? new Date(value.replace(' ', 'T') + 'Z').toISOString() : '';
+    }
+
+    function startMobilePairing(onDone) {
+        var label = h('input', { type: 'text', maxlength: '64', placeholder: t('z. B. iPhone oder Diensthandy'), 'data-mobile-label': '' });
+        var created = null;
+        dialog(t('Smartphone verbinden'), h('div', { class: 'wc-form' },
+            h('label', null, h('span', { text: t('Name des Smartphones') }), label)), t('QR-Code anzeigen'), function () {
+            return api('mobile/create', { label: label.value }).then(function (result) {
+                created = result;
+                // Erst nach dem Schließen dieses Dialogs (close kommt asynchron) den QR-Code öffnen
+                dialogEl.addEventListener('close', function next() {
+                    dialogEl.removeEventListener('close', next);
+                    showMobileQr(created, onDone);
+                });
+            });
+        });
+        setTimeout(function () {
+            label.focus();
+        }, 50);
+    }
+
+    function showMobileQr(created, onDone) {
+        var qr = h('div', { class: 'wc-qr', 'data-mobile-qr': '' });
+        qr.innerHTML = created.qr_svg; // vom Server erzeugtes SVG
+        var timer = h('p', { class: 'wc-hint wc-qr__timer' });
+        var status = h('p', { class: 'wc-qr__status', 'data-mobile-status': '' }, t('Warte auf das Smartphone …'));
+        var link = h('input', { type: 'text', readonly: true, value: created.url, class: 'wc-qr__url', onfocus: function () {
+            link.select();
+        } });
+        var steps = h('ol', { class: 'wc-qr__steps' },
+            h('li', { text: t('Linphone aus dem App Store oder Google Play installieren.') }),
+            h('li', { text: t('In Linphone „QR-Code scannen“ wählen (Einrichtung bzw. Fernkonfiguration) und diesen Code scannen.') }),
+            h('li', { text: t('Fertig: Das Smartphone klingelt ab jetzt mit, wenn Ihre Nebenstelle angerufen wird.') }));
+        var body = h('div', { class: 'wc-qr__body' }, qr, h('div', null, steps, status, timer,
+            h('details', null, h('summary', { text: t('Adresse statt QR-Code') }),
+                h('p', { class: 'wc-hint', text: t('Für Apps ohne QR-Scanner: diese Adresse als Fernkonfiguration (Provisioning-URL) eintragen.') }), link)));
+        var deadline = Date.now() + created.expires_in * 1000;
+        var done = false;
+        var poll = null;
+        function stop() {
+            clearInterval(poll);
+            dialogEl.removeEventListener('close', stop);
+        }
+        function tick() {
+            var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+            if (left === 0) {
+                stop();
+                qr.classList.add('wc-qr--expired');
+                status.textContent = t('Der QR-Code ist abgelaufen. Bitte einen neuen erzeugen.');
+                timer.textContent = '';
+                return;
+            }
+            timer.textContent = t('Gilt noch {time} und nur für ein Smartphone.', { time: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') });
+        }
+        var polls = 0;
+        poll = setInterval(function () {
+            tick();
+            if (++polls % 3 !== 0 || done) {
+                return;
+            }
+            api('mobile').then(function (result) {
+                var device = (result.devices || []).filter(function (d) {
+                    return d.id === created.device.id;
+                })[0];
+                if (device && device.status === 'active' && !done) {
+                    done = true;
+                    stop();
+                    qr.classList.add('wc-qr--done');
+                    status.textContent = t('„{label}“ ist verbunden.', { label: device.label });
+                    status.classList.add('wc-qr__status--ok');
+                    timer.textContent = '';
+                    onDone();
+                }
+            }).catch(function () {});
+        }, 1000);
+        tick();
+        dialog(t('QR-Code mit dem Smartphone scannen'), body, null, function () {});
+        var closeButton = dialogForm.querySelector('.wc-form__actions button');
+        if (closeButton) {
+            closeButton.textContent = t('Schließen');
+        }
+        dialogEl.addEventListener('close', stop);
+        dialogEl.addEventListener('close', function reload() {
+            dialogEl.removeEventListener('close', reload);
+            onDone();
+        });
     }
 
     function applyTheme() {

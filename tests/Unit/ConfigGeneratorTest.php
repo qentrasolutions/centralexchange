@@ -91,6 +91,24 @@ final class ConfigGeneratorTest extends TestCase
         self::assertStringContainsString('mailboxes=100@default', $pjsip);
     }
 
+    public function testMobileDevicesGetOwnEndpointAndRingAlong(): void
+    {
+        $ext = self::extension(['mobile_devices' => [['id' => 7, 'secret' => 'MobilGeheim1234567890ab']]]);
+        $files = $this->generate([$ext]);
+        $pjsip = $files['pjsip.conf'];
+        self::assertStringContainsString("[ext100-m7]\ntype=endpoint", $pjsip);
+        self::assertStringContainsString("allow=opus,g722,alaw,ulaw\nauth=ext100-m7-auth\naors=ext100-m7", $pjsip);
+        self::assertStringContainsString("username=ext100-m7\npassword=MobilGeheim1234567890ab", $pjsip);
+        self::assertStringContainsString("[ext100-m7]\ntype=aor\nmax_contacts=1", $pjsip);
+        // Ohne Zertifikat kein SRTP
+        self::assertStringNotContainsString('media_encryption=sdes', $pjsip);
+        self::assertSame('PJSIP/ext100&PJSIP/ext100-web&PJSIP/ext100-m7', ConfigGenerator::dialTarget($ext));
+        self::assertStringContainsString('Dial(PJSIP/ext100&PJSIP/ext100-web&PJSIP/ext100-m7,', $files['extensions.conf']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->generate([self::extension(['mobile_devices' => [['id' => 8, 'secret' => "a\nb"]]])]);
+    }
+
     public function testDisplayNameCannotInjectConfiguration(): void
     {
         $pjsip = $this->generate([self::extension(['display_name' => "Böse\n[evil]\ntype=endpoint;x"])])['pjsip.conf'];
