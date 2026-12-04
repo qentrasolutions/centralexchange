@@ -57,6 +57,7 @@ use Cenx\Admin\Modules\GroupsModule;
 use Cenx\Admin\Modules\InboundRulesModule;
 use Cenx\Admin\Modules\IvrModule;
 use Cenx\Admin\Modules\OutboundRulesModule;
+use Cenx\Admin\Modules\PagingModule;
 use Cenx\Admin\Modules\ParkingLotsModule;
 use Cenx\Admin\Modules\PhonesModule;
 use Cenx\Admin\Modules\PromptsModule;
@@ -587,6 +588,7 @@ final class Kernel
             new QueuesModule($pdo),
             new ParkingLotsModule($pdo),
             new ConferenceRoomsModule($pdo),
+            new PagingModule($pdo),
             new SiteLinksModule($pdo),
         ];
         foreach ($registered as $module) {

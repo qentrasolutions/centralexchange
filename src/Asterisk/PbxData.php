@@ -31,6 +31,8 @@ final class PbxData
      * @param array<int, list<int>> $spyGroups Nebenstellen-ID der Teamleitung => erlaubte Gruppen
      * @param list<array<string, mixed>> $parkingLots nach ID sortiert
      * @param list<array<string, mixed>> $conferenceRooms mit members (Moderatoren-Nebenstellen)
+     * @param list<array<string, mixed>> $pagingGroups Durchsage-Gruppen mit members (hören) und
+     *        senders (dürfen durchsagen, leer = alle), nach Priorität sortiert
      */
     public function __construct(
         public readonly array $groups = [],
@@ -51,6 +53,7 @@ final class PbxData
         public readonly array $spyGroups = [],
         public readonly array $parkingLots = [],
         public readonly array $conferenceRooms = [],
+        public readonly array $pagingGroups = [],
     ) {
     }
 }

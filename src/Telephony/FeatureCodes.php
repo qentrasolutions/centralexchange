@@ -32,6 +32,7 @@ final class FeatureCodes
     public const SPY_WHISPER = 'spy_whisper';
     public const SPY_BARGE = 'spy_barge';
     public const PARK = 'park';
+    public const INTERCOM = 'intercom';
 
     /** Schlüssel => Standardcode, in der Reihenfolge der Anzeige */
     public const DEFAULTS = [
@@ -51,6 +52,7 @@ final class FeatureCodes
         self::SPY_WHISPER => '*91',
         self::SPY_BARGE => '*92',
         self::PARK => '*0',
+        self::INTERCOM => '*55',
     ];
 
     /** Codes, die es erst seit einem Update gibt (siehe fromSettings). */
@@ -60,6 +62,7 @@ final class FeatureCodes
         self::SPY_LISTEN,
         self::SPY_WHISPER,
         self::SPY_BARGE,
+        self::INTERCOM,
     ];
 
     public const SETTING_PREFIX = 'feature_code_';
@@ -230,6 +233,7 @@ final class FeatureCodes
             self::SPY_WHISPER => t('Flüstern'),
             self::SPY_BARGE => t('Aufschalten'),
             self::PARK => t('Anruf parken'),
+            self::INTERCOM => t('Gegensprechen'),
         ];
     }
 
@@ -265,6 +269,10 @@ final class FeatureCodes
             self::PARK => t(
                 'Gespräch an {code} weiterverbinden: Der Anrufer wartet auf der ersten freien Parkposition, '
                     . 'abholen durch Wählen der Position (z. B. 701).',
+            ),
+            self::INTERCOM => t(
+                '{code} + Nebenstelle (z. B. {code}201): Das Telefon dort nimmt sofort mit Lautsprecher ab, '
+                    . 'beide können sprechen. {code} + Nummer einer Durchsage-Gruppe startet die Durchsage.',
             ),
         ];
     }

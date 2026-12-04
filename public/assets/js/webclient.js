@@ -1834,6 +1834,10 @@
             setRinger(ringer.checked);
         } });
         ringer.checked = state.ringer;
+        var autoAnswerBox = h('input', { type: 'checkbox', onchange: function () {
+            storage('autoanswer', autoAnswerBox.checked ? '1' : '0');
+        } });
+        autoAnswerBox.checked = storage('autoanswer') !== '0';
         var chatSoundBox = h('input', { type: 'checkbox', onchange: function () {
             storage('chat-sound', chatSoundBox.checked ? '1' : '0');
         } });
@@ -1867,6 +1871,7 @@
                 h('label', null, h('span', { text: t('Anrufen über') }), device),
                 h('label', null, h('span', { text: t('Lautsprecher bzw. Headset') }), speaker),
                 h('label', { class: 'wc-switch' }, ringer, h('span', { text: t('Klingelton im Browser') })),
+                h('label', { class: 'wc-switch' }, autoAnswerBox, h('span', { text: t('Durchsagen und Gegensprechen automatisch annehmen') })),
                 h('label', { class: 'wc-switch' }, chatSoundBox, h('span', { text: t('Ton bei neuen Chatnachrichten') })),
                 h('label', null, h('span', { text: t('Darstellung') }), theme),
                 h('label', null, h('span', { text: t('Design') }), design),
@@ -2957,11 +2962,39 @@
             }
         }
 
+        // Durchsage oder Gegensprechen: Die Anlage setzt X-CENX-Autoanswer (page|intercom)
+        // zusätzlich zu Call-Info answer-after=0 für Tischtelefone.
+        function autoAnswerKind(invitation) {
+            var request = invitation.request;
+            if (!request || typeof request.getHeader !== 'function') {
+                return '';
+            }
+            var kind = request.getHeader('X-CENX-Autoanswer') || '';
+            if (kind === 'page' || kind === 'intercom') {
+                return kind;
+            }
+            return /answer-after=0/.test(request.getHeader('Call-Info') || '') ? 'intercom' : '';
+        }
+
         function incoming(invitation) {
             var identity = invitation.remoteIdentity;
             var number = identity.uri.user || '';
             var name = identity.displayName && identity.displayName !== number ? identity.displayName : lookupName(number);
             var c = track(invitation, 'in', number, name);
+            var kind = autoAnswerKind(invitation);
+            var busy = calls.some(function (other) {
+                return other !== c && other.established && !other.held;
+            });
+            if (kind && !busy && storage('autoanswer') !== '0') {
+                // Kein Klingeln: sofort annehmen, bei Durchsagen mit stummem Mikrofon
+                c.autoAnswer = kind;
+                open();
+                toast(kind === 'page'
+                    ? t('Durchsage von {name}', { name: name || number })
+                    : t('Gegensprechen mit {name}', { name: name || number }));
+                answer(c);
+                return;
+            }
             open();
             ringtone.start();
             c.notification = notify(t('Anruf von {name}', { name: name || number }), name ? number : '', function () {
@@ -2996,6 +3029,11 @@
                     stopRinging(c);
                     attachMedia();
                     keepAwake(true);
+                    if (c.autoAnswer === 'page') {
+                        // Zuhören; „Ton an“ schaltet das Mikrofon frei (Durchsage mit Gegensprechen)
+                        c.muted = true;
+                        setLocalEnabled(c, false);
+                    }
                 } else if (s === window.SIP.SessionState.Terminated) {
                     stopRinging(c);
                     remove(c);

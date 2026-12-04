@@ -11,7 +11,9 @@ use Cenx\Event\Severity;
 use Cenx\Http\Request;
 use Cenx\Http\Response;
 use Cenx\Settings\SettingsRepository;
+use Cenx\Asterisk\PagingGenerator;
 use Cenx\Telephony\FeatureCodes;
+use Cenx\Telephony\Paging;
 use Cenx\Telephony\SecretGenerator;
 use PDO;
 
@@ -477,6 +479,7 @@ final class Provisioning
             adminPassword: $this->adminPassword(),
             sipPort: $sipPort,
             sipTlsPort: $sipTlsPort,
+            multicast: $this->multicastChannels((int) ($phone['extension_id'] ?? 0)),
         );
 
         return match ($vendor) {
@@ -484,6 +487,29 @@ final class Provisioning
             'grandstream' => $config->grandstream(),
             default => $config->yealink(),
         };
+    }
+
+    /**
+     * Multicast-Kanäle der Durchsage-Gruppen, in denen die Nebenstelle Mitglied ist.
+     *
+     * @return list<array{address: string, port: int, label: string, codec: string, priority: int}>
+     */
+    private function multicastChannels(int $extensionId): array
+    {
+        if ($extensionId <= 0) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT g.* FROM paging_groups g JOIN paging_group_members m ON m.paging_group_id = g.id'
+            . ' WHERE m.extension_id = ? AND g.mode = ? ORDER BY g.priority, g.id',
+        );
+        $stmt->execute([$extensionId, Paging::MULTICAST]);
+        $groups = array_map(
+            static fn (array $g): array => $g + ['members' => [$extensionId]],
+            $stmt->fetchAll(),
+        );
+
+        return PagingGenerator::listenChannels($groups, $extensionId);
     }
 
     /**

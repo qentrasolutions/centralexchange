@@ -6,13 +6,11 @@ namespace Cenx\Admin\Modules;
 
 use Cenx\Admin\Field;
 use Cenx\Admin\Module;
-use Cenx\Http\Request;
 use Cenx\Telephony\FeatureCodes;
-use Cenx\Telephony\InternalNumbers;
 
 /**
- * Gruppen bzw. Abteilungen: Heranholen innerhalb der Gruppe per Funktionscode (Standard *8, F-TEL-09)
- * und Durchsage an alle Mitglieder (F-TEL-12).
+ * Gruppen bzw. Abteilungen: Heranholen innerhalb der Gruppe per Funktionscode (Standard *8, F-TEL-09).
+ * Durchsagen haben eigene Gruppen (PagingModule).
  */
 final class GroupsModule extends Module
 {
@@ -44,8 +42,8 @@ final class GroupsModule extends Module
     public function description(): string
     {
         return t(
-            'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit {code} heranholen; über die '
-                . 'Durchsage-Nummer spricht man über die Lautsprecher aller Telefone der Gruppe.',
+            'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit {code} heranholen. '
+                . 'Durchsagen an mehrere Telefone richten Sie unter „Durchsagen“ ein.',
             ['code' => $this->featureCode(FeatureCodes::PICKUP)],
         );
     }
@@ -62,13 +60,6 @@ final class GroupsModule extends Module
                 default: '1',
             ),
             new Field(
-                'paging_number',
-                t('Durchsage-Nummer'),
-                max: 6,
-                nullable: true,
-                hint: t('Leer = keine Durchsage. Telefone nehmen automatisch ab.')
-            ),
-            new Field(
                 'members',
                 t('Mitglieder'),
                 'members',
@@ -83,7 +74,6 @@ final class GroupsModule extends Module
             'name' => t('Name'),
             'description' => t('Beschreibung'),
             'member_count' => t('Mitglieder'),
-            'paging_number' => t('Durchsage'),
             'pickup_enabled' => t('Heranholen'),
         ];
     }
@@ -95,19 +85,5 @@ final class GroupsModule extends Module
         $row['member_count'] = (string) $stmt->fetchColumn();
 
         return $row;
-    }
-
-    protected function check(array $values, Request $request, ?array $existing): array
-    {
-        if ($values['paging_number'] !== null) {
-            $values['paging_number'] = (new InternalNumbers($this->pdo))
-                ->assertFree(
-                    (string) $values['paging_number'],
-                    'extension_groups',
-                    $existing === null ? null : (int) $existing['id'],
-                );
-        }
-
-        return $values;
     }
 }

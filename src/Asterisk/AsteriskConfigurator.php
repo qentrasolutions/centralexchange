@@ -147,7 +147,28 @@ final class AsteriskConfigurator
                 $this->pdo->query('SELECT * FROM conference_rooms ORDER BY id')->fetchAll(),
                 $members('conference_moderators', 'room_id'),
             ),
+            pagingGroups: self::pagingGroups($this->pdo, $withMembers, $members),
         );
+    }
+
+    /**
+     * Durchsage-Gruppen mit Mitgliedern (members) und Berechtigten (senders).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function pagingGroups(PDO $pdo, callable $withMembers, callable $members): array
+    {
+        $groups = $withMembers(
+            $pdo->query('SELECT * FROM paging_groups ORDER BY priority, id')->fetchAll(),
+            $members('paging_group_members', 'paging_group_id'),
+        );
+        $senders = $members('paging_group_senders', 'paging_group_id');
+        foreach ($groups as &$group) {
+            $group['senders'] = $senders[(int) $group['id']] ?? [];
+        }
+        unset($group);
+
+        return $groups;
     }
 
     /**
