@@ -17,6 +17,9 @@ final class MobileProvisioning
 {
     public const JSON_FORMAT = 'cenx-mobile/1';
 
+    /** SRTP-Verfahren, die Asterisk (libsrtp2) und Linphone beide können */
+    public const SRTP_SUITES = 'AES_256_CM_HMAC_SHA1_80, AES_CM_128_HMAC_SHA1_80';
+
     /**
      * @param array{display_name: string, extension: string, username: string, password: string,
      *              domain: string, transport: string, port: int, srtp: bool, server: string, label: string,
@@ -30,9 +33,17 @@ final class MobileProvisioning
 
         $sections = [
             'misc' => ['transient_provisioning' => '1'],
+            // Mit TLS: SRTP ist Pflicht (wie am Endpunkt in Asterisk), stärkste Verfahren zuerst.
+            // Das Zertifikat der Anlage wird geprüft, auch der Name.
             'sip' => $account['srtp']
-                ? ['media_encryption' => 'srtp', 'media_encryption_mandatory' => '0']
-                : ['media_encryption' => 'none'],
+                ? [
+                    'media_encryption' => 'srtp',
+                    'media_encryption_mandatory' => '1',
+                    'srtp_crypto_suites' => self::SRTP_SUITES,
+                    'verify_server_certs' => '1',
+                    'verify_server_cn' => '1',
+                ]
+                : ['media_encryption' => 'none', 'media_encryption_mandatory' => '0'],
             'proxy_0' => [
                 'reg_proxy' => '<' . $uri . '>',
                 'reg_route' => '<' . $uri . '>',
@@ -106,7 +117,7 @@ final class MobileProvisioning
                 'proxy' => $account['domain'] . ':' . $account['port'],
                 'transport' => $account['transport'],
                 'port' => $account['port'],
-                'srtp' => $account['srtp'] ? 'optional' : 'off',
+                'srtp' => $account['srtp'] ? 'mandatory' : 'off',
             ],
             'contacts' => [
                 'type' => 'carddav',

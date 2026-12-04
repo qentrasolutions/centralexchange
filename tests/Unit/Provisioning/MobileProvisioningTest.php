@@ -47,6 +47,10 @@ final class MobileProvisioningTest extends TestCase
         self::assertSame('"Anna <Berger> & Co" <sip:101-abc-m1@pbx.example.at>', $values['proxy_0.reg_identity']);
         self::assertSame('<sip:pbx.example.at:5061;transport=tls>', $values['proxy_0.reg_proxy']);
         self::assertSame('srtp', $values['sip.media_encryption']);
+        self::assertSame('1', $values['sip.media_encryption_mandatory']);
+        self::assertSame(MobileProvisioning::SRTP_SUITES, $values['sip.srtp_crypto_suites']);
+        self::assertSame('1', $values['sip.verify_server_certs']);
+        self::assertSame('1', $values['sip.verify_server_cn']);
         self::assertSame('1', $values['misc.transient_provisioning']);
         self::assertSame('carddav', $values['remote_contact_directory_0.type']);
         self::assertSame('https://pbx.example.at/carddav/', $values['remote_contact_directory_0.uri']);

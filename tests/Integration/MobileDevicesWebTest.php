@@ -160,7 +160,8 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         $xml = $this->anonymous((string) parse_url($created['url'], PHP_URL_PATH));
         self::assertStringContainsString('&lt;sip:pbx.example.at:5061;transport=tls&gt;', $xml->body);
         self::assertStringContainsString('<entry name="media_encryption" overwrite="true">srtp</entry>', $xml->body);
-        self::assertStringContainsString("media_encryption=sdes\nmedia_encryption_optimistic=yes", $this->pjsip());
+        self::assertStringContainsString('<entry name="media_encryption_mandatory" overwrite="true">1</entry>', $xml->body);
+        self::assertStringContainsString("media_encryption=sdes\nmedia_encryption_optimistic=no", $this->pjsip());
     }
 
     public function testConfiguredSipPortsAreProvisioned(): void

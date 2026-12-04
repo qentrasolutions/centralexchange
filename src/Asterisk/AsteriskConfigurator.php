@@ -158,8 +158,14 @@ final class AsteriskConfigurator
         $extensions = $this->pdo->query('SELECT * FROM extensions WHERE enabled = 1 ORDER BY number')->fetchAll();
         // Per QR-Code verbundene Smartphones: eigener Endpunkt je Gerät
         $mobile = MobileDevices::activeByExtension($this->pdo);
+        // Tischtelefone: SRTP-Pflicht nur, wenn alle Telefone der Nebenstelle über TLS laufen
+        $deskTls = $this->pdo->query(
+            "SELECT extension_id, MIN(transport = 'tls') FROM phones"
+            . ' WHERE extension_id IS NOT NULL GROUP BY extension_id',
+        )->fetchAll(\PDO::FETCH_KEY_PAIR);
         foreach ($extensions as &$extension) {
             $extension['mobile_devices'] = $mobile[(int) $extension['id']] ?? [];
+            $extension['desk_srtp'] = (int) ($deskTls[(int) $extension['id']] ?? 0) === 1;
         }
         unset($extension);
         $trunks = $this->pdo->query('SELECT * FROM trunks WHERE enabled = 1 ORDER BY priority, id')->fetchAll();

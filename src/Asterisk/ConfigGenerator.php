@@ -41,6 +41,20 @@ final class ConfigGenerator
     private CallRestrictions $restrictions;
 
     /** SIP über TLS verfügbar (Zertifikat eingesetzt) */
+    /** SRTP mit Schlüsseltausch per SDES, ohne Rückfall auf unverschlüsseltes RTP */
+    private const SRTP_REQUIRED = [
+        'media_encryption' => 'sdes',
+        'media_encryption_optimistic' => 'no',
+    ];
+
+    /**
+     * TLS für SIP: nur TLS 1.2 mit Vorwärtsgeheimnis (ECDHE) und AEAD-Verfahren.
+     * ECDSA- und RSA-Varianten, damit beide Zertifikatsarten funktionieren.
+     */
+    public const TLS_CIPHERS = 'ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,'
+        . 'ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,'
+        . 'ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256';
+
     private bool $tls = false;
 
     /** @var list<array<string, mixed>> Durchwahlblöcke, deren Durchwahl als Anrufer-ID dient */
@@ -231,7 +245,7 @@ final class ConfigGenerator
                 // Mithören, Flüstern, Aufschalten: höchste erlaubte Stufe
                 $setVars[] = $spy;
             }
-            $out .= $this->section($name, $endpoint, $setVars);
+            $out .= $this->section($name, $endpoint + $this->deskMediaEncryption($ext), $setVars);
             $out .= $this->section($name . '-auth', [
                 'type' => 'auth',
                 'auth_type' => 'userpass',
@@ -407,7 +421,9 @@ final class ConfigGenerator
     /**
      * Endpunkt eines per QR-Code verbundenen Smartphones (Softphone-App): gleiche
      * Rechte und Variablen wie das Tischtelefon, eigenes Passwort, ein Kontakt.
-     * Mit TLS wird SRTP angeboten, aber nicht verlangt.
+     * Mit TLS sind verschlüsselte Medien Pflicht (SRTP, Schlüssel per SDES über
+     * TLS): Gespräche ohne Verschlüsselung lehnt Asterisk ab. Die App bekommt bei
+     * der Provisionierung dieselbe Vorgabe.
      *
      * @param array<string, mixed> $ext
      * @param array<string, string> $phoneEndpoint
@@ -423,8 +439,7 @@ final class ConfigGenerator
             'aors' => $name,
         ]);
         if ($tls) {
-            $endpoint['media_encryption'] = 'sdes';
-            $endpoint['media_encryption_optimistic'] = 'yes';
+            $endpoint += self::SRTP_REQUIRED;
         }
 
         $out = "; Smartphone {$device['id']} der Nebenstelle " . ConfigValue::number((string) $ext['number']) . "\n";
@@ -442,6 +457,20 @@ final class ConfigGenerator
             'remove_existing' => 'yes',
             'qualify_frequency' => '60',
         ]);
+    }
+
+    /**
+     * Tischtelefone einer Nebenstelle: Sind alle zugeordneten Telefone auf TLS
+     * eingestellt (desk_srtp, siehe AsteriskConfigurator), bekommen sie bei der
+     * Provisionierung SRTP als Pflicht, und Asterisk verlangt es ebenfalls.
+     * Gemischte oder unverschlüsselte Anmeldungen bleiben unverändert.
+     *
+     * @param array<string, mixed> $ext
+     * @return array<string, string>
+     */
+    private function deskMediaEncryption(array $ext): array
+    {
+        return $this->tls && !empty($ext['desk_srtp']) ? self::SRTP_REQUIRED : [];
     }
 
     // ------------------------------------------------------- Transports und NAT
@@ -491,6 +520,7 @@ final class ConfigGenerator
                 'cert_file' => $this->path($cert),
                 'priv_key_file' => $this->path($key),
                 'method' => 'tlsv1_2',
+                'cipher' => self::TLS_CIPHERS,
                 'verify_client' => 'no',
                 'verify_server' => 'no',
             ] + $nat, $localNets);

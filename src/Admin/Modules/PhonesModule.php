@@ -114,7 +114,9 @@ final class PhonesModule extends Module
                 'udp' => 'UDP',
                 'tcp' => 'TCP',
                 'tls' => t('TLS (verschlüsselt)'),
-            ], default: 'udp'),
+            ], default: 'udp', hint: t(
+                'Mit TLS sind auch die Gespräche verschlüsselt (SRTP, Pflicht). Danach das Telefon neu laden.'
+            )),
             new Field(
                 'blf_keys',
                 t('Funktionstasten'),
