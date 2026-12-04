@@ -115,6 +115,36 @@ final class MobileDevices
     }
 
     /**
+     * Aktives Smartphone zu seinem SIP-Benutzernamen (z. B. 101-abc-m7), etwa
+     * für die Anmeldung am Telefonbuch (CardDAV).
+     *
+     * @return array{device: array<string, mixed>, extension: array<string, mixed>}|null
+     */
+    public function active(string $username): ?array
+    {
+        if (preg_match('/-m([0-9]{1,10})$/', $username, $m) !== 1) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT d.*, e.id AS ext_id FROM mobile_devices d JOIN extensions e ON e.id = d.extension_id'
+            . ' WHERE d.id = ? AND d.enrolled_at IS NOT NULL AND d.revoked_at IS NULL AND e.enabled = 1',
+        );
+        $stmt->execute([(int) $m[1]]);
+        $device = $stmt->fetch();
+        if ($device === false) {
+            return null;
+        }
+        $ext = $this->pdo->prepare('SELECT * FROM extensions WHERE id = ?');
+        $ext->execute([(int) $device['ext_id']]);
+        $extension = (array) $ext->fetch();
+        if (!hash_equals(ConfigGenerator::mobileEndpointName($extension, (int) $device['id']), $username)) {
+            return null;
+        }
+
+        return ['device' => $device, 'extension' => $extension];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function find(int $id): ?array

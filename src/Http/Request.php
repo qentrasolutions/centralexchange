@@ -24,7 +24,21 @@ final class Request
         private readonly array $server = [],
         private readonly array $files = [],
         private readonly array $cookies = [],
+        private readonly ?string $body = null,
     ) {
+    }
+
+    /**
+     * Roher Inhalt der Anfrage (z. B. XML bei CardDAV), höchstens 1 MiB.
+     */
+    public function body(): string
+    {
+        if ($this->body !== null) {
+            return $this->body;
+        }
+        $raw = PHP_SAPI === 'cli' ? false : file_get_contents('php://input', false, null, 0, 1048576);
+
+        return $raw === false ? '' : $raw;
     }
 
     public static function fromGlobals(): self
@@ -133,6 +147,12 @@ final class Request
     {
         $key = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
 
+        return $this->server[$key] ?? null;
+    }
+
+    /** Rohwert aus $_SERVER, z. B. PHP_AUTH_DIGEST */
+    public function server(string $key): ?string
+    {
         return $this->server[$key] ?? null;
     }
 

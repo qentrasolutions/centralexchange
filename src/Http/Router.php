@@ -17,6 +17,9 @@ final class Router
     /** @var array<string, callable(Request): Response> Pfadpräfix => Handler (nur GET) */
     private array $prefixes = [];
 
+    /** @var array<string, callable(Request): Response> Pfadpräfix => Handler (alle Methoden, z. B. WebDAV) */
+    private array $anyPrefixes = [];
+
     /**
      * Alle GET-Anfragen unterhalb eines Pfads, z. B. Dateien der Provisionierung.
      *
@@ -25,6 +28,17 @@ final class Router
     public function prefix(string $prefix, callable $handler): void
     {
         $this->prefixes[rtrim($prefix, '/') . '/'] = $handler;
+    }
+
+    /**
+     * Alle Anfragen jeder Methode auf einen Pfad und darunter (CardDAV:
+     * PROPFIND, REPORT, OPTIONS …). Der Handler prüft die Methode selbst.
+     *
+     * @param callable(Request): Response $handler
+     */
+    public function tree(string $prefix, callable $handler): void
+    {
+        $this->anyPrefixes[rtrim($prefix, '/')] = $handler;
     }
 
     /**
@@ -53,6 +67,11 @@ final class Router
 
     public function dispatch(Request $request): Response
     {
+        foreach ($this->anyPrefixes as $prefix => $handler) {
+            if ($request->path === $prefix || str_starts_with($request->path, $prefix . '/')) {
+                return $handler($request);
+            }
+        }
         $byMethod = $this->routes[$request->path] ?? null;
         if ($byMethod === null && in_array($request->method, ['GET', 'HEAD'], true)) {
             foreach ($this->prefixes as $prefix => $handler) {

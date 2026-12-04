@@ -26,6 +26,8 @@ final class MobileProvisioningTest extends TestCase
             'srtp' => true,
             'server' => 'https://pbx.example.at',
             'label' => 'iPhone',
+            'carddav' => 'https://pbx.example.at/carddav/',
+            'carddav_realm' => 'CENX',
         ];
     }
 
@@ -46,6 +48,9 @@ final class MobileProvisioningTest extends TestCase
         self::assertSame('<sip:pbx.example.at:5061;transport=tls>', $values['proxy_0.reg_proxy']);
         self::assertSame('srtp', $values['sip.media_encryption']);
         self::assertSame('1', $values['misc.transient_provisioning']);
+        self::assertSame('carddav', $values['remote_contact_directory_0.type']);
+        self::assertSame('https://pbx.example.at/carddav/', $values['remote_contact_directory_0.uri']);
+        self::assertSame('CENX', $values['auth_info_1.realm']);
     }
 
     public function testJsonFormat(): void
@@ -54,5 +59,6 @@ final class MobileProvisioningTest extends TestCase
         self::assertSame('cenx-mobile/1', $json['format']);
         self::assertSame('pbx.example.at:5060', $json['sip']['proxy']);
         self::assertSame('off', $json['sip']['srtp']);
+        self::assertSame('https://pbx.example.at/carddav/', $json['contacts']['url']);
     }
 }
