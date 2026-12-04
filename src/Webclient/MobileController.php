@@ -184,6 +184,38 @@ final class MobileController
         return Response::redirect('/phones');
     }
 
+    public function adminDelete(Request $request, User $user): Response
+    {
+        if (!in_array($user->role, [Role::SystemAdmin, Role::TelephonyAdmin], true)) {
+            return ModuleController::forbidden();
+        }
+        if ($request->input('revoked') === '1') {
+            $count = $this->devices->deleteRevoked();
+            $this->audit->log($user->id, $user->username, 'mobile.deleted_revoked', 'mobile_device', null, [
+                'count' => $count,
+            ], $request->clientIp());
+            $this->modules->setFlash(t('{count} gesperrte Smartphones gelöscht.', ['count' => $count]));
+
+            return Response::redirect('/phones');
+        }
+
+        $device = $this->devices->delete((int) $request->input('id'));
+        if ($device === null) {
+            $this->modules->setFlash(null, t('Dieses Smartphone gibt es nicht (mehr).'));
+
+            return Response::redirect('/phones');
+        }
+        $this->audit->log($user->id, $user->username, 'mobile.deleted', 'mobile_device', (string) $device['id'], [
+            'label' => (string) $device['label'],
+        ], $request->clientIp());
+        // Ein noch aktives Gerät verliert dabei auch seinen SIP-Endpunkt
+        $active = $device['enrolled_at'] !== null && $device['revoked_at'] === null;
+        $warning = $active ? $this->applyConfig() : null;
+        $this->modules->setFlash(t('Smartphone „{label}“ gelöscht.', ['label' => (string) $device['label']]), $warning);
+
+        return Response::redirect('/phones');
+    }
+
     // ------------------------------------------------------------- intern
 
     private function applyConfig(): ?string

@@ -225,8 +225,44 @@ final class PhonesModule extends Module
             'contacts' => $this->contacts(),
             'extensionNames' => $extensions,
             'connected' => $this->engine !== null && $this->engine->status()->connected,
-            'mobileDevices' => $canEdit ? (new MobileDevices($this->pdo))->all() : [],
+            'mobileDevices' => $canEdit ? $this->mobileDevices() : [],
         ]];
+    }
+
+    /**
+     * Smartphones mit Zustand (angemeldet, nicht angemeldet, gesperrt), so sortiert:
+     * angemeldete zuerst, gesperrte zuletzt, innerhalb davon nach Nebenstelle und neuestem zuerst.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function mobileDevices(): array
+    {
+        $registered = [];
+        foreach ($this->contacts() as $contact) {
+            $registered[(string) ($contact['endpoint'] ?? '')] = true;
+        }
+        $rank = ['registered' => 0, 'unregistered' => 1, 'revoked' => 2];
+        $devices = [];
+        foreach ((new MobileDevices($this->pdo))->all() as $device) {
+            $device['state'] = match (true) {
+                $device['status'] === 'revoked' => 'revoked',
+                isset($registered[$device['endpoint']]) => 'registered',
+                default => 'unregistered',
+            };
+            $device['state_rank'] = $rank[$device['state']];
+            $devices[] = $device;
+        }
+        usort($devices, static fn (array $a, array $b): int => [
+            $a['state_rank'],
+            $a['extension_number'],
+            $b['enrolled_at'],
+        ] <=> [
+            $b['state_rank'],
+            $b['extension_number'],
+            $a['enrolled_at'],
+        ]);
+
+        return $devices;
     }
 
     public function prefill(Request $request): array

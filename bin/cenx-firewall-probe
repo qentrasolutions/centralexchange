@@ -7,7 +7,11 @@
  * Läuft auf einem Rechner AUSSERHALB des Netzes der Telefonanlage, z. B. auf
  * einem kleinen Cloud-Server, einem Webhosting mit SSH oder einem Laptop am
  * Handy-Hotspot. CENX schickt eine signierte Anfrage, und dieses Skript prüft
- * von außen, ob die Ports der Anlage wirklich erreichbar sind. Außerdem schickt
+ * von außen, ob die Ports der Anlage wirklich erreichbar sind. Welche Ports das
+ * sind (SIP, SIP-TLS, RTP-Bereich), steht in jeder Anfrage: Nach einer Änderung
+ * unter Einstellungen > Netzwerk muss dieses Skript nicht angepasst oder neu
+ * gestartet werden. Ein Update ist nur nötig, wenn CENX eine neue Protokollversion
+ * meldet. Außerdem schickt
  * es Test-INVITEs zurück, damit CENX ein SIP-ALG im Router erkennen kann.
  *
  * Einzelne Datei, keine Abhängigkeiten, PHP 7.4 oder neuer mit openssl.

@@ -215,6 +215,32 @@ final class MobileDevices
     }
 
     /**
+     * Löscht ein verbundenes oder gesperrtes Gerät endgültig (Admin).
+     *
+     * @return array<string, mixed>|null das gelöschte Gerät, null wenn es nicht existierte
+     */
+    public function delete(int $id): ?array
+    {
+        $device = $this->find($id);
+        if ($device === null) {
+            return null;
+        }
+        $this->pdo->prepare('DELETE FROM mobile_devices WHERE id = ?')->execute([$id]);
+
+        return $device;
+    }
+
+    /**
+     * Löscht alle gesperrten Geräte.
+     *
+     * @return int Anzahl
+     */
+    public function deleteRevoked(): int
+    {
+        return (int) $this->pdo->exec('DELETE FROM mobile_devices WHERE revoked_at IS NOT NULL');
+    }
+
+    /**
      * Aktive Geräte je Nebenstelle für die Asterisk-Konfiguration.
      *
      * @return array<int, list<array{id: int, secret: string}>> Nebenstellen-ID => Geräte

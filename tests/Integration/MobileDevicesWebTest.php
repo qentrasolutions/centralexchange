@@ -232,6 +232,51 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         )->fetchColumn());
     }
 
+    public function testAdminDeletesDevicesAndSortsByStatus(): void
+    {
+        $this->login('/app/login', 'anna', 'geheim-123');
+        $ids = [];
+        foreach (['Alt-1', 'Aktiv', 'Alt-2'] as $label) {
+            $created = $this->json($this->post('/app/api/mobile/create', ['label' => $label]));
+            self::assertSame(200, $this->anonymous((string) parse_url($created['url'], PHP_URL_PATH))->status);
+            $ids[$label] = (int) $created['device']['id'];
+        }
+        $this->pdo()->prepare('UPDATE mobile_devices SET revoked_at = UTC_TIMESTAMP() WHERE id IN (?, ?)')
+            ->execute([$ids['Alt-1'], $ids['Alt-2']]);
+
+        $this->session = new ArraySession();
+        $this->setUpKernelSession();
+        $this->login('/login', 'tel', 'geheim-789');
+        $page = $this->get('/phones')->body;
+        // Nicht angemeldete vor gesperrten, sortierbare Tabelle, Löschen je Zeile
+        self::assertLessThan(strpos($page, 'Alt-1'), strpos($page, 'Aktiv'));
+        self::assertStringContainsString('data-sortable', $page);
+        self::assertStringContainsString('/phones/mobile/delete', $page);
+        self::assertStringContainsString('Alle gesperrten löschen (2)', $page);
+
+        $csrf = (new Csrf($this->session))->token();
+        $all = $this->post('/phones/mobile/delete', ['revoked' => '1', '_csrf' => $csrf]);
+        self::assertSame('/phones', $all->header('Location'));
+        self::assertSame([$ids['Aktiv']], array_map('intval', $this->pdo()->query(
+            'SELECT id FROM mobile_devices',
+        )->fetchAll(\PDO::FETCH_COLUMN)));
+
+        self::assertStringContainsString('101-abcdef-m' . $ids['Aktiv'], $this->pjsip());
+        $one = $this->post('/phones/mobile/delete', ['id' => (string) $ids['Aktiv'], '_csrf' => $csrf]);
+        self::assertSame('/phones', $one->header('Location'));
+        self::assertSame(0, (int) $this->pdo()->query('SELECT COUNT(*) FROM mobile_devices')->fetchColumn());
+        self::assertStringNotContainsString('101-abcdef-m' . $ids['Aktiv'], $this->pjsip());
+        self::assertSame(2, (int) $this->pdo()->query(
+            "SELECT COUNT(*) FROM audit_log WHERE action IN ('mobile.deleted', 'mobile.deleted_revoked')",
+        )->fetchColumn());
+
+        // Unbekannte Id und fehlende Rechte
+        self::assertSame('/phones', $this->post('/phones/mobile/delete', [
+            'id' => '99999',
+            '_csrf' => $csrf,
+        ])->header('Location'));
+    }
+
     public function testLimitPerExtension(): void
     {
         $this->login('/app/login', 'anna', 'geheim-123');

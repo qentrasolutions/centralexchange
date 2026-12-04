@@ -263,6 +263,47 @@
         });
     });
 
+    // --- Sortierbare Tabellen: Klick auf <th data-sort-key> -------------
+    // Zellen dürfen mit data-sort einen eigenen Sortierwert tragen.
+    document.querySelectorAll('table[data-sortable]').forEach(function (table) {
+        var headers = Array.prototype.slice.call(table.querySelectorAll('thead th'));
+        headers.forEach(function (th, index) {
+            var type = th.getAttribute('data-sort-key');
+            if (!type) {
+                return;
+            }
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'table__sort';
+            button.title = t('Sortieren');
+            while (th.firstChild) {
+                button.appendChild(th.firstChild);
+            }
+            th.appendChild(button);
+            button.addEventListener('click', function () {
+                var ascending = th.getAttribute('aria-sort') !== 'ascending';
+                headers.forEach(function (other) {
+                    other.removeAttribute('aria-sort');
+                });
+                th.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+                var body = table.tBodies[0];
+                var value = function (row) {
+                    var cell = row.cells[index];
+                    var raw = cell.hasAttribute('data-sort') ? cell.getAttribute('data-sort') : cell.textContent.trim();
+                    return type === 'number' ? parseFloat(raw) || 0 : raw.toLowerCase();
+                };
+                Array.prototype.slice.call(body.rows).map(function (row, position) {
+                    return {row: row, key: value(row), position: position};
+                }).sort(function (a, b) {
+                    var cmp = a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
+                    return (ascending ? cmp : -cmp) || a.position - b.position;
+                }).forEach(function (entry) {
+                    body.appendChild(entry.row);
+                });
+            });
+        });
+    });
+
     // --- Lange Aktionen: Knopf sperren und Hinweis zeigen -----------------
     document.querySelectorAll('form[data-busy]').forEach(function (form) {
         form.addEventListener('submit', function () {
