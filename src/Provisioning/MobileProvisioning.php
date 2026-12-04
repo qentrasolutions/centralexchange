@@ -19,7 +19,8 @@ final class MobileProvisioning
 
     /**
      * @param array{display_name: string, extension: string, username: string, password: string,
-     *              domain: string, transport: string, port: int, srtp: bool, server: string, label: string} $account
+     *              domain: string, transport: string, port: int, srtp: bool, server: string, label: string,
+     *              carddav: string, carddav_realm: string} $account
      */
     public static function linphoneXml(array $account): string
     {
@@ -46,6 +47,25 @@ final class MobileProvisioning
                 'passwd' => $account['password'],
                 'domain' => $account['domain'],
             ],
+            // Telefonbuch der Anlage: Linphone sucht darin, sobald man tippt (Kontakte, neuer Anruf)
+            'remote_contact_directory_0' => [
+                'enabled' => '1',
+                'type' => 'carddav',
+                'uri' => $account['carddav'],
+                'min_characters' => '0',
+                'results_limit' => '50',
+                'timeout' => '5',
+                'delay' => '300',
+                'carddav_fields_for_user_input' => 'FN,N,ORG,TEL,IMPP,EMAIL',
+                'carddav_use_exact_match_policy' => '0',
+            ],
+            // Zugang für das Telefonbuch (HTTP Digest, Realm der Anlage)
+            'auth_info_1' => [
+                'username' => $account['username'],
+                'passwd' => $account['password'],
+                'realm' => $account['carddav_realm'],
+                'domain' => $account['domain'],
+            ],
         ];
 
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
@@ -66,7 +86,8 @@ final class MobileProvisioning
 
     /**
      * @param array{display_name: string, extension: string, username: string, password: string,
-     *              domain: string, transport: string, port: int, srtp: bool, server: string, label: string} $account
+     *              domain: string, transport: string, port: int, srtp: bool, server: string, label: string,
+     *              carddav: string, carddav_realm: string} $account
      * @return array<string, mixed>
      */
     public static function json(array $account): array
@@ -86,6 +107,11 @@ final class MobileProvisioning
                 'transport' => $account['transport'],
                 'port' => $account['port'],
                 'srtp' => $account['srtp'] ? 'optional' : 'off',
+            ],
+            'contacts' => [
+                'type' => 'carddav',
+                'url' => $account['carddav'],
+                'realm' => $account['carddav_realm'],
             ],
         ];
     }

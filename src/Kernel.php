@@ -69,6 +69,7 @@ use Cenx\Admin\Modules\UsersModule;
 use Cenx\Asterisk\AsteriskConfigurator;
 use Cenx\Asterisk\AsteriskFactory;
 use Cenx\Branding\Logo;
+use Cenx\Provisioning\AddressBook;
 use Cenx\Provisioning\Provisioning;
 use Cenx\Provisioning\Redirect\RedirectSettings;
 use Cenx\Provisioning\Redirect\Redirector;
@@ -94,6 +95,7 @@ use Cenx\Webclient\ChatController;
 use Cenx\Webclient\ConferenceController;
 use Cenx\Webclient\ContactBook;
 use Cenx\Webclient\Presence;
+use Cenx\Webclient\CardDavController;
 use Cenx\Webclient\MobileController;
 use Cenx\Webclient\Team;
 use Cenx\Webclient\Voicemail;
@@ -551,6 +553,18 @@ final class Kernel
         $this->router->post('/app/api/mobile/create', $this->webclient($mobile->create(...), true));
         $this->router->post('/app/api/mobile/delete', $this->webclient($mobile->delete(...), true));
         $this->router->post('/phones/mobile/revoke', $this->admin($mobile->adminRevoke(...)));
+        // Telefonbuch für Smartphones per CardDAV (Anmeldung mit dem SIP-Zugang des Smartphones)
+        $cardDav = new CardDavController(
+            new MobileDevices($pdo),
+            new AddressBook($pdo),
+            $provisioning,
+            (string) ($this->config['app_key'] ?? ''),
+        );
+        $this->router->tree(CardDavController::PATH, $cardDav->handle(...));
+        $this->router->tree(
+            '/.well-known/carddav',
+            static fn (Request $r): Response => new Response('', 301, ['Location' => CardDavController::PATH . '/']),
+        );
 
         $registered = [
             $phones,

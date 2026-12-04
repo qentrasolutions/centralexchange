@@ -138,6 +138,8 @@ final class MobileController
             'srtp' => $tls,
             'server' => 'https://' . $host,
             'label' => (string) $device['label'],
+            'carddav' => 'https://' . $host . CardDavController::PATH . '/',
+            'carddav_realm' => CardDavController::REALM,
         ];
         $headers = ['Cache-Control' => 'no-store'];
         if ($request->wantsJson() || $request->query('format') === 'json') {

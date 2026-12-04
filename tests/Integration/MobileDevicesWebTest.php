@@ -233,6 +233,135 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         self::assertStringContainsString('Höchstens 5', $response->body);
     }
 
+    public function testPhonebookViaCardDavWithDigestAuth(): void
+    {
+        $annaId = (int) $this->pdo()->query("SELECT id FROM users WHERE username = 'anna'")->fetchColumn();
+        $benId = (int) $this->pdo()->query("SELECT id FROM users WHERE username = 'ben'")->fetchColumn();
+        $contact = $this->pdo()->prepare(
+            'INSERT INTO contacts (owner_user_id, first_name, last_name, company, phone_business, phone_mobile)'
+            . ' VALUES (?, ?, ?, ?, ?, ?)',
+        );
+        $contact->execute([null, 'Max', 'Muster', 'Muster GmbH', '+43 1 234567', '']);
+        $contact->execute([$annaId, 'Oma', 'Berger', '', '', '0664 1234567']);
+        $contact->execute([$benId, 'Geheim', 'Kontakt', '', '0999', '']);
+
+        [$username, $password, $xml] = $this->enrollAnna();
+        self::assertStringContainsString('<section name="remote_contact_directory_0">', $xml);
+        self::assertStringContainsString('<entry name="uri" overwrite="true">https://pbx.example.at/carddav/</entry>', $xml);
+
+        // Ohne Anmeldung: Digest-Aufforderung
+        $challenge = $this->dav('PROPFIND', '/carddav', '', ['HTTP_DEPTH' => '0']);
+        self::assertSame(401, $challenge->status);
+        $header = (string) $challenge->header('WWW-Authenticate');
+        self::assertStringStartsWith('Digest realm="CENX", qop="auth"', $header);
+        preg_match('/nonce="([^"]+)"/', $header, $m);
+        $nonce = $m[1];
+
+        // Falsches Passwort
+        self::assertSame(401, $this->dav('PROPFIND', '/carddav', '', [
+            'HTTP_DEPTH' => '0',
+            'HTTP_AUTHORIZATION' => self::digest($username, 'falsch', 'PROPFIND', '/carddav/', $nonce),
+        ])->status);
+
+        $auth = static fn (string $method, string $uri): string => self::digest($username, $password, $method, $uri, $nonce);
+        $list = $this->dav('PROPFIND', '/carddav/', '', [
+            'HTTP_DEPTH' => '1',
+            'HTTP_AUTHORIZATION' => $auth('PROPFIND', '/carddav/'),
+        ]);
+        self::assertSame(207, $list->status, $list->body);
+        self::assertStringContainsString('<card:addressbook ', $list->body);
+        self::assertStringContainsString('/carddav/ext-', $list->body);
+        self::assertSame(4, substr_count($list->body, '.vcf</d:href>'), 'zwei Nebenstellen, Firma, eigener Kontakt');
+
+        // Suche wie Linphone: addressbook-query mit text-match
+        $query = '<?xml version="1.0" encoding="utf-8"?>'
+            . '<card:addressbook-query xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">'
+            . '<d:prop><d:getetag/><card:address-data/></d:prop>'
+            . '<card:filter test="anyof">'
+            . '<card:prop-filter name="FN"><card:text-match collation="i;unicode-casemap" match-type="contains">%s</card:text-match></card:prop-filter>'
+            . '<card:prop-filter name="TEL"><card:text-match match-type="contains">%s</card:text-match></card:prop-filter>'
+            . '</card:filter></card:addressbook-query>';
+        $result = $this->dav('REPORT', '/carddav/', sprintf($query, 'anna', 'anna'), [
+            'HTTP_DEPTH' => '1',
+            'HTTP_AUTHORIZATION' => $auth('REPORT', '/carddav/'),
+        ]);
+        self::assertSame(207, $result->status, $result->body);
+        self::assertStringContainsString('FN:Anna Berger', $result->body);
+        self::assertStringContainsString('IMPP:sip:101@pbx.example.at', $result->body);
+        self::assertStringNotContainsString('Ben Huber', $result->body);
+
+        $byNumber = $this->dav('REPORT', '/carddav/', sprintf($query, 'muster', '1234567'), [
+            'HTTP_AUTHORIZATION' => $auth('REPORT', '/carddav/'),
+        ]);
+        self::assertStringContainsString('FN:Max Muster', $byNumber->body);
+        self::assertStringContainsString('TEL;TYPE=work:+43 1 234567', $byNumber->body);
+        self::assertStringContainsString('FN:Oma Berger', $byNumber->body);
+        self::assertStringNotContainsString('Geheim', $byNumber->body);
+
+        // Einzelne Karte und Basic-Anmeldung
+        preg_match('#/carddav/(contact-[0-9]+)\.vcf#', $byNumber->body, $href);
+        $card = $this->dav('GET', '/carddav/' . $href[1] . '.vcf', '', [
+            'HTTP_AUTHORIZATION' => 'Basic ' . base64_encode($username . ':' . $password),
+        ]);
+        self::assertSame(200, $card->status);
+        self::assertStringStartsWith("BEGIN:VCARD\r\nVERSION:4.0\r\n", $card->body);
+        self::assertSame(403, $this->dav('PUT', '/carddav/' . $href[1] . '.vcf', 'x', [
+            'HTTP_AUTHORIZATION' => 'Basic ' . base64_encode($username . ':' . $password),
+        ])->status);
+
+        // Gesperrtes Smartphone hat keinen Zugriff mehr
+        $this->pdo()->exec('UPDATE mobile_devices SET revoked_at = UTC_TIMESTAMP()');
+        self::assertSame(401, $this->dav('PROPFIND', '/carddav/', '', [
+            'HTTP_AUTHORIZATION' => $auth('PROPFIND', '/carddav/'),
+        ])->status);
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string} Benutzername, Passwort, Linphone-XML
+     */
+    private function enrollAnna(): array
+    {
+        $this->login('/app/login', 'anna', 'geheim-123');
+        $created = $this->json($this->post('/app/api/mobile/create', ['label' => 'iPhone']));
+        $xml = $this->anonymous((string) parse_url($created['url'], PHP_URL_PATH))->body;
+        preg_match('#name="username" overwrite="true">([^<]+)<#', $xml, $u);
+        preg_match('#name="passwd" overwrite="true">([^<]+)<#', $xml, $p);
+
+        return [$u[1], $p[1], $xml];
+    }
+
+    private static function digest(string $user, string $password, string $method, string $uri, string $nonce): string
+    {
+        $ha1 = md5($user . ':CENX:' . $password);
+        $ha2 = md5($method . ':' . $uri);
+        $response = md5($ha1 . ':' . $nonce . ':00000001:abc123:auth:' . $ha2);
+
+        return sprintf(
+            'Digest username="%s", realm="CENX", nonce="%s", uri="%s", qop=auth, nc=00000001, cnonce="abc123", response="%s"',
+            $user,
+            $nonce,
+            $uri,
+            $response,
+        );
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    private function dav(string $method, string $path, string $body, array $server = []): Response
+    {
+        return $this->kernel->handle(new Request(
+            $method,
+            Request::normalizePath($path),
+            [],
+            [],
+            ['HTTP_HOST' => 'pbx.example.at'] + $server,
+            [],
+            [],
+            $body,
+        ));
+    }
+
     private function setUpKernelSession(): void
     {
         $this->kernel = new Kernel(
