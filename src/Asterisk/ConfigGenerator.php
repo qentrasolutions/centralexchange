@@ -378,9 +378,10 @@ final class ConfigGenerator
             'dtmf_mode' => 'rfc4733',
             'device_state_busy_at' => '1',
         ];
-        foreach (
-            ['mailboxes', 'named_call_group', 'named_pickup_group', 'call_group', 'pickup_group', 'moh_suggest'] as $option
-        ) {
+        $inherited = [
+            'mailboxes', 'named_call_group', 'named_pickup_group', 'call_group', 'pickup_group', 'moh_suggest',
+        ];
+        foreach ($inherited as $option) {
             if (isset($phoneEndpoint[$option])) {
                 $endpoint[$option] = $phoneEndpoint[$option];
             }
