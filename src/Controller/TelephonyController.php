@@ -329,6 +329,34 @@ final class TelephonyController
         return Response::redirect('/prompts');
     }
 
+    /**
+     * Systemweite Standard-Wartemusik: Halten-Taste am Telefon und überall,
+     * wo „Standard“ als Wartemusik ausgewählt ist.
+     */
+    public function saveDefaultMoh(Request $request, User $user): Response
+    {
+        if (!$this->prompts->canEdit($user)) {
+            return ModuleController::forbidden();
+        }
+        $id = $request->input('default_moh');
+        if (!array_key_exists($id, PromptsModule::choices($this->pdo, 'moh', ''))) {
+            $id = '';
+        }
+        (new SettingsRepository($this->pdo))->set('default_moh_id', $id);
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'settings.default_moh',
+            'settings',
+            'default_moh',
+            ['prompt_id' => $id],
+            $request->clientIp(),
+        );
+        $this->modules->apply($this->prompts, t('Gespeichert.'));
+
+        return Response::redirect('/prompts');
+    }
+
     // ------------------------------------------------------ Tag/Nacht
 
     public function scheduleMode(Request $request, User $user): Response

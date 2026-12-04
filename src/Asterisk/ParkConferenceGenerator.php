@@ -69,7 +69,8 @@ final class ParkConferenceGenerator
             $out .= "findslot => first\n";
             $out .= "courtesytone = beep\n";
             $out .= "parkedplay = caller\n";
-            $music = $this->mohClass($lot['music_prompt_id'] ?? null);
+            $music = $this->features->mohClass($lot['music_prompt_id'] ?? null)
+                ?? $this->features->defaultMohClass();
             if ($music !== null) {
                 $out .= "parkedmusicclass = {$music}\n";
             }
@@ -273,15 +274,5 @@ final class ParkConferenceGenerator
     private function ringSeconds(array $lot): int
     {
         return max(5, min(120, (int) ($lot['return_ring_seconds'] ?? 30)));
-    }
-
-    private function mohClass(mixed $promptId): ?string
-    {
-        if ($promptId === null || $promptId === '') {
-            return null;
-        }
-        $prompt = $this->data->prompts[(int) $promptId] ?? null;
-
-        return $prompt !== null && $prompt['kind'] === 'moh' ? 'cenx-moh-' . (int) $promptId : null;
     }
 }

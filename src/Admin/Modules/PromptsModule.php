@@ -155,8 +155,12 @@ final class PromptsModule extends Module
             'SELECT number, display_name FROM extensions WHERE may_record_prompts = 1 AND enabled = 1 ORDER BY number',
         );
 
+        $settings = new SettingsRepository($this->pdo);
+
         return ['prompts/help', [
-            'code' => FeatureCodes::fromSettings((new SettingsRepository($this->pdo))->all())
+            'defaultMoh' => (string) $settings->get('default_moh_id'),
+            'mohChoices' => self::choices($this->pdo, 'moh', t('Mitgelieferte Musik von Asterisk')),
+            'code' => FeatureCodes::fromSettings($settings->all())
                 ->get(FeatureCodes::PROMPT_RECORD),
             'pending' => count($this->inbox->pending()),
             'recorders' => $stmt->fetchAll(),
@@ -211,8 +215,12 @@ final class PromptsModule extends Module
                 $used[] = $what . ' ' . $name;
             }
         }
-        if ((string) $id === (new \Cenx\Settings\SettingsRepository($this->pdo))->get('recording_announcement_id')) {
+        $settings = new SettingsRepository($this->pdo);
+        if ((string) $id === $settings->get('recording_announcement_id')) {
             $used[] = t('Hinweis auf Aufzeichnungen');
+        }
+        if ((string) $id === $settings->get('default_moh_id')) {
+            $used[] = t('Standard-Wartemusik');
         }
         self::failIfUsed(array_values(array_unique($used)));
     }

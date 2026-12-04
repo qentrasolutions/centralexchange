@@ -892,8 +892,7 @@ final class FeatureGenerator
                 true,
             )
                 ? $queue['strategy'] : 'rrmemory';
-            $moh = $queue['moh_prompt_id'] !== null && isset($this->data->prompts[(int) $queue['moh_prompt_id']])
-                ? 'cenx-moh-' . (int) $queue['moh_prompt_id'] : 'default';
+            $moh = $this->mohClass($queue['moh_prompt_id'] ?? null) ?? $this->defaultMohClass() ?? 'default';
             $out .= "[cenx-queue-{$id}] ; " . ConfigValue::text((string) $queue['name']) . "\n";
             $out .= "strategy={$strategy}\n";
             $out .= 'timeout=' . max(5, (int) $queue['agent_ring_seconds']) . "\n";
@@ -924,6 +923,30 @@ final class FeatureGenerator
         }
 
         return $out;
+    }
+
+    /**
+     * Klasse einer hochgeladenen Wartemusik; null, wenn es sie nicht (mehr) gibt
+     * oder die Datei eine Ansage ist.
+     */
+    public function mohClass(mixed $promptId): ?string
+    {
+        if ($promptId === null || $promptId === '' || !ctype_digit((string) $promptId)) {
+            return null;
+        }
+        $prompt = $this->data->prompts[(int) $promptId] ?? null;
+
+        return $prompt !== null && $prompt['kind'] === 'moh' ? 'cenx-moh-' . (int) $promptId : null;
+    }
+
+    /**
+     * Systemweite Standard-Wartemusik (Einstellung default_moh_id): gilt für die
+     * Halten-Taste am Telefon und überall, wo „Standard“ ausgewählt ist. Null
+     * heißt: die mitgelieferte Musik von Asterisk (Klasse „default“).
+     */
+    public function defaultMohClass(): ?string
+    {
+        return $this->mohClass($this->settings['default_moh_id'] ?? null);
     }
 
     public function mohConf(string $header): string
