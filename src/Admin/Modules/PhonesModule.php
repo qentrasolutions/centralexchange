@@ -8,6 +8,7 @@ use Cenx\Admin\Field;
 use Cenx\Admin\Module;
 use Cenx\Asterisk\ConfigGenerator;
 use Cenx\Auth\User;
+use Cenx\Controller\PhoneProvisioningController;
 use Cenx\Http\Request;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Provisioning\Provisioning;
@@ -183,6 +184,9 @@ final class PhonesModule extends Module
      */
     private function state(array $row): string
     {
+        if (($row['blocked_at'] ?? null) !== null) {
+            return t('gesperrt');
+        }
         if ($row['endpoint'] === '') {
             return '–';
         }
@@ -201,6 +205,138 @@ final class PhonesModule extends Module
     public function contacts(): array
     {
         return $this->contacts ??= $this->engine?->contacts() ?? [];
+    }
+
+    public function bulkActions(User $user): array
+    {
+        if (!$this->canEdit($user)) {
+            return [];
+        }
+
+        return [
+            'resync' => t('Konfiguration neu laden'),
+            'reboot' => t('Neu starten'),
+            'block' => t('Sperren'),
+            'unblock' => t('Entsperren'),
+            'new_secret' => t('Neuen Provisionierungs-Zugang erzeugen'),
+            'delete' => t('Löschen'),
+        ];
+    }
+
+    public function bulkConfirm(string $action): string
+    {
+        return match ($action) {
+            'delete' => t('Die markierten Telefone endgültig löschen?'),
+            'reboot' => t('Die markierten Telefone jetzt neu starten? Laufende Gespräche brechen ab.'),
+            'block' => t('Die markierten Telefone sperren? Sie bekommen dann keine Konfiguration mehr.'),
+            'new_secret' => t('Neuen Zugang erzeugen? Die Telefone müssen sich danach über den Erstzugang neu melden.'),
+            default => '',
+        };
+    }
+
+    public function bulkCategories(array $row): array
+    {
+        $categories = [
+            t('Status') => $row['endpoint'] === '' && ($row['blocked_at'] ?? null) === null
+                ? t('ohne Nebenstelle')
+                : $this->state($row),
+            t('Hersteller') => self::vendors()[$row['vendor']] ?? (string) $row['vendor'],
+        ];
+        if ((string) $row['model'] !== '') {
+            $categories[t('Modell')] = trim((self::vendors()[$row['vendor']] ?? '') . ' ' . $row['model']);
+        }
+        $categories[t('Nebenstelle')] = $row['extension'] !== '' ? (string) $row['extension'] : t('ohne');
+        $categories[t('Verbindung')] = strtoupper((string) $row['transport']);
+        $categories[t('Provisionierung')] = $row['enrolled_at'] !== null
+            ? t('eigener Zugang')
+            : t('wartet auf ersten Abruf');
+
+        return $categories;
+    }
+
+    public function bulk(string $action, array $ids): array
+    {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $count = count($ids);
+
+        switch ($action) {
+            case 'block':
+            case 'unblock':
+                $this->pdo->prepare(
+                    'UPDATE phones SET blocked_at = ' . ($action === 'block' ? 'UTC_TIMESTAMP()' : 'NULL')
+                        . " WHERE id IN ({$in})",
+                )->execute($ids);
+
+                return [$action === 'block'
+                    ? t('{count} Telefon(e) gesperrt.', ['count' => $count])
+                    : t('{count} Telefon(e) entsperrt.', ['count' => $count]), false];
+            case 'new_secret':
+                foreach ($ids as $id) {
+                    $this->provisioning?->regenerateSecret($id);
+                    $vendor = (string) ($this->find($id)['vendor'] ?? '');
+                    if ($this->redirector?->configured($vendor) === true) {
+                        $this->redirector->register($id);
+                    }
+                }
+
+                return [t(
+                    'Neuer Zugang für {count} Telefon(e). Sie melden sich einmal über den Erstzugang '
+                        . 'oder den Hersteller-Dienst neu.',
+                    ['count' => $count],
+                ), false];
+            case 'delete':
+                foreach ($ids as $id) {
+                    $this->delete($id);
+                }
+
+                return [t('{count} Telefon(e) gelöscht.', ['count' => $count]), true];
+            case 'resync':
+            case 'reboot':
+                return [$this->notify($ids, $action === 'reboot'), false];
+        }
+
+        throw new InvalidArgumentException(t('Unbekannte Aktion.'));
+    }
+
+    /**
+     * Neu laden oder neu starten per SIP NOTIFY, je Nebenstelle einmal.
+     *
+     * @param list<int> $ids
+     */
+    private function notify(array $ids, bool $reboot): string
+    {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare(
+            'SELECT DISTINCT e.sip_username FROM phones p JOIN extensions e ON e.id = p.extension_id'
+                . " WHERE p.id IN ({$in}) AND p.blocked_at IS NULL",
+        );
+        $stmt->execute($ids);
+        $sent = 0;
+        $failed = '';
+        foreach ($stmt->fetchAll() as $row) {
+            try {
+                if ($this->engine === null) {
+                    throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+                }
+                $this->engine->notifyEndpoint(
+                    ConfigGenerator::endpointName($row),
+                    $reboot ? PhoneProvisioningController::EVENT_REBOOT : PhoneProvisioningController::EVENT_RESYNC,
+                );
+                $sent++;
+            } catch (\Throwable $e) {
+                $failed = $e->getMessage();
+            }
+        }
+        if ($sent === 0) {
+            throw new InvalidArgumentException($failed !== ''
+                ? t('Telefon nicht erreicht: {error}', ['error' => $failed])
+                : t('Kein Telefon mit Nebenstelle: Ohne Anmeldung erreicht CENX das Telefon nicht.'));
+        }
+
+        return $reboot
+            ? t('Neustart an {count} Telefon(e) geschickt.', ['count' => $sent])
+            : t('Aufforderung zum Neuladen an {count} Telefon(e) geschickt. '
+                . 'Angemeldete Telefone holen ihre Konfiguration jetzt neu.', ['count' => $sent]);
     }
 
     public function headerLinks(User $user): array

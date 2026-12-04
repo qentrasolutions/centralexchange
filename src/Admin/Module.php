@@ -468,6 +468,51 @@ abstract class Module
     {
     }
 
+    // ------------------------------------------------------- Sammelaktionen
+
+    /**
+     * Aktionen für mehrere markierte Zeilen: Schlüssel => Beschriftung.
+     * Leer heißt: keine Auswahlkästchen in der Liste.
+     *
+     * @return array<string, string>
+     */
+    public function bulkActions(User $user): array
+    {
+        return [];
+    }
+
+    /**
+     * Rückfrage vor einer Sammelaktion ('' = keine), z. B. vor dem Löschen.
+     */
+    public function bulkConfirm(string $action): string
+    {
+        return '';
+    }
+
+    /**
+     * Kategorien einer Zeile, nach denen sich alle passenden Zeilen auf einmal
+     * markieren lassen: Gruppe => Wert, z. B. ['Status' => 'gesperrt'].
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, string>
+     */
+    public function bulkCategories(array $row): array
+    {
+        return [];
+    }
+
+    /**
+     * Sammelaktion ausführen.
+     *
+     * @param list<int> $ids vorhandene Datensätze
+     * @return array{0: string, 1: bool} Meldung, ob sich Daten geändert haben
+     * @throws InvalidArgumentException bei unbekannter Aktion
+     */
+    public function bulk(string $action, array $ids): array
+    {
+        throw new InvalidArgumentException(t('Unbekannte Aktion.'));
+    }
+
     // ------------------------------------------------------------- Löschen
 
     public function delete(int $id): void

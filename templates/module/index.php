@@ -15,6 +15,8 @@
  * @var string $currentPath
  */
 $columns = $module->columns();
+$bulkActions = $canEdit ? $module->bulkActions($user) : [];
+$bulkForm = 'bulk-' . trim(str_replace('/', '-', $module->path()), '-');
 ?>
 <h1 class="page-title"><?= e($module->title()) ?></h1>
 <?= $view->partial('module/tabs', ['tabs' => $module->tabs(), 'active' => $module->path()]) ?>
@@ -48,10 +50,25 @@ $columns = $module->columns();
         <p class="muted"><?= e($module->description()) ?></p>
     <?php endif; ?>
 
+    <?php if ($bulkActions !== [] && $rows !== []) : ?>
+        <?= $view->partial('module/bulk', [
+            'formId' => $bulkForm,
+            'action' => $module->path() . '/bulk',
+            'actions' => $bulkActions,
+            'confirms' => array_map($module->bulkConfirm(...), array_combine(array_keys($bulkActions), array_keys($bulkActions))),
+            'csrfToken' => $csrfToken,
+        ]) ?>
+    <?php endif; ?>
+
     <div class="table-scroll">
-        <table class="table">
+        <table class="table"<?= $bulkActions !== [] ? ' data-bulk-table="' . e($bulkForm) . '"' : '' ?>>
             <thead>
             <tr>
+                <?php if ($bulkActions !== []) : ?>
+                    <th scope="col" class="table__select">
+                        <input type="checkbox" data-bulk-all aria-label="<?= e(t('Alle markieren')) ?>">
+                    </th>
+                <?php endif; ?>
                 <?php foreach ($columns as $label) : ?>
                     <th scope="col"><?= e($label) ?></th>
                 <?php endforeach; ?>
@@ -60,12 +77,19 @@ $columns = $module->columns();
             </thead>
             <tbody>
             <?php if ($rows === []) : ?>
-                <tr><td colspan="<?= count($columns) + 1 ?>" class="table__empty">
+                <tr><td colspan="<?= count($columns) + ($bulkActions !== [] ? 2 : 1) ?>" class="table__empty">
                     <?= e($search !== '' ? t('Nichts gefunden.') : t('Noch keine Einträge.')) ?>
                 </td></tr>
             <?php endif; ?>
             <?php foreach ($rows as $row) : ?>
-                <tr>
+                <?php $categories = $bulkActions !== [] ? $module->bulkCategories($row) : []; ?>
+                <tr<?= $categories !== [] ? ' data-bulk-cat="' . e((string) json_encode($categories, JSON_UNESCAPED_UNICODE)) . '"' : '' ?>>
+                    <?php if ($bulkActions !== []) : ?>
+                        <td class="table__select">
+                            <input type="checkbox" name="ids[]" value="<?= e($row['id']) ?>" form="<?= e($bulkForm) ?>"
+                                   aria-label="<?= e(t('Markieren: {name}', ['name' => $module->cell((string) array_key_first($columns), $row)])) ?>">
+                        </td>
+                    <?php endif; ?>
                     <?php $first = true; ?>
                     <?php foreach ($columns as $column => $label) : ?>
                         <td>

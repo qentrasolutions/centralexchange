@@ -555,6 +555,7 @@ final class Kernel
         $this->router->post('/app/api/mobile/delete', $this->webclient($mobile->delete(...), true));
         $this->router->post('/phones/mobile/revoke', $this->admin($mobile->adminRevoke(...)));
         $this->router->post('/phones/mobile/delete', $this->admin($mobile->adminDelete(...)));
+        $this->router->post('/phones/mobile/bulk', $this->admin($mobile->adminBulk(...)));
         // Telefonbuch für Smartphones per CardDAV (Anmeldung mit dem SIP-Zugang des Smartphones)
         $cardDav = new CardDavController(
             new MobileDevices($pdo),

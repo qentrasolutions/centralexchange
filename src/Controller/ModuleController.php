@@ -44,6 +44,7 @@ final class ModuleController
         $router->get($path . '/edit', $guard(fn (Request $r, User $u): Response => $this->edit($module, $r, $u)));
         $router->post($path . '/save', $guard(fn (Request $r, User $u): Response => $this->save($module, $r, $u)));
         $router->post($path . '/delete', $guard(fn (Request $r, User $u): Response => $this->delete($module, $r, $u)));
+        $router->post($path . '/bulk', $guard(fn (Request $r, User $u): Response => $this->bulk($module, $r, $u)));
     }
 
     public function index(Module $module, Request $request, User $user): Response
@@ -144,6 +145,57 @@ final class ModuleController
             $request->clientIp(),
         );
         $this->apply($module, t('Gelöscht.'));
+
+        return Response::redirect($module->path());
+    }
+
+    /**
+     * Sammelaktion für die markierten Zeilen (z. B. sperren, neu laden, löschen).
+     */
+    public function bulk(Module $module, Request $request, User $user): Response
+    {
+        if (!$module->canEdit($user)) {
+            return self::forbidden();
+        }
+        $action = $request->input('action');
+        if (!array_key_exists($action, $module->bulkActions($user))) {
+            $this->setFlash(null, t('Bitte eine Aktion wählen.'));
+
+            return Response::redirect($module->path());
+        }
+        $ids = [];
+        foreach ($request->inputArray('ids') as $id) {
+            if (is_string($id) && ctype_digit($id) && $module->find((int) $id) !== null) {
+                $ids[(int) $id] = (int) $id;
+            }
+        }
+        if ($ids === []) {
+            $this->setFlash(null, t('Keine Einträge markiert.'));
+
+            return Response::redirect($module->path());
+        }
+        $module->actingAs($user);
+        try {
+            [$notice, $changed] = $module->bulk($action, array_values($ids));
+        } catch (InvalidArgumentException $e) {
+            $this->setFlash(null, $e->getMessage());
+
+            return Response::redirect($module->path());
+        }
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            $module->auditType() . '.bulk_' . $action,
+            $module->auditType(),
+            null,
+            ['ids' => array_values($ids)],
+            $request->clientIp(),
+        );
+        if ($changed) {
+            $this->apply($module, $notice);
+        } else {
+            $this->setFlash($notice);
+        }
 
         return Response::redirect($module->path());
     }

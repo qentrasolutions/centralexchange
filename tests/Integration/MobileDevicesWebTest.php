@@ -278,6 +278,41 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         ])->header('Location'));
     }
 
+    public function testAdminBulkBlocksAndDeletesMarkedDevices(): void
+    {
+        $this->login('/app/login', 'anna', 'geheim-123');
+        $ids = [];
+        foreach (['A', 'B', 'C'] as $label) {
+            $created = $this->json($this->post('/app/api/mobile/create', ['label' => $label]));
+            $this->anonymous((string) parse_url($created['url'], PHP_URL_PATH));
+            $ids[$label] = (string) $created['device']['id'];
+        }
+
+        $this->session = new ArraySession();
+        $this->setUpKernelSession();
+        $this->login('/login', 'tel', 'geheim-789');
+        self::assertStringContainsString('data-bulk-table="bulk-mobile"', $this->get('/phones')->body);
+        $csrf = (new Csrf($this->session))->token();
+
+        $this->post('/phones/mobile/bulk', ['action' => 'revoke', 'ids' => [$ids['A'], $ids['B']], '_csrf' => $csrf]);
+        self::assertSame(2, (int) $this->pdo()->query(
+            'SELECT COUNT(*) FROM mobile_devices WHERE revoked_at IS NOT NULL',
+        )->fetchColumn());
+        self::assertStringNotContainsString('101-abcdef-m' . $ids['A'], $this->pjsip());
+        self::assertStringContainsString('101-abcdef-m' . $ids['C'], $this->pjsip());
+
+        $this->post('/phones/mobile/bulk', ['action' => 'delete', 'ids' => [$ids['A'], $ids['C']], '_csrf' => $csrf]);
+        self::assertSame([(int) $ids['B']], array_map('intval', $this->pdo()->query(
+            'SELECT id FROM mobile_devices',
+        )->fetchAll(\PDO::FETCH_COLUMN)));
+        self::assertStringNotContainsString('101-abcdef-m' . $ids['C'], $this->pjsip());
+
+        // Ohne Aktion oder Markierung passiert nichts
+        $this->post('/phones/mobile/bulk', ['action' => 'delete', '_csrf' => $csrf]);
+        $this->post('/phones/mobile/bulk', ['action' => 'nuke', 'ids' => [$ids['B']], '_csrf' => $csrf]);
+        self::assertSame(1, (int) $this->pdo()->query('SELECT COUNT(*) FROM mobile_devices')->fetchColumn());
+    }
+
     public function testLimitPerExtension(): void
     {
         $this->login('/app/login', 'anna', 'geheim-123');

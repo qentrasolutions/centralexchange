@@ -179,6 +179,15 @@ final class Provisioning
             return self::notFound();
         }
 
+        if ($self !== null && $self['blocked_at'] !== null) {
+            $this->warn(t('Gesperrtes Telefon {mac} wollte {file} abrufen ({ip}).', [
+                'mac' => self::formatMac((string) $self['mac']),
+                'file' => $file,
+                'ip' => $request->clientIp(),
+            ]));
+
+            return self::forbidden();
+        }
         if ($self !== null) {
             // Eigener Zugang: nur die eigenen Dateien und das Firmentelefonbuch
             if ($route['mac'] !== null && $route['mac'] !== $self['mac']) {
@@ -207,12 +216,21 @@ final class Provisioning
             if ($route['type'] !== 'config') {
                 return self::forbidden();
             }
-            $stmt = $this->pdo->prepare('SELECT enrolled_at FROM phones WHERE mac = ?');
+            $stmt = $this->pdo->prepare('SELECT enrolled_at, blocked_at FROM phones WHERE mac = ?');
             $stmt->execute([$route['mac']]);
-            $enrolled = $stmt->fetchColumn();
-            if ($enrolled === false) {
+            $phone = $stmt->fetch();
+            if ($phone === false) {
                 return self::notFound();
             }
+            if ($phone['blocked_at'] !== null) {
+                $this->warn(t('Erstzugang für das gesperrte Telefon {mac} abgelehnt ({ip}).', [
+                    'mac' => self::formatMac((string) $route['mac']),
+                    'ip' => $request->clientIp(),
+                ]));
+
+                return self::forbidden();
+            }
+            $enrolled = $phone['enrolled_at'];
             if ($enrolled !== null) {
                 $this->warn(t(
                     'Erstzugang für {mac} abgelehnt: Das Telefon hat schon einen eigenen Zugang ({ip}).',
@@ -352,7 +370,7 @@ final class Provisioning
         if (strlen($mac) !== 12 || $password === '') {
             return null;
         }
-        $stmt = $this->pdo->prepare('SELECT id, mac, prov_secret, enrolled_at FROM phones WHERE mac = ?');
+        $stmt = $this->pdo->prepare('SELECT id, mac, prov_secret, enrolled_at, blocked_at FROM phones WHERE mac = ?');
         $stmt->execute([$mac]);
         $phone = $stmt->fetch();
         if ($phone === false || (string) $phone['prov_secret'] === '') {
