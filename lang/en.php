@@ -235,6 +235,8 @@ return [
     'Smartphone „{label}“ gelöscht.' => 'Smartphone “{label}” deleted.',
     '{count} gesperrte Smartphones gelöscht.' => '{count} blocked smartphones deleted.',
     'Sortieren' => 'Sort',
+    'Mit TLS sind auch die Gespräche verschlüsselt (SRTP, Pflicht). Danach das Telefon neu laden.'
+        => 'With TLS, calls are encrypted as well (SRTP, required). Reload the phone afterwards.',
     'App' => 'App',
     'Verbunden am' => 'Connected on',
     'Noch kein Smartphone verbunden.' => 'No smartphone connected yet.',

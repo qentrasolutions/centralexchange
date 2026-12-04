@@ -109,6 +109,70 @@ final class ConfigGeneratorTest extends TestCase
         $this->generate([self::extension(['mobile_devices' => [['id' => 8, 'secret' => "a\nb"]]])]);
     }
 
+    public function testMediaEncryptionIsRequiredOverTls(): void
+    {
+        $tls = [
+            'tls_cert_file' => '/etc/cenx/tls/fullchain.pem',
+            'tls_key_file' => '/etc/cenx/tls/privkey.pem',
+        ];
+        $mobile = ['mobile_devices' => [['id' => 7, 'secret' => 'MobilGeheim1234567890ab']]];
+        $files = (new ConfigGenerator())->generate([
+            self::extension($mobile + ['desk_srtp' => true]),
+            self::extension(['id' => 2, 'number' => '101', 'sip_username' => 'ext101', 'desk_srtp' => false]),
+        ], [], [], $tls);
+        $sections = self::sections($files['pjsip.conf']);
+
+        // Smartphone: SRTP ist Pflicht, kein Rückfall auf unverschlüsseltes RTP
+        self::assertSame('sdes', $sections['ext100-m7']['media_encryption']);
+        self::assertSame('no', $sections['ext100-m7']['media_encryption_optimistic']);
+        // Tischtelefone nur, wenn alle Telefone der Nebenstelle über TLS laufen
+        self::assertSame('sdes', $sections['ext100']['media_encryption']);
+        self::assertSame('no', $sections['ext100']['media_encryption_optimistic']);
+        self::assertArrayNotHasKey('media_encryption', $sections['ext101']);
+        // Browser bleibt bei WebRTC (DTLS-SRTP), SDES darf nicht durchrutschen
+        self::assertArrayNotHasKey('media_encryption', $sections['ext100-web']);
+        self::assertSame('yes', $sections['ext100-web']['webrtc']);
+
+        $transports = $files['transports.conf'];
+        self::assertStringContainsString("method=tlsv1_2\ncipher=" . ConfigGenerator::TLS_CIPHERS . "\n", $transports);
+        self::assertStringNotContainsString('CBC', ConfigGenerator::TLS_CIPHERS);
+        foreach (explode(',', ConfigGenerator::TLS_CIPHERS) as $cipher) {
+            self::assertStringStartsWith('ECDHE-', $cipher);
+        }
+
+        // Ohne Zertifikat bleibt alles unverschlüsselt (sonst wären die Schlüssel lesbar)
+        $plain = self::sections((new ConfigGenerator())->generate(
+            [self::extension($mobile + ['desk_srtp' => true])],
+            [],
+            [],
+            [],
+        )['pjsip.conf']);
+        self::assertArrayNotHasKey('media_encryption', $plain['ext100']);
+        self::assertArrayNotHasKey('media_encryption', $plain['ext100-m7']);
+    }
+
+    /**
+     * Endpunkte aus pjsip.conf: Abschnitt => Optionen (nur type=endpoint).
+     *
+     * @return array<string, array<string, string>>
+     */
+    private static function sections(string $pjsip): array
+    {
+        $result = [];
+        foreach (preg_split('/^(?=\[)/m', $pjsip) ?: [] as $block) {
+            if (!preg_match('/^\[([^\]]+)\]\ntype=endpoint\n/', $block, $m)) {
+                continue;
+            }
+            foreach (explode("\n", $block) as $line) {
+                if (preg_match('/^([a-z_]+)=(.*)$/', $line, $kv)) {
+                    $result[$m[1]][$kv[1]] = $kv[2];
+                }
+            }
+        }
+
+        return $result;
+    }
+
     public function testSipPortsFromSettings(): void
     {
         $default = (new ConfigGenerator())->generate([self::extension()], [], [], [])['transports.conf'];

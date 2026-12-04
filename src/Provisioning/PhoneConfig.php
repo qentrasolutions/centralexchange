@@ -38,6 +38,12 @@ final class PhoneConfig
     ) {
     }
 
+    /** Verschlüsselte Medien (SRTP) nur zusammen mit TLS, sonst lägen die Schlüssel offen im Netz. */
+    private function srtp(): bool
+    {
+        return $this->transport === 'tls';
+    }
+
     private function port(): int
     {
         return $this->transport === 'tls' ? $this->sipTlsPort : $this->sipPort;
@@ -62,6 +68,8 @@ final class PhoneConfig
                 'tls' => '2',
                 default => '0',
             },
+            // SRTP: über TLS Pflicht (2), sonst aus. Asterisk verlangt es dann ebenfalls.
+            'account.1.srtp_encryption = ' . ($this->srtp() ? '2' : '0'),
             'account.1.subscribe_mwi_to_vm = 1',
             'voice_mail.number.1 = ' . $this->voicemailCode,
             'local_time.time_zone = +1',
@@ -115,6 +123,8 @@ final class PhoneConfig
             ['user_pass', 1, $this->secret],
             ['user_host', 1, $host],
             ['user_mailbox', 1, $this->voicemailCode],
+            ['user_srtp', 1, $this->srtp() ? 'on' : 'off'],
+            ['user_savp', 1, $this->srtp() ? 'mandatory' : 'off'],
             ['language', null, 'Deutsch'],
             ['web_language', null, 'Deutsch'],
             ['tone_scheme', null, 'AUT'],
@@ -161,6 +171,8 @@ final class PhoneConfig
                 'tls' => '2',
                 default => '0',
             },
+            // SRTP-Modus: 2 = eingeschaltet und erzwungen, 0 = aus
+            'P183' => $this->srtp() ? '2' : '0',
             'P64' => 'CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00',
             'P30' => 'pool.ntp.org',
             'P330' => '3',

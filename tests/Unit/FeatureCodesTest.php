@@ -203,4 +203,31 @@ final class FeatureCodesTest extends TestCase
         self::assertStringStartsNotWith('*9', $codes->get(FeatureCodes::SPY_LISTEN));
         self::assertCount(count(FeatureCodes::DEFAULTS), array_unique($codes->all()));
     }
+
+    public function testDeskPhonesGetMandatorySrtpOnlyOverTls(): void
+    {
+        $config = static fn (string $transport): PhoneConfig => new PhoneConfig(
+            mac: '001565000001',
+            host: 'pbx.example.at',
+            transport: $transport,
+            number: '100',
+            displayName: 'Empfang',
+            username: 'ext100',
+            secret: 'geheim',
+            keys: [],
+            phonebookBase: 'https://u:p@pbx.example.at/provision/',
+            provisioningHost: 'pbx.example.at',
+        );
+
+        $tls = $config('tls');
+        self::assertStringContainsString("account.1.srtp_encryption = 2\n", $tls->yealink());
+        self::assertStringContainsString('<user_srtp idx="1" perm="">on</user_srtp>', $tls->snom());
+        self::assertStringContainsString('<user_savp idx="1" perm="">mandatory</user_savp>', $tls->snom());
+        self::assertStringContainsString('<P183>2</P183>', $tls->grandstream());
+
+        $udp = $config('udp');
+        self::assertStringContainsString("account.1.srtp_encryption = 0\n", $udp->yealink());
+        self::assertStringContainsString('<user_savp idx="1" perm="">off</user_savp>', $udp->snom());
+        self::assertStringContainsString('<P183>0</P183>', $udp->grandstream());
+    }
 }
