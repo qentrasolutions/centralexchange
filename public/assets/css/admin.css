@@ -351,6 +351,7 @@ a.topbar__user:hover { color: var(--cenx-brand); }
 .table-scroll { overflow-x: auto; }
 .table__actions { white-space: nowrap; text-align: right; }
 .table__actions > * + * { margin-left: 0.75rem; }
+.table__actions > .form--inline { display: inline-flex; vertical-align: middle; }
 .inline-form { display: inline; margin: 0; }
 .link-button {
     border: 0; padding: 0; background: none; color: var(--cenx-brand);
