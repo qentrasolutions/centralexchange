@@ -53,6 +53,7 @@ final class AdminNavigation
     {
         return [
             '/settings' => 'Allgemein',
+            '/settings/colors' => 'Farben',
             '/settings/feature-codes' => 'Funktionscodes',
             '/settings/network' => 'Netzwerk und Server-Firewall',
             '/settings/firewall-check' => 'Firewall-Prüfung',

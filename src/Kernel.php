@@ -19,6 +19,7 @@ use Cenx\Backup\BackupFactory;
 use Cenx\Backup\Target\HttpClient;
 use Cenx\Controller\CertificateController;
 use Cenx\Controller\DashboardController;
+use Cenx\Controller\ColorSchemeController;
 use Cenx\Controller\DesignController;
 use Cenx\Controller\FeatureCodesController;
 use Cenx\Controller\FirewallCheckController;
@@ -88,7 +89,9 @@ use Cenx\System\SystemRunner;
 use Cenx\Telephony\AudioFile;
 use Cenx\Telephony\MobileDevices;
 use Cenx\Telephony\PromptInbox;
+use Cenx\View\ColorScheme;
 use Cenx\View\UiDesign;
+use Cenx\View\UiTheme;
 use Cenx\View\View;
 use Cenx\Webclient\CallHistory;
 use Cenx\Webclient\Chat;
@@ -122,6 +125,7 @@ final class Kernel
     private readonly Translator $translator;
     private readonly SettingsRepository $settings;
     private readonly UiDesign $designs;
+    private readonly ColorScheme $colorScheme;
     private JitsiSettings $jitsi;
     private MeetController $meet;
 
@@ -166,6 +170,9 @@ final class Kernel
         $this->view->share('logoVersion', $logo->version());
         $this->designs = new UiDesign($pdo);
         $this->view->share('uiDesign', UiDesign::CLASSIC);
+        $this->view->share('uiTheme', null);
+        $this->view->share('themeVersion', null);
+        $this->colorScheme = new ColorScheme($this->settings);
         $this->router = new Router();
 
         if ($install->isPending()) {
@@ -227,6 +234,15 @@ final class Kernel
         $design = new DesignController($this->designs);
         $this->router->post('/account/design', $this->admin($design->save(...)));
         $this->router->post('/app/api/design', $this->webclient($design->api(...), true));
+        $colors = new ColorSchemeController($this->colorScheme, $audit, $this->view);
+        $this->router->get('/theme.css', $colors->stylesheet(...));
+        $this->router->post('/account/theme', $this->admin(
+            static fn (Request $r, User $u): Response => $colors->theme($r),
+        ));
+        $this->router->get('/settings/colors', $this->admin(
+            static fn (Request $r, User $u): Response => $colors->show($r, $u),
+        ));
+        $this->router->post('/settings/colors', $this->admin($colors->save(...)));
         $this->router->get('/settings', $this->admin(
             static fn (Request $r, User $u): Response => $settings->show($r, $u),
         ));
@@ -726,6 +742,15 @@ final class Kernel
         $chosen = $this->resolveLocale($request);
         // Vor der Anmeldung gilt das im Browser gemerkte Design, danach das des Kontos
         $this->view->share('uiDesign', UiDesign::fromCookie($request));
+        // Nachtmodus gilt je Browser, das Farbschema für die ganze Anlage
+        $this->view->share('uiTheme', UiTheme::fromCookie($request));
+        if (!$this->installerActive) {
+            try {
+                $this->view->share('themeVersion', $this->colorScheme->version());
+            } catch (Throwable $e) {
+                error_log('[CENX] Farbschema: ' . $e->getMessage());
+            }
+        }
 
         if ($this->installerActive && !str_starts_with($request->path, '/install')) {
             return SecurityHeaders::apply(Response::redirect('/install'), $request->isHttps());

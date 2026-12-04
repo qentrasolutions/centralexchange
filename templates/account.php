@@ -64,6 +64,30 @@
     </form>
 </section>
 
+<section class="card" id="night-mode">
+    <h2><?= e(t('Nachtmodus')) ?></h2>
+    <p class="muted"><?= e(t('Gilt für diesen Browser, im Admin-Webinterface und im Webclient. Die Farben legt ein Systemadministrator unter Einstellungen > Farben fest.')) ?></p>
+    <form method="post" action="/account/theme" class="form">
+        <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+        <input type="hidden" name="return" value="/account">
+        <fieldset class="radios">
+            <legend class="visually-hidden"><?= e(t('Nachtmodus')) ?></legend>
+            <div class="theme-choice">
+                <?php foreach (\Cenx\View\UiTheme::options() as $value => $label) : ?>
+                    <label class="radio">
+                        <input type="radio" name="theme" value="<?= e($value) ?>"
+                            <?= ($uiTheme ?? 'light') === $value ? 'checked' : '' ?>>
+                        <span><?= e(t($label)) ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+        <div class="form__actions">
+            <button type="submit" class="button button--primary"><?= e(t('Speichern')) ?></button>
+        </div>
+    </form>
+</section>
+
 <?php if ($recoveryCodes !== []) : ?>
     <section class="card card--highlight">
         <h2><?= e(t('Wiederherstellungscodes')) ?></h2>
