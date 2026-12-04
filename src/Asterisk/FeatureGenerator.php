@@ -15,7 +15,7 @@ use Cenx\Telephony\FeatureCodes;
  * und Aufzeichnung. Teil von ConfigGenerator, reine Funktion.
  *
  * Kontexte:
- *   cenx-local          interne Ziele (Nebenstellen, Gruppen, Schlangen, Menüs, Durchsagen)
+ *   cenx-local          interne Ziele (Nebenstellen, Klingelgruppen, Schlangen, Menüs)
  *   cenx-rg-<id>        Klingelgruppe
  *   cenx-queue-<id>     Warteschlange
  *   cenx-ivr-<id>       Sprachmenü
@@ -429,26 +429,12 @@ final class FeatureGenerator
                 $out .= "exten => {$number},1,Goto({$context}" . (int) $row['id'] . ",s,1)\n";
             }
         }
-        foreach ($this->data->groups as $group) {
-            if (($group['paging_number'] ?? null) === null || $group['paging_number'] === '') {
-                continue;
-            }
-            $targets = $this->dialStrings($group['members'] ?? []);
-            $number = ConfigValue::number((string) $group['paging_number']);
-            $out .= "exten => {$number},1,NoOp(Durchsage " . ConfigValue::text((string) $group['name']) . ")\n";
-            if ($targets === []) {
-                $out .= " same => n,Congestion(3)\n";
-                continue;
-            }
-            $out .= ' same => n,Page(' . implode('&', $targets) . ",db(cenx-autoanswer^s^1),30)\n same => n,Hangup()\n";
-        }
-
         return $out . "\n";
     }
 
     public function contexts(): string
     {
-        $out = $this->autoAnswer() . $this->recordContext() . $this->promptRecordContext() . $this->screenContext()
+        $out = $this->recordContext() . $this->promptRecordContext() . $this->screenContext()
             . $this->agentContext();
         foreach ($this->data->ringGroups as $group) {
             $out .= $this->ringGroup($group);
@@ -489,15 +475,6 @@ final class FeatureGenerator
         }
 
         return $out . "\n";
-    }
-
-    private function autoAnswer(): string
-    {
-        // Durchsage: Telefone nehmen automatisch mit Lautsprecher ab (Snom/Yealink/Grandstream).
-        return "[cenx-autoanswer]\n"
-            . "exten => s,1,Set(PJSIP_HEADER(add,Alert-Info)=<http://localhost>\\;info=alert-autoanswer\\;delay=0)\n"
-            . " same => n,Set(PJSIP_HEADER(add,Call-Info)=<sip:localhost>\\;answer-after=0)\n"
-            . " same => n,Return()\n\n";
     }
 
     private function recordContext(): string

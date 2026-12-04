@@ -34,6 +34,7 @@ final class AdminNavigation
             ['path' => '/queues', 'label' => 'Warteschlangen', 'icon' => 'queue'],
             ['path' => '/parking', 'label' => 'Parken', 'icon' => 'parking'],
             ['path' => '/conferences', 'label' => 'Konferenzräume', 'icon' => 'conference'],
+            ['path' => '/paging', 'label' => 'Durchsagen', 'icon' => 'paging'],
             ['path' => '/bridges', 'label' => 'Standortverbindungen', 'icon' => 'bridge'],
             ['path' => '/recordings', 'label' => 'Aufzeichnungen', 'icon' => 'record'],
             ['path' => '/backup', 'label' => 'Backup und Wiederherstellung', 'icon' => 'backup'],

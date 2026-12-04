@@ -99,13 +99,10 @@ return [
     'Taste {digit}: Ein Sprachmenü kann nicht auf sich selbst zeigen.'
         => 'Key {digit}: A voice menu cannot point to itself.',
     'Gruppe' => 'Group',
-    'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit {code} heranholen; über die Durchsage-Nummer spricht man über die Lautsprecher aller Telefone der Gruppe.'
-        => 'Departments and teams. Members can pick up each other\'s calls with {code}; the paging number speaks through the speakers of all phones in the group.',
+    'Abteilungen und Teams. Mitglieder können Anrufe füreinander mit {code} heranholen. Durchsagen an mehrere Telefone richten Sie unter „Durchsagen“ ein.'
+        => 'Departments and teams. Members can pick up each other\'s calls with {code}. Set up announcements to several phones under “Paging”.',
     'Beschreibung' => 'Description',
     'Heranholen mit {code} erlauben' => 'Allow call pickup with {code}',
-    'Durchsage-Nummer' => 'Paging number',
-    'Leer = keine Durchsage. Telefone nehmen automatisch ab.' => 'Empty = no paging. Phones answer automatically.',
-    'Durchsage' => 'Paging',
     'Heranholen' => 'Pickup',
     'Tischtelefone von Yealink, Snom und Grandstream holen ihre Einstellungen beim Start per HTTPS von dieser Anlage. Die Provisionierungs-Adresse unten im Telefon oder per DHCP-Option 66 eintragen.'
         => 'Desk phones from Yealink, Snom and Grandstream fetch their settings from this system over HTTPS when they start. Enter the provisioning address below in the phone or via DHCP option 66.',

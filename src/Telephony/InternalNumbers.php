@@ -20,7 +20,7 @@ final class InternalNumbers
         'ring_groups' => 'number',
         'queues' => 'number',
         'ivrs' => 'number',
-        'extension_groups' => 'paging_number',
+        'paging_groups' => 'number',
         'parking_lots' => 'number',
         'conference_rooms' => 'number',
     ];

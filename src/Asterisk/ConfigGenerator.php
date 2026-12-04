@@ -34,6 +34,7 @@ final class ConfigGenerator
 
     private FollowMeGenerator $followMe;
     private ParkConferenceGenerator $parkConf;
+    private PagingGenerator $paging;
 
     /** @var list<array<string, mixed>> */
     private array $rules = [];
@@ -86,6 +87,7 @@ final class ConfigGenerator
         $this->features = new FeatureGenerator($data, $byId, $settings);
         $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
         $this->spy = new SpyGenerator($data, $byId, $this->features);
+        $this->paging = new PagingGenerator($data, $byId, $this->features);
         $this->followMe = new FollowMeGenerator($data, $byId, self::outboundPrefix($settings));
         $this->rules = $data?->outboundRules ?? [];
         $this->callerIdBlocks = array_values(array_filter(
@@ -612,8 +614,10 @@ final class ConfigGenerator
         $out .= $this->spy->internalLines();
         $out .= FollowMeGenerator::toggleLines($this->features->code(FeatureCodes::FOLLOWME_TOGGLE));
         $out .= $this->parkConf->internalLines();
+        $out .= $this->paging->internalLines();
         $out .= "exten => i,1,Congestion(3)\n\n";
-        $out .= rtrim($this->features->localContext($extensions), "\n") . "\n" . $this->parkConf->localLines() . "\n";
+        $out .= rtrim($this->features->localContext($extensions), "\n") . "\n" . $this->parkConf->localLines()
+            . $this->paging->localLines() . "\n";
 
         // --- Ausgehend: Einordnung
         $out .= "[cenx-outbound]\n";
@@ -700,7 +704,7 @@ final class ConfigGenerator
         }
 
         return $out . $this->features->contexts() . $this->parkConf->contexts() . $this->spy->contexts()
-            . $this->followMe->contexts();
+            . $this->followMe->contexts() . $this->paging->contexts();
     }
 
     /**

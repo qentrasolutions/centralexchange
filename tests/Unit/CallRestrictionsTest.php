@@ -76,8 +76,7 @@ final class CallRestrictionsTest extends TestCase
     public function testOutboundRestrictionWithExceptionsForExtensionAndGroup(): void
     {
         $files = $this->generate(new PbxData(
-            groups: [['id' => 9, 'name' => 'Geschäftsführung', 'members' => [3], 'pickup_enabled' => 1,
-                'paging_number' => null]],
+            groups: [['id' => 9, 'name' => 'Geschäftsführung', 'members' => [3], 'pickup_enabled' => 1]],
             restrictions: [
                 [
                     'id' => 4, 'name' => 'Mehrwert', 'prefixes' => '0900,0930', 'direction' => 'outbound',

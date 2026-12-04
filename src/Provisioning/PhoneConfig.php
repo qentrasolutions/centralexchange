@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cenx\Provisioning;
 
+use Cenx\Telephony\Paging;
+
 /**
  * Konfigurationsdateien je Hersteller (F-END-01, F-END-02): ein Konto,
  * Mailbox (Funktionscode, Standard *97), Zeitzone Wien, Firmentelefonbuch und persönliches Telefonbuch
@@ -11,11 +13,16 @@ namespace Cenx\Provisioning;
  * als Besetztlampenfeld. Dazu der eigene Provisionierungs-Zugang des Telefons
  * (Benutzername = MAC), damit es weitere Abrufe nicht mehr über den Erstzugang
  * macht, und auf Wunsch das Passwort der Weboberfläche des Telefons.
+ *
+ * Durchsagen und Gegensprechen: Auto-Answer per Call-Info/Alert-Info wird
+ * erlaubt, und das Telefon hört auf den Multicast-Adressen der Durchsage-Gruppen
+ * mit, in denen seine Nebenstelle Mitglied ist (nach Priorität, höchstens 10).
  */
 final class PhoneConfig
 {
     /**
      * @param list<array{0: string, 1: string}> $keys Nummer, Beschriftung
+     * @param list<array{address: string, port: int, label: string, codec: string}> $multicast
      */
     public function __construct(
         public readonly string $mac,
@@ -35,7 +42,28 @@ final class PhoneConfig
         public readonly string $adminPassword = '',
         public readonly int $sipPort = 5060,
         public readonly int $sipTlsPort = 5061,
+        public readonly array $multicast = [],
     ) {
+    }
+
+    /** So viele Multicast-Kanäle trägt CENX ein; freie Plätze werden geleert. */
+    public const MULTICAST_SLOTS = 10;
+
+    /**
+     * @return list<array{address: string, port: int, label: string, codec: string}|null>
+     */
+    private function multicastSlots(): array
+    {
+        $slots = array_slice(array_values($this->multicast), 0, self::MULTICAST_SLOTS);
+
+        return array_pad($slots, self::MULTICAST_SLOTS, null);
+    }
+
+    private function multicastCodec(int $vendorIndex): string
+    {
+        $codec = Paging::codec($this->multicast[0]['codec'] ?? 'g722');
+
+        return Paging::CODECS[$codec][$vendorIndex];
     }
 
     /** Verschlüsselte Medien (SRTP) nur zusammen mit TLS, sonst lägen die Schlüssel offen im Netz. */
@@ -89,7 +117,20 @@ final class PhoneConfig
             'features.pickup.group_pickup_code = ' . $this->pickupCode,
             'features.pickup.direct_pickup_enable = 1',
             'features.pickup.direct_pickup_code = ' . $this->directedPickupCode,
+            // Durchsage und Gegensprechen: automatisch mit Lautsprecher annehmen, Mikrofon an
+            'features.intercom.allow = 1',
+            'features.intercom.mute = 0',
+            'features.intercom.tone = 1',
+            'features.intercom.barge = 0',
+            'multicast.codec = ' . $this->multicastCodec(1),
         ];
+        foreach ($this->multicastSlots() as $i => $channel) {
+            $n = $i + 1;
+            $lines[] = "multicast.listen_address.{$n}.ip_address = "
+                . ($channel === null ? '' : self::line($channel['address'] . ':' . $channel['port']));
+            $lines[] = "multicast.listen_address.{$n}.label = "
+                . ($channel === null ? '' : self::line($channel['label']));
+        }
         if ($this->provisioningSecret !== '') {
             $lines[] = 'static.auto_provision.server.url = '
                 . self::line('https://' . $this->provisioningHost . '/provision/');
@@ -131,7 +172,14 @@ final class PhoneConfig
             ['timezone', null, 'AUT+1'],
             ['ntp_server', null, 'pool.ntp.org'],
             ['tbook_url', null, $this->phonebookBase . 'phonebook-snom-' . $this->mac . '.xml'],
+            // Durchsage und Gegensprechen: Auto-Answer per Alert-Info/Call-Info, wenn frei
+            ['answer_after_policy', null, 'idle'],
+            ['multicast_listen', null, $this->multicast === [] ? 'off' : 'on'],
         ];
+        foreach ($this->multicastSlots() as $i => $channel) {
+            $settings[] = ['mc_address', $i + 1, $channel === null ? ''
+                : $channel['address'] . ':' . $channel['port'] . ',name=' . str_replace(',', ' ', $channel['label'])];
+        }
         if ($this->provisioningSecret !== '') {
             $server = 'https://' . $this->mac . ':' . rawurlencode($this->provisioningSecret)
                 . '@' . $this->provisioningHost . '/provision/snom' . $this->mac . '.xml';
@@ -179,7 +227,15 @@ final class PhoneConfig
             // Grandstream lädt <P331>/phonebook.xml: Firma und persönliche Kontakte dieses Telefons
             'P331' => (string) preg_replace('#^https://#', '', $this->phonebookBase) . 'pb-' . $this->mac,
             'P332' => '60',
+            // Auto-Answer per Call-Info (Konto 1) für Durchsage und Gegensprechen
+            'P298' => '1',
+            'P1568' => $this->multicastCodec(2),
         ];
+        // Multicast-Kanäle: Adresse und Beschriftung paarweise ab P1569, Kanal 1 = höchste Priorität
+        foreach ($this->multicastSlots() as $i => $channel) {
+            $values['P' . (1569 + 2 * $i)] = $channel === null ? '' : $channel['address'] . ':' . $channel['port'];
+            $values['P' . (1570 + 2 * $i)] = $channel === null ? '' : $channel['label'];
+        }
         if ($this->provisioningSecret !== '') {
             $values['P212'] = '2';
             $values['P237'] = $this->provisioningHost . '/provision';
