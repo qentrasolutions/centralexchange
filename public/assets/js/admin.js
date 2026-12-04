@@ -304,6 +304,109 @@
         });
     });
 
+    // --- Sammelaktionen: markieren (auch nach Kategorie) und ausführen -----
+    // Tabelle mit data-bulk-table="<form-id>", Kästchen name="ids[]" form="<form-id>",
+    // Zeilen mit data-bulk-cat='{"Status": "gesperrt", ...}'.
+    document.querySelectorAll('table[data-bulk-table]').forEach(function (table) {
+        var form = document.getElementById(table.getAttribute('data-bulk-table'));
+        if (!form) {
+            return;
+        }
+        form.hidden = false;
+        var boxes = function () {
+            return Array.prototype.slice.call(table.querySelectorAll('tbody input[name="ids[]"]'));
+        };
+        var all = table.querySelector('[data-bulk-all]');
+        var count = form.querySelector('[data-bulk-count]');
+        var mark = form.querySelector('[data-bulk-mark]');
+        var action = form.querySelector('[data-bulk-action]');
+        var submit = form.querySelector('[data-bulk-submit]');
+        var update = function () {
+            var checked = boxes().filter(function (box) { return box.checked; }).length;
+            count.textContent = t('{count} markiert', {count: checked});
+            submit.disabled = checked === 0 || action.value === '';
+            if (all) {
+                all.checked = checked > 0 && checked === boxes().length;
+                all.indeterminate = checked > 0 && checked < boxes().length;
+            }
+            boxes().forEach(function (box) {
+                box.closest('tr').classList.toggle('is-selected', box.checked);
+            });
+        };
+
+        // Kategorien aus den Zeilen sammeln: Gruppe -> Wert -> Anzahl
+        var groups = {};
+        boxes().forEach(function (box) {
+            var raw = box.closest('tr').getAttribute('data-bulk-cat');
+            var cats = {};
+            try {
+                cats = raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                cats = {};
+            }
+            Object.keys(cats).forEach(function (group) {
+                groups[group] = groups[group] || {};
+                groups[group][cats[group]] = (groups[group][cats[group]] || 0) + 1;
+            });
+        });
+        Object.keys(groups).forEach(function (group) {
+            var values = Object.keys(groups[group]);
+            if (values.length < 2 && boxes().length > 1 && group !== t('Status')) {
+                return; // nur ein Wert: bringt nichts gegenüber „Alle“
+            }
+            var optgroup = document.createElement('optgroup');
+            optgroup.label = group;
+            values.sort().forEach(function (value) {
+                var option = document.createElement('option');
+                option.value = JSON.stringify([group, value]);
+                option.textContent = value + ' (' + groups[group][value] + ')';
+                optgroup.appendChild(option);
+            });
+            mark.appendChild(optgroup);
+        });
+
+        mark.addEventListener('change', function () {
+            var value = mark.value;
+            mark.value = '';
+            if (value === '') {
+                return;
+            }
+            boxes().forEach(function (box) {
+                if (value === '*' || value === '-') {
+                    box.checked = value === '*';
+                    return;
+                }
+                var pair = JSON.parse(value);
+                var cats = JSON.parse(box.closest('tr').getAttribute('data-bulk-cat') || '{}');
+                if (cats[pair[0]] === pair[1]) {
+                    box.checked = true; // zur Auswahl hinzufügen, so lassen sich Kategorien kombinieren
+                }
+            });
+            update();
+        });
+        if (all) {
+            all.addEventListener('change', function () {
+                boxes().forEach(function (box) { box.checked = all.checked; });
+                update();
+            });
+        }
+        table.addEventListener('change', function (event) {
+            if (event.target.name === 'ids[]') {
+                update();
+            }
+        });
+        action.addEventListener('change', update);
+        form.addEventListener('submit', function (event) {
+            var option = action.options[action.selectedIndex];
+            var question = option ? option.getAttribute('data-confirm') : '';
+            var checked = boxes().filter(function (box) { return box.checked; }).length;
+            if (question && !window.confirm(question + ' (' + t('{count} markiert', {count: checked}) + ')')) {
+                event.preventDefault();
+            }
+        });
+        update();
+    });
+
     // --- Lange Aktionen: Knopf sperren und Hinweis zeigen -----------------
     document.querySelectorAll('form[data-busy]').forEach(function (form) {
         form.addEventListener('submit', function () {

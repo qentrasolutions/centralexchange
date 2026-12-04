@@ -216,6 +216,54 @@ final class MobileController
         return Response::redirect('/phones');
     }
 
+    /**
+     * Sammelaktion für markierte Smartphones: sperren oder löschen.
+     */
+    public function adminBulk(Request $request, User $user): Response
+    {
+        if (!in_array($user->role, [Role::SystemAdmin, Role::TelephonyAdmin], true)) {
+            return ModuleController::forbidden();
+        }
+        $action = $request->input('action');
+        $ids = array_values(array_unique(array_map('intval', array_filter(
+            $request->inputArray('ids'),
+            static fn (mixed $id): bool => is_string($id) && ctype_digit($id),
+        ))));
+        if (!in_array($action, ['revoke', 'delete'], true) || $ids === []) {
+            $this->modules->setFlash(null, $ids === []
+                ? t('Keine Einträge markiert.')
+                : t('Bitte eine Aktion wählen.'));
+
+            return Response::redirect('/phones');
+        }
+        $done = 0;
+        $changed = false;
+        foreach ($ids as $id) {
+            if ($action === 'revoke') {
+                if ($this->devices->revoke($id)) {
+                    $done++;
+                    $changed = true;
+                }
+                continue;
+            }
+            $device = $this->devices->delete($id);
+            if ($device !== null) {
+                $done++;
+                $changed = $changed || ($device['enrolled_at'] !== null && $device['revoked_at'] === null);
+            }
+        }
+        $this->audit->log($user->id, $user->username, 'mobile.bulk_' . $action, 'mobile_device', null, [
+            'ids' => $ids,
+            'count' => $done,
+        ], $request->clientIp());
+        $warning = $changed ? $this->applyConfig() : null;
+        $this->modules->setFlash($action === 'revoke'
+            ? t('{count} Smartphone(s) gesperrt.', ['count' => $done])
+            : t('{count} Smartphone(s) gelöscht.', ['count' => $done]), $warning);
+
+        return Response::redirect('/phones');
+    }
+
     // ------------------------------------------------------------- intern
 
     private function applyConfig(): ?string

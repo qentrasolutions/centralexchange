@@ -86,9 +86,22 @@ $revokedCount = count(array_filter($mobileDevices, static fn (array $d): bool =>
             <?php endif; ?>
         </div>
         <p class="muted"><?= e(t('Diese Smartphones wurden im Webclient per QR-Code verbunden. Jedes hat einen eigenen Zugang; „Sperren“ meldet nur dieses Gerät ab, „Löschen“ entfernt den Eintrag ganz. Ein Klick auf eine Spaltenüberschrift sortiert.')) ?></p>
+        <?= $view->partial('module/bulk', [
+            'formId' => 'bulk-mobile',
+            'action' => '/phones/mobile/bulk',
+            'actions' => ['revoke' => t('Sperren'), 'delete' => t('Löschen')],
+            'confirms' => [
+                'revoke' => t('Die markierten Smartphones sperren?'),
+                'delete' => t('Die markierten Smartphones endgültig löschen? Die App muss danach neu verbunden werden.'),
+            ],
+            'csrfToken' => $csrfToken,
+        ]) ?>
         <div class="table-scroll">
-            <table class="table" data-sortable>
+            <table class="table" data-sortable data-bulk-table="bulk-mobile">
                 <thead><tr>
+                    <th scope="col" class="table__select">
+                        <input type="checkbox" data-bulk-all aria-label="<?= e(t('Alle markieren')) ?>">
+                    </th>
                     <th scope="col" data-sort-key="text"><?= e(t('Nebenstelle')) ?></th>
                     <th scope="col" data-sort-key="text"><?= e(t('Name')) ?></th>
                     <th scope="col" data-sort-key="text"><?= e(t('App')) ?></th>
@@ -98,7 +111,26 @@ $revokedCount = count(array_filter($mobileDevices, static fn (array $d): bool =>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($mobileDevices as $device) : ?>
-                    <tr>
+                    <?php
+                    $stateLabel = match ($device['state']) {
+                        'revoked' => t('gesperrt'),
+                        'registered' => t('angemeldet'),
+                        default => t('nicht angemeldet'),
+                    };
+                    $app = (string) $device['user_agent'] !== ''
+                        ? (string) strtok((string) $device['user_agent'], '/ ')
+                        : t('unbekannt');
+                    $categories = [
+                        t('Status') => $stateLabel,
+                        t('Nebenstelle') => $device['extension_number'] . ' ' . $device['extension_name'],
+                        t('App') => $app,
+                    ];
+                    ?>
+                    <tr data-bulk-cat="<?= e((string) json_encode($categories, JSON_UNESCAPED_UNICODE)) ?>">
+                        <td class="table__select">
+                            <input type="checkbox" name="ids[]" value="<?= e((string) $device['id']) ?>" form="bulk-mobile"
+                                   aria-label="<?= e(t('Markieren: {name}', ['name' => (string) $device['label']])) ?>">
+                        </td>
                         <td data-sort="<?= e(str_pad((string) $device['extension_number'], 12, '0', STR_PAD_LEFT)) ?>"><?= e($device['extension_number'] . ' ' . $device['extension_name']) ?></td>
                         <td><?= e((string) $device['label']) ?></td>
                         <td title="<?= e((string) $device['user_agent']) ?>"><?= e(mb_strimwidth((string) $device['user_agent'], 0, 40, '…')) ?></td>

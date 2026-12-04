@@ -235,6 +235,42 @@ return [
     'Smartphone „{label}“ gelöscht.' => 'Smartphone “{label}” deleted.',
     '{count} gesperrte Smartphones gelöscht.' => '{count} blocked smartphones deleted.',
     'Sortieren' => 'Sort',
+    'ohne Nebenstelle' => 'no extension',
+    'Keine Einträge markiert.' => 'No entries selected.',
+    'Bitte eine Aktion wählen.' => 'Please choose an action.',
+    '{count} Smartphone(s) gesperrt.' => '{count} smartphone(s) blocked.',
+    '{count} Smartphone(s) gelöscht.' => '{count} smartphone(s) deleted.',
+    'Neu starten' => 'Restart',
+    'Entsperren' => 'Unblock',
+    'Neuen Provisionierungs-Zugang erzeugen' => 'Create new provisioning credentials',
+    'Die markierten Telefone endgültig löschen?' => 'Permanently delete the selected phones?',
+    'Die markierten Telefone jetzt neu starten? Laufende Gespräche brechen ab.'
+        => 'Restart the selected phones now? Ongoing calls will be dropped.',
+    'Die markierten Telefone sperren? Sie bekommen dann keine Konfiguration mehr.'
+        => 'Block the selected phones? They will no longer receive a configuration.',
+    'Neuen Zugang erzeugen? Die Telefone müssen sich danach über den Erstzugang neu melden.'
+        => 'Create new credentials? The phones then have to sign in again via first-time access.',
+    'ohne' => 'none',
+    '{count} Telefon(e) gesperrt.' => '{count} phone(s) blocked.',
+    '{count} Telefon(e) entsperrt.' => '{count} phone(s) unblocked.',
+    'Neuer Zugang für {count} Telefon(e). Sie melden sich einmal über den Erstzugang oder den Hersteller-Dienst neu.'
+        => 'New credentials for {count} phone(s). They sign in once more via first-time access or the vendor service.',
+    '{count} Telefon(e) gelöscht.' => '{count} phone(s) deleted.',
+    'Gesperrtes Telefon {mac} wollte {file} abrufen ({ip}).' => 'Blocked phone {mac} tried to fetch {file} ({ip}).',
+    'Erstzugang für das gesperrte Telefon {mac} abgelehnt ({ip}).'
+        => 'First-time access refused for blocked phone {mac} ({ip}).',
+    'Markieren' => 'Select',
+    'Markieren …' => 'Select …',
+    'Keine' => 'None',
+    '{count} markiert' => '{count} selected',
+    'Aktion' => 'Action',
+    'Aktion für markierte …' => 'Action for selected …',
+    'Ausführen' => 'Run',
+    'Alle markieren' => 'Select all',
+    'Markieren: {name}' => 'Select: {name}',
+    'Die markierten Smartphones sperren?' => 'Block the selected smartphones?',
+    'Die markierten Smartphones endgültig löschen? Die App muss danach neu verbunden werden.'
+        => 'Permanently delete the selected smartphones? The app has to be connected again afterwards.',
     'Mit TLS sind auch die Gespräche verschlüsselt (SRTP, Pflicht). Danach das Telefon neu laden.'
         => 'With TLS, calls are encrypted as well (SRTP, required). Reload the phone afterwards.',
     'App' => 'App',

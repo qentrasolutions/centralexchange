@@ -161,6 +161,59 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertStringContainsString('https://001565aabbcc:', $page->body);
     }
 
+    public function testBulkActionsForMarkedPhones(): void
+    {
+        $a = $this->addPhone('001565aabbcc');
+        $b = $this->addPhone('001565ccddee');
+        $c = $this->addPhone('000413aabbcc', null, 'snom');
+        $this->login();
+
+        $page = $this->get('/phones')->body;
+        self::assertStringContainsString('data-bulk-table="bulk-phones"', $page);
+        self::assertStringContainsString('form="bulk-phones"', $page);
+        // Kategorien zum Markieren: Hersteller, Nebenstelle, Status …
+        self::assertStringContainsString('&quot;Hersteller&quot;:&quot;Snom&quot;', $page);
+        self::assertStringContainsString('&quot;Nebenstelle&quot;:&quot;ohne&quot;', $page);
+
+        // Neu laden: je Nebenstelle nur einmal
+        $this->post('/phones/bulk', ['action' => 'resync', 'ids' => [(string) $a, (string) $b]]);
+        self::assertCount(1, $this->engine->actions);
+
+        // Sperren: keine Konfiguration mehr, auch nicht über den Erstzugang
+        $this->post('/phones/bulk', ['action' => 'block', 'ids' => [(string) $a, (string) $c]]);
+        self::assertSame(2, (int) $this->pdo()->query('SELECT COUNT(*) FROM phones WHERE blocked_at IS NOT NULL')
+            ->fetchColumn());
+        self::assertStringContainsString('2 Telefon(e) gesperrt', $this->get('/phones')->body);
+        $this->post('/phones/enrollment', ['action' => 'open']);
+        $shared = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('prov:pw-123')];
+        self::assertSame(403, $this->get('/provision/001565aabbcc.cfg', $shared)->status);
+        self::assertSame(200, $this->get('/provision/001565ccddee.cfg', $shared)->status);
+        $secret = (string) $this->pdo()->query("SELECT prov_secret FROM phones WHERE mac = '001565aabbcc'")
+            ->fetchColumn();
+        if ($secret !== '') {
+            $own = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('001565aabbcc:' . $secret)];
+            self::assertSame(403, $this->get('/provision/001565aabbcc.cfg', $own)->status);
+        }
+        // Gesperrte Telefone bekommen auch kein Neuladen
+        $this->post('/phones/bulk', ['action' => 'resync', 'ids' => [(string) $a]]);
+        self::assertCount(1, $this->engine->actions);
+
+        $this->post('/phones/bulk', ['action' => 'unblock', 'ids' => [(string) $a]]);
+        self::assertSame(200, $this->get('/provision/001565aabbcc.cfg', $shared)->status);
+
+        // Unbekannte Aktion, nichts markiert, fremde Ids
+        $this->post('/phones/bulk', ['action' => 'drop', 'ids' => [(string) $a]]);
+        $this->post('/phones/bulk', ['action' => 'delete', 'ids' => ['99999']]);
+        self::assertSame(3, (int) $this->pdo()->query('SELECT COUNT(*) FROM phones')->fetchColumn());
+
+        $this->post('/phones/bulk', ['action' => 'delete', 'ids' => [(string) $b, (string) $c]]);
+        self::assertSame([$a], array_map('intval', $this->pdo()->query('SELECT id FROM phones')
+            ->fetchAll(\PDO::FETCH_COLUMN)));
+        self::assertSame(1, (int) $this->pdo()->query(
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'phone.bulk_delete'",
+        )->fetchColumn());
+    }
+
     public function testAdminPasswordGoesIntoEveryConfiguration(): void
     {
         $this->addPhone('001565aabbcc');
