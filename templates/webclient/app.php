@@ -28,7 +28,7 @@ $nav = [
     ['settings', t('Einstellungen'), 'settings'],
 ];
 ?><!DOCTYPE html>
-<html lang="<?= e($translator->locale()) ?>"<?= ($uiDesign ?? 'classic') === 'modern' ? ' data-design="modern"' : '' ?>>
+<html lang="<?= e($translator->locale()) ?>"<?= $view->partial('partials/html-attrs', ['context' => 'webclient']) ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -46,6 +46,7 @@ $nav = [
     <meta name="apple-mobile-web-app-title" content="<?= e($appName) ?>">
     <link rel="stylesheet" href="/assets/css/webclient.css">
     <link rel="stylesheet" href="/assets/css/modern-webclient.css">
+    <?= $view->partial('partials/theme-css') ?>
     <script src="/assets/vendor/sipjs/sip-0.21.2.min.js" defer></script>
     <script src="/assets/js/meet.js" defer></script>
     <script src="/assets/js/webclient.js" defer></script>
@@ -99,6 +100,9 @@ $nav = [
         <button type="button" role="menuitem" class="wc-menu__item" data-design-toggle
                 data-label-modern="<?= e(t('Modernes Design')) ?>" data-label-classic="<?= e(t('Klassisches Design')) ?>">
             <?= $view->partial('partials/icon', ['name' => 'design']) ?><span data-design-label><?= e($modern ? t('Klassisches Design') : t('Modernes Design')) ?></span>
+        </button>
+        <button type="button" role="menuitem" class="wc-menu__item" data-theme-toggle>
+            <?= $view->partial('partials/icon', ['name' => 'moon']) ?><span data-theme-label><?= e(($uiTheme ?? null) === 'dark' ? t('Nachtmodus ausschalten') : t('Nachtmodus einschalten')) ?></span>
         </button>
         <button type="button" role="menuitem" class="wc-menu__item" data-go="settings">
             <?= $view->partial('partials/icon', ['name' => 'settings']) ?><?= e(t('Einstellungen')) ?>

@@ -151,7 +151,8 @@
         String(name).split('').forEach(function (c) {
             sum = (sum + c.charCodeAt(0)) % 997;
         });
-        el.style.background = AVATAR_COLORS[sum % AVATAR_COLORS.length];
+        // Als Variable, damit ein Farbschema (Rotlicht) einheitliche Avatare erzwingen kann
+        el.style.setProperty('--wc-avatar-auto', AVATAR_COLORS[sum % AVATAR_COLORS.length]);
         if (url) {
             el.appendChild(h('img', { src: url, alt: '' }));
         } else {
@@ -1821,11 +1822,10 @@
             setDevice(device.value);
         } }, h('option', { value: 'browser', text: t('Browser') }), h('option', { value: 'phone', text: t('Tischtelefon') }));
         device.value = state.device;
-        var theme = h('select', { onchange: function () {
-            storage('theme', theme.value);
-            applyTheme();
-        } }, h('option', { value: '', text: t('wie das System') }), h('option', { value: 'light', text: t('hell') }), h('option', { value: 'dark', text: t('dunkel') }));
-        theme.value = storage('theme') || '';
+        var theme = h('select', { 'data-theme-select': '', onchange: function () {
+            setTheme(theme.value);
+        } }, h('option', { value: 'auto', text: t('wie das System') }), h('option', { value: 'light', text: t('Tag (hell)') }), h('option', { value: 'dark', text: t('Nacht (dunkel)') }));
+        theme.value = currentTheme();
         var design = h('select', { 'data-design-select': '', onchange: function () {
             setDesign(design.value);
         } }, h('option', { value: 'classic', text: t('Klassisch') }), h('option', { value: 'modern', text: t('Modern') }));
@@ -2063,12 +2063,51 @@
         });
     }
 
+    // Nachtmodus je Browser im Cookie cenx_theme (gilt auch im Admin-Webinterface
+    // und auf der Anmeldeseite). Früher stand die Wahl nur im localStorage.
+    function readThemeCookie() {
+        var m = /(?:^|;\s*)cenx_theme=(light|dark|auto)(?:;|$)/.exec(document.cookie);
+        return m ? m[1] : null;
+    }
+    function currentTheme() {
+        var theme = readThemeCookie() || storage('theme') || 'auto';
+        return theme === 'light' || theme === 'dark' ? theme : 'auto';
+    }
     function applyTheme() {
-        var theme = storage('theme');
-        if (theme === 'light' || theme === 'dark') {
-            document.documentElement.setAttribute('data-theme', theme);
-        } else {
-            document.documentElement.removeAttribute('data-theme');
+        var theme = currentTheme();
+        var root = document.documentElement;
+        root.setAttribute('data-theme', theme);
+        var dark = theme === 'dark' || (theme === 'auto' && window.matchMedia
+            && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var label = $('[data-theme-label]');
+        if (label) {
+            label.textContent = dark ? t('Nachtmodus ausschalten') : t('Nachtmodus einschalten');
+        }
+        document.querySelectorAll('[data-theme-select]').forEach(function (select) {
+            select.value = theme;
+        });
+        // Statusleiste am Smartphone in der Farbe der Kopfleiste
+        var meta = document.querySelector('meta[name="theme-color"]');
+        var chrome = window.getComputedStyle(root).getPropertyValue('--wc-chrome').trim();
+        if (meta && chrome) {
+            meta.setAttribute('content', chrome);
+        }
+        return dark;
+    }
+    function setTheme(theme) {
+        theme = theme === 'light' || theme === 'dark' ? theme : 'auto';
+        document.cookie = 'cenx_theme=' + theme + '; Path=/; Max-Age=31536000; SameSite=Lax'
+            + (window.location.protocol === 'https:' ? '; Secure' : '');
+        storage('theme', theme);
+        applyTheme();
+    }
+    if (!readThemeCookie() && storage('theme')) {
+        setTheme(storage('theme'));
+    }
+    if (window.matchMedia) {
+        var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        if (darkQuery.addEventListener) {
+            darkQuery.addEventListener('change', applyTheme);
         }
     }
 
@@ -2214,10 +2253,7 @@
                 ? toggle.getAttribute('data-label-classic')
                 : toggle.getAttribute('data-label-modern');
         }
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) {
-            meta.setAttribute('content', design === 'modern' ? '#0a0a0a' : '#1d2733');
-        }
+        applyTheme();
         document.querySelectorAll('[data-design-select]').forEach(function (select) {
             select.value = design;
         });
@@ -2232,6 +2268,13 @@
     }
     $('[data-design-toggle]').addEventListener('click', function () {
         setDesign(currentDesign() === 'modern' ? 'classic' : 'modern');
+        setMenu(false);
+    });
+    $('[data-theme-toggle]').addEventListener('click', function () {
+        var dark = document.documentElement.getAttribute('data-theme') === 'dark'
+            || (document.documentElement.getAttribute('data-theme') !== 'light' && window.matchMedia
+                && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        setTheme(dark ? 'light' : 'dark');
         setMenu(false);
     });
     $('[data-ringer-toggle]').addEventListener('click', function () {

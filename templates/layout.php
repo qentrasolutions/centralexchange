@@ -16,7 +16,7 @@
  * @var string $uiDesign classic oder modern
  */
 ?><!DOCTYPE html>
-<html lang="<?= e($translator->locale()) ?>"<?= ($uiDesign ?? 'classic') === 'modern' ? ' data-design="modern"' : '' ?>>
+<html lang="<?= e($translator->locale()) ?>"<?= $view->partial('partials/html-attrs', ['context' => 'admin']) ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,6 +25,7 @@
     <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
     <link rel="stylesheet" href="/assets/css/admin.css">
     <link rel="stylesheet" href="/assets/css/modern-admin.css">
+    <?= $view->partial('partials/theme-css') ?>
     <script src="/assets/js/admin.js" defer></script>
     <?php if ($translator->messages() !== []) : ?>
         <script type="application/json" id="cenx-i18n"><?= json_encode(
@@ -53,6 +54,17 @@
                 title="<?= e($modern ? t('Zum klassischen Design wechseln') : t('Zum modernen Design wechseln')) ?>">
             <?= $view->partial('partials/icon', ['name' => 'design']) ?>
             <span class="visually-hidden"><?= e($modern ? t('Zum klassischen Design wechseln') : t('Zum modernen Design wechseln')) ?></span>
+        </button>
+    </form>
+    <?php $night = ($uiTheme ?? 'light') === 'dark'; ?>
+    <form method="post" action="/account/theme" class="topbar__theme">
+        <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+        <input type="hidden" name="theme" value="<?= $night ? 'light' : 'dark' ?>">
+        <input type="hidden" name="return" value="<?= e($currentPath ?? '/') ?>">
+        <button type="submit" class="topbar__item" data-theme-toggle
+                title="<?= e($night ? t('Nachtmodus ausschalten') : t('Nachtmodus einschalten')) ?>">
+            <?= $view->partial('partials/icon', ['name' => $night ? 'sun' : 'moon']) ?>
+            <span class="visually-hidden"><?= e($night ? t('Nachtmodus ausschalten') : t('Nachtmodus einschalten')) ?></span>
         </button>
     </form>
     <?= $view->partial('partials/language-switch', ['class' => 'topbar__item']) ?>
