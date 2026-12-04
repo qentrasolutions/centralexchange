@@ -18,8 +18,15 @@ final class NetworkSettings
 {
     public const RTP_MIN = 1024;
     public const RTP_MAX = 65535;
+    public const SIP_PORT = 5060;
+    public const SIP_TLS_PORT = 5061;
     /** Ports, die CENX selbst belegt und die nicht im RTP-Bereich liegen dürfen. */
-    private const RESERVED_PORTS = [5060, 5061, 5038, 8088];
+    private const RESERVED_PORTS = [5038, 8088];
+    /** Ports anderer Dienste auf dem Server, die SIP nicht belegen darf */
+    private const BUSY_PORTS = [
+        80 => 'HTTP', 443 => 'HTTPS', 3306 => 'MariaDB', 5038 => 'Asterisk AMI', 8088 => 'Asterisk HTTP',
+        8089 => 'Asterisk HTTPS',
+    ];
 
     /**
      * @param list<Cidr> $localNets   Netze, die Asterisk nicht als NAT behandelt
@@ -40,6 +47,8 @@ final class NetworkSettings
         public readonly int $maxRetry = 5,
         public readonly int $banMinutes = 60,
         public readonly array $ignoreNets = [],
+        public readonly int $sipPort = self::SIP_PORT,
+        public readonly int $sipTlsPort = self::SIP_TLS_PORT,
     ) {
         if ($externalAddress !== '') {
             ConfigValue::host($externalAddress);
@@ -52,7 +61,20 @@ final class NetworkSettings
         if ($rtpStart < self::RTP_MIN) {
             throw new InvalidArgumentException(t('Der RTP-Bereich muss oberhalb von 1023 liegen.'));
         }
-        foreach (self::RESERVED_PORTS as $reserved) {
+        self::port($sipPort, t('SIP-Port'));
+        self::port($sipTlsPort, t('SIP-Port für TLS'));
+        if ($sipPort === $sipTlsPort) {
+            throw new InvalidArgumentException(t('SIP und SIP über TLS brauchen verschiedene Ports.'));
+        }
+        foreach ([$sipPort, $sipTlsPort] as $port) {
+            if (isset(self::BUSY_PORTS[$port]) || $port === $sshPort) {
+                throw new InvalidArgumentException(t('Port {port} ist schon belegt ({service}).', [
+                    'port' => $port,
+                    'service' => self::BUSY_PORTS[$port] ?? 'SSH',
+                ]));
+            }
+        }
+        foreach ([...self::RESERVED_PORTS, $sipPort, $sipTlsPort] as $reserved) {
             if ($reserved >= $rtpStart && $reserved <= $rtpEnd) {
                 throw new InvalidArgumentException(
                     t('Port {port} wird schon verwendet und darf nicht im RTP-Bereich liegen.', ['port' => $reserved]),
@@ -96,7 +118,27 @@ final class NetworkSettings
             maxRetry: (int) ($s['fail2ban_max_retry'] ?? 5),
             banMinutes: (int) ($s['fail2ban_ban_minutes'] ?? 60),
             ignoreNets: Cidr::parseList($s['fail2ban_ignore_nets'] ?? ''),
+            sipPort: (int) ($s['sip_port'] ?? self::SIP_PORT),
+            sipTlsPort: (int) ($s['sip_tls_port'] ?? self::SIP_TLS_PORT),
         );
+    }
+
+    /**
+     * SIP-Ports aus den Einstellungen für Asterisk und die Provisionierung.
+     * Ungültige Werte fallen auf 5060/5061 zurück, damit die Anlage nie ohne SIP dasteht.
+     *
+     * @param array<string, string> $s
+     * @return array{0: int, 1: int} SIP (UDP und TCP), SIP über TLS
+     */
+    public static function sipPorts(array $s): array
+    {
+        $sip = (int) ($s['sip_port'] ?? self::SIP_PORT);
+        $tls = (int) ($s['sip_tls_port'] ?? self::SIP_TLS_PORT);
+        if ($sip < 1 || $sip > 65535 || $tls < 1 || $tls > 65535 || $sip === $tls) {
+            return [self::SIP_PORT, self::SIP_TLS_PORT];
+        }
+
+        return [$sip, $tls];
     }
 
     /**
@@ -145,6 +187,11 @@ final class NetworkSettings
             maxRetry: $int('max_retry', t('Fehlversuche')),
             banMinutes: $int('ban_minutes', 'Sperrdauer'),
             ignoreNets: $nets('ignore_nets', 'Nie sperren'),
+            // Leer: Standardports (ältere Formulare und Skripte kennen die Felder nicht)
+            sipPort: trim($in['sip_port'] ?? '') === '' ? self::SIP_PORT : $int('sip_port', t('SIP-Port')),
+            sipTlsPort: trim($in['sip_tls_port'] ?? '') === ''
+                ? self::SIP_TLS_PORT
+                : $int('sip_tls_port', t('SIP-Port für TLS')),
         );
     }
 
@@ -166,6 +213,8 @@ final class NetworkSettings
             'fail2ban_max_retry' => (string) $this->maxRetry,
             'fail2ban_ban_minutes' => (string) $this->banMinutes,
             'fail2ban_ignore_nets' => Cidr::joinList($this->ignoreNets),
+            'sip_port' => (string) $this->sipPort,
+            'sip_tls_port' => (string) $this->sipTlsPort,
         ];
     }
 

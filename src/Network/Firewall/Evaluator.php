@@ -297,7 +297,7 @@ final class Evaluator
 
     private static function sipUdp(Facts $f): CheckResult
     {
-        $label = t('5060/UDP – SIP');
+        $label = t('{port}/UDP – SIP', ['port' => $f->sipPort]);
         $r = self::probeResult($f, 'sip-udp');
         if (!$r instanceof ProbeResultView) {
             return self::notChecked('sip_udp', $label);
@@ -308,12 +308,12 @@ final class Evaluator
             ]));
         }
 
-        return self::sipFailure($f, 'sip_udp', $label, 'sip-udp', '5060/UDP', t('Keine Antwort von außen.'));
+        return self::sipFailure($f, 'sip_udp', $label, 'sip-udp', $f->sipPort . '/UDP', t('Keine Antwort von außen.'));
     }
 
     private static function sipTcp(Facts $f): CheckResult
     {
-        $label = t('5060/TCP – SIP');
+        $label = t('{port}/TCP – SIP', ['port' => $f->sipPort]);
         $r = self::probeResult($f, 'sip-tcp');
         if (!$r instanceof ProbeResultView) {
             return self::notChecked('sip_tcp', $label);
@@ -329,14 +329,14 @@ final class Evaluator
             ), t('Möglicherweise beantwortet ein anderes Gerät oder ein SIP-ALG im Router den Port.'));
         }
 
-        return self::sipFailure($f, 'sip_tcp', $label, 'sip-tcp', '5060/TCP', self::noConnection($r));
+        return self::sipFailure($f, 'sip_tcp', $label, 'sip-tcp', $f->sipPort . '/TCP', self::noConnection($r));
     }
 
     private static function sipTls(Facts $f): CheckResult
     {
-        $label = t('5061/TCP – SIP über TLS');
+        $label = t('{port}/TCP – SIP über TLS', ['port' => $f->sipTlsPort]);
         $why = t('Telefone mit verschlüsseltem SIP erreichen die Anlage von außen sonst nicht.');
-        $result = self::tls($f, 'sip-tls', $label, 'sip-tls', '5061/TCP', $why);
+        $result = self::tls($f, 'sip-tls', $label, 'sip-tls', $f->sipTlsPort . '/TCP', $why);
         if ($result->status === CheckStatus::Error && $f->sipNets !== []) {
             return self::restricted($f, 'sip_tls', $label, $result->detail);
         }

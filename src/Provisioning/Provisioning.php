@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cenx\Provisioning;
 
+use Cenx\Network\NetworkSettings;
 use Cenx\Admin\Modules\ContactsModule;
 use Cenx\Event\EventLog;
 use Cenx\Event\Severity;
@@ -439,6 +440,7 @@ final class Provisioning
             $names = $lookup->fetchAll(PDO::FETCH_KEY_PAIR);
         }
         $codes = FeatureCodes::fromSettings($this->settings->all());
+        [$sipPort, $sipTlsPort] = $this->sipPorts();
         $config = new PhoneConfig(
             mac: $mac,
             host: $host,
@@ -455,6 +457,8 @@ final class Provisioning
             directedPickupCode: $codes->get(FeatureCodes::DIRECTED_PICKUP),
             provisioningSecret: $secret,
             adminPassword: $this->adminPassword(),
+            sipPort: $sipPort,
+            sipTlsPort: $sipTlsPort,
         );
 
         return match ($vendor) {
@@ -528,6 +532,16 @@ final class Provisioning
         }
 
         return $entries;
+    }
+
+    /**
+     * Eingestellte SIP-Ports (Einstellungen > Netzwerk).
+     *
+     * @return array{0: int, 1: int} SIP (UDP und TCP), SIP über TLS
+     */
+    public function sipPorts(): array
+    {
+        return NetworkSettings::sipPorts($this->settings->all());
     }
 
     public function host(string $fallback = ''): string

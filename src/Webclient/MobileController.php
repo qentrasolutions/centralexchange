@@ -126,6 +126,7 @@ final class MobileController
         $this->applyConfig();
 
         $tls = $this->configurator->tlsAvailable();
+        [$sipPort, $sipTlsPort] = $this->provisioning->sipPorts();
         $host = $this->provisioning->host((string) $request->header('Host'));
         $account = [
             'display_name' => (string) $ext['display_name'],
@@ -134,7 +135,7 @@ final class MobileController
             'password' => (string) $device['sip_secret'],
             'domain' => $host,
             'transport' => $tls ? 'tls' : 'udp',
-            'port' => $tls ? 5061 : 5060,
+            'port' => $tls ? $sipTlsPort : $sipPort,
             'srtp' => $tls,
             'server' => 'https://' . $host,
             'label' => (string) $device['label'],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cenx\Asterisk;
 
 use Cenx\Network\Cidr;
+use Cenx\Network\NetworkSettings;
 use Cenx\Telephony\ExtensionNumber;
 use Cenx\Telephony\FeatureCodes;
 use Cenx\Mail\MailSettings;
@@ -449,15 +450,17 @@ final class ConfigGenerator
         }
 
         $out = self::HEADER . "\n";
+        // Einstellbar unter Einstellungen > Netzwerk; ein Neuladen baut die Transports neu auf
+        [$sipPort, $tlsPort] = NetworkSettings::sipPorts($settings);
         $base = ['type' => 'transport', 'allow_reload' => 'yes'];
         $out .= $this->transport(
             'cenx-udp',
-            $base + ['protocol' => 'udp', 'bind' => '0.0.0.0:5060'] + $nat,
+            $base + ['protocol' => 'udp', 'bind' => '0.0.0.0:' . $sipPort] + $nat,
             $localNets
         );
         $out .= $this->transport(
             'cenx-tcp',
-            $base + ['protocol' => 'tcp', 'bind' => '0.0.0.0:5060'] + $nat,
+            $base + ['protocol' => 'tcp', 'bind' => '0.0.0.0:' . $sipPort] + $nat,
             $localNets
         );
 
@@ -466,7 +469,7 @@ final class ConfigGenerator
         if ($cert !== '' && $key !== '') {
             $out .= $this->transport('cenx-tls', $base + [
                 'protocol' => 'tls',
-                'bind' => '0.0.0.0:5061',
+                'bind' => '0.0.0.0:' . $tlsPort,
                 'cert_file' => $this->path($cert),
                 'priv_key_file' => $this->path($key),
                 'method' => 'tlsv1_2',

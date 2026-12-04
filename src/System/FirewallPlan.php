@@ -36,7 +36,9 @@ final class FirewallPlan
         foreach (self::rule($settings->adminNets, 'tcp', '443', 'CENX Webinterface') as $rule) {
             $commands[] = $rule;
         }
-        foreach ([['udp', '5060'], ['tcp', '5060'], ['tcp', '5061']] as [$proto, $port]) {
+        $sip = (string) $settings->sipPort;
+        $tls = (string) $settings->sipTlsPort;
+        foreach ([['udp', $sip], ['tcp', $sip], ['tcp', $tls]] as [$proto, $port]) {
             foreach (self::rule($settings->sipNets, $proto, $port, 'CENX SIP') as $rule) {
                 $commands[] = $rule;
             }

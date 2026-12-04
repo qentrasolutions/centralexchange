@@ -5,6 +5,7 @@
  * @var array<string, mixed> $extension
  * @var string $host
  * @var string $voicemailCode
+ * @var array{0: int, 1: int} $sipPorts
  * @var string|null $notice
  * @var string|null $error
  * @var callable(): string $csrfToken
@@ -22,7 +23,7 @@
     <p class="muted"><?= e(t('Diese Daten in Tischtelefon, Softphone oder App eintragen. Bis zu drei Geräte können sich gleichzeitig anmelden.')) ?></p>
     <dl class="infolist infolist--left">
         <dt><?= e(t('SIP-Server')) ?></dt><dd><code><?= e($host) ?></code></dd>
-        <dt><?= e(t('Ports')) ?></dt><dd><?= e(t('5060 (UDP/TCP), 5061 (TLS)')) ?></dd>
+        <dt><?= e(t('Ports')) ?></dt><dd><?= e(t('{sip} (UDP/TCP), {tls} (TLS)', ['sip' => $sipPorts[0], 'tls' => $sipPorts[1]])) ?></dd>
         <dt><?= e(t('Benutzername')) ?></dt><dd><code><?= e($extension['sip_username']) ?></code></dd>
         <dt><?= e(t('Passwort')) ?></dt><dd><code><?= e($extension['sip_secret']) ?></code></dd>
         <dt><?= e(t('Mailbox-PIN')) ?></dt><dd><code><?= e($extension['voicemail_pin'] ?? '–') ?></code> <span class="muted">(<?= e($voicemailCode) ?>)</span></dd>

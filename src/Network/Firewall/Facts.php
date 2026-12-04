@@ -34,6 +34,8 @@ final class Facts
 
     public int $rtpStart = 10000;
     public int $rtpEnd = 20000;
+    public int $sipPort = 5060;
+    public int $sipTlsPort = 5061;
 
     /** @var array<string, bool> Dienst => hört lokal (sip-udp, sip-tcp, sip-tls, http, https) */
     public array $local = [];
