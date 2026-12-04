@@ -6,6 +6,8 @@
  * @var string $code
  * @var int $pending
  * @var list<array{number: string, display_name: string}> $recorders
+ * @var string $defaultMoh
+ * @var array<string, string> $mohChoices
  * @var bool $canEdit
  * @var callable(): string $csrfToken
  */
@@ -22,6 +24,27 @@
         <?php endif; ?>
     </section>
 <?php endif; ?>
+<section class="card">
+    <h2><?= e(t('Standard-Wartemusik')) ?></h2>
+    <p><?= e(t('Läuft, wenn ein Gespräch mit der Halten-Taste am Telefon gehalten wird, und überall, wo bei Wartemusik „Standard“ ausgewählt ist (Warteschlangen, Parkplätze).')) ?></p>
+    <?php if ($canEdit) : ?>
+        <form method="post" action="/prompts/default-moh" class="inline-form">
+            <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+            <label for="default-moh" class="visually-hidden"><?= e(t('Standard-Wartemusik')) ?></label>
+            <select id="default-moh" name="default_moh">
+                <?php foreach ($mohChoices as $value => $label) : ?>
+                    <option value="<?= e((string) $value) ?>"<?= (string) $value === $defaultMoh ? ' selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" class="button button--primary"><?= e(t('Speichern')) ?></button>
+        </form>
+        <?php if (count($mohChoices) === 1) : ?>
+            <p class="muted"><?= e(t('Noch keine eigene Wartemusik vorhanden. „Neu anlegen“ und bei Verwendung „Wartemusik“ wählen.')) ?></p>
+        <?php endif; ?>
+    <?php else : ?>
+        <p><strong><?= e($mohChoices[$defaultMoh] ?? reset($mohChoices)) ?></strong></p>
+    <?php endif; ?>
+</section>
 <section class="card">
     <h2><?= e(t('So kommen Ansagen in die Anlage')) ?></h2>
     <ol class="steps">

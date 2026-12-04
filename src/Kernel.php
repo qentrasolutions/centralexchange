@@ -523,6 +523,7 @@ final class Kernel
         $this->router->post('/phones/discoveries/dismiss', $this->admin($phonePages->dismissDiscovery(...)));
         $this->router->get('/prompts/play', $this->admin($telephony->playPrompt(...)));
         $this->router->post('/prompts/import', $this->admin($telephony->importPhonePrompts(...)));
+        $this->router->post('/prompts/default-moh', $this->admin($telephony->saveDefaultMoh(...)));
         $this->router->get('/users/avatar', $this->admin(
             static fn (Request $r, User $u): Response => self::avatar($pdo, (int) $r->query('id')),
         ));

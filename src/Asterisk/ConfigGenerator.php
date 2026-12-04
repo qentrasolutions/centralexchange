@@ -106,6 +106,19 @@ final class ConfigGenerator
         return preg_match('/^[0-9]$/', $settings['outbound_prefix'] ?? '') === 1 ? $settings['outbound_prefix'] : '0';
     }
 
+    /**
+     * Eigene Standard-Wartemusik für Halten am Telefon (moh_suggest) und für
+     * MusicOnHold ohne eigene Klasse.
+     *
+     * @return array<string, string>
+     */
+    private function mohOptions(): array
+    {
+        $class = $this->features->defaultMohClass();
+
+        return $class === null ? [] : ['moh_suggest' => $class];
+    }
+
     public static function endpointName(array $extension): string
     {
         return ConfigValue::identifier((string) $extension['sip_username']);
@@ -197,6 +210,7 @@ final class ConfigGenerator
                 $endpoint['mailboxes'] = $number . '@default';
             }
             $endpoint += $this->features->pickupOptions((int) ($ext['id'] ?? 0));
+            $endpoint += $this->mohOptions();
             $setVars = [
                 'CENX_RECORD=' . ((int) ($ext['recording_enabled'] ?? 0) === 1 ? '1' : '0'),
                 'CENX_PROMPTREC=' . ((int) ($ext['may_record_prompts'] ?? 0) === 1 ? '1' : '0'),
@@ -260,6 +274,7 @@ final class ConfigGenerator
                 'dtmf_mode' => 'rfc4733',
                 'send_pai' => 'yes',
             ];
+            $endpoint += $this->mohOptions();
             if ($hasAuth) {
                 $endpoint['outbound_auth'] = $name . '-auth';
             }
@@ -363,7 +378,9 @@ final class ConfigGenerator
             'dtmf_mode' => 'rfc4733',
             'device_state_busy_at' => '1',
         ];
-        foreach (['mailboxes', 'named_call_group', 'named_pickup_group', 'call_group', 'pickup_group'] as $option) {
+        foreach (
+            ['mailboxes', 'named_call_group', 'named_pickup_group', 'call_group', 'pickup_group', 'moh_suggest'] as $option
+        ) {
             if (isset($phoneEndpoint[$option])) {
                 $endpoint[$option] = $phoneEndpoint[$option];
             }

@@ -185,6 +185,42 @@ final class PromptsAndUsersWebTest extends DatabaseTestCase
         self::assertStringContainsString('Wird noch verwendet', $this->get('/prompts')->body);
     }
 
+    public function testDefaultHoldMusicIsUsedForPhonesAndQueuesAndProtected(): void
+    {
+        $response = $this->post('/prompts/save', [
+            'name' => 'Firmenmusik', 'kind' => 'moh', 'description' => 'Test',
+        ], $this->upload('audio', 'musik.wav', self::wav()));
+        self::assertSame(303, $response->status, $response->body);
+        $moh = (int) $this->pdo()->query("SELECT id FROM prompts WHERE name = 'Firmenmusik'")->fetchColumn();
+        $this->post('/extensions/save', [
+            'number' => '101', 'display_name' => 'Empfang', 'enabled' => '1', 'outbound_permission' => 'mobile',
+            'max_contacts' => '3', 'ring_timeout_seconds' => '20',
+        ]);
+        self::assertStringContainsString('Standard-Wartemusik', $this->get('/prompts')->body);
+
+        $response = $this->post('/prompts/default-moh', ['default_moh' => (string) $moh]);
+        self::assertSame(303, $response->status, $response->body);
+        self::assertSame(
+            (string) $moh,
+            $this->pdo()->query("SELECT value FROM settings WHERE name = 'default_moh_id'")->fetchColumn(),
+        );
+        self::assertStringContainsString(
+            "moh_suggest=cenx-moh-{$moh}",
+            (string) file_get_contents($this->dir . '/asterisk/pjsip.conf'),
+        );
+
+        $this->post('/prompts/delete', ['id' => (string) $moh]);
+        self::assertSame(1, (int) $this->pdo()->query("SELECT COUNT(*) FROM prompts WHERE id = {$moh}")->fetchColumn());
+
+        // Unbekannte Werte setzen auf die mitgelieferte Musik zurück
+        $this->post('/prompts/default-moh', ['default_moh' => '999999']);
+        self::assertSame('', $this->pdo()->query("SELECT value FROM settings WHERE name = 'default_moh_id'")->fetchColumn());
+        self::assertStringNotContainsString(
+            'moh_suggest',
+            (string) file_get_contents($this->dir . '/asterisk/pjsip.conf'),
+        );
+    }
+
     public function testUserWithProfilePictureCompanyDataAndExtension(): void
     {
         $this->post('/extensions/save', [

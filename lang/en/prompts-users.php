@@ -115,4 +115,10 @@ return [
     'Firmentelefonbuch bearbeiten' => 'Edit company phone book',
     'Darf im Webclient Einträge im Firmentelefonbuch anlegen, ändern und löschen. Admin-Rollen dürfen das immer.'
         => 'May add, change and delete company phone book entries in the web client. Admin roles always may.',
+    'Standard-Wartemusik' => 'Default hold music',
+    'Mitgelieferte Musik von Asterisk' => 'Built-in Asterisk music',
+    'Läuft, wenn ein Gespräch mit der Halten-Taste am Telefon gehalten wird, und überall, wo bei Wartemusik „Standard“ ausgewählt ist (Warteschlangen, Parkplätze).'
+        => 'Plays when a call is put on hold with the phone\'s hold key and wherever "Default" is selected as hold music (queues, parking lots).',
+    'Noch keine eigene Wartemusik vorhanden. „Neu anlegen“ und bei Verwendung „Wartemusik“ wählen.'
+        => 'No custom hold music yet. Choose "Create new" and set usage to "Hold music".',
 ];
