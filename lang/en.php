@@ -226,7 +226,15 @@ return [
     'Der Name hat höchstens 64 Zeichen.' => 'The name has at most 64 characters.',
     'Höchstens {max} Smartphones je Nebenstelle. Bitte zuerst ein altes entfernen.' => 'At most {max} smartphones per extension. Please remove an old one first.',
     'Smartphones' => 'Smartphones',
-    'Diese Smartphones wurden im Webclient per QR-Code verbunden. Jedes hat einen eigenen Zugang; „Sperren“ meldet nur dieses Gerät ab.' => 'These smartphones were connected by QR code in the web client. Each has its own credentials; “Block” only signs off this device.',
+    'Diese Smartphones wurden im Webclient per QR-Code verbunden. Jedes hat einen eigenen Zugang; „Sperren“ meldet nur dieses Gerät ab, „Löschen“ entfernt den Eintrag ganz. Ein Klick auf eine Spaltenüberschrift sortiert.'
+        => 'These smartphones were connected by QR code in the web client. Each has its own credentials; “Block” only signs off this device, “Delete” removes the entry completely. Click a column heading to sort.',
+    'Alle gesperrten Smartphones endgültig löschen?' => 'Permanently delete all blocked smartphones?',
+    'Alle gesperrten löschen ({count})' => 'Delete all blocked ({count})',
+    'Smartphone „{label}“ endgültig löschen? Die App muss danach neu verbunden werden.'
+        => 'Permanently delete smartphone “{label}”? The app has to be connected again afterwards.',
+    'Smartphone „{label}“ gelöscht.' => 'Smartphone “{label}” deleted.',
+    '{count} gesperrte Smartphones gelöscht.' => '{count} blocked smartphones deleted.',
+    'Sortieren' => 'Sort',
     'App' => 'App',
     'Verbunden am' => 'Connected on',
     'Noch kein Smartphone verbunden.' => 'No smartphone connected yet.',

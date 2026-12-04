@@ -10,7 +10,7 @@
  * @var bool $connected
  * @var list<array<string, mixed>> $mobileDevices
  */
-$registered = array_column($contacts, 'endpoint', 'endpoint');
+$revokedCount = count(array_filter($mobileDevices, static fn (array $d): bool => $d['state'] === 'revoked'));
 ?>
 <?php if ($provisioning !== null) : ?>
     <section class="card">
@@ -74,42 +74,58 @@ $registered = array_column($contacts, 'endpoint', 'endpoint');
 
 <?php if ($mobileDevices !== []) : ?>
     <section class="card">
-        <h2><?= e(t('Smartphones')) ?></h2>
-        <p class="muted"><?= e(t('Diese Smartphones wurden im Webclient per QR-Code verbunden. Jedes hat einen eigenen Zugang; „Sperren“ meldet nur dieses Gerät ab.')) ?></p>
+        <div class="card__head">
+            <h2><?= e(t('Smartphones')) ?></h2>
+            <?php if ($revokedCount > 0) : ?>
+                <form method="post" action="/phones/mobile/delete" class="form form--inline"
+                      data-confirm="<?= e(t('Alle gesperrten Smartphones endgültig löschen?')) ?>">
+                    <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+                    <input type="hidden" name="revoked" value="1">
+                    <button type="submit" class="button"><?= e(t('Alle gesperrten löschen ({count})', ['count' => $revokedCount])) ?></button>
+                </form>
+            <?php endif; ?>
+        </div>
+        <p class="muted"><?= e(t('Diese Smartphones wurden im Webclient per QR-Code verbunden. Jedes hat einen eigenen Zugang; „Sperren“ meldet nur dieses Gerät ab, „Löschen“ entfernt den Eintrag ganz. Ein Klick auf eine Spaltenüberschrift sortiert.')) ?></p>
         <div class="table-scroll">
-            <table class="table">
+            <table class="table" data-sortable>
                 <thead><tr>
-                    <th scope="col"><?= e(t('Nebenstelle')) ?></th>
-                    <th scope="col"><?= e(t('Name')) ?></th>
-                    <th scope="col"><?= e(t('App')) ?></th>
-                    <th scope="col"><?= e(t('Verbunden am')) ?></th>
-                    <th scope="col"><?= e(t('Status')) ?></th>
+                    <th scope="col" data-sort-key="text"><?= e(t('Nebenstelle')) ?></th>
+                    <th scope="col" data-sort-key="text"><?= e(t('Name')) ?></th>
+                    <th scope="col" data-sort-key="text"><?= e(t('App')) ?></th>
+                    <th scope="col" data-sort-key="text"><?= e(t('Verbunden am')) ?></th>
+                    <th scope="col" data-sort-key="number" aria-sort="ascending"><?= e(t('Status')) ?></th>
                     <th scope="col"><span class="visually-hidden"><?= e(t('Aktionen')) ?></span></th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($mobileDevices as $device) : ?>
                     <tr>
-                        <td><?= e($device['extension_number'] . ' ' . $device['extension_name']) ?></td>
+                        <td data-sort="<?= e(str_pad((string) $device['extension_number'], 12, '0', STR_PAD_LEFT)) ?>"><?= e($device['extension_number'] . ' ' . $device['extension_name']) ?></td>
                         <td><?= e((string) $device['label']) ?></td>
                         <td title="<?= e((string) $device['user_agent']) ?>"><?= e(mb_strimwidth((string) $device['user_agent'], 0, 40, '…')) ?></td>
-                        <td><?= e((string) $device['enrolled_at']) ?> UTC</td>
-                        <td>
-                            <?php if ($device['status'] === 'revoked') : ?>
+                        <td data-sort="<?= e((string) $device['enrolled_at']) ?>"><?= e((string) $device['enrolled_at']) ?> UTC</td>
+                        <td data-sort="<?= e((string) $device['state_rank']) ?>">
+                            <?php if ($device['state'] === 'revoked') : ?>
                                 <span class="pill pill--unknown"><?= e(t('gesperrt')) ?></span>
-                            <?php elseif (isset($registered[$device['endpoint']])) : ?>
+                            <?php elseif ($device['state'] === 'registered') : ?>
                                 <span class="pill pill--ok"><?= e(t('angemeldet')) ?></span>
                             <?php else : ?>
                                 <span class="pill pill--warning"><?= e(t('nicht angemeldet')) ?></span>
                             <?php endif; ?>
                         </td>
                         <td class="table__actions">
-                            <?php if ($device['status'] !== 'revoked') : ?>
+                            <?php if ($device['state'] !== 'revoked') : ?>
                                 <form method="post" action="/phones/mobile/revoke" class="form form--inline">
                                     <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
                                     <input type="hidden" name="id" value="<?= e((string) $device['id']) ?>">
-                                    <button type="submit" class="button button--danger"><?= e(t('Sperren')) ?></button>
+                                    <button type="submit" class="button"><?= e(t('Sperren')) ?></button>
                                 </form>
                             <?php endif; ?>
+                            <form method="post" action="/phones/mobile/delete" class="form form--inline"
+                                  data-confirm="<?= e(t('Smartphone „{label}“ endgültig löschen? Die App muss danach neu verbunden werden.', ['label' => (string) $device['label']])) ?>">
+                                <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+                                <input type="hidden" name="id" value="<?= e((string) $device['id']) ?>">
+                                <button type="submit" class="button button--danger"><?= e(t('Löschen')) ?></button>
+                            </form>
                         </td>
                     </tr>
                 <?php endforeach; ?>
