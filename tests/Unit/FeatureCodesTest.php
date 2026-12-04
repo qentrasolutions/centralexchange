@@ -150,6 +150,28 @@ final class FeatureCodesTest extends TestCase
         self::assertStringContainsString('voice_mail.number.1 = *50', $config->yealink());
         self::assertStringContainsString('>*50</user_mailbox>', $config->snom());
         self::assertStringContainsString('<P33>*50</P33>', $config->grandstream());
+        self::assertStringContainsString('account.1.sip_server.1.port = 5060', $config->yealink());
+
+        // Eingestellte SIP-Ports (Einstellungen > Netzwerk) landen in allen Herstellerformaten
+        foreach (['udp' => '5070', 'tls' => '5071'] as $transport => $port) {
+            $custom = new PhoneConfig(
+                mac: '001565000001',
+                host: 'pbx.example.at',
+                transport: $transport,
+                number: '100',
+                displayName: 'Empfang',
+                username: 'ext100',
+                secret: 'geheim',
+                keys: [],
+                phonebookBase: 'https://u:p@pbx.example.at/provision/',
+                provisioningHost: 'pbx.example.at',
+                sipPort: 5070,
+                sipTlsPort: 5071,
+            );
+            self::assertStringContainsString('account.1.sip_server.1.port = ' . $port, $custom->yealink());
+            self::assertStringContainsString('pbx.example.at:' . $port, $custom->snom());
+            self::assertStringContainsString('<P47>pbx.example.at:' . $port . '</P47>', $custom->grandstream());
+        }
     }
 
     /**

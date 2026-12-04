@@ -65,6 +65,8 @@ final class FirewallCheck
         $f->firewallManaged = $network->firewallEnabled;
         $f->rtpStart = $network->rtpStart;
         $f->rtpEnd = $network->rtpEnd;
+        $f->sipPort = $network->sipPort;
+        $f->sipTlsPort = $network->sipTlsPort;
         $f->fqdn = trim($settings['fqdn'] ?? '');
 
         $this->stun($f, $check->stunServers);
@@ -150,7 +152,8 @@ final class FirewallCheck
     /** Laufen die Dienste auf dem Server selbst? */
     private function local(Facts $f): void
     {
-        foreach (['http' => 80, 'https' => 443, 'sip-tcp' => 5060, 'sip-tls' => 5061] as $key => $port) {
+        $ports = ['http' => 80, 'https' => 443, 'sip-tcp' => $f->sipPort, 'sip-tls' => $f->sipTlsPort];
+        foreach ($ports as $key => $port) {
             $conn = @stream_socket_client("tcp://127.0.0.1:{$port}", $errno, $errstr, 1.0);
             $f->local[$key] = $conn !== false;
             if ($conn !== false) {
@@ -160,7 +163,7 @@ final class FirewallCheck
         }
 
         $f->local['sip-udp'] = false;
-        $socket = @stream_socket_client('udp://127.0.0.1:5060', $errno, $errstr, 1.0);
+        $socket = @stream_socket_client('udp://127.0.0.1:' . $f->sipPort, $errno, $errstr, 1.0);
         if ($socket !== false) {
             $name = (string) stream_socket_get_name($socket, false);
             $port = (int) substr($name, (int) strrpos($name, ':') + 1);
@@ -173,7 +176,7 @@ final class FirewallCheck
             $f->local['sip-udp'] = $reply !== null;
             fclose($socket);
         }
-        $this->line('testing local port 5060/udp', $f->local['sip-udp'] ? 'answering' : 'no answer');
+        $this->line("testing local port {$f->sipPort}/udp", $f->local['sip-udp'] ? 'answering' : 'no answer');
     }
 
     /** Kennung für Port 80 und Zertifikat für 443/5061: so ist klar, dass dieser Server antwortet. */
@@ -210,9 +213,9 @@ final class FirewallCheck
                 ['id' => 'http', 'type' => 'http', 'port' => 80, 'path' => self::MARKER_FILE, 'host' => $host],
                 ['id' => 'https', 'type' => 'tls', 'port' => 443, 'host' => $host],
                 ['id' => 'websocket', 'type' => 'websocket', 'port' => 443, 'path' => '/ws', 'host' => $host],
-                ['id' => 'sip-udp', 'type' => 'sip-udp', 'port' => 5060],
-                ['id' => 'sip-tcp', 'type' => 'sip-tcp', 'port' => 5060],
-                ['id' => 'sip-tls', 'type' => 'sip-tls', 'port' => 5061, 'host' => $host],
+                ['id' => 'sip-udp', 'type' => 'sip-udp', 'port' => $f->sipPort],
+                ['id' => 'sip-tcp', 'type' => 'sip-tcp', 'port' => $f->sipPort],
+                ['id' => 'sip-tls', 'type' => 'sip-tls', 'port' => $f->sipTlsPort, 'host' => $host],
                 ['id' => 'rtp', 'type' => 'udp-send', 'ports' => array_keys($rtpSockets), 'payload' => $payload],
             ],
         ];

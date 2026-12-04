@@ -109,6 +109,24 @@ final class ConfigGeneratorTest extends TestCase
         $this->generate([self::extension(['mobile_devices' => [['id' => 8, 'secret' => "a\nb"]]])]);
     }
 
+    public function testSipPortsFromSettings(): void
+    {
+        $default = (new ConfigGenerator())->generate([self::extension()], [], [], [])['transports.conf'];
+        self::assertStringContainsString("[cenx-udp]\ntype=transport\nallow_reload=yes\nprotocol=udp\nbind=0.0.0.0:5060\n", $default);
+
+        $files = (new ConfigGenerator())->generate([self::extension()], [], [], [
+            'sip_port' => '5070',
+            'sip_tls_port' => '5071',
+            'tls_cert_file' => '/etc/cenx/tls/fullchain.pem',
+            'tls_key_file' => '/etc/cenx/tls/privkey.pem',
+        ]);
+        $transports = $files['transports.conf'];
+        self::assertStringContainsString("protocol=udp\nbind=0.0.0.0:5070\n", $transports);
+        self::assertStringContainsString("protocol=tcp\nbind=0.0.0.0:5070\n", $transports);
+        self::assertStringContainsString("protocol=tls\nbind=0.0.0.0:5071\n", $transports);
+        self::assertStringNotContainsString(':5060', $transports);
+    }
+
     public function testDisplayNameCannotInjectConfiguration(): void
     {
         $pjsip = $this->generate([self::extension(['display_name' => "Böse\n[evil]\ntype=endpoint;x"])])['pjsip.conf'];

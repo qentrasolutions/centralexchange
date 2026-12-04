@@ -250,4 +250,20 @@ return [
     'Gilt noch {time} und nur für ein Smartphone.' => 'Valid for {time} more and for one smartphone only.',
     '„{label}“ ist verbunden.' => '“{label}” is connected.',
     'QR-Code mit dem Smartphone scannen' => 'Scan the QR code with your smartphone',
+
+    // SIP-Ports
+    'SIP-Port' => 'SIP port',
+    'SIP-Port für TLS' => 'SIP port for TLS',
+    'SIP und SIP über TLS brauchen verschiedene Ports.' => 'SIP and SIP over TLS need different ports.',
+    'Port {port} ist schon belegt ({service}).' => 'Port {port} is already in use ({service}).',
+    '{port}/UDP – SIP' => '{port}/UDP – SIP',
+    '{port}/TCP – SIP' => '{port}/TCP – SIP',
+    '{port}/TCP – SIP über TLS' => '{port}/TCP – SIP over TLS',
+    '{sip} (UDP/TCP), {tls} (TLS)' => '{sip} (UDP/TCP), {tls} (TLS)',
+    'SIP-Ports' => 'SIP ports',
+    'Ports, auf denen Telefone, Smartphones und Standorte die Anlage erreichen. Ein anderer Port als 5060 hält viele automatische Angriffe aus dem Internet fern und umgeht SIP-ALGs mancher Router. SIP-Trunks zum Provider sind davon nicht betroffen.' => 'Ports on which phones, smartphones and sites reach the system. A port other than 5060 keeps many automated attacks from the internet away and avoids the SIP ALG of some routers. SIP trunks to the provider are not affected.',
+    'SIP (UDP und TCP)' => 'SIP (UDP and TCP)',
+    'Standard: 5060' => 'Default: 5060',
+    'Standard: 5061' => 'Default: 5061',
+    'Nach einer Änderung: Tischtelefone mit „Alle Telefone neu laden“ (Telefone) aktualisieren, Smartphones mit einem neuen QR-Code verbinden, Portweiterleitung im Router anpassen. Laufende Gespräche über TCP und TLS können beim Speichern abbrechen.' => 'After a change: update desk phones with “Reload all phones” (Phones), reconnect smartphones with a new QR code, adjust port forwarding in the router. Ongoing calls over TCP and TLS may drop when saving.',
 ];

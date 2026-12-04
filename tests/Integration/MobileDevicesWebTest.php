@@ -163,6 +163,17 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         self::assertStringContainsString("media_encryption=sdes\nmedia_encryption_optimistic=yes", $this->pjsip());
     }
 
+    public function testConfiguredSipPortsAreProvisioned(): void
+    {
+        $this->pdo()->exec("INSERT INTO settings (name, value) VALUES ('sip_port', '5070'), ('sip_tls_port', '5071')"
+            . ' ON DUPLICATE KEY UPDATE value = VALUES(value)');
+        $this->login('/app/login', 'anna', 'geheim-123');
+        $created = $this->json($this->post('/app/api/mobile/create', ['label' => 'Pixel']));
+        $xml = $this->anonymous((string) parse_url($created['url'], PHP_URL_PATH));
+        self::assertStringContainsString('&lt;sip:pbx.example.at:5070;transport=udp&gt;', $xml->body);
+        self::assertStringContainsString('bind=0.0.0.0:5070', (string) file_get_contents($this->dir . '/asterisk/transports.conf'));
+    }
+
     public function testInvalidExpiredAndForeignTokensAreRejected(): void
     {
         self::assertSame(404, $this->anonymous('/mobile/provision/abc')->status);

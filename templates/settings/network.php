@@ -61,6 +61,26 @@ $ufwLabel = match ($status['ufw'] ?? null) {
         </section>
 
         <section class="card">
+            <h2><?= e(t('SIP-Ports')) ?></h2>
+            <p class="muted">
+                <?= e(t('Ports, auf denen Telefone, Smartphones und Standorte die Anlage erreichen. Ein anderer Port als 5060 hält viele automatische Angriffe aus dem Internet fern und umgeht SIP-ALGs mancher Router. SIP-Trunks zum Provider sind davon nicht betroffen.')) ?>
+            </p>
+            <div class="form__row">
+                <label><?= e(t('SIP (UDP und TCP)')) ?>
+                    <input type="number" name="sip_port" min="1" max="65535" value="<?= e($input['sip_port']) ?>" required>
+                    <span class="hint"><?= e(t('Standard: 5060')) ?></span>
+                </label>
+                <label><?= e(t('SIP über TLS')) ?>
+                    <input type="number" name="sip_tls_port" min="1" max="65535" value="<?= e($input['sip_tls_port']) ?>" required>
+                    <span class="hint"><?= e(t('Standard: 5061')) ?></span>
+                </label>
+            </div>
+            <p class="hint">
+                <?= e(t('Nach einer Änderung: Tischtelefone mit „Alle Telefone neu laden“ (Telefone) aktualisieren, Smartphones mit einem neuen QR-Code verbinden, Portweiterleitung im Router anpassen. Laufende Gespräche über TCP und TLS können beim Speichern abbrechen.')) ?>
+            </p>
+        </section>
+
+        <section class="card">
             <div class="card__head">
                 <h2><?= e(t('Firewall dieses Linux-Servers (ufw)')) ?></h2>
                 <span class="pill pill--<?= e($ufwLabel[0]) ?>">ufw <?= e($ufwLabel[1]) ?></span>
@@ -95,8 +115,8 @@ $ufwLabel = match ($status['ufw'] ?? null) {
                 <tr><td>22/tcp</td><td><?= e(t('SSH (bzw. eingestellter Port)')) ?></td></tr>
                 <tr><td>80/tcp</td><td><?= e(t('Let\'s Encrypt, Umleitung auf HTTPS')) ?></td></tr>
                 <tr><td>443/tcp</td><td><?= e(t('Webinterface, WebRTC (WebSocket unter /ws)')) ?></td></tr>
-                <tr><td>5060/udp+tcp</td><td>SIP</td></tr>
-                <tr><td>5061/tcp</td><td><?= e(t('SIP über TLS')) ?></td></tr>
+                <tr><td><?= e($input['sip_port']) ?>/udp+tcp</td><td>SIP</td></tr>
+                <tr><td><?= e($input['sip_tls_port']) ?>/tcp</td><td><?= e(t('SIP über TLS')) ?></td></tr>
                 <tr><td><?= e($input['rtp_start']) ?>–<?= e($input['rtp_end']) ?>/udp</td><td><?= e(t('Sprache (RTP)')) ?></td></tr>
             </table>
         </section>

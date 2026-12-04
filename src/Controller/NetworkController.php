@@ -27,6 +27,7 @@ final class NetworkController
     private const FIELDS = [
         'external_address', 'local_nets', 'rtp_start', 'rtp_end', 'firewall_enabled', 'ssh_port',
         'admin_nets', 'sip_nets', 'fail2ban_enabled', 'max_retry', 'ban_minutes', 'ignore_nets',
+        'sip_port', 'sip_tls_port',
     ];
 
     public function __construct(
@@ -150,6 +151,8 @@ final class NetworkController
             'max_retry' => (string) $s->maxRetry,
             'ban_minutes' => (string) $s->banMinutes,
             'ignore_nets' => $join($s->ignoreNets),
+            'sip_port' => (string) $s->sipPort,
+            'sip_tls_port' => (string) $s->sipTlsPort,
         ];
     }
 

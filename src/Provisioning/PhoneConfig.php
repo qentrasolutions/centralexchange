@@ -33,12 +33,14 @@ final class PhoneConfig
         public readonly string $directedPickupCode = '**',
         public readonly string $provisioningSecret = '',
         public readonly string $adminPassword = '',
+        public readonly int $sipPort = 5060,
+        public readonly int $sipTlsPort = 5061,
     ) {
     }
 
     private function port(): int
     {
-        return $this->transport === 'tls' ? 5061 : 5060;
+        return $this->transport === 'tls' ? $this->sipTlsPort : $this->sipPort;
     }
 
     public function yealink(): string

@@ -24,7 +24,7 @@ final class Fail2banConfig
         return "# Automatisch erzeugt von CENX (Einstellungen > Netzwerk). Nicht von Hand ändern.\n\n"
             . "[asterisk]\n"
             . "enabled = true\n"
-            . "port = 5060,5061\n"
+            . "port = {$settings->sipPort},{$settings->sipTlsPort}\n"
             // Ubuntu stellt fail2ban auf das systemd-Journal um; Asterisk schreibt aber in Dateien.
             . "backend = auto\n"
             . 'logpath = ' . implode("\n          ", self::ASTERISK_LOGS) . "\n"

@@ -66,6 +66,13 @@ final class NetworkSettingsTest extends TestCase
         yield 'Netz ungültig' => [['admin_nets' => '192.168.0.0/40']];
         yield 'Adresse mit Zeilenumbruch' => [['external_address' => "1.2.3.4\nbind=0.0.0.0"]];
         yield 'Fehlversuche 0' => [['max_retry' => '0']];
+        yield 'SIP-Ports gleich' => [['sip_port' => '5070', 'sip_tls_port' => '5070']];
+        yield 'SIP auf HTTPS' => [['sip_port' => '443']];
+        yield 'SIP auf SSH' => [['sip_port' => '2222', 'ssh_port' => '2222']];
+        yield 'SIP im RTP-Bereich' => [['sip_port' => '15000']];
+        yield 'TLS im RTP-Bereich' => [['sip_tls_port' => '10000']];
+        yield 'SIP-Port zu groß' => [['sip_port' => '70000']];
+        yield 'SIP-Port keine Zahl' => [['sip_port' => '5060x']];
     }
 
     /**
@@ -76,6 +83,28 @@ final class NetworkSettingsTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         NetworkSettings::fromInput(self::input($overrides));
+    }
+
+    public function testCustomSipPorts(): void
+    {
+        $settings = NetworkSettings::fromInput(self::input(['sip_port' => '5070', 'sip_tls_port' => '5071']));
+        $stored = $settings->toSettings();
+        self::assertSame('5070', $stored['sip_port']);
+        self::assertSame('5071', $stored['sip_tls_port']);
+        self::assertSame([5070, 5071], NetworkSettings::sipPorts($stored));
+        self::assertEquals($settings, NetworkSettings::fromSettings($stored));
+
+        $commands = array_map(static fn (array $c): string => implode(' ', $c), FirewallPlan::commands($settings));
+        self::assertContains('ufw allow 5070/udp comment CENX SIP', $commands);
+        self::assertContains('ufw allow 5070/tcp comment CENX SIP', $commands);
+        self::assertContains('ufw allow 5071/tcp comment CENX SIP', $commands);
+        self::assertNotContains('ufw allow 5060/udp comment CENX SIP', $commands);
+        self::assertStringContainsString("port = 5070,5071\n", Fail2banConfig::render($settings));
+
+        // Ohne Angabe die Standardports, kaputte Werte in der Datenbank ebenso
+        self::assertSame(5060, NetworkSettings::fromInput(self::input())->sipPort);
+        self::assertSame([5060, 5061], NetworkSettings::sipPorts([]));
+        self::assertSame([5060, 5061], NetworkSettings::sipPorts(['sip_port' => '5070', 'sip_tls_port' => '5070']));
     }
 
     public function testManipulatedDatabaseValuesAreRejectedToo(): void

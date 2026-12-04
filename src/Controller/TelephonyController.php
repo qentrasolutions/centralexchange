@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cenx\Controller;
 
+use Cenx\Network\NetworkSettings;
 use Cenx\Admin\Csv;
 use Cenx\Admin\Module;
 use Cenx\Admin\Modules\ContactsModule;
@@ -76,6 +77,7 @@ final class TelephonyController
             'extension' => $row,
             'host' => $host,
             'voicemailCode' => FeatureCodes::fromSettings($settings->all())->get(FeatureCodes::VOICEMAIL),
+            'sipPorts' => NetworkSettings::sipPorts($settings->all()),
         ] + $this->modules->flash(), 'layout'));
     }
 
