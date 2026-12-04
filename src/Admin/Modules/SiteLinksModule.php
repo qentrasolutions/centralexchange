@@ -58,6 +58,7 @@ final class SiteLinksModule extends Module
         $remote = t('Gegenstelle');
         $numbers = t('Rufnummern');
         $access = t('Zugang');
+        $mesh = t('Knotenverbund');
 
         return [
             new Field(
@@ -86,6 +87,32 @@ final class SiteLinksModule extends Module
                 section: $remote
             ),
             new Field('enabled', t('Aktiv'), 'checkbox', default: '1', section: $remote),
+            new Field(
+                'mesh',
+                t('CENX-Knoten im Verbund (Nummern und Ausfall automatisch)'),
+                'checkbox',
+                section: $mesh,
+                hint: t('Die Gegenstelle meldet ihre Nummernbereiche selbst; Vorwahl, Nummernbereich und Zugang '
+                    . 'unten werden dann nicht gebraucht. Einstellungen unter Knotenverbund.'),
+            ),
+            new Field(
+                'mesh_cost',
+                t('Kosten der Verbindung'),
+                'number',
+                default: '10',
+                min: 1,
+                max: 1000,
+                section: $mesh,
+                hint: t('Kleiner = bevorzugt, z. B. Glasfaser 10, Richtfunk 50, Satellit 200.'),
+            ),
+            new Field(
+                'mesh_url',
+                t('Webadresse der Gegenstelle'),
+                max: 255,
+                section: $mesh,
+                placeholder: 'https://10.0.0.12',
+                hint: t('Leer = https:// und die Adresse oben.'),
+            ),
             new Field(
                 'dial_prefix',
                 t('Vorwahl'),
@@ -150,7 +177,7 @@ final class SiteLinksModule extends Module
     public function cell(string $column, array $row): string
     {
         if ($column === 'numbers') {
-            return self::pattern($row);
+            return (int) ($row['mesh'] ?? 0) === 1 ? t('Knotenverbund') : self::pattern($row);
         }
 
         return parent::cell($column, $row);
@@ -171,7 +198,7 @@ final class SiteLinksModule extends Module
 
     public function formNotice(?array $row): string
     {
-        if ($row === null) {
+        if ($row === null || (int) ($row['mesh'] ?? 0) === 1) {
             return '';
         }
 
@@ -192,6 +219,19 @@ final class SiteLinksModule extends Module
     protected function check(array $values, Request $request, ?array $existing): array
     {
         $values['host'] = ConfigValue::host((string) $values['host']);
+        $url = trim((string) ($values['mesh_url'] ?? ''));
+        if ($url !== '' && !preg_match('#^https?://[A-Za-z0-9.\[\]:-]+(/[A-Za-z0-9._/-]*)?$#', $url)) {
+            throw new InvalidArgumentException(t('Die Webadresse muss mit http:// oder https:// beginnen.'));
+        }
+        if ((int) ($values['mesh'] ?? 0) === 1) {
+            if ($existing === null) {
+                $values['local_secret'] = SecretGenerator::generate();
+            }
+            // Nummern meldet der Knoten selbst; Felder bleiben für einen späteren Wechsel erhalten
+            if ($values['dial_prefix'] === '' && $values['number_start'] === '') {
+                return $values;
+            }
+        }
         foreach (['dial_prefix', 'number_start'] as $column) {
             if ($values[$column] !== '' && !ctype_digit((string) $values[$column])) {
                 throw new InvalidArgumentException(t('Vorwahl und Nummernbereich bestehen nur aus Ziffern.'));

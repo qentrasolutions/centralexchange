@@ -36,6 +36,7 @@ final class AdminNavigation
             ['path' => '/conferences', 'label' => 'Konferenzräume', 'icon' => 'conference'],
             ['path' => '/paging', 'label' => 'Durchsagen', 'icon' => 'paging'],
             ['path' => '/bridges', 'label' => 'Standortverbindungen', 'icon' => 'bridge'],
+            ['path' => '/mesh', 'label' => 'Knotenverbund', 'icon' => 'mesh'],
             ['path' => '/recordings', 'label' => 'Aufzeichnungen', 'icon' => 'record'],
             ['path' => '/backup', 'label' => 'Backup und Wiederherstellung', 'icon' => 'backup'],
             ['path' => '/call-log', 'label' => 'Anrufliste', 'icon' => 'calllog'],

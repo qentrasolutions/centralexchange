@@ -33,6 +33,8 @@ final class PbxData
      * @param list<array<string, mixed>> $conferenceRooms mit members (Moderatoren-Nebenstellen)
      * @param list<array<string, mixed>> $pagingGroups Durchsage-Gruppen mit members (hören) und
      *        senders (dürfen durchsagen, leer = alle), nach Priorität sortiert
+     * @param list<array<string, mixed>> $meshNodes bekannte Knoten des Verbunds mit SIP-Adresse
+     * @param list<array<string, mixed>> $meshGuests Ausweich-Konten anderer Knoten
      */
     public function __construct(
         public readonly array $groups = [],
@@ -54,6 +56,9 @@ final class PbxData
         public readonly array $parkingLots = [],
         public readonly array $conferenceRooms = [],
         public readonly array $pagingGroups = [],
+        public readonly ?\Cenx\Mesh\MeshSettings $mesh = null,
+        public readonly array $meshNodes = [],
+        public readonly array $meshGuests = [],
     ) {
     }
 }
