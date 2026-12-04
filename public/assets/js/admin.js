@@ -878,3 +878,203 @@
         preview.hidden = false;
     });
 }());
+
+/*
+ * Einstellungen > Farben: Schema wählen oder Farben per Farbwähler ändern,
+ * Vorschau und Kontrastprüfung sofort aktualisieren. Die Ableitung der Farben
+ * entspricht ColorScheme::derive() auf dem Server.
+ */
+(function () {
+    'use strict';
+
+    var form = document.querySelector('[data-color-editor]');
+    if (!form) {
+        return;
+    }
+    var data;
+    try {
+        data = JSON.parse(form.getAttribute('data-editor'));
+    } catch (e) {
+        return;
+    }
+
+    function rgb(hex) {
+        var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+        var v = m ? parseInt(m[1], 16) : 0;
+        return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    }
+    function luminance(hex) {
+        var c = rgb(hex).map(function (v) {
+            v = v / 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+    function contrast(a, b) {
+        var la = luminance(a);
+        var lb = luminance(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+    function mix(a, b, w) {
+        var ca = rgb(a);
+        var cb = rgb(b);
+        return '#' + [0, 1, 2].map(function (i) {
+            var v = Math.round(ca[i] * (1 - w) + cb[i] * w);
+            return (v < 16 ? '0' : '') + v.toString(16);
+        }).join('');
+    }
+    function readableOn(hex) {
+        return contrast('#ffffff', hex) >= contrast('#111111', hex) ? '#ffffff' : '#111111';
+    }
+    function isDark(hex) {
+        return luminance(hex) < 0.2;
+    }
+    function derive(c, extra) {
+        var dark = isDark(c.bg);
+        var status = data.status[dark ? 'night' : 'day'];
+        var d = {
+            accent: c.accent,
+            on_accent: readableOn(c.accent),
+            chrome: c.chrome,
+            chrome_text: c.chrome_text,
+            chrome_muted: mix(c.chrome_text, c.chrome, 0.25),
+            chrome_accent: contrast(c.accent, c.chrome) >= 3 ? c.accent : c.chrome_text,
+            bg: c.bg,
+            surface: c.surface,
+            border: c.border,
+            field_border: mix(c.border, c.text, 0.15),
+            text: c.text,
+            muted: c.muted
+        };
+        var chromeInk = contrast(c.chrome, c.surface) >= data.min && !dark;
+        d.ink = chromeInk ? c.chrome : c.text;
+        Object.keys(status).forEach(function (k) {
+            d[k] = status[k];
+        });
+        Object.keys(extra || {}).forEach(function (k) {
+            d[k] = extra[k];
+        });
+        ['ok', 'warning', 'error', 'info'].forEach(function (k) {
+            d[k + '_bg'] = mix(c.surface, d[k], dark ? 0.16 : 0.12);
+        });
+        return d;
+    }
+    function formatRatio(r) {
+        var text = (Math.round(r * 10) / 10).toFixed(1);
+        return (document.documentElement.lang === 'de' ? text.replace('.', ',') : text) + ':1';
+    }
+
+    form.querySelectorAll('[data-color-mode]').forEach(function (section) {
+        var mode = section.getAttribute('data-color-mode');
+        var presets = data.presets[mode] || {};
+        var pickers = {};
+        var hexes = {};
+        section.querySelectorAll('[data-color-token]').forEach(function (input) {
+            pickers[input.getAttribute('data-color-token')] = input;
+        });
+        section.querySelectorAll('[data-color-hex]').forEach(function (input) {
+            hexes[input.getAttribute('data-color-hex')] = input;
+        });
+        var custom = section.querySelector('[data-scheme-preset][value="custom"]');
+        var customSwatch = custom ? custom.parentNode.querySelector('svg') : null;
+
+        function current() {
+            var c = {};
+            Object.keys(pickers).forEach(function (k) {
+                c[k] = pickers[k].value.toLowerCase();
+            });
+            return c;
+        }
+        function chosenPreset() {
+            var checked = section.querySelector('[data-scheme-preset]:checked');
+            return checked ? checked.value : 'custom';
+        }
+        function render() {
+            var preset = chosenPreset();
+            var c = current();
+            var d = derive(c, presets[preset] ? presets[preset].extra : {});
+            section.querySelectorAll('[data-fill]').forEach(function (el) {
+                var v = d[el.getAttribute('data-fill')];
+                if (v) {
+                    el.setAttribute('fill', v);
+                }
+            });
+            section.querySelectorAll('[data-stroke]').forEach(function (el) {
+                var v = d[el.getAttribute('data-stroke')];
+                if (v) {
+                    el.setAttribute('stroke', v);
+                }
+            });
+            section.querySelectorAll('[data-contrast-fg]').forEach(function (row) {
+                var fg = d[row.getAttribute('data-contrast-fg')];
+                var bg = d[row.getAttribute('data-contrast-bg')];
+                var ratio = contrast(fg, bg);
+                var ok = ratio >= data.min;
+                row.querySelector('rect').setAttribute('fill', bg);
+                row.querySelector('text').setAttribute('fill', fg);
+                row.querySelector('[data-contrast-ratio]').textContent = formatRatio(ratio);
+                var verdict = row.querySelector('[data-contrast-verdict]');
+                verdict.textContent = verdict.getAttribute(ok ? 'data-label-ok' : 'data-label-low');
+                verdict.className = 'pill ' + (ok ? 'pill--ok' : 'pill--warning');
+                row.className = 'contrast__row ' + (ok ? 'is-ok' : 'is-low');
+            });
+            if (preset === 'custom' && customSwatch) {
+                var rects = customSwatch.querySelectorAll('rect');
+                ['chrome', 'accent', 'bg', 'surface', 'text'].forEach(function (k, i) {
+                    if (rects[i]) {
+                        rects[i].setAttribute('fill', c[k]);
+                    }
+                });
+            }
+        }
+        function setColor(token, value) {
+            pickers[token].value = value;
+            if (hexes[token]) {
+                hexes[token].value = value;
+            }
+        }
+
+        section.querySelectorAll('[data-scheme-preset]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                var preset = presets[radio.value];
+                if (preset) {
+                    Object.keys(preset.colors).forEach(function (k) {
+                        if (pickers[k]) {
+                            setColor(k, preset.colors[k]);
+                        }
+                    });
+                }
+                render();
+            });
+        });
+        // Eine geänderte Farbe macht aus dem fertigen Schema „Eigene Farben“
+        function toCustom() {
+            if (custom && !custom.checked) {
+                custom.checked = true;
+            }
+        }
+        Object.keys(pickers).forEach(function (k) {
+            pickers[k].addEventListener('input', function () {
+                if (hexes[k]) {
+                    hexes[k].value = pickers[k].value.toLowerCase();
+                }
+                toCustom();
+                render();
+            });
+        });
+        Object.keys(hexes).forEach(function (k) {
+            hexes[k].addEventListener('input', function () {
+                var v = hexes[k].value.trim().toLowerCase();
+                if (v.charAt(0) !== '#') {
+                    v = '#' + v;
+                }
+                if (/^#[0-9a-f]{6}$/.test(v)) {
+                    pickers[k].value = v;
+                    toCustom();
+                    render();
+                }
+            });
+        });
+        render();
+    });
+}());

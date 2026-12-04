@@ -10,7 +10,7 @@
 $action ??= '/login/two-factor';
 $back = str_starts_with($action, '/app/') ? '/app/login' : '/login';
 ?><!DOCTYPE html>
-<html lang="<?= e($translator->locale()) ?>"<?= ($uiDesign ?? 'classic') === 'modern' ? ' data-design="modern"' : '' ?>>
+<html lang="<?= e($translator->locale()) ?>"<?= $view->partial('partials/html-attrs', ['context' => 'admin']) ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,6 +18,7 @@ $back = str_starts_with($action, '/app/') ? '/app/login' : '/login';
     <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
     <link rel="stylesheet" href="/assets/css/admin.css">
     <link rel="stylesheet" href="/assets/css/modern-admin.css">
+    <?= $view->partial('partials/theme-css') ?>
     <script src="/assets/js/admin.js" defer></script>
 </head>
 <body class="login">

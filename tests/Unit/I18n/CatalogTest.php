@@ -8,7 +8,9 @@ use Cenx\Backup\Schedule;
 use Cenx\I18n\Translator;
 use Cenx\Installer\InstallerController;
 use Cenx\Navigation\AdminNavigation;
+use Cenx\View\ColorScheme;
 use Cenx\View\UiDesign;
+use Cenx\View\UiTheme;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -41,6 +43,21 @@ final class CatalogTest extends TestCase
         }
         foreach (UiDesign::options() as $label) {
             $texts[$label] = 'UiDesign::options';
+        }
+        foreach (UiTheme::options() as $label) {
+            $texts[$label] = 'UiTheme::options';
+        }
+        foreach ([...array_values(ColorScheme::tokenLabels()), ...array_values(ColorScheme::tokenHints())] as $label) {
+            $texts[$label] = 'ColorScheme::tokens';
+        }
+        foreach (ColorScheme::CONTRAST_PAIRS as [$label]) {
+            $texts[$label] = 'ColorScheme::CONTRAST_PAIRS';
+        }
+        foreach ([ColorScheme::DAY, ColorScheme::NIGHT] as $mode) {
+            foreach (ColorScheme::presets($mode) as $preset) {
+                $texts[$preset['label']] = 'ColorScheme::presets';
+                $texts[$preset['hint']] = 'ColorScheme::presets';
+            }
         }
         foreach (InstallerController::STEPS as $label) {
             $texts[$label] = 'InstallerController::STEPS';
