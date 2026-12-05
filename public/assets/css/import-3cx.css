@@ -1,0 +1,32 @@
+/* Backup > Aus 3CX übernehmen */
+.import-3cx__table td {
+    vertical-align: top;
+}
+
+.import-3cx__check {
+    width: 2.5rem;
+}
+
+.import-3cx__fact {
+    display: block;
+    white-space: nowrap;
+}
+
+.import-3cx__notes,
+.import-3cx__list {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+.import-3cx__notes li + li,
+.import-3cx__list li + li {
+    margin-top: .25rem;
+}
+
+.import-3cx__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
