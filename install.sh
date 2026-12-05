@@ -364,6 +364,8 @@ render deploy/cron/cenx-telephony.template /etc/cron.d/cenx-telephony APP_DIR "$
 chmod 0644 /etc/cron.d/cenx-telephony
 install -m 0640 -o "$WEB_USER" -g adm /dev/null /var/log/cenx-telephony.log 2>/dev/null \
     || touch /var/log/cenx-telephony.log
+install -m 0640 -o "$WEB_USER" -g adm /dev/null /var/log/cenx-mesh.log 2>/dev/null \
+    || touch /var/log/cenx-mesh.log
 cat > /etc/logrotate.d/cenx-backup <<'ROTATE'
 /var/log/cenx-backup.log {
     weekly

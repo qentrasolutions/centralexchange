@@ -23,7 +23,7 @@ final class MobileProvisioning
     /**
      * @param array{display_name: string, extension: string, username: string, password: string,
      *              domain: string, transport: string, port: int, srtp: bool, server: string, label: string,
-     *              carddav: string, carddav_realm: string} $account
+     *              carddav: string, carddav_realm: string, backup?: string} $account
      */
     public static function linphoneXml(array $account): string
     {
@@ -79,6 +79,28 @@ final class MobileProvisioning
             ],
         ];
 
+        $backup = (string) ($account['backup'] ?? '');
+        if ($backup !== '') {
+            // Ausweich-Knoten (Knotenverbund): zweites Konto, gleiche Zugangsdaten. Linphone meldet
+            // beide an; Anrufe kommen über das Konto, dessen Knoten gerade für die Nummer zuständig ist.
+            $backupUri = 'sip:' . $backup . ':' . $account['port'] . ';transport=' . $account['transport'];
+            $sections['proxy_1'] = [
+                'reg_proxy' => '<' . $backupUri . '>',
+                'reg_route' => '<' . $backupUri . '>',
+                'reg_identity' => '"' . str_replace(['"', '\\'], '', $account['display_name']) . '" <sip:'
+                    . $account['username'] . '@' . $backup . '>',
+                'reg_expires' => '120',
+                'reg_sendregister' => '1',
+                'publish' => '0',
+                'dial_escape_plus' => '0',
+            ];
+            $sections['auth_info_2'] = [
+                'username' => $account['username'],
+                'passwd' => $account['password'],
+                'domain' => $backup,
+            ];
+        }
+
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
             . '<config xmlns="http://www.linphone.org/xsds/lpconfig.xsd"'
             . ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
@@ -98,11 +120,13 @@ final class MobileProvisioning
     /**
      * @param array{display_name: string, extension: string, username: string, password: string,
      *              domain: string, transport: string, port: int, srtp: bool, server: string, label: string,
-     *              carddav: string, carddav_realm: string} $account
+     *              carddav: string, carddav_realm: string, backup?: string} $account
      * @return array<string, mixed>
      */
     public static function json(array $account): array
     {
+        $backup = (string) ($account['backup'] ?? '');
+
         return [
             'format' => self::JSON_FORMAT,
             'server' => $account['server'],
@@ -118,6 +142,8 @@ final class MobileProvisioning
                 'transport' => $account['transport'],
                 'port' => $account['port'],
                 'srtp' => $account['srtp'] ? 'mandatory' : 'off',
+                // Ausweich-Knoten: dort mit denselben Zugangsdaten anmelden, wenn der eigene ausfällt
+                'fallback_proxies' => $backup === '' ? [] : [$backup . ':' . $account['port']],
             ],
             'contacts' => [
                 'type' => 'carddav',

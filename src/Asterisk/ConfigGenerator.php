@@ -35,6 +35,7 @@ final class ConfigGenerator
     private FollowMeGenerator $followMe;
     private ParkConferenceGenerator $parkConf;
     private PagingGenerator $paging;
+    private MeshGenerator $mesh;
 
     /** @var list<array<string, mixed>> */
     private array $rules = [];
@@ -88,6 +89,12 @@ final class ConfigGenerator
         $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
         $this->spy = new SpyGenerator($data, $byId, $this->features);
         $this->paging = new PagingGenerator($data, $byId, $this->features);
+        $this->mesh = new MeshGenerator(
+            $data,
+            $this->features,
+            self::outboundPrefix($settings),
+            array_map(static fn (array $ext): string => self::endpointName($ext), array_values($extensions)),
+        );
         $this->followMe = new FollowMeGenerator($data, $byId, self::outboundPrefix($settings));
         $this->rules = $data?->outboundRules ?? [];
         $this->callerIdBlocks = array_values(array_filter(
@@ -363,7 +370,7 @@ final class ConfigGenerator
             ]);
         }
 
-        return $out . $this->features->pjsipSites($this->section(...));
+        return $out . $this->features->pjsipSites($this->section(...)) . $this->mesh->pjsip($this->section(...));
     }
 
     /**
@@ -615,6 +622,7 @@ final class ConfigGenerator
         $out .= FollowMeGenerator::toggleLines($this->features->code(FeatureCodes::FOLLOWME_TOGGLE));
         $out .= $this->parkConf->internalLines();
         $out .= $this->paging->internalLines();
+        $out .= $this->mesh->internalLines();
         $out .= "exten => i,1,Congestion(3)\n\n";
         $out .= rtrim($this->features->localContext($extensions), "\n") . "\n" . $this->parkConf->localLines()
             . $this->paging->localLines() . "\n";
@@ -704,7 +712,7 @@ final class ConfigGenerator
         }
 
         return $out . $this->features->contexts() . $this->parkConf->contexts() . $this->spy->contexts()
-            . $this->followMe->contexts() . $this->paging->contexts();
+            . $this->followMe->contexts() . $this->paging->contexts() . $this->mesh->contexts();
     }
 
     /**

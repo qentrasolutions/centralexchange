@@ -43,6 +43,8 @@ final class PhoneConfig
         public readonly int $sipPort = 5060,
         public readonly int $sipTlsPort = 5061,
         public readonly array $multicast = [],
+        /** Ausweich-Knoten im Knotenverbund (B-SW-02): zweiter SIP-Server, leer = keiner */
+        public readonly string $backupHost = '',
     ) {
     }
 
@@ -96,6 +98,14 @@ final class PhoneConfig
                 'tls' => '2',
                 default => '0',
             },
+            // Zweiter SIP-Server (Ausweich-Knoten): gleiche Zugangsdaten, gleiche Ports
+            'account.1.sip_server.2.address = ' . self::line($this->backupHost),
+            'account.1.sip_server.2.port = ' . $this->port(),
+            'account.1.sip_server.2.transport_type = ' . match ($this->transport) {
+                'tcp' => '1',
+                'tls' => '2',
+                default => '0',
+            },
             // SRTP: über TLS Pflicht (2), sonst aus. Asterisk verlangt es dann ebenfalls.
             'account.1.srtp_encryption = ' . ($this->srtp() ? '2' : '0'),
             'account.1.subscribe_mwi_to_vm = 1',
@@ -124,6 +134,19 @@ final class PhoneConfig
             'features.intercom.barge = 0',
             'multicast.codec = ' . $this->multicastCodec(1),
         ];
+        if ($this->backupHost !== '') {
+            // Nacheinander (1): erst beim Ausfall des ersten Servers am zweiten anmelden.
+            // Kurze Anmeldedauer, damit Ausfall und Rückkehr schnell bemerkt werden.
+            array_push(
+                $lines,
+                'account.1.fallback.redundancy_type = 1',
+                'account.1.fallback.timeout = 120',
+                'account.1.sip_server.1.expires = 120',
+                'account.1.sip_server.1.retry_counts = 3',
+                'account.1.sip_server.2.expires = 120',
+                'account.1.sip_server.2.retry_counts = 3',
+            );
+        }
         foreach ($this->multicastSlots() as $i => $channel) {
             $n = $i + 1;
             $lines[] = "multicast.listen_address.{$n}.ip_address = "
@@ -176,6 +199,25 @@ final class PhoneConfig
             ['answer_after_policy', null, 'idle'],
             ['multicast_listen', null, $this->multicast === [] ? 'off' : 'on'],
         ];
+        // Ausweich-Knoten: zweite Identität mit denselben Zugangsdaten, Snom wechselt bei Ausfall
+        // der ersten dorthin (user_failover_identity) und kehrt zurück, sobald sie wieder geht
+        if ($this->backupHost !== '') {
+            $backup = $this->backupHost . ':' . $this->port()
+                . ($this->transport === 'udp' ? '' : ';transport=' . $this->transport);
+            array_push(
+                $settings,
+                ['user_active', 2, $this->username !== '' ? 'on' : 'off'],
+                ['user_realname', 2, $this->displayName],
+                ['user_name', 2, $this->username],
+                ['user_pname', 2, $this->username],
+                ['user_pass', 2, $this->secret],
+                ['user_host', 2, $backup],
+                ['user_srtp', 2, $this->srtp() ? 'on' : 'off'],
+                ['user_savp', 2, $this->srtp() ? 'mandatory' : 'off'],
+                ['user_failover_identity', 1, '2'],
+                ['user_expiry', 1, '120'],
+            );
+        }
         foreach ($this->multicastSlots() as $i => $channel) {
             $settings[] = ['mc_address', $i + 1, $channel === null ? ''
                 : $channel['address'] . ':' . $channel['port'] . ',name=' . str_replace(',', ' ', $channel['label'])];
@@ -209,6 +251,8 @@ final class PhoneConfig
             'P271' => $this->username !== '' ? '1' : '0',
             'P270' => $this->number,
             'P47' => $this->host . ':' . $this->port(),
+            // Zweiter SIP-Server (Ausweich-Knoten), Konto 1
+            'P2312' => $this->backupHost === '' ? '' : $this->backupHost . ':' . $this->port(),
             'P35' => $this->username,
             'P36' => $this->username,
             'P34' => $this->secret,
@@ -235,6 +279,10 @@ final class PhoneConfig
         foreach ($this->multicastSlots() as $i => $channel) {
             $values['P' . (1569 + 2 * $i)] = $channel === null ? '' : $channel['address'] . ':' . $channel['port'];
             $values['P' . (1570 + 2 * $i)] = $channel === null ? '' : $channel['label'];
+        }
+        if ($this->backupHost !== '') {
+            // Anmeldedauer in Minuten: kurz, damit Ausfall und Rückkehr schnell bemerkt werden
+            $values['P32'] = '2';
         }
         if ($this->provisioningSecret !== '') {
             $values['P212'] = '2';

@@ -141,6 +141,8 @@ final class MobileController
             'label' => (string) $device['label'],
             'carddav' => 'https://' . $host . CardDavController::PATH . '/',
             'carddav_realm' => CardDavController::REALM,
+            // Ausweich-Knoten im Knotenverbund: zweites Konto mit denselben Zugangsdaten
+            'backup' => $this->provisioning->meshBackupHost(),
         ];
         $headers = ['Cache-Control' => 'no-store'];
         if ($request->wantsJson() || $request->query('format') === 'json') {
