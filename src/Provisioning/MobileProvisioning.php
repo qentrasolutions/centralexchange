@@ -10,7 +10,8 @@ namespace Cenx\Provisioning;
  *  - Linphone (Android, iOS): XML der Fernkonfiguration. Der QR-Code enthält
  *    nur die Adresse, Linphone lädt die Datei und legt das Konto an.
  *    transient_provisioning sorgt dafür, dass Linphone die Einmal-Adresse nicht
- *    bei jedem Start erneut abruft.
+ *    bei jedem Start erneut abruft. Ohne Push hält der Hintergrunddienst die
+ *    Anmeldung aufrecht (keep_service_alive).
  *  - JSON (Format cenx-mobile/1) für die spätere CENX-App und andere Clients.
  */
 final class MobileProvisioning
@@ -33,6 +34,12 @@ final class MobileProvisioning
 
         $sections = [
             'misc' => ['transient_provisioning' => '1'],
+            // Linphone (Android) bekommt Push nur über die Server von linphone.org. Für fremde Anlagen
+            // hält ein Vordergrunddienst die App am Leben, sonst beendet Android sie im Hintergrund,
+            // die Anmeldung läuft ab und das Smartphone klingelt nicht mehr. Linphone schaltet den
+            // Dienst bei Konten aus der Fernkonfiguration nicht selbst ein, deshalb steht er hier.
+            // auto_start: Dienst nach dem Neustart des Handys wieder starten.
+            'app' => ['keep_service_alive' => '1', 'auto_start' => '1'],
             // Mit TLS: SRTP ist Pflicht (wie am Endpunkt in Asterisk), stärkste Verfahren zuerst.
             // Das Zertifikat der Anlage wird geprüft, auch der Name.
             'sip' => $account['srtp']
@@ -52,6 +59,9 @@ final class MobileProvisioning
                 'reg_sendregister' => '1',
                 'publish' => '0',
                 'dial_escape_plus' => '0',
+                // Asterisk kann keine Push-Nachrichten (RFC 8599) senden: keine pn-Parameter anmelden
+                'push_notification_allowed' => '0',
+                'remote_push_notification_allowed' => '0',
             ],
             'auth_info_0' => [
                 'username' => $account['username'],
@@ -93,6 +103,9 @@ final class MobileProvisioning
                 'reg_sendregister' => '1',
                 'publish' => '0',
                 'dial_escape_plus' => '0',
+                // Asterisk kann keine Push-Nachrichten (RFC 8599) senden: keine pn-Parameter anmelden
+                'push_notification_allowed' => '0',
+                'remote_push_notification_allowed' => '0',
             ];
             $sections['auth_info_2'] = [
                 'username' => $account['username'],

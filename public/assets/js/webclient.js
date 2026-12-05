@@ -2007,6 +2007,7 @@
         var steps = h('ol', { class: 'wc-qr__steps' },
             h('li', { text: t('Linphone aus dem App Store oder Google Play installieren.') }),
             h('li', { text: t('In Linphone „QR-Code scannen“ wählen (Einrichtung bzw. Fernkonfiguration) und diesen Code scannen.') }),
+            h('li', { text: t('Android: Linphone Benachrichtigungen erlauben und unter App-Info > Akku „Nicht eingeschränkt“ wählen, sonst klingelt es nur bei offener App.') }),
             h('li', { text: t('Fertig: Das Smartphone klingelt ab jetzt mit, wenn Ihre Nebenstelle angerufen wird.') }));
         var body = h('div', { class: 'wc-qr__body' }, qr, h('div', null, steps, status, timer,
             h('details', null, h('summary', { text: t('Adresse statt QR-Code') }),

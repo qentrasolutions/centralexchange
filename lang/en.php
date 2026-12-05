@@ -289,6 +289,7 @@ return [
     'Warte auf das Smartphone …' => 'Waiting for the smartphone …',
     'Linphone aus dem App Store oder Google Play installieren.' => 'Install Linphone from the App Store or Google Play.',
     'In Linphone „QR-Code scannen“ wählen (Einrichtung bzw. Fernkonfiguration) und diesen Code scannen.' => 'In Linphone choose “Scan QR code” (setup or remote provisioning) and scan this code.',
+    'Android: Linphone Benachrichtigungen erlauben und unter App-Info > Akku „Nicht eingeschränkt“ wählen, sonst klingelt es nur bei offener App.' => 'Android: allow notifications for Linphone and set App info > Battery to “Unrestricted”, otherwise it only rings while the app is open.',
     'Fertig: Das Smartphone klingelt ab jetzt mit, wenn Ihre Nebenstelle angerufen wird.' => 'Done: from now on the smartphone rings along when your extension is called.',
     'Adresse statt QR-Code' => 'Address instead of QR code',
     'Für Apps ohne QR-Scanner: diese Adresse als Fernkonfiguration (Provisioning-URL) eintragen.' => 'For apps without a QR scanner: enter this address as remote provisioning URL.',

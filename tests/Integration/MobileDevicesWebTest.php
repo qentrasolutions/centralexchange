@@ -106,7 +106,8 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         }
         $username = '101-abcdef-m' . $id;
         self::assertSame('1', $entries['misc.transient_provisioning']);
-        self::assertSame('<sip:pbx.example.at:5060;transport=udp>', $entries['proxy_0.reg_proxy']);
+        self::assertSame('<sip:pbx.example.at:5060;transport=tcp>', $entries['proxy_0.reg_proxy']);
+        self::assertSame('1', $entries['app.keep_service_alive']);
         self::assertSame('"Anna Berger" <sip:' . $username . '@pbx.example.at>', $entries['proxy_0.reg_identity']);
         self::assertSame($username, $entries['auth_info_0.username']);
         self::assertMatchesRegularExpression('/^[A-Za-z0-9]{24}$/', $entries['auth_info_0.passwd']);
@@ -147,7 +148,7 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         self::assertSame('cenx-mobile/1', $data['format']);
         self::assertSame('https://pbx.example.at', $data['server']);
         self::assertSame('101', $data['extension']);
-        self::assertSame('udp', $data['sip']['transport']);
+        self::assertSame('tcp', $data['sip']['transport']);
         self::assertSame('off', $data['sip']['srtp']);
     }
 
@@ -171,7 +172,7 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         $this->login('/app/login', 'anna', 'geheim-123');
         $created = $this->json($this->post('/app/api/mobile/create', ['label' => 'Pixel']));
         $xml = $this->anonymous((string) parse_url($created['url'], PHP_URL_PATH));
-        self::assertStringContainsString('&lt;sip:pbx.example.at:5070;transport=udp&gt;', $xml->body);
+        self::assertStringContainsString('&lt;sip:pbx.example.at:5070;transport=tcp&gt;', $xml->body);
         self::assertStringContainsString('bind=0.0.0.0:5070', (string) file_get_contents($this->dir . '/asterisk/transports.conf'));
     }
 
