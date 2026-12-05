@@ -134,7 +134,9 @@ final class MobileController
             'username' => ConfigGenerator::mobileEndpointName($ext, (int) $device['id']),
             'password' => (string) $device['sip_secret'],
             'domain' => $host,
-            'transport' => $tls ? 'tls' : 'udp',
+            // Ohne Zertifikat TCP statt UDP: Die Verbindung bleibt im Hintergrund offen, Keepalives
+            // halten sie im NAT, und Android weckt die App bei einem eingehenden INVITE zuverlässiger
+            'transport' => $tls ? 'tls' : 'tcp',
             'port' => $tls ? $sipTlsPort : $sipPort,
             'srtp' => $tls,
             'server' => 'https://' . $host,

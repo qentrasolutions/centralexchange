@@ -2147,6 +2147,7 @@
         var steps = h('ol', { class: 'wc-qr__steps' },
             h('li', { text: t('Linphone aus dem App Store oder Google Play installieren.') }),
             h('li', { text: t('In Linphone „QR-Code scannen“ wählen (Einrichtung bzw. Fernkonfiguration) und diesen Code scannen.') }),
+            h('li', { text: t('Android: Linphone Benachrichtigungen erlauben und unter App-Info > Akku „Nicht eingeschränkt“ wählen, sonst klingelt es nur bei offener App.') }),
             h('li', { text: t('Fertig: Das Smartphone klingelt ab jetzt mit, wenn Ihre Nebenstelle angerufen wird.') }));
         var body = h('div', { class: 'wc-qr__body' }, qr, h('div', null, steps, status, timer,
             h('details', null, h('summary', { text: t('Adresse statt QR-Code') }),
@@ -2956,7 +2957,11 @@
                 sessionDescriptionHandlerFactory: window.SIP.Web.defaultSessionDescriptionHandlerFactory(mediaStreamFactory),
                 sessionDescriptionHandlerFactoryOptions: {
                     peerConnectionConfiguration: { iceServers: sip.ice_servers },
-                    iceGatheringTimeout: 1000
+                    // Asterisk kennt kein Trickle-ICE: Alle Kandidaten müssen im SDP
+                    // stehen. Smartphones im Mobilfunk brauchen für die Antwort des
+                    // STUN-Servers oft länger als 1 s, ohne sie fehlt die öffentliche
+                    // Adresse und man hört nichts. Fertig ist meist viel früher.
+                    iceGatheringTimeout: sip.ice_servers && sip.ice_servers.length ? 3000 : 1000
                 },
                 delegate: {
                     onInvite: incoming,
