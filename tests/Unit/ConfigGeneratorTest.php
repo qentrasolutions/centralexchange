@@ -345,6 +345,7 @@ final class ConfigGeneratorTest extends TestCase
         self::assertStringNotContainsString('external_', $transports);
         self::assertStringNotContainsString('transport=cenx-udp', $files['pjsip.conf']);
         self::assertStringContainsString("rtpstart=10000\nrtpend=20000\n", $files['rtp.conf']);
+        self::assertStringNotContainsString('stunaddr=', $files['rtp.conf']);
     }
 
     public function testTransportsBehindNatWithTls(): void
@@ -371,6 +372,16 @@ final class ConfigGeneratorTest extends TestCase
         );
         self::assertSame(3, substr_count($transports, 'external_media_address='), 'UDP, TCP und TLS');
         self::assertStringContainsString("rtpstart=16384\nrtpend=16584\n", $files['rtp.conf']);
+        // Hinter NAT: öffentliche Adresse als ICE-Kandidat für den Webclient
+        self::assertStringContainsString("icesupport=yes\nstunaddr=stun.l.google.com:19302\n", $files['rtp.conf']);
+    }
+
+    public function testOwnStunServerForWebrtc(): void
+    {
+        $files = (new ConfigGenerator())->generate([], [], [], [
+            'webrtc_stun_server' => 'stun:stun.example.at:3478',
+        ]);
+        self::assertStringContainsString("stunaddr=stun.example.at:3478\n", $files['rtp.conf']);
     }
 
     public function testNatValuesCannotInjectConfiguration(): void

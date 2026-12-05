@@ -2817,7 +2817,11 @@
                 sessionDescriptionHandlerFactory: window.SIP.Web.defaultSessionDescriptionHandlerFactory(mediaStreamFactory),
                 sessionDescriptionHandlerFactoryOptions: {
                     peerConnectionConfiguration: { iceServers: sip.ice_servers },
-                    iceGatheringTimeout: 1000
+                    // Asterisk kennt kein Trickle-ICE: Alle Kandidaten müssen im SDP
+                    // stehen. Smartphones im Mobilfunk brauchen für die Antwort des
+                    // STUN-Servers oft länger als 1 s, ohne sie fehlt die öffentliche
+                    // Adresse und man hört nichts. Fertig ist meist viel früher.
+                    iceGatheringTimeout: sip.ice_servers && sip.ice_servers.length ? 3000 : 1000
                 },
                 delegate: {
                     onInvite: incoming,
