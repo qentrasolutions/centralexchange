@@ -15,6 +15,7 @@ use Cenx\Auth\UserProfile;
 use Cenx\Http\Csrf;
 use Cenx\Http\Request;
 use Cenx\Http\Response;
+use Cenx\Network\NetworkSettings;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\FeatureCodes;
@@ -242,7 +243,7 @@ final class WebclientController
         $ext = $this->extension($user);
         $profile = UserProfile::find($this->pdo, $user->id);
         $presence = $this->presence->get($user->id);
-        $stun = trim($this->settings->get('webrtc_stun_server'));
+        $stun = NetworkSettings::stunServer($this->settings->all());
 
         $data = [
             'user' => [
@@ -282,7 +283,7 @@ final class WebclientController
                 'username' => ConfigGenerator::webEndpointName($ext),
                 'password' => (string) $ext['sip_secret'],
                 'display_name' => (string) $ext['display_name'],
-                'ice_servers' => $stun === '' ? [] : [['urls' => $stun]],
+                'ice_servers' => $stun === null ? [] : [['urls' => 'stun:' . $stun]],
             ];
         }
 
