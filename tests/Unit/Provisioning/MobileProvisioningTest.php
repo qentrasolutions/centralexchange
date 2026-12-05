@@ -57,6 +57,35 @@ final class MobileProvisioningTest extends TestCase
         self::assertSame('CENX', $values['auth_info_1.realm']);
     }
 
+    public function testLinphoneKeepsRunningInBackgroundWithoutPush(): void
+    {
+        $values = self::entries(MobileProvisioning::linphoneXml(self::account(['backup' => 'pbx2.example.at'])));
+        // Vordergrunddienst statt Push, auch nach Neustart des Handys
+        self::assertSame('1', $values['app.keep_service_alive']);
+        self::assertSame('1', $values['app.auto_start']);
+        foreach (['proxy_0', 'proxy_1'] as $proxy) {
+            self::assertSame('0', $values[$proxy . '.push_notification_allowed']);
+            self::assertSame('0', $values[$proxy . '.remote_push_notification_allowed']);
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function entries(string $xml): array
+    {
+        $doc = simplexml_load_string($xml);
+        self::assertNotFalse($doc);
+        $values = [];
+        foreach ($doc->section as $section) {
+            foreach ($section->entry as $entry) {
+                $values[(string) $section['name'] . '.' . (string) $entry['name']] = (string) $entry;
+            }
+        }
+
+        return $values;
+    }
+
     public function testJsonFormat(): void
     {
         $json = MobileProvisioning::json(self::account(['srtp' => false, 'transport' => 'udp', 'port' => 5060]));
