@@ -343,3 +343,17 @@ $triggers = [
     </form>
 </section>
 <?php endif; ?>
+
+<?php if ($canEdit) : ?>
+<section class="card">
+    <div class="card__head">
+        <h2><?= e(t('Von 3CX umsteigen')) ?></h2>
+        <div class="card__actions">
+            <a class="button" href="/backup/import-3cx"><?= e(t('Aus 3CX übernehmen')) ?></a>
+        </div>
+    </div>
+    <p class="muted">
+        <?= e(t('Eine Sicherung von 3CX (Version 18) einlesen: Nebenstellen, Gruppen, Klingelgruppen, Sprachmenüs, Trunks, Regeln und Telefone mit Vorschau übernehmen.')) ?>
+    </p>
+</section>
+<?php endif; ?>

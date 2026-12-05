@@ -22,6 +22,9 @@ use Cenx\Controller\DashboardController;
 use Cenx\Controller\ColorSchemeController;
 use Cenx\Controller\DesignController;
 use Cenx\Controller\FeatureCodesController;
+use Cenx\Controller\ThreeCxImportController;
+use Cenx\Import\ThreeCx\Importer;
+use Cenx\Import\ThreeCx\PendingImport;
 use Cenx\Controller\FirewallCheckController;
 use Cenx\Controller\NetworkController;
 use Cenx\Controller\MeshController;
@@ -330,6 +333,20 @@ final class Kernel
         $this->registerBackup(
             new BackupController(new BackupFactory($config, $pdo, dirname(__DIR__)), $audit, $this->view),
         );
+        $threeCx = new ThreeCxImportController(
+            new PendingImport((string) ($config['var_dir'] ?? dirname(__DIR__) . '/var') . '/import-3cx'),
+            new Importer($pdo, new SettingsRepository($pdo)),
+            $configurator,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/backup/import-3cx', $this->admin(
+            static fn (Request $r, User $u): Response => $threeCx->show($r, $u),
+        ));
+        $this->router->get('/backup/import-3cx/report', $this->admin($threeCx->report(...)));
+        $this->router->post('/backup/import-3cx/upload', $this->admin($threeCx->upload(...)));
+        $this->router->post('/backup/import-3cx/apply', $this->admin($threeCx->apply(...)));
+        $this->router->post('/backup/import-3cx/discard', $this->admin($threeCx->discard(...)));
         $this->registerTelephony($pdo, $engine, $configurator, $audit, $events, $box);
         $this->registerWebclient($pdo, $engine, $configurator, $audit);
     }
