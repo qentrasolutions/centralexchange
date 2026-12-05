@@ -104,7 +104,10 @@
         conference: 'M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 9a2.5 2.5 0 1 0 0 5M20 9a2.5 2.5 0 1 0 0 5M7 21v-3a5 5 0 0 1 10 0v3',
         lock: 'M6 11h12v10H6zM9 11V7a3 3 0 0 1 6 0v4',
         logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
-        headset: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z'
+        headset: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z',
+        filter: 'M3 4h18l-7 8.5V19l-4 2v-8.5z',
+        chevron: 'M6 9l6 6 6-6',
+        check: 'M5 12.5l4.5 4.5L19 7'
     };
 
     function icon(name) {
@@ -344,15 +347,7 @@
 
     // Team (F-WC-11)
     views.team = function () {
-        toolbarExtra.appendChild(segment([
-            ['all', t('Alle')],
-            ['favorites', t('Favoriten')],
-            ['departments', t('Abteilungen')]
-        ], state.teamMode, function (mode) {
-            state.teamMode = mode;
-            storage('team-mode', mode);
-            show('team');
-        }));
+        toolbarExtra.appendChild(teamFilter());
         toolbarExtra.appendChild(h('button', {
             type: 'button',
             class: 'wc-button',
@@ -366,6 +361,139 @@
         }));
         renderTeam();
     };
+
+    // Filter der Team-Ansicht wie bei 3CX: Alle, Favoriten, nach Abteilung
+    // gruppiert oder genau eine Abteilung. Abteilungen sind die Gruppen der
+    // Nebenstelle (Admin > Gruppen, aus 3CX übernommen) und das Feld
+    // „Abteilung“ im Benutzerkonto.
+    var DEPT_PREFIX = 'dept:';
+
+    function memberDepartments(m) {
+        var keys = (m.groups || []).slice();
+        if (m.department && keys.indexOf(m.department) === -1) {
+            keys.unshift(m.department);
+        }
+        return keys;
+    }
+
+    function teamDepartments() {
+        var counts = {};
+        state.members.forEach(function (m) {
+            memberDepartments(m).forEach(function (key) {
+                counts[key] = (counts[key] || 0) + 1;
+            });
+        });
+        return Object.keys(counts).sort(function (a, b) {
+            return a.localeCompare(b, locale);
+        }).map(function (name) {
+            return { name: name, count: counts[name] };
+        });
+    }
+
+    function selectedDepartment() {
+        return state.teamMode.indexOf(DEPT_PREFIX) === 0 ? state.teamMode.slice(DEPT_PREFIX.length) : null;
+    }
+
+    function teamFilterLabel() {
+        var dept = selectedDepartment();
+        if (dept !== null) {
+            return dept;
+        }
+        return { favorites: t('Favoriten'), departments: t('Nach Abteilung') }[state.teamMode] || t('Alle');
+    }
+
+    var filterMenu = null;
+    function closeFilterMenu() {
+        if (filterMenu) {
+            filterMenu.menu.remove();
+            filterMenu.button.setAttribute('aria-expanded', 'false');
+            filterMenu = null;
+        }
+    }
+    document.addEventListener('click', function (event) {
+        if (filterMenu && !filterMenu.wrap.contains(event.target)) {
+            closeFilterMenu();
+        }
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && filterMenu) {
+            var button = filterMenu.button;
+            closeFilterMenu();
+            button.focus();
+        }
+    });
+
+    function teamFilter() {
+        var wrap = h('div', { class: 'wc-filter' });
+        var button = h('button', {
+            type: 'button',
+            class: 'wc-button wc-filter__toggle' + (state.teamMode !== 'all' ? ' wc-filter__toggle--active' : ''),
+            'aria-haspopup': 'menu',
+            'aria-expanded': 'false',
+            title: t('Filter'),
+            onclick: function (event) {
+                event.stopPropagation();
+                if (filterMenu) {
+                    closeFilterMenu();
+                    return;
+                }
+                openFilterMenu(wrap, button);
+            }
+        }, icon('filter'), h('span', { class: 'wc-filter__label', text: teamFilterLabel() }), icon('chevron'));
+        wrap.appendChild(button);
+        return wrap;
+    }
+
+    function openFilterMenu(wrap, button) {
+        var menu = h('div', { class: 'wc-filter__menu', role: 'menu', 'aria-label': t('Filter') });
+        function item(mode, label, count) {
+            var checked = state.teamMode === mode;
+            menu.appendChild(h('button', {
+                type: 'button',
+                class: 'wc-filter__item',
+                role: 'menuitemradio',
+                'aria-checked': checked ? 'true' : 'false',
+                onclick: function () {
+                    closeFilterMenu();
+                    state.teamMode = mode;
+                    storage('team-mode', mode);
+                    show('team');
+                }
+            }, h('span', { class: 'wc-filter__name', text: label }),
+                count === undefined ? null : h('span', { class: 'wc-filter__count', text: String(count) }),
+                h('span', { class: 'wc-filter__check' }, checked ? icon('check') : null)));
+        }
+        item('all', t('Alle'), state.members.length);
+        item('favorites', t('Favoriten'), state.members.filter(function (m) {
+            return m.favorite;
+        }).length);
+        item('departments', t('Nach Abteilung gruppiert'));
+        menu.appendChild(h('div', { class: 'wc-filter__heading', role: 'presentation', text: t('Abteilungen') }));
+        var depts = teamDepartments();
+        if (depts.length === 0) {
+            menu.appendChild(h('p', { class: 'wc-filter__hint', text: t('Noch keine Abteilungen. Sie entstehen aus den Gruppen im Admin-Webinterface und dem Feld „Abteilung“ im Benutzerkonto.') }));
+        }
+        depts.forEach(function (d) {
+            item(DEPT_PREFIX + d.name, d.name, d.count);
+        });
+        wrap.appendChild(menu);
+        button.setAttribute('aria-expanded', 'true');
+        filterMenu = { wrap: wrap, button: button, menu: menu };
+        var current = menu.querySelector('[aria-checked="true"]') || menu.querySelector('.wc-filter__item');
+        if (current) {
+            current.focus();
+        }
+        menu.addEventListener('keydown', function (event) {
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+                return;
+            }
+            event.preventDefault();
+            var items = Array.prototype.slice.call(menu.querySelectorAll('.wc-filter__item'));
+            var index = items.indexOf(document.activeElement);
+            var next = items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+            next.focus();
+        });
+    }
 
     function matchesSearch(member) {
         var q = state.search.toLowerCase();
@@ -382,22 +510,34 @@
             return;
         }
         var members = state.members.filter(matchesSearch);
+        var dept = selectedDepartment();
         if (state.teamMode === 'favorites') {
             members = members.filter(function (m) {
                 return m.favorite;
             });
+        } else if (dept !== null) {
+            members = members.filter(function (m) {
+                return memberDepartments(m).indexOf(dept) !== -1;
+            });
         }
         root.textContent = '';
         if (members.length === 0) {
-            root.appendChild(empty(state.teamMode === 'favorites'
-                ? t('Noch keine Favoriten. Mit dem Stern bei einer Person hinzufügen.')
-                : t('Niemand gefunden.')));
+            var text = t('Niemand gefunden.');
+            if (state.teamMode === 'favorites' && !state.search) {
+                text = t('Noch keine Favoriten. Mit dem Stern bei einer Person hinzufügen.');
+            } else if (dept !== null && !state.search) {
+                text = t('In der Abteilung {name} ist niemand.', { name: dept });
+            }
+            root.appendChild(empty(text));
             return;
         }
         if (state.teamMode === 'departments') {
             var groups = {};
             members.forEach(function (m) {
-                var keys = m.department ? [m.department] : (m.groups.length ? m.groups : [t('Ohne Abteilung')]);
+                var keys = memberDepartments(m);
+                if (keys.length === 0) {
+                    keys = [t('Ohne Abteilung')];
+                }
                 keys.forEach(function (key) {
                     (groups[key] = groups[key] || []).push(m);
                 });
