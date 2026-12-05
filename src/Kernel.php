@@ -108,6 +108,12 @@ use Cenx\Webclient\MobileController;
 use Cenx\Webclient\Team;
 use Cenx\Webclient\Voicemail;
 use Cenx\Webclient\WebclientController;
+use Cenx\Webclient\FaxController as WebclientFaxController;
+use Cenx\Controller\FaxController;
+use Cenx\Admin\Modules\FaxBoxesModule;
+use Cenx\Fax\FaxConverter;
+use Cenx\Fax\FaxService;
+use Cenx\Fax\GhostscriptConverter;
 use PDO;
 use Throwable;
 
@@ -419,6 +425,12 @@ final class Kernel
         $this->router->post('/app/api/chat/leave', $api($chats->leave(...)));
         $this->router->post('/app/api/chat/read', $api($chats->read(...)));
         $this->router->post('/app/api/chat/mute', $api($chats->mute(...)));
+        // Fax: Faxe der eigenen Boxen, PDF als Fax senden
+        $faxes = new WebclientFaxController($this->faxService($pdo, $engine, $configurator), $audit);
+        $this->router->get('/app/api/fax', $api($faxes->list(...)));
+        $this->router->post('/app/api/fax/send', $api($faxes->send(...)));
+        $this->router->post('/app/api/fax/action', $api($faxes->action(...)));
+        $this->router->get('/app/fax/file', $page($faxes->file(...)));
         // Videokonferenzen (Jitsi Meet)
         $this->router->get('/app/api/meetings', $api($this->meet->list(...)));
         $this->router->post('/app/api/meetings/create', $api($this->meet->create(...)));
@@ -613,6 +625,25 @@ final class Kernel
             static fn (Request $r): Response => new Response('', 301, ['Location' => CardDavController::PATH . '/']),
         );
 
+        $faxBoxes = new FaxBoxesModule($pdo);
+        $faxPages = new FaxController(
+            $pdo,
+            $faxBoxes,
+            $this->faxService($pdo, $engine, $configurator),
+            $settings,
+            $configurator,
+            $modules,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/fax/journal', $this->admin($faxPages->journal(...)));
+        $this->router->get('/fax/file', $this->admin($faxPages->file(...)));
+        $this->router->post('/fax/action', $this->admin($faxPages->action(...)));
+        $this->router->get('/fax/settings', $this->admin(
+            static fn (Request $r, User $u): Response => $faxPages->showSettings($r, $u),
+        ));
+        $this->router->post('/fax/settings', $this->admin($faxPages->saveSettings(...)));
+
         $registered = [
             $phones,
             $extensions,
@@ -632,6 +663,7 @@ final class Kernel
             new ParkingLotsModule($pdo),
             new ConferenceRoomsModule($pdo),
             new PagingModule($pdo),
+            $faxBoxes,
             new SiteLinksModule($pdo),
         ];
         foreach ($registered as $module) {
@@ -663,6 +695,29 @@ final class Kernel
         $this->router->get('/recordings/file', $this->admin($reports->recordingFile(...)));
         $this->router->post('/recordings/delete', $this->admin($reports->deleteRecording(...)));
         $this->router->post('/recordings/settings', $this->admin($reports->saveRecordingSettings(...)));
+    }
+
+    private ?FaxService $fax = null;
+
+    /**
+     * Faxdienst für Admin und Webclient (Versand anlegen, Journal); Empfang und
+     * Wählen übernimmt „bin/cenx fax:run“.
+     */
+    private function faxService(PDO $pdo, PbxEngine $engine, AsteriskConfigurator $configurator): FaxService
+    {
+        return $this->fax ??= new FaxService(
+            $pdo,
+            new SettingsRepository($pdo),
+            ($this->config['fax_converter'] ?? null) instanceof FaxConverter
+                ? $this->config['fax_converter']
+                : new GhostscriptConverter(),
+            $engine,
+            $configurator->faxSpoolDirectory(),
+            AsteriskFactory::faxArchive($this->config),
+            new EventLog($pdo),
+            null,
+            (string) ($this->config['app_name'] ?? 'CENX'),
+        );
     }
 
     /**

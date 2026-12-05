@@ -35,6 +35,7 @@ final class AdminNavigation
             ['path' => '/parking', 'label' => 'Parken', 'icon' => 'parking'],
             ['path' => '/conferences', 'label' => 'Konferenzräume', 'icon' => 'conference'],
             ['path' => '/paging', 'label' => 'Durchsagen', 'icon' => 'paging'],
+            ['path' => '/fax', 'label' => 'Fax', 'icon' => 'fax'],
             ['path' => '/bridges', 'label' => 'Standortverbindungen', 'icon' => 'bridge'],
             ['path' => '/mesh', 'label' => 'Knotenverbund', 'icon' => 'mesh'],
             ['path' => '/recordings', 'label' => 'Aufzeichnungen', 'icon' => 'record'],

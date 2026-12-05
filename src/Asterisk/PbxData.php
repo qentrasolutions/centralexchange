@@ -35,6 +35,7 @@ final class PbxData
      *        senders (dürfen durchsagen, leer = alle), nach Priorität sortiert
      * @param list<array<string, mixed>> $meshNodes bekannte Knoten des Verbunds mit SIP-Adresse
      * @param list<array<string, mixed>> $meshGuests Ausweich-Konten anderer Knoten
+     * @param list<array<string, mixed>> $faxBoxes Faxboxen, nach ID sortiert
      */
     public function __construct(
         public readonly array $groups = [],
@@ -59,6 +60,7 @@ final class PbxData
         public readonly ?\Cenx\Mesh\MeshSettings $mesh = null,
         public readonly array $meshNodes = [],
         public readonly array $meshGuests = [],
+        public readonly array $faxBoxes = [],
     ) {
     }
 }

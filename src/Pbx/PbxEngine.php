@@ -76,8 +76,15 @@ interface PbxEngine
     /**
      * Klick-zum-Wählen über ein anderes Gerät (F-WC-04): ruft zuerst $channel
      * an und verbindet nach dem Abheben mit $exten im Kontext $context.
+     * Auch für den Faxversand (Local-Kanal, Wartezeit länger).
      */
-    public function originate(string $channel, string $context, string $exten, string $callerId): void;
+    public function originate(
+        string $channel,
+        string $context,
+        string $exten,
+        string $callerId,
+        int $timeoutSeconds = 30,
+    ): void;
 
     /**
      * Geparkte Anrufe aller Parkplätze.
