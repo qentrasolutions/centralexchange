@@ -31,6 +31,8 @@ declare(strict_types=1);
  *                                       Knotenverbund: Herzschlag, Wege in Asterisk, Abgleich der
  *                                       Stammdaten (minütlich per Cron, läuft knapp eine Minute)
  *   bin/cenx mesh:status                  Bekannte Knoten und Wege anzeigen
+ *   bin/cenx import:3cx <datei.zip>       3CX-Sicherung (v18) einlesen; Vorschau und Übernahme
+ *                                       danach im Webinterface unter Backup > Aus 3CX übernehmen
  */
 
 use Cenx\Asterisk\AsteriskFactory;
@@ -357,10 +359,45 @@ switch ($command) {
         })->process((array) $backup->jobs->find($id));
         exit($job['status'] === 'done' ? 0 : 1);
 
+    case 'import:3cx':
+        $file = $argv[2] ?? '';
+        if ($file === '' || !is_file($file)) {
+            fwrite(STDERR, "Aufruf: bin/cenx import:3cx <3cx-sicherung.zip>\n");
+            exit(1);
+        }
+        $varDir = (string) ($config['var_dir'] ?? $root . '/var');
+        $dir = $varDir . '/import-3cx';
+        try {
+            $snapshot = (new \Cenx\Import\ThreeCx\PendingImport($dir))->store($file, basename($file), 'cli');
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            fwrite(STDERR, $e->getMessage() . "\n");
+            exit(1);
+        }
+        // Als root aufgerufen: Dateien dem Webserver übergeben (gleicher Besitzer wie var/)
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0 && ($owner = fileowner($varDir)) !== false) {
+            $group = (int) filegroup($varDir);
+            foreach ([$dir, $dir . '/audio', ...(glob($dir . '/*.json') ?: []), ...(glob($dir . '/audio/*') ?: [])] as $path) {
+                @chown($path, $owner);
+                @chgrp($path, $group);
+            }
+        }
+        printf(
+            "3CX %s eingelesen: %d Nebenstellen, %d Klingelgruppen, %d Sprachmenüs, %d Trunks, %d eingehende und %d ausgehende Regeln.\n"
+            . "Vorschau und Übernahme im Webinterface unter /backup/import-3cx (läuft nach 24 Stunden ab).\n",
+            $snapshot['version'],
+            count($snapshot['extensions']),
+            count($snapshot['ring_groups']),
+            count($snapshot['ivrs']),
+            count($snapshot['trunks']),
+            count($snapshot['inbound']),
+            count($snapshot['outbound']),
+        );
+        exit(0);
+
     default:
         echo "Befehle: migrate, key:generate, asterisk:apply [--force], asterisk:show <datei>,"
             . " user:create <benutzername> <email> [rolle], backup:worker, backup:create [--no-upload],"
             . " backup:restore <archiv> [--yes], backup:list, mail:run, mail:test <adresse>,"
-            . " mesh:run [--once], mesh:status\n";
+            . " mesh:run [--once], mesh:status, import:3cx <datei>\n";
         exit($command === 'help' ? 0 : 1);
 }
