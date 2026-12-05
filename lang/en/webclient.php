@@ -65,6 +65,12 @@ return [
         => 'No favorites yet. Add someone with the star.',
     'Niemand gefunden.' => 'Nobody found.',
     'Ohne Abteilung' => 'No department',
+    'Filter' => 'Filter',
+    'Nach Abteilung' => 'By department',
+    'Nach Abteilung gruppiert' => 'Grouped by department',
+    'Noch keine Abteilungen. Sie entstehen aus den Gruppen im Admin-Webinterface und dem Feld „Abteilung“ im Benutzerkonto.'
+        => 'No departments yet. They come from the groups in the admin interface and the "Department" field of user accounts.',
+    'In der Abteilung {name} ist niemand.' => 'Nobody is in the department {name}.',
     '{name} anrufen' => 'Call {name}',
     'Mobil anrufen: {number}' => 'Call mobile: {number}',
     'Aus Favoriten entfernen' => 'Remove from favorites',
