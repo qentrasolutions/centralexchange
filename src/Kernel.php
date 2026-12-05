@@ -24,6 +24,10 @@ use Cenx\Controller\DesignController;
 use Cenx\Controller\FeatureCodesController;
 use Cenx\Controller\FirewallCheckController;
 use Cenx\Controller\NetworkController;
+use Cenx\Controller\MeshController;
+use Cenx\Mesh\CurlTransport;
+use Cenx\Mesh\MeshService;
+use Cenx\Mesh\MeshTransport;
 use Cenx\Controller\BrandingController;
 use Cenx\Controller\ModuleController;
 use Cenx\Controller\PhoneProvisioningController;
@@ -563,6 +567,29 @@ final class Kernel
         $this->router->post('/blocked-numbers/import', $this->admin($restrictionPages->importBlocked(...)));
         // Tischtelefone holen ihre Konfiguration mit eigenem Zugang (HTTP Basic)
         $this->router->prefix('/provision/', $telephony->provision(...));
+
+        // Knotenverbund (M-KNO): Schnittstelle der Knoten und Admin-Seite
+        $meshService = new MeshService(
+            $pdo,
+            $settings,
+            $engine,
+            $events,
+            ($this->config['mesh_transport'] ?? null) instanceof MeshTransport
+                ? $this->config['mesh_transport']
+                : new CurlTransport(),
+            static function () use ($configurator): void {
+                $configurator->apply();
+            },
+            $configurator->tlsAvailable(),
+        );
+        $meshPages = new MeshController($pdo, $settings, $meshService, $configurator, $audit, $this->view);
+        $this->router->post('/mesh/v1/hello', $meshPages->hello(...));
+        $this->router->post('/mesh/v1/pull', $meshPages->pull(...));
+        $this->router->get('/mesh', $this->admin(
+            static fn (Request $r, User $u): Response => $meshPages->show($r, $u),
+        ));
+        $this->router->post('/mesh', $this->admin($meshPages->save(...)));
+        $this->router->post('/mesh/forget', $this->admin($meshPages->forget(...)));
 
         // Smartphones per QR-Code: Abruf durch die App, Verwaltung im Webclient, Sperren im Admin
         $mobile = new MobileController($pdo, new MobileDevices($pdo), $provisioning, $configurator, $audit, $modules);

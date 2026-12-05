@@ -27,6 +27,10 @@ declare(strict_types=1);
  *                                       Zertifikat) und die E-Mail-Warteschlange abarbeiten
  *                                       (minütlich per Cron)
  *   bin/cenx mail:test <adresse>          Testnachricht sofort über den SMTP-Server schicken
+ *   bin/cenx mesh:run [--seconds=57] [--once]
+ *                                       Knotenverbund: Herzschlag, Wege in Asterisk, Abgleich der
+ *                                       Stammdaten (minütlich per Cron, läuft knapp eine Minute)
+ *   bin/cenx mesh:status                  Bekannte Knoten und Wege anzeigen
  */
 
 use Cenx\Asterisk\AsteriskFactory;
@@ -167,6 +171,86 @@ switch ($command) {
         }
         exit(0);
 
+    case 'mesh:run':
+    case 'mesh:status':
+        try {
+            $pdo->query('SELECT 1 FROM mesh_nodes LIMIT 1');
+        } catch (PDOException) {
+            exit(0); // Schema noch nicht aktuell
+        }
+        $engine = AsteriskFactory::engine($config);
+        $configurator = AsteriskFactory::configurator($config, $pdo, $engine);
+        $mesh = new \Cenx\Mesh\MeshService(
+            $pdo,
+            new \Cenx\Settings\SettingsRepository($pdo),
+            $engine,
+            new EventLog($pdo),
+            new \Cenx\Mesh\CurlTransport(),
+            static function () use ($configurator): void {
+                $configurator->apply();
+            },
+            $configurator->tlsAvailable(),
+        );
+        if ($command === 'mesh:status') {
+            $settings = $mesh->config();
+            echo $settings->enabled
+                ? "Knoten {$settings->nodeId} ({$settings->name}), Nummern " . implode(', ', $settings->ranges) . "\n"
+                : "Knotenverbund ist ausgeschaltet.\n";
+            foreach ($pdo->query('SELECT * FROM mesh_nodes ORDER BY node_id') as $row) {
+                printf(
+                    "  %-16s %-14s %-12s %-24s rtt %s ms, Verlust %d %%, zuletzt %s\n",
+                    $row['node_id'],
+                    $row['ranges'],
+                    (int) $row['reachable'] === 1 ? 'erreichbar' : 'NICHT ERR.',
+                    (int) $row['reachable'] === 1 ? 'Weg ' . str_replace(',', '>', (string) $row['path']) : '',
+                    $row['rtt_ms'] ?? '-',
+                    (int) $row['loss_pct'],
+                    $row['last_heard'] ?? '-',
+                );
+            }
+            exit(0);
+        }
+        // Nur ein Dienst gleichzeitig: der Nachfolger aus dem nächsten Cron-Lauf wartet kurz
+        $varDir = (string) ($config['var_dir'] ?? $root . '/var');
+        $lock = is_dir($varDir) ? fopen($varDir . '/mesh.lock', 'c') : false;
+        $deadline = microtime(true) + 15;
+        while ($lock !== false && !flock($lock, LOCK_EX | LOCK_NB)) {
+            if (microtime(true) > $deadline) {
+                exit(0);
+            }
+            usleep(200_000);
+        }
+        $seconds = 57;
+        foreach ($argv as $arg) {
+            if (str_starts_with($arg, '--seconds=')) {
+                $seconds = max(1, (int) substr($arg, 10));
+            }
+        }
+        $once = in_array('--once', $argv, true);
+        $end = microtime(true) + $seconds;
+        do {
+            $started = microtime(true);
+            try {
+                $summary = $mesh->tick();
+                if ($once || in_array('-v', $argv, true)) {
+                    echo gmdate('Y-m-d H:i:s') . ' ' . $summary . "\n";
+                }
+            } catch (Throwable $e) {
+                fwrite(STDERR, gmdate('Y-m-d H:i:s') . ' Knotenverbund: ' . $e->getMessage() . "\n");
+            }
+            if ($once) {
+                break;
+            }
+            $sleep = $mesh->config()->interval - (microtime(true) - $started);
+            if (microtime(true) + max(0, $sleep) >= $end) {
+                break; // der nächste Cron-Lauf übernimmt
+            }
+            if ($sleep > 0) {
+                usleep((int) ($sleep * 1_000_000));
+            }
+        } while (true);
+        exit(0);
+
     case 'asterisk:show':
         $files = AsteriskFactory::configurator($config, $pdo)->render();
         $name = $argv[2] ?? '';
@@ -276,6 +360,7 @@ switch ($command) {
     default:
         echo "Befehle: migrate, key:generate, asterisk:apply [--force], asterisk:show <datei>,"
             . " user:create <benutzername> <email> [rolle], backup:worker, backup:create [--no-upload],"
-            . " backup:restore <archiv> [--yes], backup:list, mail:run, mail:test <adresse>\n";
+            . " backup:restore <archiv> [--yes], backup:list, mail:run, mail:test <adresse>,"
+            . " mesh:run [--once], mesh:status\n";
         exit($command === 'help' ? 0 : 1);
 }

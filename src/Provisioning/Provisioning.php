@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cenx\Provisioning;
 
+use Cenx\Mesh\MeshSettings;
 use Cenx\Network\NetworkSettings;
 use Cenx\Admin\Modules\ContactsModule;
 use Cenx\Event\EventLog;
@@ -480,6 +481,7 @@ final class Provisioning
             sipPort: $sipPort,
             sipTlsPort: $sipTlsPort,
             multicast: $this->multicastChannels((int) ($phone['extension_id'] ?? 0)),
+            backupHost: $this->meshBackupHost(),
         );
 
         return match ($vendor) {
@@ -583,6 +585,23 @@ final class Provisioning
      *
      * @return array{0: int, 1: int} SIP (UDP und TCP), SIP über TLS
      */
+    /**
+     * Adresse des Ausweich-Knotens im Knotenverbund (B-SW-02), leer = keiner.
+     * Die Geräte melden sich dort mit denselben Zugangsdaten und Ports an.
+     */
+    public function meshBackupHost(): string
+    {
+        $mesh = MeshSettings::fromSettings($this->settings->all());
+        if (!$mesh->enabled || $mesh->backupNode === '') {
+            return '';
+        }
+        $stmt = $this->pdo->prepare('SELECT sip_host FROM mesh_nodes WHERE node_id = ?');
+        $stmt->execute([$mesh->backupNode]);
+        $host = (string) $stmt->fetchColumn();
+
+        return preg_match('/^[A-Za-z0-9.:-]{1,253}$/', $host) === 1 ? $host : '';
+    }
+
     public function sipPorts(): array
     {
         return NetworkSettings::sipPorts($this->settings->all());

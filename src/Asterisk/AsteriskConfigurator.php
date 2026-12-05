@@ -7,6 +7,7 @@ namespace Cenx\Asterisk;
 use Cenx\Event\EventLog;
 use Cenx\Event\Severity;
 use Cenx\Mail\MailSettings;
+use Cenx\Mesh\MeshSettings;
 use Cenx\Pbx\PbxEngine;
 use Cenx\Settings\SettingsRepository;
 use Cenx\Telephony\FollowMe;
@@ -113,6 +114,7 @@ final class AsteriskConfigurator
         }
 
         $spy = Supervision::loadAll($this->pdo);
+        $mesh = MeshSettings::fromSettings($this->settings->all());
 
         return new PbxData(
             groups: $withMembers(
@@ -132,7 +134,9 @@ final class AsteriskConfigurator
             outboundRules: $this->pdo->query(
                 'SELECT * FROM outbound_rules WHERE enabled = 1 ORDER BY position, id',
             )->fetchAll(),
-            siteLinks: $this->pdo->query('SELECT * FROM site_links WHERE enabled = 1 ORDER BY id')->fetchAll(),
+            // Verbindungen zu Knoten im Verbund erzeugt MeshGenerator
+            siteLinks: $this->pdo->query('SELECT * FROM site_links WHERE enabled = 1 AND mesh = 0 ORDER BY id')
+                ->fetchAll(),
             contacts: $this->pdo->query('SELECT * FROM contacts WHERE owner_user_id IS NULL ORDER BY id')->fetchAll(),
             blockedNumbers: $blocked('inbound'),
             prompts: $prompts,
@@ -148,6 +152,13 @@ final class AsteriskConfigurator
                 $members('conference_moderators', 'room_id'),
             ),
             pagingGroups: self::pagingGroups($this->pdo, $withMembers, $members),
+            mesh: $mesh,
+            meshNodes: $mesh->enabled
+                ? $this->pdo->query("SELECT * FROM mesh_nodes WHERE sip_host <> '' ORDER BY node_id")->fetchAll()
+                : [],
+            meshGuests: $mesh->enabled
+                ? $this->pdo->query('SELECT * FROM mesh_guests ORDER BY endpoint')->fetchAll()
+                : [],
         );
     }
 
