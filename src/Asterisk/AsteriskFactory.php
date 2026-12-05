@@ -55,7 +55,29 @@ final class AsteriskFactory
             (string) ($config['asterisk']['recordings_dir'] ?? FeatureGenerator::DEFAULT_RECORDINGS_DIR),
             (string) ($config['asterisk']['prompt_inbox_dir'] ?? FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR),
             self::mailCommand($config),
+            self::faxSpool($config),
         );
+    }
+
+    /** Faxarchiv: empfangene und gesendete Faxe als PDF */
+    public const DEFAULT_FAX_ARCHIVE = '/var/lib/cenx/fax';
+
+    /**
+     * Austausch mit Asterisk: in/ (empfangene TIFF) und out/ (zu sendende TIFF, Ergebnisse).
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function faxSpool(array $config): string
+    {
+        return (string) ($config['fax']['spool_dir'] ?? FaxGenerator::DEFAULT_SPOOL_DIR);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    public static function faxArchive(array $config): string
+    {
+        return (string) ($config['fax']['archive_dir'] ?? self::DEFAULT_FAX_ARCHIVE);
     }
 
     /** Warteschlange für ausgehende E-Mails (Sprachnachrichten, Benachrichtigungen) */

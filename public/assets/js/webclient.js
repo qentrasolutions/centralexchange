@@ -105,6 +105,9 @@
         lock: 'M6 11h12v10H6zM9 11V7a3 3 0 0 1 6 0v4',
         logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
         headset: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z',
+        fax: 'M7 9V3h10v6M5 9h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zM7 14h10v7H7z',
+        inbox: 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5',
+        close: 'M6 6l12 12M18 6L6 18',
         filter: 'M3 4h18l-7 8.5V19l-4 2v-8.5z',
         chevron: 'M6 9l6 6 6-6',
         check: 'M5 12.5l4.5 4.5L19 7'
@@ -254,7 +257,7 @@
         boot: null,
         members: [],
         presence: null,
-        counters: { missed: 0, voicemail: 0, chat: 0 },
+        counters: { missed: 0, voicemail: 0, chat: 0, fax: 0 },
         view: 'team',
         teamMode: storage('team-mode') || 'all',
         compact: storage('compact') === '1',
@@ -299,6 +302,7 @@
         voicemail: t('Voicemail'),
         queues: t('Warteschlangen'),
         conferences: t('Konferenzen'),
+        fax: t('Fax'),
         chat: t('Chat'),
         meet: t('Meet'),
         settings: t('Einstellungen')
@@ -871,6 +875,203 @@
             root.appendChild(h('p', { class: 'wc-empty', text: t('Eigene Ansage der Mailbox: am Telefon {code} wählen und „Optionen“ wählen.', { code: document.body.getAttribute('data-voicemail-code') || '*97' }) }));
         }).catch(failed);
     };
+
+    // Fax: Faxe der eigenen Boxen, PDF als Fax senden
+    var faxFilter = storage('fax-filter') || 'all';
+    var faxTimer = null;
+    var FAX_PILLS = { received: 'ok', sent: 'ok', failed: 'error', cancelled: 'muted', queued: 'busy', sending: 'busy', retry: 'busy' };
+    views.fax = function () {
+        clearTimeout(faxTimer);
+        toolbarExtra.appendChild(segment([
+            ['all', t('Alle')],
+            ['in', t('Empfangen')],
+            ['out', t('Gesendet')]
+        ], faxFilter, function (value) {
+            faxFilter = value;
+            storage('fax-filter', value);
+            show('fax');
+        }));
+        loadFax();
+    };
+
+    function loadFax() {
+        clearTimeout(faxTimer);
+        api('fax').then(function (data) {
+            if (state.view !== 'fax') {
+                return;
+            }
+            renderFax(data);
+            var pending = data.jobs.some(function (job) {
+                return job.status === 'queued' || job.status === 'sending' || job.status === 'retry';
+            });
+            faxTimer = setTimeout(loadFax, pending ? 5000 : (document.hidden ? 60000 : 20000));
+        }).catch(failed);
+    }
+
+    function renderFax(data) {
+        root.textContent = '';
+        var senders = data.boxes.filter(function (box) {
+            return box.may_send;
+        });
+        if (senders.length && !toolbarExtra.querySelector('[data-fax-send]')) {
+            toolbarExtra.appendChild(h('button', {
+                type: 'button',
+                class: 'wc-button wc-button--primary',
+                'data-fax-send': true,
+                text: t('Fax senden'),
+                onclick: function () {
+                    faxDialog(senders, data.max_mb);
+                }
+            }));
+        }
+        if (data.boxes.length === 0 && data.jobs.length === 0) {
+            root.appendChild(placeholder('fax', t('Kein Faxzugang'), t('Sie sind noch keiner Faxbox zugeordnet. Ein Administrator kann Ihre Nebenstelle unter Fax als Mitglied eintragen.')));
+            return;
+        }
+        if (data.boxes.length) {
+            root.appendChild(h('p', { class: 'wc-list__sub', text: t('Faxboxen: {list}', {
+                list: data.boxes.map(function (box) {
+                    return box.name + (box.station_id ? ' (' + box.station_id + ')' : '');
+                }).join(', ')
+            }) }));
+        }
+        var jobs = data.jobs.filter(function (job) {
+            return faxFilter === 'all' || job.direction === faxFilter;
+        });
+        if (jobs.length === 0) {
+            root.appendChild(empty(t('Keine Faxe.')));
+            return;
+        }
+        var list = h('ul', { class: 'wc-list' });
+        jobs.forEach(function (job) {
+            list.appendChild(faxItem(job));
+        });
+        root.appendChild(list);
+    }
+
+    function faxItem(job) {
+        var incoming = job.direction === 'in';
+        var who = job.number ? (lookupName(job.number) || job.number) : (job.station || t('Unbekannt'));
+        var href = '/app/fax/file?id=' + job.id;
+        var details = [
+            (incoming ? t('an {box}', { box: job.box || '?' }) : t('aus {box}', { box: job.box || '?' })),
+            formatTime(job.time),
+            job.pages === 1 ? t('1 Seite') : t('{count} Seiten', { count: job.pages })
+        ];
+        if (!incoming && job.user && job.user !== state.boot.user.name) {
+            details.push(job.user);
+        }
+        if (job.name) {
+            details.push(job.name);
+        }
+        var status = job.status_label;
+        if (!incoming && job.attempts > 0 && job.status !== 'sent') {
+            status += ' · ' + t('Versuch {n} von {max}', { n: job.attempts, max: job.max_attempts });
+        }
+        if (job.next_attempt) {
+            status += ' · ' + t('nächster Versuch {time}', { time: formatTime(job.next_attempt) });
+        }
+        var actions = h('div', { class: 'wc-list__actions' });
+        if (job.has_file) {
+            actions.appendChild(h('a', {
+                class: 'wc-icon-button', href: href, target: '_blank', rel: 'noopener', title: t('Ansehen'),
+                onclick: function () {
+                    if (incoming && !job.seen) {
+                        job.seen = true;
+                        item.classList.remove('wc-unread');
+                        state.counters.fax = Math.max(0, (state.counters.fax || 0) - 1);
+                        renderBadges();
+                    }
+                }
+            }, icon('fax')));
+            actions.appendChild(h('a', { class: 'wc-icon-button', href: href + '&download=1', title: t('Herunterladen') }, icon('download')));
+        }
+        if (job.number) {
+            actions.appendChild(iconButton('phone', t('Anrufen'), function () {
+                phone.call(job.number, who);
+            }));
+        }
+        if (job.can_retry) {
+            actions.appendChild(iconButton('refresh', t('Erneut senden'), function () {
+                faxAction(job, 'retry', t('Das Fax wird erneut gesendet.'));
+            }));
+        }
+        if (job.can_cancel) {
+            actions.appendChild(iconButton('close', t('Sendung abbrechen'), function () {
+                if (window.confirm(t('Sendung an {number} abbrechen?', { number: job.number }))) {
+                    faxAction(job, 'cancel', t('Die Sendung wurde abgebrochen.'));
+                }
+            }));
+        }
+        var item = h('li', { class: incoming && job.status === 'received' && !job.seen ? 'wc-unread' : '' },
+            h('span', { class: 'wc-avatar wc-avatar--small', title: incoming ? t('Empfangen') : t('Gesendet') }, icon(incoming ? 'inbox' : 'send')),
+            h('div', { class: 'wc-list__main' },
+                h('span', { class: 'wc-list__title', text: who }),
+                h('span', { class: 'wc-list__sub', text: details.join(' · ') }),
+                h('span', { class: 'wc-list__sub' },
+                    h('span', { class: 'wc-tag wc-tag--' + (FAX_PILLS[job.status] || 'muted'), text: status }),
+                    job.error && job.status !== 'sent' ? ' ' + job.error : '')),
+            actions);
+        return item;
+    }
+
+    function faxAction(job, action, message) {
+        return api('fax/action', { id: job.id, action: action }).then(function () {
+            toast(message);
+            loadFax();
+        }).catch(failed);
+    }
+
+    function faxDialog(boxes, maxMb) {
+        var box = h('select', { name: 'box_id', required: true });
+        boxes.forEach(function (b) {
+            box.appendChild(h('option', { value: b.id, text: b.name + (b.station_id ? ' (' + b.station_id + ')' : '') }));
+        });
+        var number = h('input', { name: 'number', type: 'tel', required: true, autocomplete: 'off', placeholder: '+43 1 234 56 78' });
+        var file = h('input', { name: 'document', type: 'file', accept: 'application/pdf,.pdf', required: true });
+        var form = h('div', { class: 'wc-form' },
+            boxes.length > 1 ? h('label', null, h('span', { text: t('Faxbox') }), box) : null,
+            h('label', null, h('span', { text: t('Faxnummer') }), number),
+            h('label', null, h('span', { text: t('PDF-Datei (höchstens {mb} MB)', { mb: maxMb }) }), file),
+            h('p', { class: 'wc-list__sub', text: t('Das PDF wird auf A4 umgerechnet und gesendet. Bei besetzt oder ohne Annahme versucht es die Anlage erneut.') }));
+        dialog(t('Fax senden'), form, t('Senden'), function () {
+            if (!file.files.length) {
+                throw new Error(t('Bitte eine PDF-Datei auswählen.'));
+            }
+            if (file.files[0].size > maxMb * 1024 * 1024) {
+                throw new Error(t('Die PDF-Datei ist größer als 20 MB.'));
+            }
+            var body = new FormData();
+            body.append('box_id', boxes.length > 1 ? box.value : boxes[0].id);
+            body.append('number', number.value);
+            body.append('document', file.files[0]);
+            return upload('fax/send', body).then(function () {
+                toast(t('Fax an {number} wird gesendet.', { number: number.value }));
+                if (state.view === 'fax') {
+                    loadFax();
+                }
+            });
+        });
+    }
+
+    // Datei hochladen (multipart), Antwort wie api()
+    function upload(path, body) {
+        return fetch('/app/api/' + path, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-CSRF-Token': csrf },
+            body: body
+        }).then(function (response) {
+            return response.json().catch(function () {
+                return {};
+            }).then(function (data) {
+                if (!response.ok) {
+                    throw new Error(data.error || t('Fehler {status}', { status: response.status }));
+                }
+                return data;
+            });
+        });
+    }
 
     // Warteschlangen (F-WC-24)
     views.queues = function () {
@@ -2471,12 +2672,12 @@
     }
 
     function renderBadges() {
-        [['calls', state.counters.missed], ['voicemail', state.counters.voicemail], ['chat', state.counters.chat || 0]].forEach(function (b) {
+        [['calls', state.counters.missed], ['voicemail', state.counters.voicemail], ['chat', state.counters.chat || 0], ['fax', state.counters.fax || 0]].forEach(function (b) {
             var el = $('[data-badge="' + b[0] + '"]');
             el.hidden = !b[1];
             el.textContent = b[1] > 99 ? '99+' : String(b[1]);
         });
-        var total = state.counters.missed + state.counters.voicemail + (state.counters.chat || 0) + phone.ringingCount();
+        var total = state.counters.missed + state.counters.voicemail + (state.counters.chat || 0) + (state.counters.fax || 0) + phone.ringingCount();
         document.title = (total ? '(' + total + ') ' : '') + document.title.replace(/^\(\d+\+?\)\s/, '');
     }
 

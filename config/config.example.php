@@ -41,6 +41,8 @@ return [
     // Warteschlange für ausgehende E-Mails (Einstellungen > E-Mail); Asterisk legt Sprachnachrichten
     // über bin/cenx-sendmail dort ab, bin/cenx mail:run verschickt sie.
     // 'mail_spool_dir' => '/var/spool/cenx-mail',
+    // Fax: Austausch mit Asterisk (in/, out/) und Archiv der PDFs; die Vorgaben passen zu install.sh.
+    // 'fax' => ['spool_dir' => '/var/spool/asterisk/cenx-fax', 'archive_dir' => '/var/lib/cenx/fax'],
 
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=cenx;charset=utf8mb4',

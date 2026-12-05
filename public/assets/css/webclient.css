@@ -294,6 +294,10 @@ a { color: var(--wc-brand); }
 .wc-unread .wc-list__title::after { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-left: .4rem; border-radius: 50%; background: var(--wc-danger); vertical-align: middle; }
 .wc-list audio { width: 15rem; max-width: 40vw; height: 2rem; }
 .wc-tag { display: inline-block; padding: 0 .4rem; border-radius: 4px; background: var(--wc-surface-2); border: 1px solid var(--wc-border); font-size: .75rem; color: var(--wc-muted); }
+.wc-tag--ok { color: var(--wc-available); border-color: currentColor; }
+.wc-tag--error { color: var(--wc-danger); border-color: currentColor; }
+.wc-tag--busy { color: var(--wc-ringing); border-color: currentColor; }
+.wc-avatar .icon { width: 1.1rem; height: 1.1rem; }
 .wc-switch { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
 .wc-placeholder { max-width: 34rem; margin: 3rem auto; text-align: center; color: var(--wc-muted); }
 .wc-placeholder .icon { width: 3rem; height: 3rem; color: var(--wc-border); }

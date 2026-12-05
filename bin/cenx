@@ -31,6 +31,12 @@ declare(strict_types=1);
  *                                       Knotenverbund: Herzschlag, Wege in Asterisk, Abgleich der
  *                                       Stammdaten (minütlich per Cron, läuft knapp eine Minute)
  *   bin/cenx mesh:status                  Bekannte Knoten und Wege anzeigen
+ *   bin/cenx fax:run                      Fax: empfangene Faxe übernehmen und mailen, Sendungen
+ *                                       starten, Ergebnisse und Wiederholungen (minütlich per Cron)
+ *   bin/cenx fax:mail [empfänger]         Mail-to-Fax: E-Mail von der Standardeingabe als Fax senden
+ *                                       (Aufruf durch den Mailserver, Empfänger <nummer>@<domain>)
+ *   bin/cenx fax:send <box-id> <nummer> <pdf>...
+ *                                       Fax von der Kommandozeile in die Warteschlange stellen
  *   bin/cenx import:3cx <datei.zip>       3CX-Sicherung (v18) einlesen; Vorschau und Übernahme
  *                                       danach im Webinterface unter Backup > Aus 3CX übernehmen
  */
@@ -253,6 +259,87 @@ switch ($command) {
         } while (true);
         exit(0);
 
+    case 'fax:run':
+    case 'fax:mail':
+    case 'fax:send':
+        try {
+            $pdo->query('SELECT 1 FROM fax_jobs LIMIT 1');
+        } catch (PDOException) {
+            exit(0); // Schema noch nicht aktuell
+        }
+        $store = new \Cenx\Settings\SettingsRepository($pdo);
+        $translator = new \Cenx\I18n\Translator($root . '/lang');
+        $translator->setLocale($store->get('default_language', 'de'));
+        \Cenx\I18n\Translator::setCurrent($translator);
+        try {
+            $box = new SecretBox((string) ($config['app_key'] ?? ''));
+        } catch (InvalidArgumentException) {
+            $box = null;
+        }
+        $engine = AsteriskFactory::engine($config);
+        $events = new EventLog($pdo);
+        $fax = new \Cenx\Fax\FaxService(
+            $pdo,
+            $store,
+            new \Cenx\Fax\GhostscriptConverter(),
+            $engine,
+            AsteriskFactory::faxSpool($config),
+            AsteriskFactory::faxArchive($config),
+            $events,
+            new \Cenx\Mail\Mailer(
+                \Cenx\Mail\MailSettings::load($store, $box),
+                new \Cenx\Mail\MailQueue(AsteriskFactory::mailSpool($config)),
+            ),
+            (string) ($config['app_name'] ?? 'CENX'),
+        );
+        if ($command === 'fax:mail') {
+            $raw = (string) stream_get_contents(STDIN, 30 * 1024 * 1024);
+            try {
+                $id = (new \Cenx\Fax\MailToFax($pdo, $fax))->handle($raw, (string) ($argv[2] ?? ''));
+            } catch (Throwable $e) {
+                // Der Mailserver schickt die Meldung als Unzustellbarkeitsnachricht zurück
+                fwrite(STDERR, 'Mail-to-Fax: ' . $e->getMessage() . "\n");
+                $events->record(Severity::Warning, 'Fax', 'CENX-7105', 'Mail-to-Fax abgelehnt: ' . $e->getMessage());
+                exit(65); // EX_DATAERR
+            }
+            echo "Fax-Auftrag {$id} angelegt.\n";
+            exit(0);
+        }
+        if ($command === 'fax:send') {
+            if (count($argv) < 5) {
+                fwrite(STDERR, "Aufruf: bin/cenx fax:send <box-id> <nummer> <pdf>...\n");
+                exit(1);
+            }
+            try {
+                $id = $fax->queue((int) $argv[2], null, $argv[3], array_slice($argv, 4), 'web', basename($argv[4]));
+            } catch (Throwable $e) {
+                fwrite(STDERR, $e->getMessage() . "\n");
+                exit(1);
+            }
+            echo "Fax-Auftrag {$id} angelegt, Versand beim nächsten fax:run.\n";
+            exit(0);
+        }
+        // Nur ein Lauf gleichzeitig
+        $varDir = (string) ($config['var_dir'] ?? $root . '/var');
+        $lock = is_dir($varDir) ? fopen($varDir . '/fax.lock', 'c') : false;
+        if ($lock !== false && !flock($lock, LOCK_EX | LOCK_NB)) {
+            exit(0);
+        }
+        $result = $fax->run();
+        if (array_sum($result) > 0) {
+            printf(
+                "%s Fax: %d empfangen, %d gesendet, %d fehlgeschlagen, %d zur Wiederholung, %d gestartet, %d gelöscht.\n",
+                date('Y-m-d H:i:s'),
+                $result['received'],
+                $result['sent'],
+                $result['failed'],
+                $result['retry'],
+                $result['started'],
+                $result['deleted'],
+            );
+        }
+        exit(0);
+
     case 'asterisk:show':
         $files = AsteriskFactory::configurator($config, $pdo)->render();
         $name = $argv[2] ?? '';
@@ -398,6 +485,7 @@ switch ($command) {
         echo "Befehle: migrate, key:generate, asterisk:apply [--force], asterisk:show <datei>,"
             . " user:create <benutzername> <email> [rolle], backup:worker, backup:create [--no-upload],"
             . " backup:restore <archiv> [--yes], backup:list, mail:run, mail:test <adresse>,"
-            . " mesh:run [--once], mesh:status, import:3cx <datei>\n";
+            . " mesh:run [--once], mesh:status, fax:run, fax:mail [empfänger], fax:send <box-id> <nummer> <pdf>...,"
+            . " import:3cx <datei>\n";
         exit($command === 'help' ? 0 : 1);
 }

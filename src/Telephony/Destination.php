@@ -25,6 +25,8 @@ final class Destination
     /** Ansage abspielen, dann auflegen (z. B. Öffnungszeiten) */
     public const PROMPT = 'prompt';
     public const CONFERENCE = 'conference';
+    /** Faxbox: Fax empfangen, als PDF zustellen */
+    public const FAX = 'fax';
 
     /** Typ => Tabelle für Typen, die auf einen Datensatz zeigen */
     public const TABLES = [
@@ -35,6 +37,7 @@ final class Destination
         self::IVR => 'ivrs',
         self::PROMPT => 'prompts',
         self::CONFERENCE => 'conference_rooms',
+        self::FAX => 'fax_boxes',
     ];
 
     public function __construct(
@@ -59,6 +62,7 @@ final class Destination
             self::EXTERNAL => t('Externe Rufnummer'),
             self::PROMPT => t('Ansage, dann auflegen'),
             self::CONFERENCE => t('Konferenzraum'),
+            self::FAX => t('Faxbox'),
         ];
     }
 
@@ -155,6 +159,7 @@ final class Destination
             self::QUEUE => $this->jump('cenx-queue-', $exists),
             self::IVR => $this->jump('cenx-ivr-', $exists),
             self::CONFERENCE => $this->jump('cenx-conf-', $exists),
+            self::FAX => $this->jump('cenx-faxbox-', $exists),
             // Den Pfad zur Ansage kennt nur der Generator (FeatureGenerator::destination)
             self::PROMPT => ['NoOp(Ansage fehlt)', 'Hangup()'],
             // Weiterleitung nach außen mit fester Stufe Ausland, nie Mehrwertnummern (NF-SEC-05)
@@ -219,6 +224,7 @@ final class Destination
             self::QUEUE => 'queues',
             self::IVR => 'ivrs',
             self::CONFERENCE => 'conference_rooms',
+            self::FAX => 'fax_boxes',
         ];
         foreach ($tables as $type => $table) {
             foreach ($pdo->query("SELECT id, name, number FROM {$table} ORDER BY name")->fetchAll() as $row) {

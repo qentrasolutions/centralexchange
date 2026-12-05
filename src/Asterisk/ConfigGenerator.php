@@ -36,6 +36,7 @@ final class ConfigGenerator
     private ParkConferenceGenerator $parkConf;
     private PagingGenerator $paging;
     private MeshGenerator $mesh;
+    private FaxGenerator $fax;
 
     /** @var list<array<string, mixed>> */
     private array $rules = [];
@@ -89,6 +90,7 @@ final class ConfigGenerator
         $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
         $this->spy = new SpyGenerator($data, $byId, $this->features);
         $this->paging = new PagingGenerator($data, $byId, $this->features);
+        $this->fax = new FaxGenerator($data, $settings);
         $this->mesh = new MeshGenerator(
             $data,
             $this->features,
@@ -317,6 +319,13 @@ final class ConfigGenerator
                 // Verschlüsselte Medien (SDES), wie es Anbieter mit TLS meist verlangen
                 $endpoint['media_encryption'] = 'sdes';
                 $endpoint['media_encryption_optimistic'] = 'no';
+            }
+            if ((int) ($trunk['t38'] ?? 0) === 1) {
+                // Fax über T.38 (UDPTL) mit Fehlerkorrektur durch Redundanz; ohne T.38 als G.711-Audio
+                $endpoint['t38_udptl'] = 'yes';
+                $endpoint['t38_udptl_ec'] = 'redundancy';
+                $endpoint['t38_udptl_maxdatagram'] = '400';
+                $endpoint['t38_udptl_nat'] = 'yes';
             }
 
             $out .= "; Trunk: " . ConfigValue::text((string) $trunk['name']) . "\n";
@@ -633,7 +642,7 @@ final class ConfigGenerator
         $out .= $this->mesh->internalLines();
         $out .= "exten => i,1,Congestion(3)\n\n";
         $out .= rtrim($this->features->localContext($extensions), "\n") . "\n" . $this->parkConf->localLines()
-            . $this->paging->localLines() . "\n";
+            . $this->paging->localLines() . $this->fax->localLines() . "\n";
 
         // --- Ausgehend: Einordnung
         $out .= "[cenx-outbound]\n";
@@ -720,7 +729,8 @@ final class ConfigGenerator
         }
 
         return $out . $this->features->contexts() . $this->parkConf->contexts() . $this->spy->contexts()
-            . $this->followMe->contexts() . $this->paging->contexts() . $this->mesh->contexts();
+            . $this->followMe->contexts() . $this->paging->contexts() . $this->mesh->contexts()
+            . $this->fax->contexts();
     }
 
     /**

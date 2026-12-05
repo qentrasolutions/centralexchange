@@ -119,6 +119,16 @@ final class TrunksModule extends Module
                 section: $connection,
                 hint: t('Meist zusammen mit TLS; nur einschalten, wenn der Anbieter SRTP unterstützt.'),
             ),
+            new Field(
+                't38',
+                t('Fax über T.38'),
+                'checkbox',
+                section: $connection,
+                hint: t(
+                    'Nur einschalten, wenn der Anbieter T.38 unterstützt. Ohne T.38 gehen Faxe als Audio über '
+                        . 'G.711 (A-law/µ-law muss bei den Codecs stehen).',
+                ),
+            ),
             new Field('enabled', t('Aktiv'), 'checkbox', default: '1', section: $connection),
             new Field('auth_mode', t('Anmeldung beim Anbieter'), 'select', options: [
                 'register' => t('Registrierung mit Benutzername und Passwort'),
