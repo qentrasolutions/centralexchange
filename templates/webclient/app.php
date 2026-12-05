@@ -23,6 +23,7 @@ $nav = [
     ['voicemail', t('Voicemail'), 'voicemail'],
     ['queues', t('Warteschlangen'), 'queue'],
     ['conferences', t('Konferenzen'), 'conference'],
+    ['fax', t('Fax'), 'fax'],
     ['chat', t('Chat'), 'chat'],
     ['meet', t('Meet'), 'video'],
     ['settings', t('Einstellungen'), 'settings'],
@@ -127,7 +128,7 @@ $nav = [
         <a href="#<?= e($id) ?>" class="wc-nav__item" data-nav="<?= e($id) ?>">
             <?= $view->partial('partials/icon', ['name' => $icon]) ?>
             <span><?= e($label) ?></span>
-            <?php if (in_array($id, ['calls', 'voicemail', 'chat'], true)) : ?>
+            <?php if (in_array($id, ['calls', 'voicemail', 'chat', 'fax'], true)) : ?>
                 <span class="wc-nav__badge" data-badge="<?= e($id) ?>" hidden></span>
             <?php endif; ?>
         </a>

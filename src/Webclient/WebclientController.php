@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cenx\Webclient;
 
+use Cenx\Fax\FaxJobs;
 use Cenx\Asterisk\AsteriskConfigurator;
 use Cenx\Asterisk\ConfigGenerator;
 use Cenx\Audit\AuditLogger;
@@ -324,6 +325,7 @@ final class WebclientController
                 'missed' => $missed,
                 'voicemail' => $voicemail,
                 'chat' => $this->chat->unreadTotal($user->id),
+                'fax' => (new FaxJobs($this->pdo))->unseenCount($user->id),
             ],
         ]);
     }

@@ -39,6 +39,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Gesprächsverschlüsselung: SIP über TLS 1.2 nur mit ECDHE und AEAD (AES-GCM, ChaCha20-Poly1305). SRTP ist Pflicht für Smartphones und für Tischtelefone, deren Telefone alle über TLS laufen (Yealink, Snom, Grandstream werden passend provisioniert); Browser nutzen DTLS-SRTP. Ohne Zertifikat bleibt alles unverschlüsselt, weil SDES-Schlüssel sonst lesbar wären. Ende-zu-Ende (ZRTP) geht über eine Anlage nicht, weil Asterisk die Medien selbst verarbeitet (Aufnahme, Konferenz, Halten) | fertig, Konfiguration mit Unit-Tests geprüft, Linphone am echten Gerät steht aus |
 | Firewall-Prüfung (Einstellungen > Firewall-Prüfung): öffentliche Adresse und NAT-Verhalten per STUN, DNS, Ports 80/443, SIP und SIP-TLS (die eingestellten Ports, Standard 5060/5061), RTP-Bereich und WebSocket von außen, SIP-ALG-Erkennung. Prüfungen von außen über eine Gegenstelle `bin/cenx-firewall-probe` auf einem fremden Rechner; ohne sie „nicht geprüft“ statt falschem OK | fertig, mit nachgestellten Diensten und Gegenstelle getestet |
 | E-Mail-Versand (Einstellungen > E-Mail): eigener SMTP-Client mit STARTTLS/SSL und Anmeldung, Testnachricht mit Serverantwort, Warteschlange mit Wiederholungen. Sprachnachrichten als WAV-Anhang an die Adresse der Nebenstelle, verpasste Anrufe je Nebenstelle, Systembenachrichtigungen aus dem Ereignisprotokoll (fehlgeschlagene Sicherung, ablaufendes Zertifikat …) an die Administratoren | fertig, Sprachnachricht per E-Mail mit echtem Asterisk 20 getestet |
+| Fax (Fax): Faxboxen mit Absenderkennung und Kopfzeile als Ziel eingehender Regeln oder mit interner Nummer, Empfang mit ReceiveFax (T.38, Rückfall auf G.711), Zustellung als PDF per E-Mail und im Webclient, Versand aus dem Webclient per PDF-Upload und per Mail-to-Fax, Faxjournal mit Status, Wiederholversuchen, erneut senden und abbrechen, Mitglieder je Box als Berechtigung, T.38 je SIP-Trunk. Details unter [Fax](#fax) | fertig; Senden und Empfangen über G.711 und T.38 mit echtem Asterisk 20 (Schleife über einen SIP-Trunk) getestet, echte Faxgeräte und Anbieter stehen aus |
 | Knotenverbund (M-KNO, B-SW-01/02): mehrere CENX-Anlagen als Knoten mit eigenem Nummernbereich, gegenseitiges Finden und Melden der erreichbaren Nummern (Asterisk sieht Änderungen ohne Neuladen), Abgleich von Firmentelefonbuch, Funktionscodes und Sperrliste ohne Datenbank-Cluster, lokaler Weiterbetrieb bei Trennung und selbstständiges Wiederfinden, Ausweich-Knoten für Tischtelefone und Linphone. Details unter [Knotenverbund](#knotenverbund) | fertig, mit drei Knoten und zwei echten Asterisk 20 getestet; Ausweich-Einstellungen an echten Tischtelefonen stehen aus |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
 | Zwei Designs zum Umschalten: klassisch (bisher) und modern (schwarze Kopfleiste, kräftige Schrift, kantige Flächen); Wahl je Konto über die Kopfleiste, Mein Konto oder das Statusmenü im Webclient, gilt für Admin-Webinterface, Webclient (hell/dunkel) und Anmeldung. Umgesetzt als Theme-Schicht `modern-*.css`, die nur unter `<html data-design="modern">` greift | fertig |
@@ -268,6 +269,32 @@ Neue Telefone kommen auf zwei Wegen zu ihrem Zugang (**Telefone → Provisionier
 - **Erstzugang:** der gemeinsame Zugang für DHCP-Option 66 oder die Eingabe am Telefon. Er gilt nur, solange er geöffnet ist (24 Stunden, verlängerbar), und nur für angelegte Telefone, die sich noch nie mit eigenem Zugang gemeldet haben. Die ausgelieferte Konfiguration enthält den eigenen Zugang (Yealink `static.auto_provision.server.*`, Snom `setting_server`, Grandstream P237/P1360/P1361), danach wechselt das Telefon von selbst. Bestehende Anlagen öffnen ihn nach dem Update für 14 Tage, damit bereits eingerichtete Telefone umsteigen.
 
 Telefone, die eine Konfiguration abrufen wollen, aber nicht angelegt sind, erscheinen unter **Telefone** als „Unbekannte Telefone“ mit Hersteller, Modell (aus der Kennung) und Adresse und lassen sich mit einem Klick übernehmen. **Konfiguration neu laden** und **Telefon neu starten** schicken ein SIP NOTIFY `check-sync` an das angemeldete Telefon (auch für alle Telefone auf einmal). Ein unter Provisionierung eingetragenes Passwort setzt CENX auf allen Telefonen für die Weboberfläche (Benutzer `admin`).
+
+## Fax
+
+Faxe laufen über `res_fax` mit spandsp (im Paket `asterisk-modules`). Verwaltung unter **Fax** mit den Reitern Faxboxen, Faxjournal und Einstellungen; im Webclient gibt es den Bereich **Fax**.
+
+| Teil | Umsetzung |
+| --- | --- |
+| Faxbox | Name, optionale interne Nummer (z. B. Faxgerät am Analogadapter), Absenderkennung (CSID/TSI), Kopfzeile, E-Mail-Empfänger, Rufnummer und Berechtigungsstufe beim Senden, Senderecht. Mitglieder sind Nebenstellen: Ihre Konten sehen die Faxe der Box im Webclient und dürfen (wenn erlaubt) daraus senden. |
+| Empfang | Eine eingehende Regel bekommt als Ziel „Faxbox“. Asterisk nimmt mit `ReceiveFax` an; bietet der Trunk T.38 an, läuft das Fax über UDPTL, sonst als Audio über G.711 (Option `f`). Das TIFF liegt in `/var/spool/asterisk/cenx-fax/in`, daneben eine Ergebnisdatei. `bin/cenx fax:run` (minütlich per Cron) wandelt es mit `tiff2pdf` in ein PDF im Faxarchiv `/var/lib/cenx/fax`, trägt es ins Faxjournal ein und mailt es an die Adressen der Box (und auf Wunsch an die Mitglieder). Im Webclient zählt ein Abzeichen die ungelesenen Faxe. |
+| Versand | Im Webclient PDF hochladen (höchstens 20 MB, 100 Seiten) und Nummer eingeben. Ghostscript rechnet es auf A4 in Feinauflösung (TIFF G4, 204×196 dpi) um; das Archiv bekommt genau das gesendete Dokument als PDF. `fax:run` startet den Anruf per AMI über `Local/<auftrag>-<nummer>@cenx-faxdial-<box>`: Der Anruf geht wie bei einer Nebenstelle durch die ausgehenden Regeln, Berechtigungen, Sperren und Trunks; nach der Annahme sendet `SendFax` aus `cenx-faxout-<box>`. Höchstens „Gleichzeitige Sendungen“ laufen parallel. |
+| Wiederholung | Bei besetzt, keiner Annahme, Abbruch oder Übertragungsfehler plant der Dienst einen neuen Versuch nach der eingestellten Zeit (Standard 3 Versuche im Abstand von 10 Minuten). Danach steht das Fax als fehlgeschlagen im Journal, mit Grund; Ereignis CENX-7103. Fehlgeschlagene oder abgebrochene Faxe lassen sich im Journal und im Webclient erneut senden. |
+| Mail-to-Fax | Optional (Fax > Einstellungen). Der Mailserver übergibt E-Mails an `<faxnummer>@<faxdomain>` an `bin/cenx fax:mail <empfänger>`; die PDF-Anhänge gehen als ein Fax hinaus. Absender muss ein Konto sein, dessen Nebenstelle Mitglied einer Box mit Senderecht ist; `[Name der Box]` im Betreff wählt die Box. Empfohlen: Kennwort im Betreff. Der Absender bekommt einen Sendebericht per E-Mail. |
+| T.38 | Je SIP-Trunk unter **SIP-Trunks** (`t38_udptl`, Redundanz, NAT). Ohne T.38 muss A-law oder µ-law unter den Codecs stehen. ECM und höchste Rate unter Fax > Einstellungen. |
+| Aufbewahrung | Standard 365 Tage, danach löscht `fax:run` Eintrag und PDF; 0 = behalten. |
+
+Mail-to-Fax mit Postfix, z. B. für `fax.example.at` (nur aus dem eigenen Netz annehmen):
+
+```
+# /etc/postfix/master.cf
+cenxfax   unix  -       n       n       -       2       pipe
+  flags=R user=www-data argv=/usr/bin/php /opt/cenx/bin/cenx fax:mail ${recipient}
+# /etc/postfix/transport (danach postmap)
+fax.example.at   cenxfax:
+```
+
+Von der Kommandozeile: `bin/cenx fax:send <box-id> <nummer> <pdf>…` stellt ein Fax in die Warteschlange.
 
 ## Knotenverbund
 

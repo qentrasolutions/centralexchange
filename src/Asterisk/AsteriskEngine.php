@@ -285,15 +285,20 @@ final class AsteriskEngine implements PbxEngine
         ]);
     }
 
-    public function originate(string $channel, string $context, string $exten, string $callerId): void
-    {
+    public function originate(
+        string $channel,
+        string $context,
+        string $exten,
+        string $callerId,
+        int $timeoutSeconds = 30,
+    ): void {
         $this->expectSuccess('Originate', [
             'Channel' => $channel,
             'Context' => $context,
             'Exten' => $exten,
             'Priority' => '1',
             'CallerID' => $callerId,
-            'Timeout' => '30000',
+            'Timeout' => (string) (max(5, $timeoutSeconds) * 1000),
             'Async' => 'true',
         ]);
     }

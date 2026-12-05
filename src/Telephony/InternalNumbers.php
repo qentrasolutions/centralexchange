@@ -10,7 +10,7 @@ use PDO;
 /**
  * Interne Nummern teilen sich einen Nummernraum: Nebenstellen, Klingelgruppen,
  * Warteschlangen, Sprachmenüs, Durchsagen, Parknummern, Konferenzräume und
- * die Positionen der Parkplätze dürfen sich nicht überschneiden.
+ * Faxboxen und die Positionen der Parkplätze dürfen sich nicht überschneiden.
  */
 final class InternalNumbers
 {
@@ -23,6 +23,7 @@ final class InternalNumbers
         'paging_groups' => 'number',
         'parking_lots' => 'number',
         'conference_rooms' => 'number',
+        'fax_boxes' => 'number',
     ];
 
     public function __construct(private readonly PDO $pdo)

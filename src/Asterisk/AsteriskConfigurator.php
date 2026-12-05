@@ -34,7 +34,14 @@ final class AsteriskConfigurator
         private readonly string $recordingsDirectory = FeatureGenerator::DEFAULT_RECORDINGS_DIR,
         private readonly string $promptInboxDirectory = FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR,
         private readonly string $mailCommand = '',
+        private readonly string $faxSpoolDirectory = FaxGenerator::DEFAULT_SPOOL_DIR,
     ) {
+    }
+
+    /** Ein- und Ausgang der Faxe zwischen Asterisk und CENX */
+    public function faxSpoolDirectory(): string
+    {
+        return $this->faxSpoolDirectory;
     }
 
     /** Per Telefon aufgenommene Ansagen, bevor CENX sie übernimmt */
@@ -159,6 +166,7 @@ final class AsteriskConfigurator
             meshGuests: $mesh->enabled
                 ? $this->pdo->query('SELECT * FROM mesh_guests ORDER BY endpoint')->fetchAll()
                 : [],
+            faxBoxes: $this->pdo->query('SELECT * FROM fax_boxes ORDER BY id')->fetchAll(),
         );
     }
 
@@ -215,6 +223,7 @@ final class AsteriskConfigurator
         $settings['sounds_dir'] = $this->soundsDirectory;
         $settings['recordings_dir'] = $this->recordingsDirectory;
         $settings['prompt_inbox_dir'] = $this->promptInboxDirectory;
+        $settings['fax_spool_dir'] = $this->faxSpoolDirectory;
         // Sprachnachrichten per E-Mail nur mit eingerichtetem Versand (Einstellungen > E-Mail)
         try {
             $mail = MailSettings::fromSettings($settings);

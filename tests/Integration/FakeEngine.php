@@ -98,8 +98,13 @@ final class FakeEngine implements PbxEngine
             'to' => $toFolder];
     }
 
-    public function originate(string $channel, string $context, string $exten, string $callerId): void
-    {
+    public function originate(
+        string $channel,
+        string $context,
+        string $exten,
+        string $callerId,
+        int $timeoutSeconds = 30,
+    ): void {
         $this->actions[] = ['action' => 'Originate', 'channel' => $channel, 'context' => $context,
             'exten' => $exten, 'callerid' => $callerId];
     }

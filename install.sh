@@ -158,7 +158,7 @@ if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
         unixodbc odbc-mariadb \
         composer git unzip openssl ssl-cert ca-certificates curl \
         sudo certbot ufw fail2ban cron smbclient openssh-client gnupg \
-        sox libsox-fmt-mp3 >>"$LOG" 2>&1
+        sox libsox-fmt-mp3 ghostscript libtiff-tools >>"$LOG" 2>&1
     # Deutsche Ansagen, falls im Paketarchiv vorhanden
     apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "$(msg no_german_prompts)"
 fi
@@ -285,6 +285,12 @@ install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-prompts
 # Ausgehende E-Mails: Asterisk legt Sprachnachrichten über bin/cenx-sendmail ab,
 # das Webinterface Benachrichtigungen; bin/cenx mail:run verschickt per SMTP.
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/cenx-mail
+# Fax: Asterisk legt empfangene Faxe in in/ ab, das Webinterface die zu sendenden in out/,
+# Asterisk schreibt dort die Ergebnisse; die PDFs liegen im Faxarchiv (bin/cenx fax:run).
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-fax
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-fax/in
+install -d -m 2770 -o "$WEB_USER" -g asterisk /var/spool/asterisk/cenx-fax/out
+install -d -m 0750 -o "$WEB_USER" -g "$WEB_USER" /var/lib/cenx/fax
 # Webclient: Sprachnachrichten liest das Webinterface direkt aus dem Spool von
 # Asterisk (Löschen und Verschieben laufen über AMI). Wirksam nach dem Neustart
 # des Webservers am Ende der Installation.

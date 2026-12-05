@@ -79,8 +79,13 @@ final class NullEngine implements PbxEngine
         throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
     }
 
-    public function originate(string $channel, string $context, string $exten, string $callerId): void
-    {
+    public function originate(
+        string $channel,
+        string $context,
+        string $exten,
+        string $callerId,
+        int $timeoutSeconds = 30,
+    ): void {
         throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
     }
     public function parkedCalls(): array
