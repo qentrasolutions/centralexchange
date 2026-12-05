@@ -569,11 +569,19 @@ final class ConfigGenerator
             [$start, $end] = [10000, 20000];
         }
 
-        return self::HEADER
+        $out = self::HEADER
             . "rtpstart={$start}\n"
             . "rtpend={$end}\n"
             . "strictrtp=yes\n"
             . "icesupport=yes\n";
+        // Hinter NAT: öffentliche Adresse per STUN als ICE-Kandidat anbieten,
+        // sonst hören Browser außerhalb des LANs (Smartphone im Mobilfunk) nichts
+        $stun = NetworkSettings::stunServer($settings);
+        if ($stun !== null) {
+            $out .= "stunaddr={$stun}\n";
+        }
+
+        return $out;
     }
 
     private function path(string $path): string

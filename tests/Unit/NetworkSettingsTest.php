@@ -157,4 +157,16 @@ final class NetworkSettingsTest extends TestCase
         self::assertStringContainsString('ignoreip = 127.0.0.1/8 ::1 192.168.0.0/16', $jail);
         self::assertStringContainsString('/var/log/asterisk/security.log', $jail);
     }
+
+    public function testStunServerForWebrtc(): void
+    {
+        self::assertNull(NetworkSettings::stunServer([]), 'ohne NAT kein STUN');
+        self::assertSame('stun.l.google.com:19302', NetworkSettings::stunServer(['public_ip' => '203.0.113.10']));
+        self::assertSame('stun.example.at:3478', NetworkSettings::stunServer([
+            'public_ip' => '203.0.113.10',
+            'firewall_stun_servers' => "kaputt wert\nstun.example.at",
+        ]));
+        self::assertSame('stun.example.at:5349', NetworkSettings::stunServer(['webrtc_stun_server' => 'stun:stun.example.at:5349']));
+        self::assertNull(NetworkSettings::stunServer(['webrtc_stun_server' => "stun:x\nstunaddr=evil"]));
+    }
 }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cenx\Network;
 
 use Cenx\Asterisk\ConfigValue;
+use Cenx\Network\Firewall\CheckSettings;
+use Cenx\Network\Firewall\Stun;
 use InvalidArgumentException;
 
 /**
@@ -139,6 +141,49 @@ final class NetworkSettings
         }
 
         return [$sip, $tls];
+    }
+
+    /**
+     * STUN-Server (host:port), über den Asterisk und der Browser beim
+     * WebRTC-Verbindungsaufbau (ICE) ihre öffentliche Adresse erfahren.
+     *
+     * Steht CENX hinter NAT (öffentliche Adresse eingetragen), bietet Asterisk
+     * sonst nur die interne Adresse an (z. B. 192.168.1.18). Ein Smartphone im
+     * Mobilfunknetz erreicht diese nicht: Das Gespräch kommt über den WebSocket
+     * zustande, aber es fließt kein Ton. Deshalb gilt dann ohne eigene Angabe
+     * der erste STUN-Server der Firewall-Prüfung.
+     *
+     * @param array<string, string> $s Inhalt der Tabelle settings
+     */
+    public static function stunServer(array $s): ?string
+    {
+        $own = trim($s['webrtc_stun_server'] ?? '');
+        if ($own !== '') {
+            return self::stunHostPort((string) preg_replace('/^stun:/i', '', $own));
+        }
+        if (trim($s['public_ip'] ?? '') === '') {
+            return null;
+        }
+        $lines = preg_split('/\R/', (string) ($s['firewall_stun_servers'] ?? '')) ?: [];
+        foreach ([...$lines, ...CheckSettings::DEFAULT_STUN] as $line) {
+            $server = self::stunHostPort($line);
+            if ($server !== null) {
+                return $server;
+            }
+        }
+
+        return null;
+    }
+
+    private static function stunHostPort(string $value): ?string
+    {
+        $server = Stun::server($value);
+        if ($server === null) {
+            return null;
+        }
+        $host = str_contains($server['host'], ':') ? '[' . $server['host'] . ']' : $server['host'];
+
+        return $host . ':' . $server['port'];
     }
 
     /**
