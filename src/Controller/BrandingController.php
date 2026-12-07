@@ -9,6 +9,7 @@ use Tx9\Auth\Role;
 use Tx9\Auth\User;
 use Tx9\Branding\Branding;
 use Tx9\Branding\Logo;
+use Tx9\Branding\LogoBackground;
 use Tx9\Http\Request;
 use Tx9\Http\Response;
 use Tx9\View\View;
@@ -42,6 +43,7 @@ final class BrandingController
         $notice = match ($request->query('saved')) {
             '1' => t('Gespeichert. Die Kopfleiste zeigt die Änderung beim nächsten Seitenaufruf.'),
             'logo' => t('Bild gespeichert.'),
+            'transparent' => t('Hintergrund entfernt, das Logo ist jetzt transparent.'),
             'removed' => t('Eigenes Bild entfernt, es gilt wieder das Standardbild.'),
             default => null,
         };
@@ -133,7 +135,10 @@ final class BrandingController
         }
 
         try {
-            $mime = $this->branding->image($slot)->store((string) file_get_contents($file['tmp_name']));
+            $mime = $this->branding->image($slot)->store(
+                (string) file_get_contents($file['tmp_name']),
+                $request->input('transparent') === '1',
+            );
         } catch (InvalidArgumentException $e) {
             return $this->page($request, $user, $e->getMessage());
         }
@@ -144,6 +149,43 @@ final class BrandingController
         ], $request->clientIp());
 
         return Response::redirect('/settings/branding?saved=logo');
+    }
+
+    /**
+     * Hintergrund eines schon gespeicherten Logos nachträglich entfernen.
+     */
+    public function transparent(Request $request, User $user): Response
+    {
+        if ($user->role !== Role::SystemAdmin) {
+            return ModuleController::forbidden();
+        }
+
+        $slot = $request->input('slot');
+        if (!in_array($slot, [Logo::LOGO, Logo::LOGO_LIGHT], true)) {
+            return $this->page($request, $user, t('Ungültige Auswahl.'));
+        }
+        $logo = $this->branding->image($slot);
+        $image = $logo->load();
+        $clean = $image === null ? null : LogoBackground::process($image['data'], $image['mime_type']);
+        if ($clean === null || !$clean['removed']) {
+            return $this->page(
+                $request,
+                $user,
+                t('Kein einfarbiger Hintergrund gefunden: Logo ist schon transparent oder farbig hinterlegt.'),
+            );
+        }
+        $logo->store($clean['data']);
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'settings.logo_transparent',
+            'settings',
+            $slot,
+            [],
+            $request->clientIp(),
+        );
+
+        return Response::redirect('/settings/branding?saved=transparent');
     }
 
     public function remove(Request $request, User $user): Response

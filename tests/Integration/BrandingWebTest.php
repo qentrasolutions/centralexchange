@@ -6,6 +6,7 @@ namespace Tx9\Tests\Integration;
 
 use Tx9\Auth\Role;
 use Tx9\Auth\UserRepository;
+use Tx9\Branding\Logo;
 use Tx9\Dashboard\SystemMetrics;
 use Tx9\Http\ArraySession;
 use Tx9\Http\Csrf;
@@ -115,6 +116,34 @@ final class BrandingWebTest extends DatabaseTestCase
         self::assertStringNotContainsString('title="Hilfe"', $page);
         self::assertStringNotContainsString('brand-logo', $page);
         self::assertStringContainsString('<span class="topbar__title">TX9</span>', $page);
+    }
+
+    public function testStoredLogoWithWhiteBackgroundBecomesTransparent(): void
+    {
+        $image = imagecreatetruecolor(300, 100);
+        imagefill($image, 0, 0, imagecolorallocate($image, 255, 255, 255));
+        imagefilledrectangle($image, 50, 30, 250, 70, imagecolorallocate($image, 10, 60, 200));
+        ob_start();
+        imagejpeg($image, null, 95);
+        $jpeg = (string) ob_get_clean();
+        (new Logo($this->pdo(), Logo::LOGO))->store($jpeg);
+
+        $this->login('/login', 'admin', 'geheim-123');
+        self::assertStringContainsString('/settings/logo/transparent', $this->get('/settings/branding')->body);
+        $response = $this->post('/settings/logo/transparent', ['slot' => Logo::LOGO]);
+        self::assertSame(303, $response->status, $response->body);
+
+        $logo = $this->get('/branding/logo');
+        self::assertSame('image/png', $logo->header('Content-Type'));
+        $out = imagecreatefromstring($logo->body);
+        self::assertNotFalse($out);
+        self::assertSame(127, (imagecolorat($out, 0, 0) >> 24) & 0x7F);
+
+        // Schon transparent: nichts mehr zu tun
+        self::assertStringContainsString(
+            'Kein einfarbiger Hintergrund',
+            $this->post('/settings/logo/transparent', ['slot' => Logo::LOGO])->body,
+        );
     }
 
     public function testOnlySystemAdminsMaySave(): void

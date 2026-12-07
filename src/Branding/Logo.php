@@ -83,11 +83,13 @@ final class Logo
     }
 
     /**
-     * Prüft die Datei und speichert sie als neues Logo.
+     * Prüft die Datei und speichert sie als neues Logo. Mit $transparent wird ein
+     * einfarbiger oder karierter neutraler Hintergrund entfernt (siehe LogoBackground),
+     * damit das Logo in jeder Kopfleiste ohne Kasten erscheint.
      *
      * @throws InvalidArgumentException bei ungeeigneter Datei
      */
-    public function store(string $data): string
+    public function store(string $data, bool $transparent = false): string
     {
         if ($data === '') {
             throw new InvalidArgumentException(t('Die Datei ist leer.'));
@@ -104,6 +106,14 @@ final class Logo
             throw new InvalidArgumentException(
                 t('Das SVG enthält Skripte oder externe Inhalte und wird nicht übernommen.'),
             );
+        }
+
+        if ($transparent && $this->name !== self::ICON) {
+            $clean = LogoBackground::process($data, $mime);
+            if ($clean !== null && strlen($clean['data']) <= self::MAX_BYTES) {
+                $data = $clean['data'];
+                $mime = $clean['mime'];
+            }
         }
 
         $hash = sha1($data);

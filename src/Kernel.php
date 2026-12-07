@@ -290,6 +290,7 @@ final class Kernel
         ));
         $this->router->post('/settings/branding', $this->admin($brandingController->save(...)));
         $this->router->post('/settings/logo', $this->admin($brandingController->upload(...)));
+        $this->router->post('/settings/logo/transparent', $this->admin($brandingController->transparent(...)));
         $this->router->post('/settings/logo/delete', $this->admin($brandingController->remove(...)));
         $this->router->get('/settings/feature-codes', $this->admin(
             static fn (Request $r, User $u): Response => $featureCodes->show($r, $u),
