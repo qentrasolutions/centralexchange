@@ -116,6 +116,15 @@ $severityLabels = ['info' => t('Information'), 'warning' => t('Warnung'), 'error
     </section>
 </div>
 
+<div class="tiles tiles--health">
+    <section class="card tile health" aria-labelledby="tile-health-phones" data-health-widget="phones">
+        <?= $view->partial('partials/health-phones', ['phones' => $snapshot['health']['phones']]) ?>
+    </section>
+    <section class="card tile health" aria-labelledby="tile-health-nodes" data-health-widget="nodes">
+        <?= $view->partial('partials/health-nodes', ['nodes' => $snapshot['health']['nodes']]) ?>
+    </section>
+</div>
+
 <nav class="quicklinks" aria-label="<?= e(t('Schnellzugriff')) ?>">
     <?php foreach ([
         ['/trunks', 'trunk', t('Trunks')],

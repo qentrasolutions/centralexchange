@@ -40,9 +40,16 @@ final class DashboardController
     {
         $severity = Severity::tryFrom($request->query('severity'));
 
+        $snapshot = $this->snapshot();
+
         return Response::json([
-            'snapshot' => $this->snapshot(),
+            'snapshot' => $snapshot,
             'events' => $this->events->latest(50, $severity),
+            // Kacheln mit Diagrammen kommen fertig gerendert, damit Seite und Aktualisierung gleich aussehen
+            'widgets' => [
+                'phones' => $this->view->partial('partials/health-phones', ['phones' => $snapshot['health']['phones']]),
+                'nodes' => $this->view->partial('partials/health-nodes', ['nodes' => $snapshot['health']['nodes']]),
+            ],
         ]);
     }
 
