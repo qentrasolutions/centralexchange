@@ -26,7 +26,9 @@ final class CodecsWebTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->pdo()->exec("DELETE FROM settings WHERE name LIKE 'codecs\\_%' OR name = 'asterisk_config_hash'");
+        $this->pdo()->exec(
+            "DELETE FROM settings WHERE name LIKE 'codecs\\_%' OR name IN ('asterisk_config_hash', 'prompt_language')",
+        );
         $this->pdo()->exec("UPDATE settings SET value = 'optional' WHERE name = 'two_factor_mode'");
         $users = new UserRepository($this->pdo());
         $users->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
@@ -52,7 +54,7 @@ final class CodecsWebTest extends DatabaseTestCase
             unlink($file);
         }
         @rmdir($this->asteriskDir);
-        $this->pdo()->exec("DELETE FROM settings WHERE name LIKE 'codecs\\_%'");
+        $this->pdo()->exec("DELETE FROM settings WHERE name LIKE 'codecs\\_%' OR name = 'prompt_language'");
         parent::tearDown();
     }
 
@@ -153,6 +155,32 @@ final class CodecsWebTest extends DatabaseTestCase
         $this->login('technik');
         self::assertStringContainsString('<fieldset disabled>', $this->get('/settings/codecs')->body);
         self::assertSame(403, $this->post('/settings/codecs', ['default_on' => ['alaw']])->status);
+    }
+
+    public function testPromptLanguageIsSwitchableAndReachesEveryEndpoint(): void
+    {
+        $this->pdo()->exec(
+            'INSERT INTO extensions (number, display_name, sip_username, sip_secret)'
+            . " VALUES ('100', 'Empfang', 'e100', 'GeheimGeheimGeheim1234')",
+        );
+        $this->login();
+        $page = $this->get('/settings');
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('name="prompt_language" value="de"', $page->body);
+        self::assertMatchesRegularExpression('/value="de"\s+checked/', $page->body);
+
+        self::assertSame(303, $this->post('/settings/prompts', ['prompt_language' => 'en'])->status);
+        self::assertSame('en', $this->pdo()->query("SELECT value FROM settings WHERE name = 'prompt_language'")->fetchColumn());
+        $pjsip = (string) file_get_contents($this->asteriskDir . '/pjsip.conf');
+        self::assertStringContainsString("language=en\n", $pjsip);
+        self::assertStringNotContainsString('language=de', $pjsip);
+
+        self::assertSame(422, $this->post('/settings/prompts', ['prompt_language' => 'xx'])->status);
+        self::assertSame(303, $this->post('/settings/prompts', ['prompt_language' => 'de'])->status);
+        self::assertStringContainsString("language=de\n", (string) file_get_contents($this->asteriskDir . '/pjsip.conf'));
+
+        $this->login('technik');
+        self::assertSame(403, $this->post('/settings/prompts', ['prompt_language' => 'en'])->status);
     }
 
     private function login(string $user = 'admin'): void

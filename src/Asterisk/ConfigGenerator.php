@@ -61,6 +61,14 @@ final class ConfigGenerator
 
     private bool $tls = false;
 
+    /** Sprache der Asterisk-Systemansagen (Einstellungen > Allgemein > Ansagen) */
+    private string $language = self::DEFAULT_PROMPT_LANGUAGE;
+
+    public const DEFAULT_PROMPT_LANGUAGE = 'de';
+
+    /** Ansagesprachen, für die install.sh Sprachpakete einspielt */
+    public const PROMPT_LANGUAGES = ['de', 'en'];
+
     /** Codecs je Gerätetyp (Einstellungen > Codecs) */
     private Codecs $codecs;
 
@@ -90,6 +98,7 @@ final class ConfigGenerator
         }
         $data ??= new PbxData();
         $this->codecs = Codecs::fromSettings($settings);
+        $this->language = self::promptLanguage($settings);
         $this->tls = ($settings['tls_cert_file'] ?? '') !== '' && ($settings['tls_key_file'] ?? '') !== '';
         $this->features = new FeatureGenerator($data, $byId, $settings);
         $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
@@ -135,6 +144,24 @@ final class ConfigGenerator
     public static function outboundPrefix(array $settings): string
     {
         return preg_match('/^[0-9]$/', $settings['outbound_prefix'] ?? '') === 1 ? $settings['outbound_prefix'] : '0';
+    }
+
+    /**
+     * Sprache der Systemansagen (Mailbox, Konferenz, Parken, Zahlen). Ohne
+     * eigene Einstellung die Standardsprache des Webinterfaces, sonst Deutsch.
+     * Fehlt eine Ansage auf Deutsch, spielt Asterisk die englische.
+     *
+     * @param array<string, string> $settings
+     */
+    public static function promptLanguage(array $settings): string
+    {
+        foreach ([$settings['prompt_language'] ?? '', $settings['default_language'] ?? ''] as $language) {
+            if (in_array($language, self::PROMPT_LANGUAGES, true)) {
+                return $language;
+            }
+        }
+
+        return self::DEFAULT_PROMPT_LANGUAGE;
     }
 
     /**
@@ -1156,6 +1183,10 @@ final class ConfigGenerator
      */
     private function section(string $name, array $options, array $setVars = []): string
     {
+        if (($options['type'] ?? '') === 'endpoint' && !isset($options['language'])) {
+            // Jeder Kanal (Telefon, Webclient, Smartphone, Trunk, Standort, Knoten) spricht die Ansagesprache
+            $options['language'] = $this->language;
+        }
         $out = '[' . ConfigValue::identifier($name) . "]\n";
         foreach ($options as $key => $value) {
             $out .= "{$key}={$value}\n";

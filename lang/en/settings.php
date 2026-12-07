@@ -124,4 +124,11 @@ return [
     'Firewall dieses Linux-Servers (ufw)' => 'Firewall of this Linux server (ufw)',
     'Gemeint ist ausschließlich die Firewall direkt auf dem Server, auf dem TX9 läuft (ufw unter Linux). Router, Hardware-Firewalls oder Firewalls beim Provider werden hier nicht verwaltet; dort müssen die Ports bei Bedarf selbst freigegeben werden.'
         => 'This only refers to the firewall on the server TX9 runs on (ufw on Linux). Routers, hardware firewalls and provider firewalls are not managed here; open the ports there yourself if needed.',
+
+    // Sprache der Systemansagen
+    'Sprache der Systemansagen' => 'Language of system prompts',
+    'Deutsch' => 'German',
+    'Englisch' => 'English',
+    'Gilt für Mailbox, Konferenzräume, Parken, Warteschlangen und Zahlenansagen. Eigene Ansagen bleiben, wie sie aufgenommen wurden. Fehlt eine Ansage auf Deutsch, ist sie auf Englisch zu hören.'
+        => 'Applies to voicemail, conference rooms, parking, queues and spoken numbers. Your own prompts stay as recorded. Prompts missing in German are played in English.',
 ];
