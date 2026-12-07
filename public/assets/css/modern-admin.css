@@ -224,6 +224,7 @@
 [data-design="modern"] .members,
 [data-design="modern"] .hours,
 [data-design="modern"] .ivr-options { border-radius: 0; border-color: var(--tx9-border); padding: 1rem 1.25rem; }
+[data-design="modern"] .members__table { border-radius: 0; }
 [data-design="modern"] .ivr-options__digit { border-radius: 0; background: var(--tx9-ink); color: var(--tx9-ink-text); }
 [data-design="modern"] .codes code,
 [data-design="modern"] .secret,

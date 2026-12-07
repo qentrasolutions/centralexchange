@@ -515,6 +515,99 @@
         });
     });
 
+    // --- Nebenstellen ankreuzen (Mitglieder von Gruppen, Durchsagen) -------
+    // Suche, Filter nach Abteilung/Gruppe, „Nur ausgewählte“, Alle/Keine
+    // (wirken auf die gerade angezeigten Zeilen) und Zähler.
+    document.querySelectorAll('[data-members]').forEach(function (box) {
+        var items = Array.prototype.slice.call(box.querySelectorAll('[data-members-item]'));
+        if (items.length === 0) {
+            return;
+        }
+        var search = box.querySelector('[data-members-search]');
+        var filter = box.querySelector('[data-members-filter]');
+        var only = box.querySelector('[data-members-only]');
+        var count = box.querySelector('[data-members-count]');
+        var empty = box.querySelector('[data-members-empty]');
+        var countText = box.getAttribute('data-count-text') || '{count} / {total}';
+        var checkbox = function (item) {
+            return item.querySelector('input[type="checkbox"]');
+        };
+        var update = function () {
+            var query = search ? search.value.trim().toLowerCase() : '';
+            var tag = filter ? filter.value : '';
+            var visible = 0;
+            var chosen = 0;
+            items.forEach(function (item) {
+                var on = checkbox(item).checked;
+                item.classList.toggle('is-selected', on);
+                if (on) {
+                    chosen++;
+                }
+                var show = (query === '' || item.getAttribute('data-search').indexOf(query) !== -1)
+                    && (tag === '' || ('|' + item.getAttribute('data-tags') + '|').indexOf('|' + tag + '|') !== -1)
+                    && (!only || !only.checked || on);
+                item.hidden = !show;
+                if (show) {
+                    visible++;
+                }
+            });
+            if (empty) {
+                empty.hidden = visible > 0;
+            }
+            if (count) {
+                count.textContent = countText.split('{count}').join(String(chosen))
+                    .split('{total}').join(String(items.length));
+            }
+        };
+        var setVisible = function (on) {
+            items.forEach(function (item) {
+                if (!item.hidden) {
+                    checkbox(item).checked = on;
+                }
+            });
+            update();
+        };
+        box.addEventListener('change', function (event) {
+            if (event.target.matches('input[type="checkbox"]') && !event.target.hasAttribute('data-members-only')) {
+                // Abgewählte Zeilen bleiben bei „Nur ausgewählte“ sichtbar, bis man den Filter ändert.
+                items.forEach(function (item) {
+                    item.classList.toggle('is-selected', checkbox(item).checked);
+                });
+                var chosen = items.filter(function (item) {
+                    return checkbox(item).checked;
+                }).length;
+                if (count) {
+                    count.textContent = countText.split('{count}').join(String(chosen))
+                        .split('{total}').join(String(items.length));
+                }
+                return;
+            }
+            update();
+        });
+        if (search) {
+            search.addEventListener('input', update);
+            // Enter in der Suche soll das Formular nicht abschicken.
+            search.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                }
+            });
+        }
+        var all = box.querySelector('[data-members-all]');
+        var none = box.querySelector('[data-members-none]');
+        if (all) {
+            all.addEventListener('click', function () {
+                setVisible(true);
+            });
+        }
+        if (none) {
+            none.addEventListener('click', function () {
+                setVisible(false);
+            });
+        }
+        update();
+    });
+
     // --- Drucken / PDF (Anrufliste, Berichte) ------------------------------
     document.querySelectorAll('[data-print]').forEach(function (button) {
         button.addEventListener('click', function () {

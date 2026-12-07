@@ -110,6 +110,22 @@ final class PagingWebTest extends DatabaseTestCase
         self::assertStringContainsString('Dial(PJSIP/102-ghijkl&PJSIP/102-ghijkl-web,20,ib(tx9-autoanswer^intercom^1))', $dialplan);
     }
 
+    public function testMemberListIsAPickerWithoutOrder(): void
+    {
+        $this->adminLogin();
+        $this->pdo()->exec("UPDATE users SET department = 'Lager' WHERE username = 'ben'");
+        $html = $this->get('/paging/edit')->body;
+        if (getenv('TX9_DUMP_HTML')) {
+            file_put_contents((string) getenv('TX9_DUMP_HTML'), $html);
+        }
+
+        self::assertStringContainsString('data-members-search', $html);
+        self::assertStringContainsString('data-members-all', $html);
+        self::assertStringContainsString('<option value="d:lager">Lager</option>', $html);
+        self::assertStringContainsString('name="members_on[]" value="' . $this->benExt . '"', $html);
+        self::assertStringNotContainsString('members_pos[', $html, 'Durchsage: alle gleichzeitig, keine Reihenfolge');
+    }
+
     public function testMulticastGroupNeedsValidAddressAndReachesThePhones(): void
     {
         $this->adminLogin();

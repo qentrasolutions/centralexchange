@@ -131,14 +131,14 @@ final class PagingModule extends Module
                 'members',
                 t('Mitglieder (hören die Durchsage)'),
                 'members',
-                options: ['table' => 'paging_group_members', 'key' => 'paging_group_id'],
+                options: ['table' => 'paging_group_members', 'key' => 'paging_group_id', 'ordered' => false],
                 section: $people,
             ),
             new Field(
                 'senders',
                 t('Wer darf durchsagen'),
                 'members',
-                options: ['table' => 'paging_group_senders', 'key' => 'paging_group_id'],
+                options: ['table' => 'paging_group_senders', 'key' => 'paging_group_id', 'ordered' => false],
                 section: $people,
                 hint: t('Keine Auswahl = alle Nebenstellen.')
             ),

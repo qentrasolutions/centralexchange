@@ -603,17 +603,32 @@ abstract class Module
     /**
      * Alle Nebenstellen für Mitglieder-Felder.
      *
-     * @return list<array{id: int, number: string, display_name: string}>
+     * @return list<array{id: int, number: string, display_name: string, department: string, groups: list<string>}>
      */
     public function extensionChoices(): array
     {
+        $groups = [];
+        foreach (
+            $this->pdo->query(
+                'SELECT m.extension_id, g.name FROM extension_group_members m'
+                . ' JOIN extension_groups g ON g.id = m.group_id ORDER BY g.name',
+            )->fetchAll() as $g
+        ) {
+            $groups[(int) $g['extension_id']][] = (string) $g['name'];
+        }
+
         return array_map(
             static fn (array $r): array => [
                 'id' => (int) $r['id'],
                 'number' => (string) $r['number'],
                 'display_name' => (string) $r['display_name'],
+                'department' => trim((string) ($r['department'] ?? '')),
+                'groups' => $groups[(int) $r['id']] ?? [],
             ],
-            $this->pdo->query('SELECT id, number, display_name FROM extensions ORDER BY number')->fetchAll(),
+            $this->pdo->query(
+                'SELECT x.id, x.number, x.display_name, u.department FROM extensions x'
+                . ' LEFT JOIN users u ON u.id = x.user_id ORDER BY x.number',
+            )->fetchAll(),
         );
     }
 
