@@ -91,6 +91,28 @@ final class ConfigGeneratorTest extends TestCase
         self::assertStringContainsString('mailboxes=100@default', $pjsip);
     }
 
+    public function testEveryEndpointSpeaksThePromptLanguage(): void
+    {
+        $ext = self::extension(['mobile_devices' => [['id' => 8, 'secret' => 'GeheimGeheimGeheim5678']]]);
+        $pjsip = $this->generate([$ext], [self::trunk()])['pjsip.conf'];
+
+        $endpoints = substr_count($pjsip, "type=endpoint\n");
+        self::assertGreaterThanOrEqual(4, $endpoints);
+        self::assertSame($endpoints, substr_count($pjsip, "language=de\n"));
+
+        $english = (new ConfigGenerator())->generate([$ext], [self::trunk()], [], ['prompt_language' => 'en']);
+        self::assertSame($endpoints, substr_count($english['pjsip.conf'], "language=en\n"));
+    }
+
+    public function testPromptLanguageFallsBackToInterfaceLanguageThenGerman(): void
+    {
+        self::assertSame('de', ConfigGenerator::promptLanguage([]));
+        self::assertSame('en', ConfigGenerator::promptLanguage(['default_language' => 'en']));
+        self::assertSame('de', ConfigGenerator::promptLanguage(['default_language' => 'fr']));
+        self::assertSame('de', ConfigGenerator::promptLanguage(['prompt_language' => 'de', 'default_language' => 'en']));
+        self::assertSame('de', ConfigGenerator::promptLanguage(['prompt_language' => "en\nx"]));
+    }
+
     public function testMobileDevicesGetOwnEndpointAndRingAlong(): void
     {
         $ext = self::extension(['mobile_devices' => [['id' => 7, 'secret' => 'MobilGeheim1234567890ab']]]);

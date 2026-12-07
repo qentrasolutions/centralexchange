@@ -284,6 +284,13 @@ if [ "${TX9_SKIP_APT:-0}" != "1" ]; then
     # Deutsche Ansagen, falls im Paketarchiv vorhanden
     apt-get install -y -q asterisk-prompt-de >>"$LOG" 2>&1 || warn "$(msg no_german_prompts)"
 fi
+# Das Paket asterisk-prompt-de (GPL-2) nennt zwei Dateien anders, als Asterisk 20 sie für
+# deutsche Zahlen sucht: "ein" in 100/1000 (digits/1N) und die Sterntaste (digits/star).
+DE_DIGITS=/usr/share/asterisk/sounds/de/digits
+if [ -d "$DE_DIGITS" ]; then
+    [ -e "$DE_DIGITS/1N.gsm" ] || [ ! -f "$DE_DIGITS/ein.gsm" ] || ln -s ein.gsm "$DE_DIGITS/1N.gsm"
+    [ -e "$DE_DIGITS/star.gsm" ] || [ ! -f "$DE_DIGITS/Star.gsm" ] || ln -s Star.gsm "$DE_DIGITS/star.gsm"
+fi
 
 # ---------------------------------------------------------------------------
 say "$(msg step_copy "$TX9_DIR")"

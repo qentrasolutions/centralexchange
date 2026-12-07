@@ -227,7 +227,13 @@ final class Kernel
             $this->view,
             (string) ($config['app_name'] ?? 'TX9'),
         );
-        $settings = new SettingsController($this->twoFactor, $audit, $this->view);
+        $settings = new SettingsController(
+            $this->twoFactor,
+            $audit,
+            $this->view,
+            new SettingsRepository($pdo),
+            $configurator,
+        );
         $system ??= new SudoRunner((string) ($config['system_helper'] ?? SudoRunner::DEFAULT_HELPER));
         $network = new NetworkController(
             new SettingsRepository($pdo),
@@ -278,6 +284,7 @@ final class Kernel
             static fn (Request $r, User $u): Response => $settings->show($r, $u),
         ));
         $this->router->post('/settings/security', $this->admin($settings->saveSecurity(...)));
+        $this->router->post('/settings/prompts', $this->admin($settings->savePrompts(...)));
         $brandingController = new BrandingController($branding, $audit, $this->view, dirname(__DIR__) . '/public');
         foreach (['logo', 'logo-light', 'icon'] as $image) {
             $this->router->get(

@@ -2,6 +2,8 @@
 /**
  * @var \Tx9\Auth\TwoFactorMode $mode
  * @var list<\Tx9\Auth\TwoFactorMode> $modes
+ * @var string $promptLanguage
+ * @var array<string, string> $promptLanguages
  * @var bool $canEdit
  * @var string|null $notice
  * @var string|null $error
@@ -40,6 +42,29 @@
             <button type="submit" class="button button--primary"><?= e(t('Speichern')) ?></button>
         <?php else : ?>
             <p class="muted"><?= e(t('Nur Systemadministratoren können das ändern.')) ?></p>
+        <?php endif; ?>
+    </form>
+</section>
+
+<section class="card">
+    <h2><?= e(t('Ansagen')) ?></h2>
+    <form method="post" action="/settings/prompts" class="form form--narrow">
+        <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+        <fieldset class="radios" <?= $canEdit ? '' : 'disabled' ?>>
+            <legend><?= e(t('Sprache der Systemansagen')) ?></legend>
+            <?php foreach ($promptLanguages as $code => $label) : ?>
+                <label class="radio">
+                    <input type="radio" name="prompt_language" value="<?= e($code) ?>"
+                        <?= $code === $promptLanguage ? 'checked' : '' ?>>
+                    <span><?= e($label) ?></span>
+                </label>
+            <?php endforeach; ?>
+        </fieldset>
+        <p class="muted">
+            <?= e(t('Gilt für Mailbox, Konferenzräume, Parken, Warteschlangen und Zahlenansagen. Eigene Ansagen bleiben, wie sie aufgenommen wurden. Fehlt eine Ansage auf Deutsch, ist sie auf Englisch zu hören.')) ?>
+        </p>
+        <?php if ($canEdit) : ?>
+            <button type="submit" class="button button--primary"><?= e(t('Speichern')) ?></button>
         <?php endif; ?>
     </form>
 </section>
