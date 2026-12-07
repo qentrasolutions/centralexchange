@@ -186,7 +186,9 @@ final class TrunksModule extends Module
                 t('Notruf-Trunk'),
                 'checkbox',
                 section: $routing,
-                hint: t('Notrufe gehen zuerst über diesen Trunk, wenn bei der Notrufnummer keine Trunks eingestellt sind.')
+                hint: t(
+                    'Notrufe gehen zuerst über diesen Trunk, wenn bei der Notrufnummer keine Trunks eingestellt sind.',
+                )
             ),
             new Field('record_calls', t('Gespräche aufzeichnen'), 'checkbox', section: $routing),
         ];
