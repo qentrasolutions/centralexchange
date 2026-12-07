@@ -43,6 +43,9 @@ use PDO;
  *   /provision/phonebook-yealink-<mac>.xml   persönliches Telefonbuch (Yealink, zweites Telefonbuch)
  *   /provision/phonebook-snom-<mac>.xml      Firma und persönlich (Snom kennt nur eines)
  *   /provision/pb-<mac>/phonebook.xml        Firma und persönlich (Grandstream)
+ *   /provision/t/<mac>/<schlüssel>/<telefonbuch>
+ *                                 dieselben Telefonbücher mit Schlüssel im Pfad statt Basic Auth
+ *                                 (so stehen sie in der Konfiguration, Yealink V81 kann kein user:pass@)
  *   /provision/favorite_setting.xml, super_search.xml
  *                                 Yealink-Vorlagen für Verzeichnisliste und Suche (ohne Zugang)
  *
@@ -166,6 +169,12 @@ final class Provisioning
     {
         $host = $this->host((string) ($request->header('Host') ?? ''));
         $file = substr($request->path, strlen('/provision/'));
+        // Telefonbuch mit Schlüssel im Pfad: /provision/t/<mac>/<schlüssel>/<datei>
+        $token = null;
+        if (preg_match('#^t/([0-9a-f]{12})/([0-9a-f]{32})/(.+)$#', $file, $m)) {
+            $token = [$m[1], $m[2]];
+            $file = $m[3];
+        }
         $route = self::route($file);
         if ($route !== null && $route['type'] === 'config') {
             $this->discover($route['mac'], $route['vendor'], $request);
@@ -178,8 +187,21 @@ final class Provisioning
                 : Phonebook::yealinkSuperSearch());
         }
 
-        $credentials = $request->basicAuth();
-        $self = $credentials === null ? null : $this->authenticatePhone($credentials[0], $credentials[1]);
+        if ($token !== null) {
+            // Der Schlüssel gilt nur für Telefonbücher, nie für die Konfiguration
+            $self = $route !== null && $route['type'] === 'phonebook'
+                ? $this->authenticatePhonebookToken($token[0], $token[1])
+                : null;
+            if ($self === null) {
+                $this->warn(t('Telefonbuch-Abruf mit falschem Schlüssel von {ip}', ['ip' => $request->clientIp()]));
+
+                return self::forbidden();
+            }
+            $credentials = [$token[0], ''];
+        } else {
+            $credentials = $request->basicAuth();
+            $self = $credentials === null ? null : $this->authenticatePhone($credentials[0], $credentials[1]);
+        }
         $shared = $credentials !== null && $self === null && $this->isSharedAccess($credentials[0], $credentials[1]);
         if ($self === null && !$shared) {
             if ($credentials !== null) {
@@ -395,6 +417,33 @@ final class Provisioning
         return hash_equals((string) $phone['prov_secret'], $password) ? $phone : null;
     }
 
+    /**
+     * Schlüssel für die Telefonbuch-Adressen eines Telefons. Er wird aus dem
+     * Provisionierungs-Passwort abgeleitet, taugt aber nicht für die
+     * Konfiguration. Steht er im Access-Log, bleiben die SIP-Passwörter geschützt.
+     */
+    public static function phonebookToken(string $mac, string $secret): string
+    {
+        return substr(hash_hmac('sha256', 'phonebook:' . strtolower($mac), $secret), 0, 32);
+    }
+
+    /**
+     * @return array<string, mixed>|null Telefon, wenn der Telefonbuch-Schlüssel stimmt
+     */
+    private function authenticatePhonebookToken(string $mac, string $token): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT id, mac, prov_secret, enrolled_at, blocked_at FROM phones WHERE mac = ?');
+        $stmt->execute([strtolower($mac)]);
+        $phone = $stmt->fetch();
+        if ($phone === false || (string) $phone['prov_secret'] === '') {
+            return null;
+        }
+
+        return hash_equals(self::phonebookToken((string) $phone['mac'], (string) $phone['prov_secret']), $token)
+            ? $phone
+            : null;
+    }
+
     private function isSharedAccess(string $username, string $password): bool
     {
         $expectedUser = $this->settings->get('provisioning_username');
@@ -493,7 +542,9 @@ final class Provisioning
             username: (int) ($phone['ext_enabled'] ?? 0) === 1 ? (string) $phone['sip_username'] : '',
             secret: (int) ($phone['ext_enabled'] ?? 0) === 1 ? (string) $phone['sip_secret'] : '',
             keys: array_map(static fn (string $k): array => [$k, (string) ($names[$k] ?? $k)], $keys),
-            phonebookBase: 'https://' . $mac . ':' . rawurlencode($secret) . '@' . $host . '/provision/',
+            // Telefonbücher mit Schlüssel im Pfad: Yealink V81 nutzt Benutzer:Passwort in der URL nicht
+            phonebookBase: 'https://' . $host . '/provision/t/' . $mac . '/'
+                . self::phonebookToken($mac, $secret) . '/',
             provisioningHost: $host,
             voicemailCode: $codes->get(FeatureCodes::VOICEMAIL),
             pickupCode: $codes->get(FeatureCodes::PICKUP),
