@@ -672,7 +672,68 @@
         }
 
         renderEvents(data.events);
+        renderWidgets(data.widgets || {});
     }
+
+    // Kacheln Telefone und Knotenverbund kommen vom Server fertig gerendert
+    // (dieselbe Vorlage wie beim ersten Aufruf, Inhalte dort escaped).
+    var widgetHtml = {};
+    function renderWidgets(widgets) {
+        Object.keys(widgets).forEach(function (key) {
+            var box = document.querySelector('[data-health-widget="' + key + '"]');
+            if (box && typeof widgets[key] === 'string' && widgetHtml[key] !== widgets[key]) {
+                box.innerHTML = widgets[key];
+                widgetHtml[key] = widgets[key];
+            }
+        });
+        if (tipTarget && !document.body.contains(tipTarget)) {
+            hideTip();
+        }
+    }
+
+    // Tooltip für Balken und Verlaufsstreifen (data-tip), auch per Antippen
+    var tip = document.createElement('div');
+    tip.className = 'charttip';
+    tip.hidden = true;
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    var tipTarget = null;
+
+    function showTip(target) {
+        var mark = target.querySelector('.healthchart__bar, .healthchart__zero') || target;
+        var box = mark.getBoundingClientRect();
+        if (box.width === 0) {
+            box = target.getBoundingClientRect();
+        }
+        tipTarget = target;
+        tip.textContent = target.getAttribute('data-tip');
+        tip.hidden = false;
+        var width = tip.offsetWidth;
+        var left = Math.min(Math.max(8, box.left + box.width / 2 - width / 2), window.innerWidth - width - 8);
+        var top = box.top - tip.offsetHeight - 8;
+        tip.style.left = (left + window.scrollX) + 'px';
+        tip.style.top = (Math.max(8, top) + window.scrollY) + 'px';
+        target.classList.add('is-hover');
+    }
+
+    function hideTip() {
+        if (tipTarget) {
+            tipTarget.classList.remove('is-hover');
+        }
+        tipTarget = null;
+        tip.hidden = true;
+    }
+
+    document.addEventListener('pointerover', function (event) {
+        var target = event.target.closest ? event.target.closest('[data-tip]') : null;
+        if (target && target !== tipTarget) {
+            hideTip();
+            showTip(target);
+        } else if (!target && tipTarget) {
+            hideTip();
+        }
+    });
+    document.addEventListener('scroll', hideTip, { passive: true });
 
     function poll() {
         var url = '/api/dashboard';

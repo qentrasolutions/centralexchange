@@ -10,7 +10,8 @@ use Tx9\Pbx\PbxEngine;
 use PDO;
 
 /**
- * Sammelt alle Werte für die drei Dashboard-Kacheln (F-UI-03 bis F-UI-05).
+ * Sammelt alle Werte für die Dashboard-Kacheln (F-UI-03 bis F-UI-05) samt
+ * Erreichbarkeit der Telefone und Zustand des Knotenverbunds.
  * Liefert ein einfaches Array, das die Seite beim ersten Aufruf rendert und
  * /api/dashboard danach als JSON ausliefert (F-UI-08).
  */
@@ -21,7 +22,9 @@ final class DashboardService
         private readonly SystemMetrics $metrics,
         private readonly PbxEngine $engine,
         private readonly EventLog $events,
+        private ?HealthMonitor $health = null,
     ) {
+        $this->health ??= new HealthMonitor($pdo, $engine);
     }
 
     /**
@@ -70,6 +73,7 @@ final class DashboardService
                 'max_concurrent_calls' => $maxCalls,
                 'outbound_rules' => null,
             ],
+            'health' => $this->health->snapshot($settings, $engine->connected),
             '_cpu_sample' => $cpu['sample'],
         ];
     }

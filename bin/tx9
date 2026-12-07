@@ -31,6 +31,8 @@ declare(strict_types=1);
  *                                       Knotenverbund: Herzschlag, Wege in Asterisk, Abgleich der
  *                                       Stammdaten (minütlich per Cron, läuft knapp eine Minute)
  *   bin/tx9 mesh:status                  Bekannte Knoten und Wege anzeigen
+ *   bin/tx9 dashboard:sample             Erreichbarkeit der Telefone und Zustand der Knoten für den
+ *                                       Verlauf im Dashboard messen (minütlich per Cron)
  *   bin/tx9 fax:run                      Fax: empfangene Faxe übernehmen und mailen, Sendungen
  *                                       starten, Ergebnisse und Wiederholungen (minütlich per Cron)
  *   bin/tx9 fax:mail [empfänger]         Mail-to-Fax: E-Mail von der Standardeingabe als Fax senden
@@ -177,6 +179,21 @@ switch ($command) {
                 $notified['missed'],
             );
         }
+        exit(0);
+
+    case 'dashboard:sample':
+        try {
+            $pdo->query('SELECT 1 FROM health_samples LIMIT 1');
+        } catch (PDOException) {
+            exit(0); // Schema noch nicht aktuell
+        }
+        $engine = AsteriskFactory::engine($config);
+        $result = (new \Tx9\Dashboard\HealthMonitor($pdo, $engine))->sample(
+            (new \Tx9\Settings\SettingsRepository($pdo))->all(),
+            $engine->status()->connected,
+        );
+        // Kein Echo: läuft minütlich, das Protokoll bleibt ruhig
+        unset($result);
         exit(0);
 
     case 'mesh:run':
