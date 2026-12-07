@@ -169,6 +169,50 @@ final class MobileController
 
     // ------------------------------------------------------------- Admin
 
+    /**
+     * QR-Code für ein Smartphone eines Benutzers aus der Verwaltung (Benutzer > Allgemein).
+     * Das Gerät gehört dem Konto, das der Nebenstelle zugeordnet ist, wie im Webclient.
+     */
+    public function adminCreate(Request $request, User $user): Response
+    {
+        if (!in_array($user->role, [Role::SystemAdmin, Role::TelephonyAdmin], true)) {
+            return self::json(['error' => t('Dafür fehlt die Berechtigung.')], 403);
+        }
+        $stmt = $this->pdo->prepare('SELECT * FROM extensions WHERE id = ?');
+        $stmt->execute([(int) $request->input('id')]);
+        $ext = $stmt->fetch();
+        if ($ext === false) {
+            return self::json(['error' => t('Den Benutzer gibt es nicht mehr.')], 404);
+        }
+        if ($ext['user_id'] === null || (int) $ext['enabled'] !== 1) {
+            return self::json([
+                'error' => t('Verfügbar, sobald der Benutzer gespeichert und aktiv ist und einen Web-Zugang hat.'),
+            ], 422);
+        }
+        try {
+            $created = $this->devices->create((int) $ext['user_id'], $ext, $request->input('label'));
+        } catch (InvalidArgumentException $e) {
+            return self::json(['error' => $e->getMessage()], 422);
+        }
+        $url = 'https://' . $this->provisioning->host((string) $request->header('Host'))
+            . '/mobile/provision/' . $created['token'];
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'mobile.admin_create',
+            'mobile_device',
+            (string) $created['device']['id'],
+            ['label' => (string) $created['device']['label'], 'extension' => (string) $ext['number']],
+            $request->clientIp(),
+        );
+
+        return self::json([
+            'device' => $created['device'],
+            'qr_svg' => QrCode::svg($url, 240),
+            'expires_in' => MobileDevices::TOKEN_MINUTES * 60,
+        ]);
+    }
+
     public function adminRevoke(Request $request, User $user): Response
     {
         if (!in_array($user->role, [Role::SystemAdmin, Role::TelephonyAdmin], true)) {

@@ -130,6 +130,47 @@ abstract class Module
         return null;
     }
 
+    /**
+     * Reiter im Formular: Schlüssel => Beschriftung. Leer = alle Abschnitte untereinander.
+     *
+     * @return array<string, string>
+     */
+    public function formTabs(): array
+    {
+        return [];
+    }
+
+    /** Reiter (Schlüssel aus formTabs), in dem ein Abschnitt steht; '' = erster Reiter */
+    public function sectionTab(string $section): string
+    {
+        return '';
+    }
+
+    /**
+     * Abschnitt, den diese Person nur ansehen darf: Begründung, sonst ''.
+     * Gesperrte Abschnitte werden nicht abgeschickt; das Modul muss sie beim Speichern übergehen.
+     */
+    public function sectionLocked(string $section, User $user): string
+    {
+        return '';
+    }
+
+    /** Feld, ohne dessen Wert der Abschnitt ausgeblendet wird ('' = immer sichtbar) */
+    public function sectionShownWith(string $section): string
+    {
+        return '';
+    }
+
+    /**
+     * Überschrift des Formulars statt „… bearbeiten“, z. B. Nummer und Name.
+     *
+     * @param array<string, mixed>|null $row
+     */
+    public function formHeading(?array $row): string
+    {
+        return '';
+    }
+
     /** Hinweis über dem Formular (z. B. Zugangsdaten). */
     public function formNotice(?array $row): string
     {

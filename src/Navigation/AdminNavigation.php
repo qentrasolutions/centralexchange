@@ -20,8 +20,7 @@ final class AdminNavigation
         return [
             ['path' => '/', 'label' => 'Dashboard', 'icon' => 'dashboard'],
             ['path' => '/phones', 'label' => 'Telefone', 'icon' => 'phone'],
-            ['path' => '/extensions', 'label' => 'Nebenstellen', 'icon' => 'extension'],
-            ['path' => '/users', 'label' => 'Benutzerkonten', 'icon' => 'user'],
+            ['path' => '/extensions', 'label' => 'Benutzer und Nebenstellen', 'icon' => 'user', 'also' => ['/users']],
             ['path' => '/groups', 'label' => 'Gruppen', 'icon' => 'groups'],
             ['path' => '/contacts', 'label' => 'Kontakte', 'icon' => 'contacts'],
             ['path' => '/trunks', 'label' => 'SIP-Trunks', 'icon' => 'trunk'],

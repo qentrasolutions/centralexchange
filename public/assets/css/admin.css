@@ -729,3 +729,24 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
 /* Nachtmodus-Schalter in der Kopfleiste und unter Mein Konto */
 .topbar__theme { margin: 0; }
 .theme-choice { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+
+/* Formulare mit Reitern (Benutzer): Kopf mit Speichern/Abbrechen, Reiter, Telefone, QR-Code */
+.form-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.form-head .page-title { margin: 0; }
+.form-head__actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.form-head__actions .button { height: 2.5rem; }
+.form-tabs { margin-bottom: 0; }
+.form-tab { display: flex; flex-direction: column; gap: 1rem; }
+.form-tab[hidden], .form .card[hidden] { display: none; }
+.form .card h3 { font-size: 0.9rem; margin: 0.25rem 0 0; }
+.webclient-link { display: flex; flex-direction: column; gap: 0.4rem; }
+.webclient-link__label { font-weight: 600; font-size: 0.9rem; }
+.webclient-link__row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.webclient-link__row a { font-weight: 600; word-break: break-all; }
+.did-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.did-list li { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.4rem 0.6rem; background: var(--tx9-bg); border-radius: 6px; }
+.mobile-qr { display: flex; flex-direction: column; gap: 0.75rem; }
+.mobile-qr__form { display: flex; align-items: flex-end; gap: 0.75rem; flex-wrap: wrap; }
+.mobile-qr__form label { flex: 1 1 14rem; max-width: 22rem; }
+.mobile-qr__result { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.mobile-qr__code svg { display: block; width: 200px; height: 200px; background: #fff; padding: 8px; border-radius: 6px; }

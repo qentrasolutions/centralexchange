@@ -1534,3 +1534,153 @@
         render();
     });
 }());
+
+/*
+ * Formulare mit Reitern (Benutzer und Nebenstellen), Webclient-Adresse, QR-Code fürs Smartphone.
+ */
+(function () {
+    'use strict';
+
+    var t = window.tx9T || function (text) { return text; };
+
+    // --- Formulare mit Reitern (Benutzer) --------------------------------
+    // Ohne JavaScript stehen alle Reiter untereinander. Der zuletzt gewählte
+    // Reiter bleibt je Datensatz für die Sitzung erhalten (auch nach einem
+    // Fehler beim Speichern); ungültige Felder holen ihren Reiter nach vorn.
+    document.querySelectorAll('form[data-form-tabs]').forEach(function (form) {
+        var links = Array.prototype.slice.call(form.querySelectorAll('[data-form-tab]'));
+        var panels = Array.prototype.slice.call(form.querySelectorAll('[data-form-panel]'));
+        if (!links.length) {
+            return;
+        }
+        var storageKey = 'tx9-tab:' + form.getAttribute('data-form-tabs');
+        var show = function (name, focus) {
+            if (!panels.some(function (p) { return p.getAttribute('data-form-panel') === name; })) {
+                name = links[0].getAttribute('data-form-tab');
+            }
+            links.forEach(function (link) {
+                var active = link.getAttribute('data-form-tab') === name;
+                link.setAttribute('aria-selected', active ? 'true' : 'false');
+                if (active) {
+                    link.setAttribute('aria-current', 'page');
+                    if (focus) {
+                        link.focus();
+                    }
+                } else {
+                    link.removeAttribute('aria-current');
+                }
+            });
+            panels.forEach(function (panel) {
+                panel.hidden = panel.getAttribute('data-form-panel') !== name;
+            });
+            try {
+                sessionStorage.setItem(storageKey, name);
+            } catch (e) { /* ohne Speicher eben ohne Erinnerung */ }
+        };
+        links.forEach(function (link, i) {
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                show(link.getAttribute('data-form-tab'));
+                if (history.replaceState) {
+                    history.replaceState(null, '', '#' + link.getAttribute('data-form-tab'));
+                }
+            });
+            link.addEventListener('keydown', function (event) {
+                var next = event.key === 'ArrowRight' ? i + 1 : (event.key === 'ArrowLeft' ? i - 1 : null);
+                if (next === null) {
+                    return;
+                }
+                event.preventDefault();
+                show(links[(next + links.length) % links.length].getAttribute('data-form-tab'), true);
+            });
+        });
+        form.addEventListener('invalid', function (event) {
+            var panel = event.target.closest('[data-form-panel]');
+            if (panel && panel.hidden) {
+                show(panel.getAttribute('data-form-panel'));
+            }
+        }, true);
+        var initial = (location.hash || '').replace('#', '');
+        if (!initial) {
+            try {
+                initial = sessionStorage.getItem(storageKey) || '';
+            } catch (e) {
+                initial = '';
+            }
+        }
+        show(initial);
+
+        // Abschnitte, die nur mit einem Wert in einem Feld Sinn ergeben (z. B. Profil nur mit Konto)
+        form.querySelectorAll('[data-shown-with]').forEach(function (section) {
+            var field = form.querySelector('[name="' + section.getAttribute('data-shown-with') + '"]');
+            if (!field) {
+                return;
+            }
+            var update = function () {
+                section.hidden = field.value === '';
+            };
+            field.addEventListener('change', update);
+            update();
+        });
+    });
+
+    // Adresse des Webclients vollständig anzeigen und kopieren
+    document.querySelectorAll('a[data-absolute-url]').forEach(function (link) {
+        link.textContent = link.href;
+        var copy = link.parentNode.querySelector('[data-copy-url]');
+        if (!copy) {
+            return;
+        }
+        copy.addEventListener('click', function () {
+            if (!navigator.clipboard) {
+                return;
+            }
+            navigator.clipboard.writeText(link.href).then(function () {
+                copy.textContent = t('Kopiert');
+            });
+        });
+    });
+
+    // QR-Code für ein Smartphone eines Benutzers (Admin, wie im Webclient)
+    document.querySelectorAll('[data-mobile-qr-create]').forEach(function (button) {
+        var box = button.closest('[data-mobile-qr]');
+        var result = box.querySelector('[data-mobile-qr-result]');
+        var code = box.querySelector('[data-mobile-qr-code]');
+        var hint = box.querySelector('[data-mobile-qr-hint]');
+        var error = box.querySelector('[data-mobile-qr-error]');
+        var label = box.querySelector('[data-mobile-qr-label]');
+        button.addEventListener('click', function () {
+            var body = new FormData();
+            body.append('_csrf', button.getAttribute('data-csrf'));
+            body.append('id', button.getAttribute('data-mobile-qr-create'));
+            body.append('label', label ? label.value : '');
+            button.disabled = true;
+            error.hidden = true;
+            fetch('/extensions/mobile-qr', {
+                method: 'POST',
+                body: body,
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' }
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok || data.error) {
+                        throw new Error(data.error || t('Der QR-Code konnte nicht erzeugt werden.'));
+                    }
+                    return data;
+                });
+            }).then(function (data) {
+                // SVG kommt vom eigenen Server (Tx9\Security\QrCode), enthält keine fremden Daten
+                code.innerHTML = data.qr_svg;
+                hint.textContent = t('Gültig für {minutes} Minuten, nur einmal. Danach erscheint das Smartphone unter Telefone.', {
+                    minutes: Math.round(data.expires_in / 60)
+                });
+                result.hidden = false;
+            }).catch(function (e) {
+                error.textContent = e.message;
+                error.hidden = false;
+            }).then(function () {
+                button.disabled = false;
+            });
+        });
+    });
+}());
