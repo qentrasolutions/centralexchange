@@ -14,7 +14,7 @@ use Tx9\Http\Response;
 use Tx9\View\View;
 
 /**
- * Einstellungen > Allgemein: Sicherheit und eigenes Logo.
+ * Einstellungen > Allgemein: Sicherheit.
  */
 final class SettingsController
 {
@@ -30,7 +30,6 @@ final class SettingsController
         $saved = $request->query('saved');
         $notice ??= match ($saved) {
             '1' => t('Gespeichert.'),
-            'logo' => t('Logo gespeichert. Es erscheint auch als Symbol im Browser-Tab.'),
             default => null,
         };
 
@@ -41,7 +40,6 @@ final class SettingsController
             'canEdit' => $user->role === Role::SystemAdmin,
             'notice' => $notice,
             'error' => $error,
-            'logoMaxBytes' => \Tx9\Branding\Logo::MAX_BYTES,
         ], 'layout'), $error === null ? 200 : 422);
     }
 

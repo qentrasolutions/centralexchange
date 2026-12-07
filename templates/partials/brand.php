@@ -1,13 +1,28 @@
 <?php
 /**
- * Logo in Kopfleiste und Anmeldung.
+ * Logo in Kopfleiste, Anmeldung und Videokonferenz (Einstellungen > Logo und Kopfleiste).
  *
- * @var string|null $logoVersion
+ * Gibt es eine Variante für helle Flächen, liegen beide Bilder im Dokument und
+ * das Farbschema blendet per CSS-Variable das passende ein (--tx9-logo-*).
+ *
+ * @var array{showLogo: bool, logoUrl: string, logoLightUrl: string|null}|null $branding
+ * @var string|null $on Untergrund: chrome (Kopfleiste), surface (Fläche) oder dark (immer dunkel)
+ * @var bool|null $force Logo auch zeigen, wenn die Kopfleiste nur den Namen zeigen soll
  */
-$logoVersion ??= null;
+$branding ??= null;
+$on ??= 'chrome';
+if ($branding === null) {
+    $branding = ['showLogo' => true, 'logoUrl' => '/branding/logo', 'logoLightUrl' => '/branding/logo-light'];
+}
+if (!$branding['showLogo'] && !($force ?? false)) {
+    return;
+}
 ?>
-<?php if ($logoVersion !== null) : ?>
-    <img class="brand-logo" src="/branding/logo?v=<?= e($logoVersion) ?>" alt="">
-<?php else : ?>
-    <span class="brand-mark" aria-hidden="true">TX9</span>
-<?php endif; ?>
+<span class="brand" data-on="<?= e($on) ?>">
+    <?php if ($branding['logoLightUrl'] !== null) : ?>
+        <img class="brand-logo brand-logo--main" src="<?= e($branding['logoUrl']) ?>" alt="">
+        <img class="brand-logo brand-logo--alt" src="<?= e($branding['logoLightUrl']) ?>" alt="">
+    <?php else : ?>
+        <img class="brand-logo" src="<?= e($branding['logoUrl']) ?>" alt="">
+    <?php endif; ?>
+</span>

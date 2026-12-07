@@ -16,14 +16,14 @@ $currentIndex = $currentStep === 'done' ? count($keys) : (int) array_search($cur
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e(t('Einrichtung')) ?> · <?= e($appName) ?></title>
-    <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
+    <?= $view->partial('partials/favicon') ?>
     <link rel="stylesheet" href="/assets/css/admin.css">
     <script src="/assets/js/admin.js" defer></script>
 </head>
 <body class="installer">
 <header class="topbar">
     <span class="topbar__brand">
-        <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
+        <?= $view->partial('partials/brand', ['force' => true]) ?>
         <span><?= e($appName) ?> · <?= e(t('Einrichtung')) ?></span>
     </span>
     <div class="topbar__spacer"></div>

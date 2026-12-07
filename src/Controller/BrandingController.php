@@ -7,48 +7,108 @@ namespace Tx9\Controller;
 use Tx9\Audit\AuditLogger;
 use Tx9\Auth\Role;
 use Tx9\Auth\User;
+use Tx9\Branding\Branding;
 use Tx9\Branding\Logo;
 use Tx9\Http\Request;
 use Tx9\Http\Response;
+use Tx9\View\View;
 use InvalidArgumentException;
 
 /**
- * Eigenes Logo hochladen, austauschen und ausliefern. Das Logo wird auch als
- * Browser-Icon verwendet, deshalb ist die Auslieferung ohne Anmeldung möglich.
+ * Einstellungen > Logo und Kopfleiste: eigene Logos und Browser-Symbol
+ * hochladen, Name und Inhalt der Kopfleiste festlegen. Die Bilder werden auch
+ * auf der Anmeldeseite und als Browser-Icon gebraucht, deshalb ist die
+ * Auslieferung ohne Anmeldung möglich.
  */
 final class BrandingController
 {
+    /** Pfad unter /branding/ => Bild, ersatzweise weitere Bilder in dieser Reihenfolge */
+    private const ROUTES = [
+        'logo' => [Logo::LOGO],
+        'logo-light' => [Logo::LOGO_LIGHT, Logo::LOGO],
+        'icon' => [Logo::ICON, Logo::LOGO],
+    ];
+
     public function __construct(
-        private readonly Logo $logo,
-        private readonly SettingsController $settings,
+        private readonly Branding $branding,
         private readonly AuditLogger $audit,
-        private readonly string $defaultIcon,
+        private readonly View $view,
+        private readonly string $publicDir,
     ) {
     }
 
-    public function show(Request $request): Response
+    public function page(Request $request, User $user, ?string $error = null, ?array $values = null): Response
     {
-        $logo = $this->logo->load();
-        if ($logo === null) {
-            $svg = is_file($this->defaultIcon) ? (string) file_get_contents($this->defaultIcon) : '';
+        $notice = match ($request->query('saved')) {
+            '1' => t('Gespeichert. Die Kopfleiste zeigt die Änderung beim nächsten Seitenaufruf.'),
+            'logo' => t('Bild gespeichert.'),
+            'removed' => t('Eigenes Bild entfernt, es gilt wieder das Standardbild.'),
+            default => null,
+        };
+        $saved = $this->branding->load();
 
-            return new Response($svg, $svg === '' ? 404 : 200, [
-                'Content-Type' => 'image/svg+xml',
-                'Cache-Control' => 'no-cache',
-            ]);
+        return new Response($this->view->render('settings/branding', [
+            'title' => t('Logo und Kopfleiste'),
+            'values' => $values ?? $saved,
+            'brandingView' => $this->branding->view(),
+            'canEdit' => $user->role === Role::SystemAdmin,
+            'notice' => $error === null ? $notice : null,
+            'error' => $error,
+            'maxBytes' => Logo::MAX_BYTES,
+        ], 'layout'), $error === null ? 200 : 422);
+    }
+
+    public function save(Request $request, User $user): Response
+    {
+        if ($user->role !== Role::SystemAdmin) {
+            return ModuleController::forbidden();
         }
 
-        $etag = '"' . $logo['hash'] . '"';
-        $headers = [
-            'Content-Type' => $logo['mime_type'],
-            'Cache-Control' => $request->query('v') !== '' ? 'public, max-age=31536000, immutable' : 'no-cache',
-            'ETag' => $etag,
+        $input = [
+            'title' => $request->input('title'),
+            'display' => $request->input('display'),
+            'buttons' => $request->inputArray('buttons'),
+            'help_url' => $request->input('help_url'),
+            'links' => $request->inputRows('links'),
         ];
-        if ($request->header('If-None-Match') === $etag) {
-            return new Response('', 304, $headers);
+        try {
+            $values = Branding::normalize($input);
+        } catch (InvalidArgumentException $e) {
+            return $this->page($request, $user, $e->getMessage(), self::echoInput($input));
         }
 
-        return new Response($logo['data'], 200, $headers);
+        $old = $this->branding->load();
+        $this->branding->save($values);
+        $this->audit->log($user->id, $user->username, 'settings.branding', 'settings', 'branding', [
+            'from' => $old,
+            'to' => $values,
+        ], $request->clientIp());
+
+        return Response::redirect('/settings/branding?saved=1');
+    }
+
+    public function show(Request $request, string $route): Response
+    {
+        foreach (self::ROUTES[$route] ?? [] as $slot) {
+            $image = $this->branding->image($slot)->load();
+            if ($image !== null) {
+                return $this->deliver($request, $image['data'], $image['mime_type'], $image['hash']);
+            }
+        }
+
+        // Mitgeliefertes Bild
+        [$path, $mime] = Branding::DEFAULT_ASSETS[match ($route) {
+            'logo-light' => Logo::LOGO_LIGHT,
+            'icon' => Logo::ICON,
+            default => Logo::LOGO,
+        }];
+        $file = $this->publicDir . $path;
+        $data = is_file($file) ? (string) file_get_contents($file) : '';
+        if ($data === '') {
+            return new Response('', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+
+        return $this->deliver($request, $data, $mime, sha1(Branding::DEFAULT_VERSION . $path));
     }
 
     public function upload(Request $request, User $user): Response
@@ -57,29 +117,33 @@ final class BrandingController
             return ModuleController::forbidden();
         }
 
+        $slot = $request->input('slot') !== '' ? $request->input('slot') : Logo::LOGO;
+        if (!in_array($slot, Logo::SLOTS, true)) {
+            return $this->page($request, $user, t('Ungültige Auswahl.'));
+        }
         $file = $request->file('logo');
         if ($file === null || $file['error'] === UPLOAD_ERR_NO_FILE) {
-            return $this->settings->show($request, $user, null, t('Bitte eine Bilddatei auswählen.'));
+            return $this->page($request, $user, t('Bitte eine Bilddatei auswählen.'));
         }
         if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
-            return $this->settings->show($request, $user, null, t('Das Logo darf höchstens 1 MB groß sein.'));
+            return $this->page($request, $user, t('Das Logo darf höchstens 1 MB groß sein.'));
         }
         if ($file['error'] !== UPLOAD_ERR_OK || !is_file($file['tmp_name'])) {
-            return $this->settings->show($request, $user, null, t('Das Hochladen ist fehlgeschlagen.'));
+            return $this->page($request, $user, t('Das Hochladen ist fehlgeschlagen.'));
         }
 
         try {
-            $mime = $this->logo->store((string) file_get_contents($file['tmp_name']));
+            $mime = $this->branding->image($slot)->store((string) file_get_contents($file['tmp_name']));
         } catch (InvalidArgumentException $e) {
-            return $this->settings->show($request, $user, null, $e->getMessage());
+            return $this->page($request, $user, $e->getMessage());
         }
 
-        $this->audit->log($user->id, $user->username, 'settings.logo', 'settings', 'logo', [
+        $this->audit->log($user->id, $user->username, 'settings.logo', 'settings', $slot, [
             'type' => $mime,
             'size' => $file['size'],
         ], $request->clientIp());
 
-        return Response::redirect('/settings?saved=logo');
+        return Response::redirect('/settings/branding?saved=logo');
     }
 
     public function remove(Request $request, User $user): Response
@@ -88,17 +152,69 @@ final class BrandingController
             return ModuleController::forbidden();
         }
 
-        $this->logo->remove();
+        $slot = $request->input('slot') !== '' ? $request->input('slot') : Logo::LOGO;
+        if (!in_array($slot, Logo::SLOTS, true)) {
+            return $this->page($request, $user, t('Ungültige Auswahl.'));
+        }
+        $this->branding->image($slot)->remove();
         $this->audit->log(
             $user->id,
             $user->username,
             'settings.logo_removed',
             'settings',
-            'logo',
+            $slot,
             [],
             $request->clientIp(),
         );
 
-        return Response::redirect('/settings?saved=logo');
+        return Response::redirect('/settings/branding?saved=removed');
+    }
+
+    private function deliver(Request $request, string $data, string $mime, string $hash): Response
+    {
+        $etag = '"' . $hash . '"';
+        $headers = [
+            'Content-Type' => $mime,
+            'Cache-Control' => $request->query('v') !== '' ? 'public, max-age=31536000, immutable' : 'no-cache',
+            'ETag' => $etag,
+        ];
+        if ($request->header('If-None-Match') === $etag) {
+            return new Response('', 304, $headers);
+        }
+
+        return new Response($data, 200, $headers);
+    }
+
+    /**
+     * Eingaben nach einem Fehler wieder ins Formular, damit nichts verloren geht.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private static function echoInput(array $input): array
+    {
+        $buttons = [];
+        $chosen = is_array($input['buttons']) ? $input['buttons'] : [];
+        foreach (array_keys(Branding::BUTTONS) as $key) {
+            $buttons[$key] = in_array($key, $chosen, true);
+        }
+        $links = [];
+        foreach (is_array($input['links']) ? $input['links'] : [] as $row) {
+            if (is_array($row)) {
+                $links[] = [
+                    'label' => (string) ($row['label'] ?? ''),
+                    'url' => (string) ($row['url'] ?? ''),
+                    'place' => (string) ($row['place'] ?? Branding::PLACE_BOTH),
+                ];
+            }
+        }
+
+        return [
+            'title' => (string) $input['title'],
+            'display' => (string) $input['display'],
+            'buttons' => $buttons,
+            'help_url' => (string) $input['help_url'],
+            'links' => $links,
+        ];
     }
 }

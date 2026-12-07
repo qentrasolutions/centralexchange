@@ -20,8 +20,8 @@ return [
         => 'Recommended: 12. More people need considerably more bandwidth and processing power.',
     'Gäste ohne Konto per Einladungslink zulassen' => 'Allow guests without an account via invitation link',
     'Firmenlogo im Meeting' => 'Company logo in meetings',
-    'Jitsi zeigt dasselbe Logo wie das Webinterface und der Webclient. Austauschen unter Einstellungen > Allgemein.'
-        => 'Jitsi shows the same logo as the admin interface and the web client. Replace it under Settings > General.',
+    'Jitsi zeigt dasselbe Logo wie das Webinterface und der Webclient. Austauschen unter Einstellungen > Logo und Kopfleiste.'
+        => 'Jitsi shows the same logo as the admin interface and the web client. Replace it under Settings > Logo and top bar.',
     'Firmenlogo in Meetings anzeigen' => 'Show the company logo in meetings',
     'Zugang und Netzwerk' => 'Access and network',
     'Jitsi lässt nur hinein, wer ein von TX9 signiertes Token für genau diesen Raum hat. Läuft Jitsi auf einem anderen Server, dort dieselbe App-ID und dasselbe Geheimnis eintragen (Paket jitsi-meet-tokens).'

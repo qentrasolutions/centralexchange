@@ -55,6 +55,7 @@ final class AdminNavigation
     {
         return [
             '/settings' => 'Allgemein',
+            '/settings/branding' => 'Logo und Kopfleiste',
             '/settings/colors' => 'Farben',
             '/settings/feature-codes' => 'Funktionscodes',
             '/settings/network' => 'Netzwerk und Server-Firewall',

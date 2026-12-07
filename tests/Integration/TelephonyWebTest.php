@@ -391,7 +391,11 @@ final class TelephonyWebTest extends DatabaseTestCase
     public function testLogoUploadBecomesFavicon(): void
     {
         $this->login();
-        self::assertStringContainsString('/favicon.svg', $this->get('/settings')->body);
+        // Ohne eigenes Bild: mitgeliefertes TX9-Logo und -Symbol
+        $default = $this->get('/settings/branding')->body;
+        self::assertStringContainsString('/branding/icon?v=' . \Tx9\Branding\Branding::DEFAULT_VERSION, $default);
+        self::assertStringContainsString('brand-logo--alt', $default);
+        self::assertSame('image/png', $this->get('/branding/logo')->header('Content-Type'));
 
         $png = (string) base64_decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -406,8 +410,10 @@ final class TelephonyWebTest extends DatabaseTestCase
         // Neuer Kernel je Anfrage wie im Betrieb (Logo-Version wird beim Start gelesen)
         $this->setUp2();
         $page = $this->get('/settings');
-        self::assertMatchesRegularExpression('#<link rel="icon" href="/branding/logo\?v=[0-9a-f]{12}">#', $page->body);
+        self::assertMatchesRegularExpression('#<link rel="icon" href="/branding/icon\?v=[0-9a-f]{12}">#', $page->body);
         self::assertStringContainsString('class="brand-logo"', $page->body);
+        self::assertSame($png, $this->get('/branding/icon')->body);
+        self::assertSame($png, $this->get('/branding/logo-light')->body);
 
         $logo = $this->get('/branding/logo');
         self::assertSame('image/png', $logo->header('Content-Type'));

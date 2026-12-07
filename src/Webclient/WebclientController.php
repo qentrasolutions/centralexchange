@@ -9,6 +9,7 @@ use Tx9\Asterisk\AsteriskConfigurator;
 use Tx9\Asterisk\ConfigGenerator;
 use Tx9\Audit\AuditLogger;
 use Tx9\Auth\AuthService;
+use Tx9\Branding\Branding;
 use Tx9\Auth\LoginResult;
 use Tx9\Auth\User;
 use Tx9\Auth\UserProfile;
@@ -58,6 +59,7 @@ final class WebclientController
         private readonly Chat $chat,
         /** @var array<string, mixed> */
         private readonly array $config = [],
+        private readonly ?Branding $branding = null,
     ) {
     }
 
@@ -188,7 +190,21 @@ final class WebclientController
      */
     public function manifest(Request $request): Response
     {
-        $name = (string) ($this->config['app_name'] ?? 'TX9');
+        $brand = $this->branding?->view();
+        $name = $brand['title'] ?? (string) ($this->config['app_name'] ?? 'TX9');
+        // Eigenes Symbol (oder eigenes Logo) ersetzt die mitgelieferten App-Icons
+        $icons = $brand !== null && $brand['iconCustom']
+            ? [['src' => $brand['iconUrl'], 'sizes' => 'any', 'purpose' => 'any']]
+            : [
+                ['src' => '/assets/img/app-icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
+                ['src' => '/assets/img/app-icon-512.png', 'sizes' => '512x512', 'type' => 'image/png'],
+                [
+                    'src' => '/assets/img/app-icon-512.png',
+                    'sizes' => '512x512',
+                    'type' => 'image/png',
+                    'purpose' => 'maskable',
+                ],
+            ];
 
         return new Response((string) json_encode([
             'name' => $name . ' ' . t('Webclient'),
@@ -200,18 +216,8 @@ final class WebclientController
             'orientation' => 'any',
             'background_color' => '#1d2733',
             'theme_color' => '#1d2733',
-            // Smartphones verlangen PNG-Icons (192 und 512 px); das SVG bleibt für Desktop-Browser
-            'icons' => [
-                ['src' => '/favicon.svg', 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any'],
-                ['src' => '/assets/img/app-icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
-                ['src' => '/assets/img/app-icon-512.png', 'sizes' => '512x512', 'type' => 'image/png'],
-                [
-                    'src' => '/assets/img/app-icon-512.png',
-                    'sizes' => '512x512',
-                    'type' => 'image/png',
-                    'purpose' => 'maskable',
-                ],
-            ],
+            // Smartphones verlangen PNG-Icons (192 und 512 px)
+            'icons' => $icons,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 200, [
             'Content-Type' => 'application/manifest+json; charset=utf-8',
             'Cache-Control' => 'public, max-age=3600',

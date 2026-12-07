@@ -9,14 +9,20 @@ use PDO;
 use Throwable;
 
 /**
- * Eigenes Logo der Anlage. Liegt in der Datenbank, damit es mit jeder
- * Sicherung mitwandert, und dient zugleich als Browser-Icon (Favicon).
+ * Eigenes Bild der Anlage (Logo, Logo für helle Flächen, Browser-Symbol).
+ * Liegt in der Datenbank, damit es mit jeder Sicherung mitwandert.
  */
 final class Logo
 {
     public const MAX_BYTES = 1048576;
 
-    private const NAME = 'logo';
+    /** Hauptlogo, für die Kopfleiste (meist dunkler Untergrund) */
+    public const LOGO = 'logo';
+    /** Optionale Variante für helle Untergründe (Anmeldung, helle Kopfleiste) */
+    public const LOGO_LIGHT = 'logo_light';
+    /** Optionales Browser- und App-Symbol, sonst dient das Logo als Symbol */
+    public const ICON = 'icon';
+    public const SLOTS = [self::LOGO, self::LOGO_LIGHT, self::ICON];
 
     private const TYPES = [
         'image/png' => 'png',
@@ -31,8 +37,16 @@ final class Logo
     /** @var array{mime_type: string, data: string, hash: string}|false|null */
     private array|false|null $cached = null;
 
-    public function __construct(private readonly PDO $pdo)
+    public function __construct(private readonly PDO $pdo, private readonly string $name = self::LOGO)
     {
+        if (!in_array($name, self::SLOTS, true)) {
+            throw new InvalidArgumentException('Unbekanntes Branding-Bild: ' . $name);
+        }
+    }
+
+    public function name(): string
+    {
+        return $this->name;
     }
 
     /**
@@ -53,7 +67,7 @@ final class Logo
         if ($this->cached === null) {
             try {
                 $stmt = $this->pdo->prepare('SELECT mime_type, data, hash FROM branding_assets WHERE name = ?');
-                $stmt->execute([self::NAME]);
+                $stmt->execute([$this->name]);
                 $row = $stmt->fetch(PDO::FETCH_ASSOC);
                 $this->cached = is_array($row) ? [
                     'mime_type' => (string) $row['mime_type'],
@@ -97,7 +111,7 @@ final class Logo
             'INSERT INTO branding_assets (name, mime_type, data, hash) VALUES (?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE mime_type = VALUES(mime_type), data = VALUES(data), hash = VALUES(hash)',
         );
-        $stmt->bindValue(1, self::NAME);
+        $stmt->bindValue(1, $this->name);
         $stmt->bindValue(2, $mime);
         $stmt->bindValue(3, $data, PDO::PARAM_LOB);
         $stmt->bindValue(4, $hash);
@@ -109,7 +123,7 @@ final class Logo
 
     public function remove(): void
     {
-        $this->pdo->prepare('DELETE FROM branding_assets WHERE name = ?')->execute([self::NAME]);
+        $this->pdo->prepare('DELETE FROM branding_assets WHERE name = ?')->execute([$this->name]);
         $this->cached = null;
     }
 

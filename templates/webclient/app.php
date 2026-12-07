@@ -12,7 +12,7 @@
  * @var string $appName
  * @var callable(): string $csrfToken
  * @var \Tx9\I18n\Translator $translator
- * @var string|null $logoVersion
+ * @var array<string, mixed> $branding Einstellungen > Logo und Kopfleiste
  * @var string $uiDesign classic oder modern
  */
 $name = $profile?->name() ?? $user->name();
@@ -36,11 +36,8 @@ $nav = [
     <meta name="csrf-token" content="<?= e($csrfToken()) ?>">
     <meta name="theme-color" content="<?= ($uiDesign ?? 'classic') === 'modern' ? '#0a0a0a' : '#1d2733' ?>">
     <title><?= e(t('Webclient')) ?> · <?= e($appName) ?></title>
-    <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
+    <?= $view->partial('partials/favicon') ?>
     <link rel="manifest" href="/app/manifest.webmanifest">
-    <?php if (($logoVersion ?? null) === null) : ?>
-        <link rel="apple-touch-icon" href="/assets/img/app-icon-180.png">
-    <?php endif; ?>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -60,11 +57,20 @@ $nav = [
 </head>
 <body class="wc" data-view="team" data-voicemail-code="<?= e($voicemailCode ?? '*97') ?>">
 <header class="wc-top">
-    <a class="wc-top__brand" href="/app">
-        <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
-        <span><?= e($appName) ?></span>
+    <a class="wc-top__brand" href="/app" title="<?= e($appName) ?>">
+        <?= $view->partial('partials/brand') ?>
+        <span class="wc-top__title<?= ($branding['showTitle'] ?? true) ? '' : ' visually-hidden' ?>"><?= e($appName) ?></span>
         <span class="wc-top__view" data-view-title><?= e(t('Team')) ?></span>
     </a>
+    <?php $topLinks = \Tx9\Branding\Branding::linksFor($branding ?? ['links' => []], 'webclient'); ?>
+    <?php $buttons = $branding['buttons'] ?? []; ?>
+    <?php if ($topLinks !== []) : ?>
+        <nav class="wc-top__links" aria-label="<?= e(t('Links')) ?>">
+            <?php foreach ($topLinks as $link) : ?>
+                <a class="wc-top__link" href="<?= e($link['url']) ?>"<?= $link['external'] ? ' target="_blank" rel="noopener"' : '' ?>><?= e($link['label']) ?></a>
+            <?php endforeach; ?>
+        </nav>
+    <?php endif; ?>
     <div class="wc-top__spacer"></div>
     <span class="wc-reg" data-registration title="<?= e(t('Browser-Telefon')) ?>">
         <span class="wc-reg__dot"></span><span data-registration-text><?= e(t('Verbinde …')) ?></span>
@@ -98,16 +104,26 @@ $nav = [
             <?= $view->partial('partials/icon', ['name' => 'ring']) ?><span data-ringer-label><?= e(t('Klingelton aus')) ?></span>
         </button>
         <?php $modern = ($uiDesign ?? 'classic') === 'modern'; ?>
+        <?php if ($buttons['design'] ?? true) : ?>
         <button type="button" role="menuitem" class="wc-menu__item" data-design-toggle
                 data-label-modern="<?= e(t('Modernes Design')) ?>" data-label-classic="<?= e(t('Klassisches Design')) ?>">
             <?= $view->partial('partials/icon', ['name' => 'design']) ?><span data-design-label><?= e($modern ? t('Klassisches Design') : t('Modernes Design')) ?></span>
         </button>
+        <?php endif; ?>
+        <?php if ($buttons['theme'] ?? true) : ?>
         <button type="button" role="menuitem" class="wc-menu__item" data-theme-toggle>
             <?= $view->partial('partials/icon', ['name' => 'moon']) ?><span data-theme-label><?= e(($uiTheme ?? null) === 'dark' ? t('Nachtmodus ausschalten') : t('Nachtmodus einschalten')) ?></span>
         </button>
+        <?php endif; ?>
         <button type="button" role="menuitem" class="wc-menu__item" data-go="settings">
             <?= $view->partial('partials/icon', ['name' => 'settings']) ?><?= e(t('Einstellungen')) ?>
         </button>
+        <?php foreach ($topLinks as $link) : ?>
+            <a role="menuitem" class="wc-menu__item wc-menu__link" href="<?= e($link['url']) ?>"
+                <?= $link['external'] ? 'target="_blank" rel="noopener"' : '' ?>>
+                <?= $view->partial('partials/icon', ['name' => 'link']) ?><?= e($link['label']) ?>
+            </a>
+        <?php endforeach; ?>
         <?php if ($user->role->canAccessAdmin()) : ?>
             <a role="menuitem" class="wc-menu__item" href="/">
                 <?= $view->partial('partials/icon', ['name' => 'dashboard']) ?><?= e(t('Admin-Webinterface')) ?>

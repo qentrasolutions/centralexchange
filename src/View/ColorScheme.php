@@ -79,6 +79,26 @@ final class ColorScheme
      *     extra?: array<string, string>}>
      */
     private const PRESETS = [
+        'tx9' => [
+            'mode' => self::DAY,
+            'label' => 'TX9 Türkis',
+            'hint' => 'Passend zum TX9-Logo: tiefe Nachtblau-Kopfleiste, Türkis als Akzent',
+            'colors' => [
+                'accent' => '#0b7285', 'chrome' => '#0c151c', 'chrome_text' => '#e4f3f6', 'bg' => '#edf3f5',
+                'surface' => '#ffffff', 'text' => '#0f1b23', 'muted' => '#4c606c', 'border' => '#cfdde3',
+            ],
+            'extra' => ['chrome_accent' => '#22c3d6'],
+        ],
+        'tx9-nacht' => [
+            'mode' => self::NIGHT,
+            'label' => 'TX9 Türkis Nacht',
+            'hint' => 'Passend zum TX9-Logo: Schwarzblau mit leuchtendem Cyan',
+            'colors' => [
+                'accent' => '#2cc4d8', 'chrome' => '#05090c', 'chrome_text' => '#dcecf0', 'bg' => '#091015',
+                'surface' => '#111c23', 'text' => '#dbe8ec', 'muted' => '#8ea4ae', 'border' => '#213139',
+            ],
+            'extra' => ['chrome_accent' => '#22c3d6'],
+        ],
         'feldgrau' => [
             'mode' => self::DAY,
             'label' => 'Feldgrau',
@@ -562,6 +582,11 @@ final class ColorScheme
             'tx9-topbar-hover' => $d['chrome_2'],
             'tx9-topbar-line' => $d['chrome_line'],
             'tx9-brand-mark' => $d['chrome_accent'],
+            // Logo-Variante je Untergrund (Hauptlogo hell beschriftet, Variante dunkel)
+            'tx9-logo-chrome-main' => self::readableOn($d['chrome']) === '#ffffff' ? 'block' : 'none',
+            'tx9-logo-chrome-alt' => self::readableOn($d['chrome']) === '#ffffff' ? 'none' : 'block',
+            'tx9-logo-surface-main' => self::readableOn($d['surface']) === '#ffffff' ? 'block' : 'none',
+            'tx9-logo-surface-alt' => self::readableOn($d['surface']) === '#ffffff' ? 'none' : 'block',
             'tx9-brand-mark-text' => self::readableOn($d['chrome_accent']),
             // Webclient
             'wc-brand' => $d['accent'],

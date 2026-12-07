@@ -12,7 +12,7 @@
  * @var \Tx9\Auth\User $currentUser
  * @var string $currentPath
  * @var \Tx9\I18n\Translator $translator
- * @var string|null $logoVersion
+ * @var array<string, mixed> $branding Einstellungen > Logo und Kopfleiste
  * @var string $uiDesign classic oder modern
  */
 ?><!DOCTYPE html>
@@ -22,7 +22,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e($csrfToken()) ?>">
     <title><?= e($title) ?> · <?= e($appName) ?></title>
-    <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
+    <?= $view->partial('partials/favicon') ?>
     <link rel="stylesheet" href="/assets/css/admin.css">
     <link rel="stylesheet" href="/assets/css/modern-admin.css">
     <?= $view->partial('partials/theme-css') ?>
@@ -40,12 +40,22 @@
             title="<?= e(t('Menü ein- oder ausblenden')) ?>">
         <?= $view->partial('partials/icon', ['name' => 'menu']) ?>
     </button>
-    <a class="topbar__brand" href="/">
-        <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
-        <span><?= e($appName) ?></span>
+    <a class="topbar__brand" href="/" title="<?= e($appName) ?>">
+        <?= $view->partial('partials/brand') ?>
+        <span class="topbar__title<?= ($branding['showTitle'] ?? true) ? '' : ' visually-hidden' ?>"><?= e($appName) ?></span>
     </a>
+    <?php $buttons = $branding['buttons'] ?? []; ?>
+    <?php $links = \Tx9\Branding\Branding::linksFor($branding ?? ['links' => []], 'admin'); ?>
+    <?php if ($links !== []) : ?>
+        <nav class="topbar__links" aria-label="<?= e(t('Links')) ?>">
+            <?php foreach ($links as $link) : ?>
+                <a class="topbar__link" href="<?= e($link['url']) ?>"<?= $link['external'] ? ' target="_blank" rel="noopener"' : '' ?>><?= e($link['label']) ?></a>
+            <?php endforeach; ?>
+        </nav>
+    <?php endif; ?>
     <div class="topbar__spacer"></div>
     <?php $modern = ($uiDesign ?? 'classic') === 'modern'; ?>
+    <?php if ($buttons['design'] ?? true) : ?>
     <form method="post" action="/account/design" class="topbar__design">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
         <input type="hidden" name="design" value="<?= $modern ? 'classic' : 'modern' ?>">
@@ -56,7 +66,9 @@
             <span class="visually-hidden"><?= e($modern ? t('Zum klassischen Design wechseln') : t('Zum modernen Design wechseln')) ?></span>
         </button>
     </form>
+    <?php endif; ?>
     <?php $night = ($uiTheme ?? 'light') === 'dark'; ?>
+    <?php if ($buttons['theme'] ?? true) : ?>
     <form method="post" action="/account/theme" class="topbar__theme">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
         <input type="hidden" name="theme" value="<?= $night ? 'light' : 'dark' ?>">
@@ -67,11 +79,16 @@
             <span class="visually-hidden"><?= e($night ? t('Nachtmodus ausschalten') : t('Nachtmodus einschalten')) ?></span>
         </button>
     </form>
-    <?= $view->partial('partials/language-switch', ['class' => 'topbar__item']) ?>
-    <a class="topbar__item" href="https://github.com/qentrasolutions/centralexchange#readme" title="<?= e(t('Hilfe')) ?>"
-       rel="noopener" target="_blank">
-        <?= $view->partial('partials/icon', ['name' => 'help']) ?>
-    </a>
+    <?php endif; ?>
+    <?php if ($buttons['language'] ?? true) : ?>
+        <?= $view->partial('partials/language-switch', ['class' => 'topbar__item']) ?>
+    <?php endif; ?>
+    <?php if (($buttons['help'] ?? true) && ($branding['helpUrl'] ?? '') !== '') : ?>
+        <a class="topbar__item" href="<?= e($branding['helpUrl']) ?>" title="<?= e(t('Hilfe')) ?>"
+           <?= str_starts_with($branding['helpUrl'], '/') ? '' : 'rel="noopener" target="_blank"' ?>>
+            <?= $view->partial('partials/icon', ['name' => 'help']) ?>
+        </a>
+    <?php endif; ?>
     <a class="topbar__user" href="/account" title="<?= e(t('Mein Konto')) ?> · <?= e($currentUser->role->label()) ?>"><?= e($currentUser->name()) ?></a>
     <form method="post" action="/logout" class="topbar__logout">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
