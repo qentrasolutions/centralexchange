@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
-use Cenx\Backup\ArchiveName;
-use Cenx\Backup\Process;
+use Tx9\Backup\ArchiveName;
+use Tx9\Backup\Process;
 use RuntimeException;
 
 /**
@@ -59,11 +59,17 @@ final class SmbTarget implements BackupTarget
 
     public function list(): array
     {
-        $output = $this->run('ls cenx-backup-*');
         $names = [];
-        foreach (explode("\n", $output) as $line) {
-            if (preg_match('/^\s+(cenx-backup-\S+)\s+[A-Z]*\s+\d+/', $line, $m) === 1 && ArchiveName::isBackup($m[1])) {
-                $names[] = $m[1];
+        // Auch Sicherungen aus der Zeit vor der Umbenennung (cenx-backup-…)
+        foreach (ArchiveName::PREFIXES as $prefix) {
+            $output = $this->run('ls ' . $prefix . '-backup-*');
+            foreach (explode("\n", $output) as $line) {
+                if (
+                    preg_match('/^\s+(' . $prefix . '-backup-\S+)\s+[A-Z]*\s+\d+/', $line, $m) === 1
+                    && ArchiveName::isBackup($m[1])
+                ) {
+                    $names[] = $m[1];
+                }
             }
         }
 
@@ -73,7 +79,7 @@ final class SmbTarget implements BackupTarget
     public function delete(string $name): void
     {
         if (!ArchiveName::isBackup($name)) {
-            throw new RuntimeException(t('Nur Sicherungen von CENX werden gelöscht.'));
+            throw new RuntimeException(t('Nur Sicherungen von TX9 werden gelöscht.'));
         }
         $this->run(sprintf('del "%s"', $name));
     }

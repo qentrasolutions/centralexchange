@@ -14,16 +14,16 @@ return [
         . 'oder Lastverteilung. SIP braucht eine feste ausgehende Adresse.'
         => 'The STUN servers see different addresses. There may be several internet connections or load '
         . 'balancing. SIP needs a fixed outgoing address.',
-    'NAT und öffentliche Adresse in CENX' => 'NAT and public address in CENX',
+    'NAT und öffentliche Adresse in TX9' => 'NAT and public address in TX9',
     'Ohne Antwort eines STUN-Servers nicht feststellbar.' => 'Cannot be determined without an answer from a STUN server.',
     'Keine NAT: Der Server hat selbst die öffentliche Adresse {ip}.'
         => 'No NAT: the server itself has the public address {ip}.',
     'Eingetragen ist aber {configured}. Das Feld unter Einstellungen > Netzwerk leeren oder korrigieren.'
         => 'But {configured} is entered. Clear or correct the field under Settings > Network.',
     'Intern {local}, öffentlich {public}' => 'Internal {local}, public {public}',
-    'Der Server steht hinter NAT, aber in CENX ist keine öffentliche Adresse eingetragen. Unter '
+    'Der Server steht hinter NAT, aber in TX9 ist keine öffentliche Adresse eingetragen. Unter '
         . 'Einstellungen > Netzwerk {ip} eintragen, sonst hören externe Telefone und Provider einander nicht.'
-        => 'The server is behind NAT, but no public address is entered in CENX. Enter {ip} under '
+        => 'The server is behind NAT, but no public address is entered in TX9. Enter {ip} under '
         . 'Settings > Network, otherwise external phones and providers will not hear each other.',
     'Eingetragen ist {configured}, tatsächlich ist der Server unter {ip} zu sehen. Adresse korrigieren; '
         . 'bei wechselnder IP-Adresse einen DynDNS-Namen eintragen.'
@@ -33,7 +33,7 @@ return [
         . 'eigenen Netz bekommen sonst die öffentliche Adresse genannt. Z. B. {net} eintragen.'
         => 'The server\'s internal network is missing under "Local networks" (Settings > Network). Phones on '
         . 'the local network would otherwise be given the public address. Enter e.g. {net}.',
-    'in CENX richtig eingetragen' => 'correctly entered in CENX',
+    'in TX9 richtig eingetragen' => 'correctly entered in TX9',
     'NAT-Verhalten des Routers' => 'NAT behaviour of the router',
     'Keine NAT.' => 'No NAT.',
     'Dafür müssen mindestens zwei STUN-Server antworten.' => 'This needs answers from at least two STUN servers.',
@@ -68,8 +68,8 @@ return [
         => 'Is the probe script running, is its port reachable and is the key correct?',
     'Erst die öffentliche Adresse klären, siehe oben.' => 'First sort out the public address, see above.',
     'Prüfte {target} von außen' => 'Checked {target} from outside',
-    'Die Gegenstelle sah CENX unter {seen}, STUN unter {public}. Gibt es mehrere Internetanschlüsse?'
-        => 'The probe saw CENX as {seen}, STUN as {public}. Are there several internet connections?',
+    'Die Gegenstelle sah TX9 unter {seen}, STUN unter {public}. Gibt es mehrere Internetanschlüsse?'
+        => 'The probe saw TX9 as {seen}, STUN as {public}. Are there several internet connections?',
     '80/TCP – HTTP (Let\'s Encrypt)' => '80/TCP – HTTP (Let\'s Encrypt)',
     'Let\'s Encrypt kann das Zertifikat sonst nicht ausstellen oder verlängern. Manche Provider '
         . 'sperren Port 80; dann beim Provider freischalten lassen.'
@@ -78,9 +78,9 @@ return [
     'HTTP {status}' => 'HTTP {status}',
     'Antwortet ({status}).' => 'Answers ({status}).',
     'Ob die Antwort von diesem Server kommt, lässt sich nicht bestätigen: Die Kennung unter '
-        . '/.well-known/acme-challenge/cenx-id fehlt. install.sh erneut ausführen.'
+        . '/.well-known/acme-challenge/tx9-id fehlt. install.sh erneut ausführen.'
         => 'Cannot confirm that the answer comes from this server: the identifier at '
-        . '/.well-known/acme-challenge/cenx-id is missing. Run install.sh again.',
+        . '/.well-known/acme-challenge/tx9-id is missing. Run install.sh again.',
     'Antwortet ({status}), aber nicht dieser Server.' => 'Answers ({status}), but it is not this server.',
     'Port 80 führt zu einem anderen Gerät, z. B. zur Weboberfläche des Routers. Weiterleitung 80/TCP '
         . 'auf {ip} richten und die Fernwartung des Routers auf Port 80 abschalten.'
@@ -136,9 +136,9 @@ return [
         => 'The port may lead to another device or service.',
     'SIP-Antwort: {response}' => 'SIP answer: {response}',
     'TLS-Verbindung steht.' => 'TLS connection established.',
-    'Ob es dieser Server ist, lässt sich nicht bestätigen: Das Zertifikat unter /etc/cenx/tls '
+    'Ob es dieser Server ist, lässt sich nicht bestätigen: Das Zertifikat unter /etc/tx9/tls '
         . 'ist nicht lesbar.'
-        => 'Cannot confirm that it is this server: the certificate under /etc/cenx/tls is not readable.',
+        => 'Cannot confirm that it is this server: the certificate under /etc/tx9/tls is not readable.',
     'TLS-Verbindung steht, aber mit einem fremden Zertifikat.'
         => 'TLS connection established, but with a different certificate.',
     'Der Port führt zu einem anderen Gerät (z. B. Router oder anderer Server). '
@@ -203,10 +203,10 @@ return [
         => 'Checks whether the phone system can be reached correctly from the internet: public address and NAT, '
         . 'port forwarding for SIP, RTP, HTTP and HTTPS, and SIP ALG in the router. Asterisk keeps running and '
         . 'calls are not interrupted.',
-    'Ohne Gegenstelle prüft CENX nur, was vom Server aus geht (öffentliche Adresse, NAT, DNS, lokale '
+    'Ohne Gegenstelle prüft TX9 nur, was vom Server aus geht (öffentliche Adresse, NAT, DNS, lokale '
         . 'Dienste). Ob Ports von außen offen sind, kann man nur von außen feststellen; diese Punkte '
         . 'erscheinen dann als „nicht geprüft“.'
-        => 'Without a remote probe, CENX only checks what can be checked from the server (public address, NAT, '
+        => 'Without a remote probe, TX9 only checks what can be checked from the server (public address, NAT, '
         . 'DNS, local services). Whether ports are open from outside can only be determined from outside; these '
         . 'items then show as "not checked".',
     'Prüfung läuft, bis zu einer Minute …' => 'Check running, up to one minute …',
@@ -216,11 +216,11 @@ return [
     'Ablaufprotokoll' => 'Log',
     'Die Gegenstelle ist ein kleines Prüfskript, das auf einem Rechner außerhalb des eigenen Netzes läuft, '
         . 'z. B. auf einem günstigen Cloud-Server, einem Webhosting mit SSH oder einem Laptop am Handy-Hotspot. '
-        . 'CENX schickt ihr eine signierte Anfrage, sie versucht von dort, die Ports der Anlage zu erreichen, und '
+        . 'TX9 schickt ihr eine signierte Anfrage, sie versucht von dort, die Ports der Anlage zu erreichen, und '
         . 'meldet das Ergebnis zurück. Sie prüft nur die Adresse, von der die Anfrage kommt, und kann deshalb '
         . 'nicht als Portscanner missbraucht werden.'
         => 'The remote probe is a small script that runs on a computer outside your own network, e.g. a cheap '
-        . 'cloud server, web hosting with SSH or a laptop on a mobile hotspot. CENX sends it a signed request, it '
+        . 'cloud server, web hosting with SSH or a laptop on a mobile hotspot. TX9 sends it a signed request, it '
         . 'tries to reach the system\'s ports from there and reports back. It only checks the address the request '
         . 'comes from, so it cannot be misused as a port scanner.',
     'Prüfskript herunterladen' => 'Download probe script',

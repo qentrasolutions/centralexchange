@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
 use InvalidArgumentException;
 

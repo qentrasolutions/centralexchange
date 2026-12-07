@@ -2,10 +2,10 @@
 /**
  * Einstellungen > Videokonferenzen (Jitsi Meet).
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array<string, string> $input
  * @var bool $hasSecret
- * @var \Cenx\Meet\JitsiSettings $current
+ * @var \Tx9\Meet\JitsiSettings $current
  * @var bool|null $local
  * @var list<string>|null $tokenProblems
  * @var bool $canEdit
@@ -36,15 +36,15 @@ $localLabel = match ($local) {
 
 <?php if ($current->isUsable() && $tokenProblems !== null && $tokenProblems !== []) : ?>
     <div class="alert alert--error" role="alert">
-        <p><?= e(t('Jitsi auf diesem Server nimmt die Anmeldung von CENX nicht an. Im Meeting erscheint deshalb „Authentifizierung benötigt“ mit Benutzername und Passwort.')) ?></p>
+        <p><?= e(t('Jitsi auf diesem Server nimmt die Anmeldung von TX9 nicht an. Im Meeting erscheint deshalb „Authentifizierung benötigt“ mit Benutzername und Passwort.')) ?></p>
         <ul>
             <?php foreach ($tokenProblems as $problem) : ?>
                 <li><?= e(match ($problem) {
-                    \Cenx\Meet\JitsiFiles::PROBLEM_PACKAGE => t('Das Paket jitsi-meet-tokens fehlt. Als root installieren: apt-get install jitsi-meet-tokens, danach hier speichern.'),
-                    \Cenx\Meet\JitsiFiles::PROBLEM_AUTHENTICATION => t('Prosody verlangt kein Token von CENX (authentication ist nicht „token“).'),
-                    \Cenx\Meet\JitsiFiles::PROBLEM_APP_ID => t('Die App-ID in Prosody weicht von der hier eingetragenen ab.'),
-                    \Cenx\Meet\JitsiFiles::PROBLEM_SECRET => t('Das Token-Geheimnis in Prosody weicht vom hier eingetragenen ab.'),
-                    \Cenx\Meet\JitsiFiles::PROBLEM_VERIFICATION => t('Im Konferenz-Modul von Prosody fehlt token_verification.'),
+                    \Tx9\Meet\JitsiFiles::PROBLEM_PACKAGE => t('Das Paket jitsi-meet-tokens fehlt. Als root installieren: apt-get install jitsi-meet-tokens, danach hier speichern.'),
+                    \Tx9\Meet\JitsiFiles::PROBLEM_AUTHENTICATION => t('Prosody verlangt kein Token von TX9 (authentication ist nicht „token“).'),
+                    \Tx9\Meet\JitsiFiles::PROBLEM_APP_ID => t('Die App-ID in Prosody weicht von der hier eingetragenen ab.'),
+                    \Tx9\Meet\JitsiFiles::PROBLEM_SECRET => t('Das Token-Geheimnis in Prosody weicht vom hier eingetragenen ab.'),
+                    \Tx9\Meet\JitsiFiles::PROBLEM_VERIFICATION => t('Im Konferenz-Modul von Prosody fehlt token_verification.'),
                     default => $problem,
                 }) ?></li>
             <?php endforeach; ?>
@@ -79,8 +79,8 @@ $localLabel = match ($local) {
                     </span>
                 </label>
                 <label><?= e(t('Teilnehmer je Meeting')) ?>
-                    <input type="number" name="max_participants" min="<?= e(\Cenx\Meet\JitsiSettings::MIN_PARTICIPANTS) ?>"
-                           max="<?= e(\Cenx\Meet\JitsiSettings::MAX_PARTICIPANTS) ?>" value="<?= e($input['max_participants']) ?>" required>
+                    <input type="number" name="max_participants" min="<?= e(\Tx9\Meet\JitsiSettings::MIN_PARTICIPANTS) ?>"
+                           max="<?= e(\Tx9\Meet\JitsiSettings::MAX_PARTICIPANTS) ?>" value="<?= e($input['max_participants']) ?>" required>
                     <span class="hint"><?= e(t('Empfohlen: 12. Mehr Personen brauchen deutlich mehr Bandbreite und Rechenleistung.')) ?></span>
                 </label>
             </div>
@@ -107,7 +107,7 @@ $localLabel = match ($local) {
         <section class="card">
             <h2><?= e(t('Zugang und Netzwerk')) ?></h2>
             <p class="muted">
-                <?= e(t('Jitsi lässt nur hinein, wer ein von CENX signiertes Token für genau diesen Raum hat. Läuft Jitsi auf einem anderen Server, dort dieselbe App-ID und dasselbe Geheimnis eintragen (Paket jitsi-meet-tokens).')) ?>
+                <?= e(t('Jitsi lässt nur hinein, wer ein von TX9 signiertes Token für genau diesen Raum hat. Läuft Jitsi auf einem anderen Server, dort dieselbe App-ID und dasselbe Geheimnis eintragen (Paket jitsi-meet-tokens).')) ?>
             </p>
             <div class="form__row">
                 <label><?= e(t('App-ID')) ?>

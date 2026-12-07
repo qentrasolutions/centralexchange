@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mesh;
+namespace Tx9\Mesh;
 
 /**
  * HTTP(S) zu den Nachbarknoten mit curl, alle Nachbarn parallel.
@@ -33,7 +33,7 @@ final class CurlTransport implements MeshTransport
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
                 CURLOPT_PROXY => '',
                 CURLOPT_NOPROXY => '*',
-                CURLOPT_USERAGENT => 'CENX-Mesh/1',
+                CURLOPT_USERAGENT => 'TX9-Mesh/1',
             ]);
             curl_multi_add_handle($multi, $handle);
             $handles[$id] = $handle;

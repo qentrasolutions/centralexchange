@@ -1,4 +1,4 @@
--- CENX – Grundschema (MariaDB 10.6+ / MySQL 8.0+)
+-- TX9 – Grundschema (MariaDB 10.6+ / MySQL 8.0+)
 -- Konventionen: InnoDB, utf8mb4, Zeitstempel in UTC, Primärschlüssel BIGINT/INT UNSIGNED.
 
 -- ---------------------------------------------------------------------------

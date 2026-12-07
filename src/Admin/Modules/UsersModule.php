@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Auth\UserProfile;
-use Cenx\Http\Request;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Auth\UserProfile;
+use Tx9\Http\Request;
 use InvalidArgumentException;
 use PDO;
 

@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Telephony\SpyMode;
-use Cenx\Telephony\Supervision;
+use Tx9\Telephony\SpyMode;
+use Tx9\Telephony\Supervision;
 
 /**
  * Mithören, Flüstern und Aufschalten (ChanSpy). Teil von ConfigGenerator.
  *
  * Gewählt wird Funktionscode + Nebenstelle, z. B. *90201. Der Wählplan prüft:
- *   - CENX_SPY (set_var am Endpunkt der Teamleitung) erlaubt die gewählte Stufe,
- *   - das Ziel steht in cenx-spy-acl-<eigene Nummer> (erlaubte Ziele),
- *   - das Ziel steht in cenx-spy-chan (nicht geschützt) und ist nicht die eigene Nummer.
+ *   - TX9_SPY (set_var am Endpunkt der Teamleitung) erlaubt die gewählte Stufe,
+ *   - das Ziel steht in tx9-spy-acl-<eigene Nummer> (erlaubte Ziele),
+ *   - das Ziel steht in tx9-spy-chan (nicht geschützt) und ist nicht die eigene Nummer.
  * Erst dann startet ChanSpy auf allen Geräten der Ziel-Nebenstelle
  * (Tischtelefon und Browser haben denselben Namensanfang PJSIP/<SIP-Benutzer>).
  */
@@ -38,11 +38,11 @@ final class SpyGenerator
     {
         $mode = SpyMode::fromRow($ext);
 
-        return $mode === SpyMode::None ? null : 'CENX_SPY=' . $mode->level();
+        return $mode === SpyMode::None ? null : 'TX9_SPY=' . $mode->level();
     }
 
     /**
-     * Funktionscodes in cenx-internal.
+     * Funktionscodes in tx9-internal.
      */
     public function internalLines(): string
     {
@@ -50,9 +50,9 @@ final class SpyGenerator
         foreach ([SpyMode::Listen, SpyMode::Whisper, SpyMode::Barge] as $mode) {
             $code = $this->features->code((string) $mode->featureCode());
             $skip = strlen($code);
-            $out .= "exten => _{$code}X.,1,Set(CENX_SPY_TARGET=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
-            $out .= " same => n,Set(CENX_SPY_MODE={$mode->level()})\n";
-            $out .= " same => n,Goto(cenx-spy,s,1)\n";
+            $out .= "exten => _{$code}X.,1,Set(TX9_SPY_TARGET=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
+            $out .= " same => n,Set(TX9_SPY_MODE={$mode->level()})\n";
+            $out .= " same => n,Goto(tx9-spy,s,1)\n";
         }
 
         return $out;
@@ -60,29 +60,29 @@ final class SpyGenerator
 
     public function contexts(): string
     {
-        $own = '${FILTER(0123456789,${CENX_EXTENSION})}';
-        $out = "[cenx-spy]\n";
+        $own = '${FILTER(0123456789,${TX9_EXTENSION})}';
+        $out = "[tx9-spy]\n";
         $out .= "exten => s,1,Answer()\n";
-        $out .= " same => n,GotoIf(\$[\"{$own}\" = \"\" | 0\${CENX_SPY} < 0\${CENX_SPY_MODE}]?denied)\n";
-        $out .= " same => n,GotoIf(\$[\"\${CENX_SPY_TARGET}\" = \"\" | \"\${CENX_SPY_TARGET}\" = \"{$own}\"]?denied)\n";
-        $out .= " same => n,GotoIf(\$[!\${DIALPLAN_EXISTS(cenx-spy-acl-{$own},\${CENX_SPY_TARGET},1)}]?denied)\n";
-        $out .= " same => n,GotoIf(\$[!\${DIALPLAN_EXISTS(cenx-spy-chan,\${CENX_SPY_TARGET},1)}]?denied)\n";
-        $out .= " same => n,Gosub(cenx-spy-chan,\${CENX_SPY_TARGET},1)\n";
-        $out .= " same => n,Goto(mode\${CENX_SPY_MODE})\n";
+        $out .= " same => n,GotoIf(\$[\"{$own}\" = \"\" | 0\${TX9_SPY} < 0\${TX9_SPY_MODE}]?denied)\n";
+        $out .= " same => n,GotoIf(\$[\"\${TX9_SPY_TARGET}\" = \"\" | \"\${TX9_SPY_TARGET}\" = \"{$own}\"]?denied)\n";
+        $out .= " same => n,GotoIf(\$[!\${DIALPLAN_EXISTS(tx9-spy-acl-{$own},\${TX9_SPY_TARGET},1)}]?denied)\n";
+        $out .= " same => n,GotoIf(\$[!\${DIALPLAN_EXISTS(tx9-spy-chan,\${TX9_SPY_TARGET},1)}]?denied)\n";
+        $out .= " same => n,Gosub(tx9-spy-chan,\${TX9_SPY_TARGET},1)\n";
+        $out .= " same => n,Goto(mode\${TX9_SPY_MODE})\n";
         foreach ([SpyMode::Listen, SpyMode::Whisper, SpyMode::Barge] as $mode) {
-            $out .= " same => n(mode{$mode->level()}),ChanSpy(\${CENX_SPY_CHAN},{$mode->chanSpyOptions()})\n";
+            $out .= " same => n(mode{$mode->level()}),ChanSpy(\${TX9_SPY_CHAN},{$mode->chanSpyOptions()})\n";
             $out .= " same => n,Hangup()\n";
         }
         $out .= " same => n(denied),Playback(access-denied)\n same => n,Hangup()\n\n";
 
         // Ziel-Nebenstelle => Kanalname; geschützte Nebenstellen fehlen hier.
-        $out .= "[cenx-spy-chan]\n";
+        $out .= "[tx9-spy-chan]\n";
         foreach ($this->extensionsById as $ext) {
             if ((int) ($ext['spy_protected'] ?? 0) === 1) {
                 continue;
             }
             $number = ConfigValue::number((string) $ext['number']);
-            $out .= "exten => {$number},1,Set(CENX_SPY_CHAN=PJSIP/" . ConfigGenerator::endpointName($ext) . ")\n";
+            $out .= "exten => {$number},1,Set(TX9_SPY_CHAN=PJSIP/" . ConfigGenerator::endpointName($ext) . ")\n";
             $out .= " same => n,Return()\n";
         }
         $out .= "\n";
@@ -102,7 +102,7 @@ final class SpyGenerator
             if ($allowed === []) {
                 continue;
             }
-            $out .= '[cenx-spy-acl-' . ConfigValue::number((string) $ext['number']) . "]\n";
+            $out .= '[tx9-spy-acl-' . ConfigValue::number((string) $ext['number']) . "]\n";
             foreach ($allowed as $targetId) {
                 $out .= 'exten => ' . ConfigValue::number((string) $this->extensionsById[$targetId]['number'])
                     . ",1,Return()\n";

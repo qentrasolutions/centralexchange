@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning\Redirect;
+namespace Tx9\Provisioning\Redirect;
 
-use Cenx\Backup\Target\HttpClient;
-use Cenx\Provisioning\Provisioning;
+use Tx9\Backup\Target\HttpClient;
+use Tx9\Provisioning\Provisioning;
 use PDO;
 use RuntimeException;
 use Throwable;

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
-use Cenx\Database\Migrator;
-use Cenx\Installer\InstallState;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Database\Migrator;
+use Tx9\Installer\InstallState;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
 use DateTimeImmutable;
 use JsonException;
 use PDO;
@@ -22,13 +22,15 @@ use Throwable;
  *   database.sql    alle Tabellen (Benutzer, Nebenstellen, Trunks, Einstellungen, CDR …)
  *   secrets.json    app_key, damit zweite Faktoren auf einem neuen Server gültig bleiben
  *   asterisk/       /etc/asterisk zur Ansicht (wird nicht zurückgespielt, siehe restore())
- *   cenx/           /etc/cenx (Zertifikat, Systemhelfer) zur Ansicht
+ *   tx9/            /etc/tx9 (Zertifikat, Systemhelfer) zur Ansicht
  *   voicemail/      Voicemails und Ansagen der Mailboxen
  *   monitor/, recording/  Gesprächsaufzeichnungen
  */
 final class BackupService
 {
-    public const FORMAT = 'cenx-backup';
+    public const FORMAT = 'tx9-backup';
+    /** Kennung im Manifest von Sicherungen vor der Umbenennung (CENX) */
+    public const LEGACY_FORMAT = 'cenx-backup';
     public const FORMAT_VERSION = 1;
 
     /** Tabellen, die nicht gesichert und beim Einspielen nicht überschrieben werden. */
@@ -182,12 +184,14 @@ final class BackupService
             ]);
 
             $manifest = $this->readJson($extract . '/manifest.json');
-            if (($manifest['format'] ?? '') !== self::FORMAT || !is_int($manifest['format_version'] ?? null)) {
-                throw new RuntimeException('Das Archiv ist keine CENX-Sicherung.');
+            $format = $manifest['format'] ?? '';
+            $knownFormat = $format === self::FORMAT || $format === self::LEGACY_FORMAT;
+            if (!$knownFormat || !is_int($manifest['format_version'] ?? null)) {
+                throw new RuntimeException('Das Archiv ist keine TX9-Sicherung.');
             }
             if ($manifest['format_version'] > self::FORMAT_VERSION) {
                 throw new RuntimeException(
-                    'Die Sicherung stammt von einer neueren CENX-Version. Bitte zuerst aktualisieren.',
+                    'Die Sicherung stammt von einer neueren TX9-Version. Bitte zuerst aktualisieren.',
                 );
             }
             $dump = $extract . '/database.sql';
@@ -219,6 +223,7 @@ final class BackupService
             foreach (self::RECORDING_DIRS as $dir) {
                 if (in_array($dir, (array) ($members['recordings'] ?? []), true) && is_dir($extract . '/' . $dir)) {
                     $this->replaceTree($extract . '/' . $dir, $this->paths->spool . '/' . $dir);
+                    $this->adoptLegacyRecordings($this->paths->spool . '/' . $dir);
                     $notes[] = "Aufzeichnungen ({$dir}) eingespielt.";
                 }
             }
@@ -251,7 +256,8 @@ final class BackupService
     public function localArchives(): array
     {
         $list = [];
-        foreach (glob(rtrim($this->paths->archiveDir, '/') . '/cenx-*') ?: [] as $path) {
+        $dir = rtrim($this->paths->archiveDir, '/');
+        foreach (array_merge(glob($dir . '/tx9-*') ?: [], glob($dir . '/cenx-*') ?: []) as $path) {
             $name = basename($path);
             if (!ArchiveName::isValid($name) || !is_file($path)) {
                 continue;
@@ -392,9 +398,25 @@ final class BackupService
         return $dir;
     }
 
+    /**
+     * Sicherungen aus der Zeit vor der Umbenennung enthalten die Aufzeichnungen
+     * unter monitor/cenx. Nach dem Einspielen dorthin verschieben, wo TX9 sie
+     * sucht (monitor/tx9), und den alten Namen als Verweis stehen lassen.
+     */
+    private function adoptLegacyRecordings(string $dir): void
+    {
+        $legacy = $dir . '/cenx';
+        $current = $dir . '/tx9';
+        if (!is_dir($legacy) || is_link($legacy) || file_exists($current)) {
+            return;
+        }
+        Process::mustRun(['mv', $legacy, $current]);
+        @symlink('tx9', $legacy);
+    }
+
     private function replaceTree(string $source, string $target): void
     {
-        $old = $target . '.cenx-alt-' . bin2hex(random_bytes(4));
+        $old = $target . '.tx9-alt-' . bin2hex(random_bytes(4));
         if (file_exists($target)) {
             Process::mustRun(['mv', $target, $old]);
         }

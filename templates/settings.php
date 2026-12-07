@@ -1,14 +1,14 @@
 <?php
 /**
- * @var \Cenx\Auth\TwoFactorMode $mode
- * @var list<\Cenx\Auth\TwoFactorMode> $modes
+ * @var \Tx9\Auth\TwoFactorMode $mode
+ * @var list<\Tx9\Auth\TwoFactorMode> $modes
  * @var bool $canEdit
  * @var string|null $notice
  * @var string|null $error
  * @var int $logoMaxBytes
  * @var string|null $logoVersion
  * @var callable(): string $csrfToken
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  */
 ?>
 <h1 class="page-title"><?= e(t('Einstellungen')) ?></h1>

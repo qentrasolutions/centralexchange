@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
-use Cenx\Security\SecretBox;
+use Tx9\Security\SecretBox;
 use InvalidArgumentException;
 use Throwable;
 
 /**
  * Einstellungen der Firewall-Prüfung: öffentliche STUN-Server und die
- * optionale Gegenstelle (bin/cenx-firewall-probe auf einem fremden Rechner).
+ * optionale Gegenstelle (bin/tx9-firewall-probe auf einem fremden Rechner).
  */
 final class CheckSettings
 {

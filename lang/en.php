@@ -98,7 +98,7 @@ return [
     'Telefonanlage' => 'Phone system',
     'SIP-Trunk' => 'SIP trunk',
     'Abschluss' => 'Finish',
-    'Willkommen bei CENX' => 'Welcome to CENX',
+    'Willkommen bei TX9' => 'Welcome to TX9',
     'Sprache der Einrichtung und Standardsprache der Anlage' => 'Language of the setup and default language of the system',
     'Dieser Assistent richtet die Telefonanlage ein. Zur Sicherheit braucht er das Einrichtungs-Token, das {script} am Ende ausgegeben hat. Wer den Link mit Token geöffnet hat, ist schon fertig und muss nur bestätigen.'
         => 'This wizard sets up the phone system. For security it needs the setup token that {script} printed at the end. If you opened the link that contains the token, you are all set and only need to confirm.',
@@ -178,8 +178,8 @@ return [
 
     // Installer: Abschluss
     'Fertig' => 'Done',
-    'CENX ist eingerichtet und Asterisk hat die Konfiguration übernommen. Der Einrichtungsassistent ist ab jetzt gesperrt.'
-        => 'CENX is set up and Asterisk has loaded the configuration. The setup wizard is now locked.',
+    'TX9 ist eingerichtet und Asterisk hat die Konfiguration übernommen. Der Einrichtungsassistent ist ab jetzt gesperrt.'
+        => 'TX9 is set up and Asterisk has loaded the configuration. The setup wizard is now locked.',
     'Mit „Einrichtung abschließen“ schreibt der Assistent die Konfiguration für Asterisk und lädt sie.'
         => '“Finish setup” writes the Asterisk configuration and loads it.',
     'Zugangsdaten der Nebenstellen' => 'Extension credentials',

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Security;
+namespace Tx9\Security;
 
 /**
  * Zeitbasierte Einmalpasswörter nach RFC 6238 (SHA-1, 6 Stellen, 30 s),

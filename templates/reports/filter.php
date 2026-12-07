@@ -22,8 +22,8 @@
         <label><?= e(t('Ergebnis')) ?>
             <select name="disposition">
                 <option value=""><?= e(t('alle')) ?></option>
-                <?php foreach (\Cenx\Reports\CallRecords::DISPOSITIONS as $d) : ?>
-                    <option value="<?= e($d) ?>" <?= $filter['disposition'] === $d ? 'selected' : '' ?>><?= e(cenx_disposition($d)) ?></option>
+                <?php foreach (\Tx9\Reports\CallRecords::DISPOSITIONS as $d) : ?>
+                    <option value="<?= e($d) ?>" <?= $filter['disposition'] === $d ? 'selected' : '' ?>><?= e(tx9_disposition($d)) ?></option>
                 <?php endforeach; ?>
             </select>
         </label>

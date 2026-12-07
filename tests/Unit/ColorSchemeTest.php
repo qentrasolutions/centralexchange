@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\View\ColorScheme;
+use Tx9\View\ColorScheme;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -110,13 +110,13 @@ final class ColorSchemeTest extends TestCase
             'day' => ['preset' => 'marine', 'colors' => []],
             'night' => ['preset' => 'rotlicht', 'colors' => []],
         ]);
-        self::assertStringContainsString(":root[lang] {\n    --cenx-brand: #1f3f7a;", $css);
+        self::assertStringContainsString(":root[lang] {\n    --tx9-brand: #1f3f7a;", $css);
         self::assertStringContainsString('--wc-brand: #1f3f7a;', $css);
-        self::assertStringContainsString('--cenx-topbar-bg: #121d36;', $css);
+        self::assertStringContainsString('--tx9-topbar-bg: #121d36;', $css);
         // Nacht: Rotlicht, nicht das dunkle Standardschema des modernen Designs
         self::assertStringNotContainsString('[data-design="modern"]', $css);
         self::assertStringContainsString('--wc-available: #e07650;', $css);
-        self::assertStringContainsString('--cenx-on-brand: #000000;', $css);
+        self::assertStringContainsString('--tx9-on-brand: #000000;', $css);
     }
 
     public function testDarkHeaderTintsModernButtons(): void

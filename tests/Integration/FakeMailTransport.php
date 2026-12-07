@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Mail\MailException;
-use Cenx\Mail\MailTransport;
+use Tx9\Mail\MailException;
+use Tx9\Mail\MailTransport;
 
 /**
  * Nimmt Nachrichten entgegen, statt sie zu verschicken.

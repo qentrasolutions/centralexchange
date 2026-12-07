@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning\Redirect;
+namespace Tx9\Provisioning\Redirect;
 
 use RuntimeException;
 
 /**
  * Redirection-Dienst eines Herstellers (Zero-Touch): Ein fabrikneues Telefon
  * fragt beim ersten Start den Dienst seines Herstellers, wo es seine
- * Konfiguration bekommt. CENX trägt dort MAC-Adresse, Adresse und den
+ * Konfiguration bekommt. TX9 trägt dort MAC-Adresse, Adresse und den
  * eigenen Zugang des Telefons ein.
  */
 interface RedirectService

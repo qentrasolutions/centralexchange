@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Admin\Modules\PhonesModule;
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Provisioning\Provisioning;
-use Cenx\Provisioning\Redirect\GrandstreamGdms;
-use Cenx\Provisioning\Redirect\RedirectSettings;
-use Cenx\Provisioning\Redirect\Redirector;
-use Cenx\Provisioning\Redirect\YealinkYmcs;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\SecretGenerator;
-use Cenx\View\View;
+use Tx9\Admin\Modules\PhonesModule;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Provisioning\Provisioning;
+use Tx9\Provisioning\Redirect\GrandstreamGdms;
+use Tx9\Provisioning\Redirect\RedirectSettings;
+use Tx9\Provisioning\Redirect\Redirector;
+use Tx9\Provisioning\Redirect\YealinkYmcs;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\SecretGenerator;
+use Tx9\View\View;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
@@ -100,7 +100,7 @@ final class PhoneProvisioningController
             $secretsGiven = array_filter(RedirectSettings::SECRETS, static fn (string $n): bool => $in[$n] !== '');
             if ($this->box === null && $secretsGiven !== []) {
                 throw new InvalidArgumentException(t(
-                    'Ohne app_key in der Konfiguration kann CENX keine Zugänge verschlüsselt speichern.',
+                    'Ohne app_key in der Konfiguration kann TX9 keine Zugänge verschlüsselt speichern.',
                 ));
             }
         } catch (InvalidArgumentException $e) {
@@ -174,7 +174,7 @@ final class PhoneProvisioningController
         if ($rows === []) {
             $this->modules->setFlash(
                 null,
-                t('Kein Telefon mit Nebenstelle: Ohne Anmeldung erreicht CENX das Telefon nicht.'),
+                t('Kein Telefon mit Nebenstelle: Ohne Anmeldung erreicht TX9 das Telefon nicht.'),
             );
 
             return Response::redirect($back);

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
 
 /**
  * Interner Chat im Webclient über die echte Kernel-Verdrahtung.
@@ -41,7 +41,7 @@ final class ChatWebTest extends DatabaseTestCase
             . ' VALUES (?, ?, ?, ?, ?, ?)',
         )->execute(['101', 'Anna Berger', $this->ids['anna'], '101-abcdef', 'SecretAnna1234567', '1234']);
 
-        $this->dir = sys_get_temp_dir() . '/cenx-chat-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-chat-' . bin2hex(random_bytes(4));
         mkdir($this->dir . '/var', 0777, true);
         $this->engine = new FakeEngine();
         $this->clients = [];

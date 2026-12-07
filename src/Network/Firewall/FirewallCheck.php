@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
-use Cenx\Network\NetworkSettings;
+use Tx9\Network\NetworkSettings;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -14,14 +14,14 @@ use RuntimeException;
  * Vom Server aus geprüft werden: öffentliche Adresse und NAT-Verhalten über
  * öffentliche STUN-Server, DNS, und ob die Dienste lokal laufen. Ob Ports von
  * außen erreichbar sind und ob ein SIP-ALG im Router steckt, kann nur eine
- * Gegenstelle außerhalb des eigenen Netzes feststellen (bin/cenx-firewall-probe).
+ * Gegenstelle außerhalb des eigenen Netzes feststellen (bin/tx9-firewall-probe).
  * Ohne Gegenstelle bleiben diese Punkte ehrlich „nicht geprüft“.
  *
  * Läuft als www-data und braucht keine root-Rechte. Asterisk wird nicht angehalten.
  */
 final class FirewallCheck
 {
-    public const MARKER_FILE = '/.well-known/acme-challenge/cenx-id';
+    public const MARKER_FILE = '/.well-known/acme-challenge/tx9-id';
     /** So viele Ports aus dem RTP-Bereich werden stichprobenartig getestet. */
     public const RTP_SAMPLES = 12;
 
@@ -204,7 +204,7 @@ final class FirewallCheck
         $host = $f->fqdn !== '' ? $f->fqdn : $target;
 
         $rtpSockets = $this->bindRtpSamples($f);
-        $payload = 'CENX-RTP ' . $nonce;
+        $payload = 'TX9-RTP ' . $nonce;
         $request = [
             'version' => ProbeClient::PROTOCOL_VERSION,
             'nonce' => $nonce,
@@ -409,11 +409,11 @@ final class FirewallCheck
         return "OPTIONS sip:{$target} SIP/2.0\r\n"
             . 'Via: SIP/2.0/' . strtoupper($transport) . " {$localIp}:{$localPort};branch=z9hG4bK{$id};rport\r\n"
             . "Max-Forwards: 70\r\n"
-            . "From: <sip:cenx-check@{$localIp}>;tag={$id}\r\n"
+            . "From: <sip:tx9-check@{$localIp}>;tag={$id}\r\n"
             . "To: <sip:{$target}>\r\n"
-            . "Call-ID: {$id}@cenx-check\r\n"
+            . "Call-ID: {$id}@tx9-check\r\n"
             . "CSeq: 1 OPTIONS\r\n"
-            . "User-Agent: CENX firewall check\r\n"
+            . "User-Agent: TX9 firewall check\r\n"
             . "Content-Length: 0\r\n\r\n";
     }
 

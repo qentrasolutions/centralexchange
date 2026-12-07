@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Http\Router;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Http\Router;
 use PHPUnit\Framework\TestCase;
 
 final class RouterTest extends TestCase

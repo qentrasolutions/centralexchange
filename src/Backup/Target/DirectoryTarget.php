@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
-use Cenx\Backup\ArchiveName;
+use Tx9\Backup\ArchiveName;
 use RuntimeException;
 
 /**
@@ -74,7 +74,10 @@ final class DirectoryTarget implements BackupTarget
     public function list(): array
     {
         $this->test();
-        $names = array_map('basename', glob($this->directory . '/cenx-backup-*') ?: []);
+        $names = [];
+        foreach (ArchiveName::PREFIXES as $prefix) {
+            array_push($names, ...array_map('basename', glob($this->directory . '/' . $prefix . '-backup-*') ?: []));
+        }
 
         return array_values(array_filter($names, ArchiveName::isBackup(...)));
     }
@@ -82,7 +85,7 @@ final class DirectoryTarget implements BackupTarget
     public function delete(string $name): void
     {
         if (!ArchiveName::isBackup($name)) {
-            throw new RuntimeException(t('Nur Sicherungen von CENX werden gelöscht.'));
+            throw new RuntimeException(t('Nur Sicherungen von TX9 werden gelöscht.'));
         }
         $path = $this->directory . '/' . $name;
         if (is_file($path) && !@unlink($path)) {

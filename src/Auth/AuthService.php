@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Auth;
+namespace Tx9\Auth;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Http\Session;
+use Tx9\Audit\AuditLogger;
+use Tx9\Http\Session;
 
 final class AuthService
 {

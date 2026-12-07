@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Asterisk\AmiClient;
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Asterisk\AsteriskEngine;
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Event\EventLog;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Asterisk\AmiClient;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Asterisk\AsteriskEngine;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Event\EventLog;
+use Tx9\Settings\SettingsRepository;
 
 /**
  * Gegen ein laufendes Asterisk. Nur mit
- *   CENX_TEST_AMI_SECRET=…  (AMI-Benutzer cenx auf 127.0.0.1:5038)
- *   CENX_TEST_ASTERISK_DIR=/etc/asterisk/cenx
+ *   TX9_TEST_AMI_SECRET=…  (AMI-Benutzer tx9 auf 127.0.0.1:5038)
+ *   TX9_TEST_ASTERISK_DIR=/etc/asterisk/tx9
  */
 final class AsteriskTest extends DatabaseTestCase
 {
@@ -24,12 +24,12 @@ final class AsteriskTest extends DatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $secret = getenv('CENX_TEST_AMI_SECRET');
-        $dir = getenv('CENX_TEST_ASTERISK_DIR');
+        $secret = getenv('TX9_TEST_AMI_SECRET');
+        $dir = getenv('TX9_TEST_ASTERISK_DIR');
         if (!$secret || !$dir) {
-            self::markTestSkipped('CENX_TEST_AMI_SECRET/CENX_TEST_ASTERISK_DIR nicht gesetzt.');
+            self::markTestSkipped('TX9_TEST_AMI_SECRET/TX9_TEST_ASTERISK_DIR nicht gesetzt.');
         }
-        $this->ami = new AmiClient('127.0.0.1', 5038, 'cenx', $secret);
+        $this->ami = new AmiClient('127.0.0.1', 5038, 'tx9', $secret);
         $this->dir = $dir;
     }
 
@@ -59,7 +59,7 @@ final class AsteriskTest extends DatabaseTestCase
 
         $names = array_column($this->ami->listAction('PJSIPShowEndpoints'), 'ObjectName');
         self::assertContains('cxtest200', $names);
-        self::assertContains('cenx-trunk-7', $names);
+        self::assertContains('tx9-trunk-7', $names);
 
         $status = $engine->status();
         self::assertTrue($status->connected);
@@ -69,7 +69,7 @@ final class AsteriskTest extends DatabaseTestCase
 
     public function testWrongSecretMeansNotConnected(): void
     {
-        $status = (new AsteriskEngine(new AmiClient('127.0.0.1', 5038, 'cenx', 'falsch')))->status();
+        $status = (new AsteriskEngine(new AmiClient('127.0.0.1', 5038, 'tx9', 'falsch')))->status();
 
         self::assertFalse($status->connected);
     }
@@ -103,41 +103,41 @@ final class AsteriskTest extends DatabaseTestCase
         );
         self::assertTrue($configurator->apply(true));
 
-        $state = $this->ami->action('ExtensionState', ['Exten' => '771', 'Context' => 'cenx-internal']);
-        self::assertSame('park:771@cenx-park-3', $state['Hint'] ?? null, 'Position mit Hinweis für BLF');
+        $state = $this->ami->action('ExtensionState', ['Exten' => '771', 'Context' => 'tx9-internal']);
+        self::assertSame('park:771@tx9-park-3', $state['Hint'] ?? null, 'Position mit Hinweis für BLF');
 
         // *0 parkt den Anrufer im ersten Parkplatz
         $this->ami->action('Originate', [
-            'Channel' => 'Local/*0@cenx-internal',
+            'Channel' => 'Local/*0@tx9-internal',
             'Application' => 'Wait',
             'Data' => '20',
             'CallerID' => '"Kunde" <06641234567>',
             'Async' => 'true',
         ]);
         $parked = $this->waitFor(static fn (): array => $engine->parkedCalls());
-        self::assertSame('cenx-lot-3', $parked[0]['lot']);
+        self::assertSame('tx9-lot-3', $parked[0]['lot']);
         self::assertSame('771', $parked[0]['space']);
         self::assertSame('06641234567', $parked[0]['number']);
-        $state = $this->ami->action('ExtensionState', ['Exten' => '771', 'Context' => 'cenx-internal']);
+        $state = $this->ami->action('ExtensionState', ['Exten' => '771', 'Context' => 'tx9-internal']);
         self::assertSame('1', $state['Status'] ?? null, 'Position belegt');
 
         // Eingeladen: ohne PIN als Teilnehmer im Raum
         $this->ami->action('Originate', [
-            'Channel' => 'Local/invited@cenx-conf-4',
+            'Channel' => 'Local/invited@tx9-conf-4',
             'Application' => 'Wait',
             'Data' => '20',
             'CallerID' => '"Gast" <06607654321>',
             'Async' => 'true',
         ]);
         $rooms = $this->waitFor(static fn (): array => $engine->conferences());
-        $participant = $rooms['cenx-room-4']['participants'][0];
+        $participant = $rooms['tx9-room-4']['participants'][0];
         self::assertFalse($participant['moderator']);
         self::assertFalse($participant['muted']);
-        $engine->conferenceAction('cenx-room-4', 'mute', $participant['channel']);
-        self::assertTrue($engine->conferences()['cenx-room-4']['participants'][0]['muted']);
-        $engine->conferenceAction('cenx-room-4', 'lock');
-        self::assertTrue($engine->conferences()['cenx-room-4']['locked']);
-        $engine->conferenceAction('cenx-room-4', 'kick', $participant['channel']);
+        $engine->conferenceAction('tx9-room-4', 'mute', $participant['channel']);
+        self::assertTrue($engine->conferences()['tx9-room-4']['participants'][0]['muted']);
+        $engine->conferenceAction('tx9-room-4', 'lock');
+        self::assertTrue($engine->conferences()['tx9-room-4']['locked']);
+        $engine->conferenceAction('tx9-room-4', 'kick', $participant['channel']);
         $this->ami->action('Hangup', ['Channel' => '/^Local/']);
     }
 

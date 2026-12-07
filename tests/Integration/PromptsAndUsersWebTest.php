@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserProfile;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserProfile;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
 
 /**
  * Ansagen-Bibliothek (Aufnahme im Browser und per Telefon, Verwendung in
@@ -33,7 +33,7 @@ final class PromptsAndUsersWebTest extends DatabaseTestCase
         $this->adminId = (new UserRepository($this->pdo()))
             ->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
 
-        $this->dir = sys_get_temp_dir() . '/cenx-pu-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-pu-' . bin2hex(random_bytes(4));
         foreach (['asterisk', 'sounds', 'recordings', 'inbox'] as $sub) {
             mkdir($this->dir . '/' . $sub, 0777, true);
         }
@@ -176,8 +176,8 @@ final class PromptsAndUsersWebTest extends DatabaseTestCase
         $plan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
         self::assertStringContainsString("Playback({$this->dir}/sounds/prompt-{$greeting})", $plan);
         self::assertStringContainsString("Playback({$this->dir}/sounds/prompt-{$night})", $plan);
-        self::assertStringContainsString('[cenx-promptrec]', $plan);
-        self::assertStringContainsString('set_var=CENX_PROMPTREC=1', (string) file_get_contents($this->dir . '/asterisk/pjsip.conf'));
+        self::assertStringContainsString('[tx9-promptrec]', $plan);
+        self::assertStringContainsString('set_var=TX9_PROMPTREC=1', (string) file_get_contents($this->dir . '/asterisk/pjsip.conf'));
         self::assertStringContainsString("periodic-announce={$this->dir}/sounds/prompt-{$night}", (string) file_get_contents($this->dir . '/asterisk/queues.conf'));
 
         $this->post('/prompts/delete', ['id' => (string) $night]);
@@ -205,7 +205,7 @@ final class PromptsAndUsersWebTest extends DatabaseTestCase
             $this->pdo()->query("SELECT value FROM settings WHERE name = 'default_moh_id'")->fetchColumn(),
         );
         self::assertStringContainsString(
-            "moh_suggest=cenx-moh-{$moh}",
+            "moh_suggest=tx9-moh-{$moh}",
             (string) file_get_contents($this->dir . '/asterisk/pjsip.conf'),
         );
 

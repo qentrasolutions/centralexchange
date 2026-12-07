@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
 use RuntimeException;
 
@@ -130,7 +130,7 @@ final class AmiClient
             throw new RuntimeException('Keine AMI-Verbindung');
         }
 
-        $id = 'cenx-' . (++$this->actionId);
+        $id = 'tx9-' . (++$this->actionId);
         $packet = "Action: {$action}\r\nActionID: {$id}\r\n";
         foreach ($fields as $key => $value) {
             if (preg_match('/[\r\n]/', $key . $value)) {

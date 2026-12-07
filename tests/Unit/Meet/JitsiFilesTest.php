@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Meet;
+namespace Tx9\Tests\Unit\Meet;
 
-use Cenx\Meet\JitsiFiles;
-use Cenx\Meet\JitsiSettings;
+use Tx9\Meet\JitsiFiles;
+use Tx9\Meet\JitsiSettings;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Anpassung der Dateien eines lokal installierten Jitsi Meet (bin/cenx-system jitsi-apply).
+ * Anpassung der Dateien eines lokal installierten Jitsi Meet (bin/tx9-system jitsi-apply).
  * Die Vorlagen entsprechen dem, was die Debian-Pakete von Jitsi anlegen.
  */
 final class JitsiFilesTest extends TestCase
@@ -51,7 +51,7 @@ LUA;
 
     private static function settings(int $max = 12, string $secret = 'geheim-0123456789-0123456789-0123456789'): JitsiSettings
     {
-        return new JitsiSettings(true, 'meet.example.at', 'cenx', $secret, $max, true, true, 20500);
+        return new JitsiSettings(true, 'meet.example.at', 'tx9', $secret, $max, true, true, 20500);
     }
 
     public function testProsodyRequiresTokensAndLimitsParticipants(): void
@@ -59,7 +59,7 @@ LUA;
         $out = JitsiFiles::prosody(self::PROSODY, self::settings());
 
         self::assertStringContainsString('authentication = "token" -- do not delete me', $out);
-        self::assertStringContainsString('app_id = "cenx"', $out);
+        self::assertStringContainsString('app_id = "tx9"', $out);
         self::assertStringContainsString('app_secret = "geheim-0123456789-0123456789-0123456789"', $out);
         self::assertStringContainsString('allow_empty_token = false', $out);
         self::assertStringNotContainsString('example_app_id', $out);
@@ -102,7 +102,7 @@ LUA;
         $applied = JitsiFiles::prosody(self::PROSODY, self::settings());
         self::assertSame([], JitsiFiles::tokenProblems($applied, self::settings(), true));
 
-        // Geheimnis in CENX geändert, Prosody hat noch das alte (z. B. Jitsi auf eigenem Server)
+        // Geheimnis in TX9 geändert, Prosody hat noch das alte (z. B. Jitsi auf eigenem Server)
         $other = self::settings(secret: 'anderes-0123456789-0123456789-0123456789');
         self::assertSame([JitsiFiles::PROBLEM_SECRET], JitsiFiles::tokenProblems($applied, $other, true));
 
@@ -113,7 +113,7 @@ LUA;
         // So schreibt es das Paket jitsi-meet-tokens selbst (ohne Leerzeichen)
         $package = str_replace(
             ['authentication = "jitsi-anonymous"', '--app_id="example_app_id"', '--app_secret="example_app_secret"', '--"token_verification"'],
-            ['authentication = "token"', 'app_id="cenx"', 'app_secret="geheim-0123456789-0123456789-0123456789"', '"token_verification"'],
+            ['authentication = "token"', 'app_id="tx9"', 'app_secret="geheim-0123456789-0123456789-0123456789"', '"token_verification"'],
             self::PROSODY,
         );
         self::assertSame([], JitsiFiles::tokenProblems($package, self::settings(), true));
@@ -131,11 +131,11 @@ LUA;
         $js = "var config = {\n    hosts: { domain: 'meet.example.at' },\n};\n";
         $out = JitsiFiles::meetConfig($js, self::settings());
         self::assertStringStartsWith($js === '' ? '' : 'var config = {', $out);
-        self::assertStringContainsString("config.dynamicBrandingUrl = 'https://meet.example.at/cenx-branding';", $out);
+        self::assertStringContainsString("config.dynamicBrandingUrl = 'https://meet.example.at/tx9-branding';", $out);
         self::assertStringContainsString('config.disableDeepLinking = true;', $out);
         self::assertSame($out, JitsiFiles::meetConfig($out, self::settings()));
 
-        $off = new JitsiSettings(true, 'meet.example.at', 'cenx', 'geheim-0123456789-0123456789-0123456789', 12, true, false, 20500);
+        $off = new JitsiSettings(true, 'meet.example.at', 'tx9', 'geheim-0123456789-0123456789-0123456789', 12, true, false, 20500);
         $without = JitsiFiles::meetConfig($out, $off);
         self::assertStringNotContainsString('dynamicBrandingUrl', $without);
         self::assertSame(1, substr_count($without, JitsiFiles::BEGIN));
@@ -166,23 +166,23 @@ LUA;
     DocumentRoot "/usr/share/jitsi-meet"
 </VirtualHost>
 CONF;
-        $out = JitsiFiles::apache($site, '/var/lib/cenx/acme');
+        $out = JitsiFiles::apache($site, '/var/lib/tx9/acme');
         self::assertStringNotContainsString('Redirect permanent', $out);
-        self::assertStringContainsString('Alias /.well-known/acme-challenge/ /var/lib/cenx/acme/.well-known/acme-challenge/', $out);
-        self::assertStringContainsString('ProxyPass /cenx-branding https://127.0.0.1/meet/branding', $out);
-        self::assertStringContainsString('ProxyPass /cenx-logo https://127.0.0.1/branding/logo', $out);
+        self::assertStringContainsString('Alias /.well-known/acme-challenge/ /var/lib/tx9/acme/.well-known/acme-challenge/', $out);
+        self::assertStringContainsString('ProxyPass /tx9-branding https://127.0.0.1/meet/branding', $out);
+        self::assertStringContainsString('ProxyPass /tx9-logo https://127.0.0.1/branding/logo', $out);
         self::assertStringContainsString('SSLCertificateFile /etc/jitsi/meet/meet.example.at.crt', $out);
-        self::assertSame($out, JitsiFiles::apache($out, '/var/lib/cenx/acme'));
+        self::assertSame($out, JitsiFiles::apache($out, '/var/lib/tx9/acme'));
 
-        $withCert = JitsiFiles::apache($out, '/var/lib/cenx/acme', '/etc/cenx/tls/fullchain.pem', '/etc/cenx/tls/privkey.pem');
-        self::assertStringContainsString('SSLCertificateFile /etc/cenx/tls/fullchain.pem', $withCert);
-        self::assertStringContainsString('SSLCertificateKeyFile /etc/cenx/tls/privkey.pem', $withCert);
+        $withCert = JitsiFiles::apache($out, '/var/lib/tx9/acme', '/etc/tx9/tls/fullchain.pem', '/etc/tx9/tls/privkey.pem');
+        self::assertStringContainsString('SSLCertificateFile /etc/tx9/tls/fullchain.pem', $withCert);
+        self::assertStringContainsString('SSLCertificateKeyFile /etc/tx9/tls/privkey.pem', $withCert);
         self::assertSame(2, substr_count($withCert, JitsiFiles::BEGIN));
     }
 
     public function testValuesCannotBreakOutOfLuaStrings(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new JitsiSettings(true, 'meet.example.at', 'cenx', 'geheim"; os.execute("x") --0123456789', 12);
+        new JitsiSettings(true, 'meet.example.at', 'tx9', 'geheim"; os.execute("x") --0123456789', 12);
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Reports;
+namespace Tx9\Reports;
 
 use DateTimeImmutable;
 use PDO;
@@ -14,8 +14,8 @@ use PDO;
 final class CallRecords
 {
     /** Richtung aus den Kanälen: Trunk als Anrufer = eingehend, Trunk als Ziel = ausgehend. */
-    public const DIRECTION_SQL = "CASE WHEN channel LIKE 'PJSIP/cenx-trunk-%' THEN 'in'"
-        . " WHEN dstchannel LIKE 'PJSIP/cenx-trunk-%' THEN 'out' ELSE 'internal' END";
+    public const DIRECTION_SQL = "CASE WHEN channel LIKE 'PJSIP/tx9-trunk-%' THEN 'in'"
+        . " WHEN dstchannel LIKE 'PJSIP/tx9-trunk-%' THEN 'out' ELSE 'internal' END";
 
     public const DISPOSITIONS = ['ANSWERED', 'NO ANSWER', 'BUSY', 'FAILED', 'CONGESTION'];
 
@@ -179,7 +179,7 @@ final class CallRecords
             "SELECT q.name, q.number, COUNT(c.id) AS calls, SUM(c.disposition = 'ANSWERED' AND c.lastapp = 'Queue' "
                 . "AND c.dstchannel <> '') AS answered,"
             . ' AVG(c.duration - c.billsec) AS avg_wait'
-            . " FROM queues q JOIN cdr c ON c.dcontext = CONCAT('cenx-queue-', q.id) AND {$where}"
+            . " FROM queues q JOIN cdr c ON c.dcontext = CONCAT('tx9-queue-', q.id) AND {$where}"
             . ' GROUP BY q.id, q.name, q.number ORDER BY q.name',
         );
         $queues->execute($params);

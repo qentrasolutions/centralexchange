@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Pbx\PbxEngine;
+use Tx9\Pbx\PbxEngine;
 
 /**
  * Sprachnachrichten einer Mailbox für den Webclient (F-WC-17).

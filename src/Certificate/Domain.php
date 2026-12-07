@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Certificate;
+namespace Tx9\Certificate;
 
 use InvalidArgumentException;
 

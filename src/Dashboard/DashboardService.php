@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Dashboard;
+namespace Tx9\Dashboard;
 
-use Cenx\Backup\Schedule;
-use Cenx\Event\EventLog;
-use Cenx\Pbx\PbxEngine;
+use Tx9\Backup\Schedule;
+use Tx9\Event\EventLog;
+use Tx9\Pbx\PbxEngine;
 use PDO;
 
 /**

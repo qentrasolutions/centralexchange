@@ -1,0 +1,16 @@
+# TX9 Telefonanlage: tägliche Wartung. Eingerichtet von install.sh.
+# - Feiertage und Sperrtage des neuen Tages in die Zeitsteuerung übernehmen
+# - Aufzeichnungen nach Ablauf der Aufbewahrungsfrist löschen (NF-DS-04)
+# - per Telefon (*77) aufgenommene Ansagen übernehmen (minütlich)
+# - E-Mails verschicken: Sprachnachrichten, verpasste Anrufe, Systembenachrichtigungen (minütlich)
+# - Fax: empfangene Faxe übernehmen und mailen, Sendungen starten und wiederholen (minütlich)
+# - Knotenverbund: Herzschlag und Wege zu anderen TX9-Knoten (läuft jeweils knapp eine Minute;
+#   ist der Verbund ausgeschaltet, endet der Aufruf sofort)
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+5 0 * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 asterisk:apply >>/var/log/tx9-telephony.log 2>&1
+* * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 prompts:import >>/var/log/tx9-telephony.log 2>&1
+30 3 * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 recordings:cleanup >>/var/log/tx9-telephony.log 2>&1
+* * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 mail:run >>/var/log/tx9-telephony.log 2>&1
+* * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 fax:run >>/var/log/tx9-telephony.log 2>&1
+* * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 mesh:run >>/var/log/tx9-mesh.log 2>&1

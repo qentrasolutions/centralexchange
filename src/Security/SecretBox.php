@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Security;
+namespace Tx9\Security;
 
 use InvalidArgumentException;
 use RuntimeException;
@@ -20,7 +20,7 @@ final class SecretBox
         $key = base64_decode($base64Key, true);
         if ($key === false || strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
             throw new InvalidArgumentException(
-                'app_key fehlt oder ist ungültig. Neuen Schlüssel erzeugen mit: bin/cenx key:generate',
+                'app_key fehlt oder ist ungültig. Neuen Schlüssel erzeugen mit: bin/tx9 key:generate',
             );
         }
         $this->key = $key;

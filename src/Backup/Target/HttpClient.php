@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
 use CurlHandle;
 use RuntimeException;
@@ -97,7 +97,7 @@ class HttpClient
             CURLOPT_LOW_SPEED_TIME => 60,
             CURLOPT_SSL_VERIFYPEER => $verifyTls,
             CURLOPT_SSL_VERIFYHOST => $verifyTls ? 2 : 0,
-            CURLOPT_USERAGENT => 'CENX-Backup',
+            CURLOPT_USERAGENT => 'TX9-Backup',
         ]);
 
         return $curl;

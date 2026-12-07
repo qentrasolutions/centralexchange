@@ -2,14 +2,14 @@
 /**
  * Berichte (F-REP-03) und Live-Ansicht der Warteschlangen (F-CC-03).
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array{from: string, to: string, q: string, direction: string, disposition: string} $filter
  * @var array<string, mixed> $report
  * @var array<string, array{waiting: int, longest_wait: int, completed: int, abandoned: int, agents: list<array{name: string, status: string, paused: bool, calls: int}>}> $live
  * @var array<string, string> $queueNames
  * @var bool $mask
  */
-use Cenx\Reports\CallRecords;
+use Tx9\Reports\CallRecords;
 
 $labels = ['in' => t('Eingehend'), 'out' => t('Ausgehend'), 'internal' => t('Intern')];
 $maxDay = max(1, ...array_map(static fn (array $d): int => (int) $d['calls'], $report['daily'] ?: [['calls' => 1]]));
@@ -31,7 +31,7 @@ $maxHour = max(1, ...$report['hours']);
                 <p class="stat__value"><?= e($d['calls'] ?? 0) ?></p>
                 <p class="muted">
                     <?= e(t('{answered} angenommen', ['answered' => $d['answered'] ?? 0])) ?> ·
-                    <?= e(t('Gesprächszeit {time}', ['time' => cenx_duration((int) ($d['talk'] ?? 0))])) ?>
+                    <?= e(t('Gesprächszeit {time}', ['time' => tx9_duration((int) ($d['talk'] ?? 0))])) ?>
                 </p>
             </div>
         <?php endforeach; ?>
@@ -56,7 +56,7 @@ $maxHour = max(1, ...$report['hours']);
                     <tr>
                         <td><?= e($queueNames[$queue] ?? $queue) ?></td>
                         <td><?= e($state['waiting']) ?></td>
-                        <td><?= e(cenx_duration($state['longest_wait'])) ?></td>
+                        <td><?= e(tx9_duration($state['longest_wait'])) ?></td>
                         <td><?= e($free) ?> / <?= e(count($state['agents'])) ?></td>
                         <td><?= e($state['completed']) ?> / <?= e($state['abandoned']) ?></td>
                     </tr>
@@ -118,7 +118,7 @@ $maxHour = max(1, ...$report['hours']);
                     <td><?= e($row['outgoing']) ?></td>
                     <td><?= e($row['incoming']) ?></td>
                     <td><?= e($row['missed']) ?></td>
-                    <td><?= e(cenx_duration((int) $row['talk'])) ?></td>
+                    <td><?= e(tx9_duration((int) $row['talk'])) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -142,7 +142,7 @@ $maxHour = max(1, ...$report['hours']);
                     <td><?= e($row['number']) ?> <?= e($row['name']) ?></td>
                     <td><?= e($row['calls']) ?></td>
                     <td><?= e($row['answered']) ?></td>
-                    <td><?= e(cenx_duration((int) round((float) $row['avg_wait']))) ?></td>
+                    <td><?= e(tx9_duration((int) round((float) $row['avg_wait']))) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

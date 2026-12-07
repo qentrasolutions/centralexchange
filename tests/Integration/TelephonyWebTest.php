@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Navigation\AdminNavigation;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Navigation\AdminNavigation;
 
 /**
  * Verwaltung der Telefonanlage über das Webinterface: jede Seite des Menüs,
@@ -33,7 +33,7 @@ final class TelephonyWebTest extends DatabaseTestCase
         (new UserRepository($this->pdo()))
             ->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
 
-        $this->dir = sys_get_temp_dir() . '/cenx-tel-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-tel-' . bin2hex(random_bytes(4));
         foreach (['asterisk', 'sounds', 'recordings'] as $sub) {
             mkdir($this->dir . '/' . $sub, 0777, true);
         }
@@ -149,7 +149,7 @@ final class TelephonyWebTest extends DatabaseTestCase
         );
 
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertStringContainsString('cenx-rg', $dialplan);
+        self::assertStringContainsString('tx9-rg', $dialplan);
         self::assertStringContainsString('600', $dialplan);
         self::assertGreaterThan(0, $this->engine->reloads);
 
@@ -198,10 +198,10 @@ final class TelephonyWebTest extends DatabaseTestCase
 
         self::assertSame('barge', $this->pdo()->query("SELECT spy_mode FROM extensions WHERE id = {$id}")->fetchColumn());
         $pjsip = (string) file_get_contents($this->dir . '/asterisk/pjsip.conf');
-        self::assertStringContainsString('set_var=CENX_SPY=3', $pjsip);
+        self::assertStringContainsString('set_var=TX9_SPY=3', $pjsip);
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertStringContainsString("[cenx-spy-acl-110]\nexten => 102,1,Return()\n", $dialplan);
-        self::assertStringContainsString('Local/000436641234567@cenx-followme-110/n,30,t)', $dialplan);
+        self::assertStringContainsString("[tx9-spy-acl-110]\nexten => 102,1,Return()\n", $dialplan);
+        self::assertStringContainsString('Local/000436641234567@tx9-followme-110/n,30,t)', $dialplan);
 
         // Ungültiges Ziel: nichts wird gespeichert
         $bad = $this->post('/extensions/save', ['id' => (string) $id, 'followme_number' => ['abc']] + $lead);
@@ -256,10 +256,10 @@ final class TelephonyWebTest extends DatabaseTestCase
 
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
         self::assertStringContainsString('exten => _+431234567XX,1,NoOp(Durchwahlblock Firma)', $dialplan);
-        self::assertStringContainsString("[cenx-did-ext]\nexten => 120,1,Gosub(cenx-ext-120,s,1)", $dialplan);
-        self::assertStringContainsString('Set(CENX_NUM=+43${CENX_NUM:1})', $dialplan);
+        self::assertStringContainsString("[tx9-did-ext]\nexten => 120,1,Gosub(tx9-ext-120,s,1)", $dialplan);
+        self::assertStringContainsString('Set(TX9_NUM=+43${TX9_NUM:1})', $dialplan);
         $pjsip = (string) file_get_contents($this->dir . '/asterisk/pjsip.conf');
-        self::assertStringContainsString('set_var=CENX_OUTBOUND_CID=+43123456720', $pjsip);
+        self::assertStringContainsString('set_var=TX9_OUTBOUND_CID=+43123456720', $pjsip);
         self::assertStringContainsString('client_uri=sip:+431234567@siptrunk.a1.net', $pjsip);
     }
 
@@ -287,10 +287,10 @@ final class TelephonyWebTest extends DatabaseTestCase
         $id = (int) $this->pdo()->lastInsertId();
 
         self::assertSame(303, $this->post('/schedules/mode', ['id' => (string) $id, 'mode' => 'night'])->status);
-        self::assertSame('night', $this->engine->database["cenx/sched{$id}"] ?? null);
+        self::assertSame('night', $this->engine->database["tx9/sched{$id}"] ?? null);
 
         $this->post('/schedules/mode', ['id' => (string) $id, 'mode' => 'auto']);
-        self::assertArrayNotHasKey("cenx/sched{$id}", $this->engine->database);
+        self::assertArrayNotHasKey("tx9/sched{$id}", $this->engine->database);
     }
 
     public function testCallLogAndCsvExport(): void
@@ -298,7 +298,7 @@ final class TelephonyWebTest extends DatabaseTestCase
         $this->pdo()->exec(
             "INSERT INTO cdr (calldate, clid, src, dst, dcontext, channel, dstchannel, lastapp, duration, billsec,"
             . " disposition, amaflags, uniqueid)"
-            . " VALUES (NOW(), '\"Kunde\" <06641234567>', '06641234567', '101', 'cenx-inbound', 'PJSIP/t-1',"
+            . " VALUES (NOW(), '\"Kunde\" <06641234567>', '06641234567', '101', 'tx9-inbound', 'PJSIP/t-1',"
             . " 'PJSIP/101-1', 'Dial', 70, 65, 'ANSWERED', 3, 'u1')",
         );
         $this->login();
@@ -342,8 +342,8 @@ final class TelephonyWebTest extends DatabaseTestCase
 
     public function testPhonesGetCompanyAndPersonalPhonebook(): void
     {
-        $owner = (new \Cenx\Auth\UserRepository($this->pdo()))
-            ->create('eva', 'eva@example.at', 'Eva Lager', 'geheim-12345', \Cenx\Auth\Role::User);
+        $owner = (new \Tx9\Auth\UserRepository($this->pdo()))
+            ->create('eva', 'eva@example.at', 'Eva Lager', 'geheim-12345', \Tx9\Auth\Role::User);
         $this->pdo()->exec(
             "INSERT INTO extensions (number, display_name, user_id, sip_username, sip_secret)"
             . " VALUES ('103', 'Lager', {$owner}, 'e103', 'geheim')",

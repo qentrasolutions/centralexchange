@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Pbx\EngineStatus;
-use Cenx\Pbx\PbxEngine;
+use Tx9\Pbx\EngineStatus;
+use Tx9\Pbx\PbxEngine;
 
 /**
  * Asterisk-Ersatz für Tests: immer verbunden, zählt Reloads.

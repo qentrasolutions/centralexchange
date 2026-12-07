@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mesh;
+namespace Tx9\Mesh;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\MobileDevices;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\MobileDevices;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -18,13 +18,13 @@ use Throwable;
  * Knotenverbund (Lastenheft M-KNO, B-SW-01/02): Herzschlag, Routing-Meldungen,
  * Wege in die Asterisk-Datenbank, Abgleich der Stammdaten, Ausweich-Konten.
  *
- * Ablauf je Herzschlag (tick, Dienst `bin/cenx mesh:run`):
+ * Ablauf je Herzschlag (tick, Dienst `bin/tx9 mesh:run`):
  *  1. lokale Änderungen an Stammdaten erkennen (Replicator::scan)
  *  2. allen bekannten Knoten und den Standortverbindungen „Knotenverbund“ die
  *     eigene Routing-Meldung schicken; die Antwort ist deren Meldung
  *  3. Wege neu berechnen (RouteTable), Zustand in mesh_nodes schreiben,
  *     Ereignisse bei Ausfall und Rückkehr
- *  4. Nummernbereiche in die AstDB (Familie cenxroute) schreiben: Wert ist der
+ *  4. Nummernbereiche in die AstDB (Familie tx9route) schreiben: Wert ist der
  *     PJSIP-Endpunkt des nächsten Knotens, "down" für bekannte, aber nicht
  *     erreichbare Bereiche, "local:<Endpunkt>" für Gäste auf diesem Knoten.
  *     Der Wählplan liest das bei jedem Anruf, ohne Neuladen.
@@ -34,7 +34,7 @@ use Throwable;
  */
 final class MeshService
 {
-    public const ASTDB_FAMILY = 'cenxroute';
+    public const ASTDB_FAMILY = 'tx9route';
     /** Ereignis-Quelle im Protokoll */
     private const SOURCE = 'Knotenverbund';
 
@@ -155,7 +155,7 @@ final class MeshService
                 $this->events->record(
                     Severity::Warning,
                     self::SOURCE,
-                    'CENX-7005',
+                    'TX9-7005',
                     'Antwort von ' . $target['url'] . ' abgelehnt: ' . $e->getMessage(),
                 );
                 continue;
@@ -521,7 +521,7 @@ final class MeshService
 
         foreach ($table as $node => $route) {
             if (!($before[$node] ?? false)) {
-                $this->events->record(Severity::Info, self::SOURCE, 'CENX-7001', sprintf(
+                $this->events->record(Severity::Info, self::SOURCE, 'TX9-7001', sprintf(
                     'Knoten %s ist erreichbar (%s, %d Sprung/Sprünge).',
                     $node,
                     $route['hops'] === 1 ? 'direkt' : 'über ' . implode(' → ', array_slice($route['path'], 0, -1)),
@@ -531,7 +531,7 @@ final class MeshService
         }
         foreach ($unreachable as $node) {
             if ($before[$node]) {
-                $this->events->record(Severity::Warning, self::SOURCE, 'CENX-7002', sprintf(
+                $this->events->record(Severity::Warning, self::SOURCE, 'TX9-7002', sprintf(
                     'Knoten %s ist nicht erreichbar. Seine Nummern bekommen die Ansage „nicht erreichbar“;'
                         . ' dieser Knoten telefoniert lokal weiter.',
                     $node,
@@ -588,7 +588,7 @@ final class MeshService
 
     public static function endpoint(string $node): string
     {
-        return 'cenx-node-' . $node;
+        return 'tx9-node-' . $node;
     }
 
     /**
@@ -616,7 +616,7 @@ final class MeshService
             $this->written = null; // beim nächsten Mal alles neu
             if (empty($state['astdb_failed'])) {
                 // Nur einmal melden, nicht bei jedem Herzschlag
-                $this->events->record(Severity::Error, self::SOURCE, 'CENX-7006', 'Wege nicht in Asterisk '
+                $this->events->record(Severity::Error, self::SOURCE, 'TX9-7006', 'Wege nicht in Asterisk '
                     . 'geschrieben: ' . $e->getMessage());
                 $state['astdb_failed'] = true;
                 $this->saveState($state);
@@ -660,7 +660,7 @@ final class MeshService
             $state['config'] = $signature;
             $this->saveState($state);
         } catch (Throwable $e) {
-            $this->events->record(Severity::Error, self::SOURCE, 'CENX-7006', 'Asterisk-Konfiguration: '
+            $this->events->record(Severity::Error, self::SOURCE, 'TX9-7006', 'Asterisk-Konfiguration: '
                 . $e->getMessage());
         }
     }
@@ -727,7 +727,7 @@ final class MeshService
             if ($result['applied'] > 0) {
                 $applied += $result['applied'];
                 $reload = $reload || $dataset !== 'contacts';
-                $this->events->record(Severity::Info, self::SOURCE, 'CENX-7004', sprintf(
+                $this->events->record(Severity::Info, self::SOURCE, 'TX9-7004', sprintf(
                     '%d Datensatz/Datensätze (%s) von Knoten %s übernommen.',
                     $result['applied'],
                     $dataset,
@@ -735,7 +735,7 @@ final class MeshService
                 ));
             }
             foreach ($result['conflicts'] as $conflict) {
-                $this->events->record(Severity::Warning, self::SOURCE, 'CENX-7003', sprintf(
+                $this->events->record(Severity::Warning, self::SOURCE, 'TX9-7003', sprintf(
                     'Konflikt bei %s: hier und auf Knoten %s während der Trennung geändert; die jüngere Änderung gilt.',
                     $conflict,
                     $node,
@@ -748,7 +748,7 @@ final class MeshService
             try {
                 ($this->applyConfig)();
             } catch (Throwable $e) {
-                $this->events->record(Severity::Error, self::SOURCE, 'CENX-7006', 'Asterisk-Konfiguration: '
+                $this->events->record(Severity::Error, self::SOURCE, 'TX9-7006', 'Asterisk-Konfiguration: '
                     . $e->getMessage());
             }
         }
@@ -828,7 +828,7 @@ final class MeshService
                 if (
                     !preg_match('/^[A-Za-z0-9_.+-]{1,64}$/', $endpoint) || !preg_match('/^[0-9]{2,16}$/', $number)
                     || $secret === '' || preg_match('/[\x00-\x1F\x7F;\s]/', $secret) || isset($own[$base])
-                    || str_starts_with($endpoint, 'cenx-')
+                    || str_starts_with($endpoint, 'tx9-')
                 ) {
                     continue;
                 }
@@ -881,7 +881,7 @@ final class MeshService
         if ($this->settings->get('mesh_local_guests', '[]') !== $json) {
             $this->settings->set('mesh_local_guests', (string) $json);
             if ($guests !== []) {
-                $this->events->record(Severity::Info, self::SOURCE, 'CENX-7007', 'Als Ausweich-Knoten angemeldet: '
+                $this->events->record(Severity::Info, self::SOURCE, 'TX9-7007', 'Als Ausweich-Knoten angemeldet: '
                     . implode(', ', array_keys($guests)));
             }
         }

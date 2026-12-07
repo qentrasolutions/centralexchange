@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PbxData;
-use Cenx\Provisioning\PhoneConfig;
-use Cenx\Telephony\FeatureCodes;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PbxData;
+use Tx9\Provisioning\PhoneConfig;
+use Tx9\Telephony\FeatureCodes;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -97,27 +97,27 @@ final class FeatureCodesTest extends TestCase
         self::assertStringContainsString('exten => *50,1,GotoIf', $conf);
         self::assertStringContainsString('exten => #8,1,Pickup()', $conf);
         self::assertStringContainsString('exten => #9100,1,PickupChan(PJSIP/ext100,p)', $conf);
-        self::assertStringContainsString('exten => *6612,1,Set(CENX_PROMPT_TARGET=0)', $conf);
-        self::assertStringContainsString('exten => _*6612.,1,Set(CENX_PROMPT_TARGET=${FILTER(0123456789,${EXTEN:5})})', $conf);
+        self::assertStringContainsString('exten => *6612,1,Set(TX9_PROMPT_TARGET=0)', $conf);
+        self::assertStringContainsString('exten => _*6612.,1,Set(TX9_PROMPT_TARGET=${FILTER(0123456789,${EXTEN:5})})', $conf);
         self::assertStringContainsString('exten => *31600,1,AddQueueMember', $conf);
         self::assertStringContainsString('exten => *32600,1,RemoveQueueMember', $conf);
         self::assertStringContainsString('exten => *402,1,Answer()', $conf);
         self::assertStringContainsString('exten => *21,1,Answer()', $conf);
-        self::assertStringContainsString('Set(DB(cenx/dnd/${FILTER(0123456789,${CENX_EXTENSION})})=1)', $conf);
+        self::assertStringContainsString('Set(DB(tx9/dnd/${FILTER(0123456789,${TX9_EXTENSION})})=1)', $conf);
         self::assertStringContainsString('exten => *22,1,Answer()', $conf);
         self::assertStringContainsString('exten => _*23X.,1,Answer()', $conf);
-        self::assertStringContainsString('Set(DB(cenx/cf/${FILTER(0123456789,${CENX_EXTENSION})})=${FILTER(0123456789,${EXTEN:3})})', $conf);
+        self::assertStringContainsString('Set(DB(tx9/cf/${FILTER(0123456789,${TX9_EXTENSION})})=${FILTER(0123456789,${EXTEN:3})})', $conf);
         self::assertStringContainsString('exten => *24,1,Answer()', $conf);
         foreach (['*97,', '*8,', '*77,', '*45600', '*46600', '*282,'] as $old) {
             self::assertStringNotContainsString('exten => ' . $old, $conf);
         }
 
         // Nebenstelle beachtet Nicht stören und Umleitung vom Telefon
-        self::assertStringContainsString('GotoIf($[${DB_EXISTS(cenx/dnd/100)}]?busy)', $conf);
-        self::assertStringContainsString('GotoIf($[${DB_EXISTS(cenx/cf/100)}]?phonefwd)', $conf);
+        self::assertStringContainsString('GotoIf($[${DB_EXISTS(tx9/dnd/100)}]?busy)', $conf);
+        self::assertStringContainsString('GotoIf($[${DB_EXISTS(tx9/cf/100)}]?phonefwd)', $conf);
         self::assertStringContainsString(
             ' same => n(phonefwd),NoOp(Umleitung per Telefon)' . "\n"
-            . ' same => n,Dial(Local/${FILTER(0123456789,${DB_RESULT})}@cenx-forward-100/n,,T)',
+            . ' same => n,Dial(Local/${FILTER(0123456789,${DB_RESULT})}@tx9-forward-100/n,,T)',
             $conf,
         );
     }

@@ -2,7 +2,7 @@
 /**
  * Sprachauswahl (F-ADM-08). Ohne JavaScript per Knopf, mit JavaScript sofort.
  *
- * @var \Cenx\I18n\Translator $translator
+ * @var \Tx9\I18n\Translator $translator
  * @var string $class
  * @var array<string, string> $keep Query-Parameter, die erhalten bleiben (z. B. Token)
  */

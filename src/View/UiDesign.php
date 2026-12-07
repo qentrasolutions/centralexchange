@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\View;
+namespace Tx9\View;
 
-use Cenx\Http\Request;
+use Tx9\Http\Request;
 use PDO;
 
 /**
@@ -20,7 +20,9 @@ final class UiDesign
 {
     public const CLASSIC = 'classic';
     public const MODERN = 'modern';
-    public const COOKIE = 'cenx_design';
+    public const COOKIE = 'tx9_design';
+    /** Cookie aus der Zeit vor der Umbenennung, wird gelesen, bis der neue gesetzt ist */
+    public const LEGACY_COOKIE = 'cenx_design';
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -49,7 +51,7 @@ final class UiDesign
 
     public static function fromCookie(Request $request): string
     {
-        return self::normalize($request->cookie(self::COOKIE));
+        return self::normalize($request->cookie(self::COOKIE) ?? $request->cookie(self::LEGACY_COOKIE));
     }
 
     /**

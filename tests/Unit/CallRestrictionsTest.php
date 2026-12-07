@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\CallRestrictions;
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PbxData;
-use Cenx\Telephony\BlocklistImport;
-use Cenx\Telephony\CountryCodes;
-use Cenx\Telephony\RestrictionPresets;
+use Tx9\Asterisk\CallRestrictions;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PbxData;
+use Tx9\Telephony\BlocklistImport;
+use Tx9\Telephony\CountryCodes;
+use Tx9\Telephony\RestrictionPresets;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -69,8 +69,8 @@ final class CallRestrictionsTest extends TestCase
         $files = $this->generate(new PbxData());
 
         self::assertStringNotContainsString('restricted', $files['extensions.conf']);
-        self::assertStringNotContainsString('CENX_EXEMPT', $files['extensions.conf']);
-        self::assertStringNotContainsString('CENX_EXEMPT', $files['pjsip.conf']);
+        self::assertStringNotContainsString('TX9_EXEMPT', $files['extensions.conf']);
+        self::assertStringNotContainsString('TX9_EXEMPT', $files['pjsip.conf']);
     }
 
     public function testOutboundRestrictionWithExceptionsForExtensionAndGroup(): void
@@ -89,28 +89,28 @@ final class CallRestrictionsTest extends TestCase
         $pjsip = $files['pjsip.conf'];
 
         // Nach der Berechtigungsstufe, vor dem Wählen
-        $route = substr($plan, (int) strpos($plan, '[cenx-route]'));
+        $route = substr($plan, (int) strpos($plan, '[tx9-route]'));
         $denied = strpos($route, '?denied)');
-        $restricted = strpos($route, 'REGEX("^(0900|0930)" ${EXTEN})} & ${REGEX("-4-" ${CENX_EXEMPT})} = 0]?restricted)');
+        $restricted = strpos($route, 'REGEX("^(0900|0930)" ${EXTEN})} & ${REGEX("-4-" ${TX9_EXEMPT})} = 0]?restricted)');
         self::assertNotFalse($restricted);
         self::assertLessThan($restricted, $denied);
         self::assertLessThan(strpos($route, 'Dial(PJSIP/'), $restricted);
-        self::assertStringContainsString('REGEX("^(00870|00881)" ${EXTEN})} & ${REGEX("-5-" ${CENX_EXEMPT})} = 0]?restricted)', $route);
+        self::assertStringContainsString('REGEX("^(00870|00881)" ${EXTEN})} & ${REGEX("-5-" ${TX9_EXEMPT})} = 0]?restricted)', $route);
         self::assertStringContainsString(' same => n(restricted),NoOp(Gesperrte Rufnummer ${EXTEN})', $route);
 
         // 101 ist selbst ausgenommen, 102 über die Gruppe, 100 gar nicht
-        self::assertStringContainsString('set_var=CENX_EXEMPT=-4-', $pjsip);
-        self::assertSame(4, substr_count($pjsip, 'set_var=CENX_EXEMPT=-4-'), 'Telefon und Browser je Nebenstelle');
-        self::assertStringContainsString("[cenx-forward-100]\nexten => _X.,1,Set(CENX_PERM=4)\n same => n,Set(CENX_OUTBOUND_CID=)\n"
-            . " same => n,Set(CENX_EXEMPT=)\n", $plan);
-        self::assertStringContainsString(" same => n,Set(CENX_EXEMPT=-4-)\n same => n,Goto(cenx-internal,\${EXTEN},1)", $plan);
+        self::assertStringContainsString('set_var=TX9_EXEMPT=-4-', $pjsip);
+        self::assertSame(4, substr_count($pjsip, 'set_var=TX9_EXEMPT=-4-'), 'Telefon und Browser je Nebenstelle');
+        self::assertStringContainsString("[tx9-forward-100]\nexten => _X.,1,Set(TX9_PERM=4)\n same => n,Set(TX9_OUTBOUND_CID=)\n"
+            . " same => n,Set(TX9_EXEMPT=)\n", $plan);
+        self::assertStringContainsString(" same => n,Set(TX9_EXEMPT=-4-)\n same => n,Goto(tx9-internal,\${EXTEN},1)", $plan);
 
-        // Notrufe laufen nicht über cenx-route
-        self::assertStringContainsString("exten => 112,1,Goto(cenx-emergency,112,1)\n", $plan);
+        // Notrufe laufen nicht über tx9-route
+        self::assertStringContainsString("exten => 112,1,Goto(tx9-emergency,112,1)\n", $plan);
 
         // "both" prüft auch eingehende Anrufer
-        self::assertStringContainsString('GotoIf(${REGEX("^(00870|00881)" ${CENX_CALLER})}?block)', $plan);
-        self::assertStringNotContainsString('REGEX("^(0900|0930)" ${CENX_CALLER})', $plan);
+        self::assertStringContainsString('GotoIf(${REGEX("^(00870|00881)" ${TX9_CALLER})}?block)', $plan);
+        self::assertStringNotContainsString('REGEX("^(0900|0930)" ${TX9_CALLER})', $plan);
     }
 
     public function testInboundOnlyRestrictionDoesNotTouchOutboundRoute(): void
@@ -120,8 +120,8 @@ final class CallRestrictionsTest extends TestCase
         ]))['extensions.conf'];
 
         self::assertStringNotContainsString('?restricted)', $plan);
-        self::assertStringContainsString('Set(CENX_CALLER=00${CENX_CALLER:1})', $plan);
-        self::assertStringContainsString('GotoIf(${REGEX("^(00234)" ${CENX_CALLER})}?block)', $plan);
+        self::assertStringContainsString('Set(TX9_CALLER=00${TX9_CALLER:1})', $plan);
+        self::assertStringContainsString('GotoIf(${REGEX("^(00234)" ${TX9_CALLER})}?block)', $plan);
     }
 
     public function testBlockedNumbersPerDirection(): void
@@ -131,8 +131,8 @@ final class CallRestrictionsTest extends TestCase
             blockedOutbound: ['+436641234567', '0049301234567'],
         ))['extensions.conf'];
 
-        self::assertStringContainsString('GotoIf($[${DIALPLAN_EXISTS(cenx-blocked-out,${EXTEN},1)}]?restricted)', $plan);
-        $out = substr($plan, (int) strpos($plan, '[cenx-blocked-out]'));
+        self::assertStringContainsString('GotoIf($[${DIALPLAN_EXISTS(tx9-blocked-out,${EXTEN},1)}]?restricted)', $plan);
+        $out = substr($plan, (int) strpos($plan, '[tx9-blocked-out]'));
         $out = substr($out, 0, (int) strpos($out, "\n\n"));
         self::assertStringContainsString("exten => 06641234567,1,Return()\n", $out);
         self::assertStringContainsString("exten => 00436641234567,1,Return()\n", $out);
@@ -141,7 +141,7 @@ final class CallRestrictionsTest extends TestCase
         self::assertStringNotContainsString('+', $out);
         self::assertStringNotContainsString('12345678,', $out, 'nur eingehend gesperrt');
 
-        $in = substr($plan, (int) strpos($plan, '[cenx-blocked]'));
+        $in = substr($plan, (int) strpos($plan, '[tx9-blocked]'));
         self::assertStringContainsString("exten => 012345678,1,Hangup(21)\n", $in);
         self::assertStringNotContainsString('06641234567', substr($in, 0, (int) strpos($in, "\n\n")));
     }

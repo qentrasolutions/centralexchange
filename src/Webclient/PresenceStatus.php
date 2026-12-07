@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
 /**
  * Präsenzstatus, den jede Person im Webclient selbst setzt (F-WC-12).

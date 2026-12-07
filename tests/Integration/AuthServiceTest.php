@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\AuthService;
-use Cenx\Auth\LoginResult;
-use Cenx\Auth\LoginThrottle;
-use Cenx\Auth\Role;
-use Cenx\Auth\TwoFactorService;
-use Cenx\Auth\UserRepository;
-use Cenx\Http\ArraySession;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\AuthService;
+use Tx9\Auth\LoginResult;
+use Tx9\Auth\LoginThrottle;
+use Tx9\Auth\Role;
+use Tx9\Auth\TwoFactorService;
+use Tx9\Auth\UserRepository;
+use Tx9\Http\ArraySession;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
 
 final class AuthServiceTest extends DatabaseTestCase
 {

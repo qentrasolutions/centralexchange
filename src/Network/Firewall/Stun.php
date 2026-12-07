@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
 /**
  * Minimaler STUN-Client (RFC 5389, Binding Request) für die Firewall-Prüfung.

@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Event\EventLog;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Mesh\Envelope;
-use Cenx\Mesh\MeshService;
-use Cenx\Mesh\MeshSettings;
-use Cenx\Mesh\MeshTransport;
-use Cenx\Mesh\Replicator;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Event\EventLog;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Mesh\Envelope;
+use Tx9\Mesh\MeshService;
+use Tx9\Mesh\MeshSettings;
+use Tx9\Mesh\MeshTransport;
+use Tx9\Mesh\Replicator;
+use Tx9\Settings\SettingsRepository;
 
 /**
  * Knotenverbund: Admin-Seite, Schnittstelle der Knoten, Herzschlag mit
@@ -47,7 +47,7 @@ final class MeshWebTest extends DatabaseTestCase
         (new UserRepository($this->pdo()))->create('admin', 'admin@example.at', 'Anna', 'geheim-123', Role::SystemAdmin);
         $this->key = MeshSettings::generateKey();
 
-        $this->asteriskDir = sys_get_temp_dir() . '/cenx-mesh-' . bin2hex(random_bytes(4));
+        $this->asteriskDir = sys_get_temp_dir() . '/tx9-mesh-' . bin2hex(random_bytes(4));
         mkdir($this->asteriskDir, 0777, true);
         $this->session = new ArraySession();
         $this->engine = new FakeEngine();
@@ -94,7 +94,7 @@ final class MeshWebTest extends DatabaseTestCase
         $settings = new SettingsRepository($this->pdo());
         self::assertSame('graz', $settings->get('mesh_node_id'));
         self::assertSame('41', $settings->get('mesh_ranges'));
-        self::assertStringContainsString('[cenx-mesh]', (string) file_get_contents($this->asteriskDir . '/extensions.conf'));
+        self::assertStringContainsString('[tx9-mesh]', (string) file_get_contents($this->asteriskDir . '/extensions.conf'));
 
         // Nachbar als Standortverbindung: ohne Vorwahl und Nummernbereich
         $link = $this->post('/bridges/save', [
@@ -104,8 +104,8 @@ final class MeshWebTest extends DatabaseTestCase
         ]);
         self::assertSame(303, $link->status, $link->body);
         self::assertSame('50', (string) $this->pdo()->query('SELECT mesh_cost FROM site_links')->fetchColumn());
-        // Standortverbindungen im Verbund erzeugen keinen eigenen Endpunkt cenx-site-<id>
-        self::assertStringNotContainsString('cenx-site-', (string) file_get_contents($this->asteriskDir . '/pjsip.conf'));
+        // Standortverbindungen im Verbund erzeugen keinen eigenen Endpunkt tx9-site-<id>
+        self::assertStringNotContainsString('tx9-site-', (string) file_get_contents($this->asteriskDir . '/pjsip.conf'));
     }
 
     public function testHelloFromOtherNodeIsAnsweredAndRecorded(): void
@@ -113,7 +113,7 @@ final class MeshWebTest extends DatabaseTestCase
         $this->configure();
         $hello = $this->remoteHello(['standby' => [
             ['endpoint' => '42100', 'number' => '42100', 'name' => 'Bert', 'secret' => 'pw42100', 'srtp' => false],
-            ['endpoint' => 'cenx-trick', 'number' => '42101', 'name' => 'X', 'secret' => 'pw', 'srtp' => false],
+            ['endpoint' => 'tx9-trick', 'number' => '42101', 'name' => 'X', 'secret' => 'pw', 'srtp' => false],
         ], 'to' => 'graz']);
 
         $response = $this->raw('/mesh/v1/hello', $hello);
@@ -149,27 +149,27 @@ final class MeshWebTest extends DatabaseTestCase
         $service = $this->service();
 
         $service->tick();
-        self::assertSame('cenx-node-wien', $this->engine->database['cenxroute/42'] ?? null);
+        self::assertSame('tx9-node-wien', $this->engine->database['tx9route/42'] ?? null);
         $node = $this->pdo()->query("SELECT * FROM mesh_nodes WHERE node_id = 'wien'")->fetch();
         self::assertSame(1, (int) $node['reachable']);
         self::assertSame(50, (int) $node['cost']);
-        self::assertStringContainsString('[cenx-node-wien]', (string) file_get_contents($this->asteriskDir . '/pjsip.conf'));
+        self::assertStringContainsString('[tx9-node-wien]', (string) file_get_contents($this->asteriskDir . '/pjsip.conf'));
 
         // wien antwortet nicht mehr; nach Ablauf der Frist gilt der Bereich als nicht erreichbar
         $this->remote = static fn (): ?array => null;
         $service->tick();
-        self::assertSame('cenx-node-wien', $this->engine->database['cenxroute/42']);
+        self::assertSame('tx9-node-wien', $this->engine->database['tx9route/42']);
         $this->pdo()->exec("UPDATE mesh_nodes SET last_heard = '2020-01-01 00:00:00'");
         $service->tick();
-        self::assertSame('down', $this->engine->database['cenxroute/42']);
-        self::assertSame(1, (int) $this->pdo()->query("SELECT COUNT(*) FROM event_log WHERE event_code = 'CENX-7002'")
+        self::assertSame('down', $this->engine->database['tx9route/42']);
+        self::assertSame(1, (int) $this->pdo()->query("SELECT COUNT(*) FROM event_log WHERE event_code = 'TX9-7002'")
             ->fetchColumn());
 
         // Rückkehr: ohne Neuladen wieder geroutet
         $reloads = $this->engine->reloads;
         $this->remote = fn (string $url, array $payload): ?array => $this->announcement(['to' => $payload['from']]);
         $service->tick();
-        self::assertSame('cenx-node-wien', $this->engine->database['cenxroute/42']);
+        self::assertSame('tx9-node-wien', $this->engine->database['tx9route/42']);
         self::assertSame($reloads, $this->engine->reloads);
     }
 
@@ -200,15 +200,15 @@ final class MeshWebTest extends DatabaseTestCase
             'status' => 'Reachable', 'rtt_ms' => 3,
         ]];
         $service->tick();
-        self::assertArrayNotHasKey('cenxroute/42100', $this->engine->database); // wien ist erreichbar
+        self::assertArrayNotHasKey('tx9route/42100', $this->engine->database); // wien ist erreichbar
         $this->remote = static fn (): ?array => null;
         $this->pdo()->exec("UPDATE mesh_nodes SET last_heard = '2020-01-01 00:00:00'");
         $service->tick();
-        self::assertSame('local:42100', $this->engine->database['cenxroute/42100']);
-        self::assertSame('down', $this->engine->database['cenxroute/42']);
+        self::assertSame('local:42100', $this->engine->database['tx9route/42100']);
+        self::assertSame('down', $this->engine->database['tx9route/42']);
         $announcement = $service->announcement($service->config(), null);
         self::assertSame(['42100'], $announcement['routes'][0]['info']['guests']);
-        self::assertStringContainsString("[42100]\ntype=endpoint\ncontext=cenx-from-guest", (string) file_get_contents(
+        self::assertStringContainsString("[42100]\ntype=endpoint\ncontext=tx9-from-guest", (string) file_get_contents(
             $this->asteriskDir . '/pjsip.conf',
         ));
     }
@@ -296,7 +296,7 @@ final class MeshWebTest extends DatabaseTestCase
 
     private function service(): MeshService
     {
-        $configurator = \Cenx\Asterisk\AsteriskFactory::configurator(
+        $configurator = \Tx9\Asterisk\AsteriskFactory::configurator(
             ['asterisk' => ['config_dir' => $this->asteriskDir]],
             $this->pdo(),
             $this->engine,

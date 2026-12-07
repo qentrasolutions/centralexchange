@@ -1,6 +1,6 @@
 {
-    "name": "qentrasolutions/cenx",
-    "description": "CENX – IP-Telefonanlage mit Webinterface (LAMP + Asterisk)",
+    "name": "qentrasolutions/tx9",
+    "description": "TX9 – IP-Telefonanlage mit Webinterface (LAMP + Asterisk)",
     "type": "project",
     "license": "proprietary",
     "require": {
@@ -16,7 +16,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Cenx\\": "src/"
+            "Tx9\\": "src/"
         },
         "files": [
             "src/View/helpers.php"
@@ -24,7 +24,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Cenx\\Tests\\": "tests/"
+            "Tx9\\Tests\\": "tests/"
         }
     },
     "scripts": {

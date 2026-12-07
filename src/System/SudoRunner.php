@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\System;
+namespace Tx9\System;
 
 /**
  * Ruft den privilegierten Helfer über sudo auf. Die sudoers-Regel aus
@@ -10,7 +10,7 @@ namespace Cenx\System;
  */
 final class SudoRunner implements SystemRunner
 {
-    public const DEFAULT_HELPER = '/usr/local/sbin/cenx-system';
+    public const DEFAULT_HELPER = '/usr/local/sbin/tx9-system';
 
     public function __construct(
         private readonly string $helper = self::DEFAULT_HELPER,

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning\Redirect;
+namespace Tx9\Provisioning\Redirect;
 
-use Cenx\Backup\Target\HttpClient;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Backup\Target\HttpClient;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
 use InvalidArgumentException;
 use Throwable;
 

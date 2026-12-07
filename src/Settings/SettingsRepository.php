@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Settings;
+namespace Tx9\Settings;
 
 use PDO;
 

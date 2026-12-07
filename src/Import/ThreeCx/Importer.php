@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Import\ThreeCx;
+namespace Tx9\Import\ThreeCx;
 
-use Cenx\Asterisk\ConfigValue;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\AudioFile;
-use Cenx\Telephony\BusinessHours;
-use Cenx\Telephony\Destination;
-use Cenx\Telephony\ExtensionNumber;
-use Cenx\Telephony\ExtensionService;
-use Cenx\Telephony\InternalNumbers;
-use Cenx\Telephony\SecretGenerator;
+use Tx9\Asterisk\ConfigValue;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\AudioFile;
+use Tx9\Telephony\BusinessHours;
+use Tx9\Telephony\Destination;
+use Tx9\Telephony\ExtensionNumber;
+use Tx9\Telephony\ExtensionService;
+use Tx9\Telephony\InternalNumbers;
+use Tx9\Telephony\SecretGenerator;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
 
 /**
- * Übernimmt einen 3CX-Schnappschuss (BackupReader) in CENX.
+ * Übernimmt einen 3CX-Schnappschuss (BackupReader) in TX9.
  *
  * plan() zeigt, was übernommen werden kann, was es schon gibt und was nicht
  * geht, jeweils mit Hinweisen, was dabei verloren geht. apply() legt die
@@ -180,7 +180,7 @@ final class Importer
     // ---------------------------------------------------------------- Planung
 
     /**
-     * 3CX nutzt meist 4-stellige Nebenstellen. Ist CENX noch leer, wird die
+     * 3CX nutzt meist 4-stellige Nebenstellen. Ist TX9 noch leer, wird die
      * Länge der Kurzwahl angepasst; sonst passen nur gleich lange Nummern.
      *
      * @param array<string, mixed> $snapshot
@@ -244,11 +244,11 @@ final class Importer
                     }
                 }
                 if ((int) $ext['custom_profiles'] > 0) {
-                    $notes[] = t('Statusprofile (Abwesend, Urlaub …) gibt es in CENX nicht; nur „Verfügbar“ wird '
+                    $notes[] = t('Statusprofile (Abwesend, Urlaub …) gibt es in TX9 nicht; nur „Verfügbar“ wird '
                         . 'übernommen.');
                 }
                 if ((string) $ext['mobile'] !== '') {
-                    $notes[] = t('Handynummer: in CENX über Follow Me eintragen.');
+                    $notes[] = t('Handynummer: in TX9 über Follow Me eintragen.');
                 }
             }
             $items[] = self::item('extension:' . $number, $number . ' ' . $name, $status, $notes, $ext, [
@@ -274,7 +274,7 @@ final class Importer
             $notes = $status === self::NEW
                 ? [t('Rollen und Rechte der 3CX-Gruppe (Manager, Präsenz sehen …) werden nicht übernommen.')]
                 : [];
-            $items[] = self::item('group:' . $name, $name, $status, $notes, $group + ['cenx_name' => $name], [
+            $items[] = self::item('group:' . $name, $name, $status, $notes, $group + ['tx9_name' => $name], [
                 t('Mitglieder') => (string) count($group['members']),
             ]);
         }
@@ -330,7 +330,7 @@ final class Importer
             $notes = [];
             $status = $this->numberStatus($number, $notes);
             if ($status === self::NEW) {
-                $notes[] = t('Ansagen, Rückruf und SLA-Einstellungen der 3CX-Warteschlange bitte in CENX prüfen.');
+                $notes[] = t('Ansagen, Rückruf und SLA-Einstellungen der 3CX-Warteschlange bitte in TX9 prüfen.');
             }
             $items[] = self::item(
                 'queue:' . $number,
@@ -346,7 +346,7 @@ final class Importer
     }
 
     /**
-     * Sprachmenüs ohne Tasten (z. B. das 3CX-Feiertagsmenü) sind in CENX eine
+     * Sprachmenüs ohne Tasten (z. B. das 3CX-Feiertagsmenü) sind in TX9 eine
      * Ansage mit anschließendem Auflegen.
      *
      * @param array<string, mixed> $snapshot
@@ -362,7 +362,7 @@ final class Importer
             $asPrompt = $ivr['options'] === [];
             if ($ivr['system']) {
                 $status = self::UNSUPPORTED;
-                $notes[] = t('Internes 3CX-Menü (PIN-Schutz bzw. Rückruf aus der Warteschlange), in CENX nicht nötig.');
+                $notes[] = t('Internes 3CX-Menü (PIN-Schutz bzw. Rückruf aus der Warteschlange), in TX9 nicht nötig.');
             } elseif ($asPrompt && $ivr['prompt_file'] === null) {
                 $status = self::UNSUPPORTED;
                 $notes[] = t('Menü ohne Tasten und ohne Ansage.');
@@ -381,7 +381,7 @@ final class Importer
                     $status = self::EXISTS;
                 }
                 if (preg_match('/^[1-9][0-9]{1,5}$/', $number) !== 1) {
-                    $notes[] = t('Nummer „{number}“ passt nicht zu CENX; das Menü bekommt keine interne Nummer.', [
+                    $notes[] = t('Nummer „{number}“ passt nicht zu TX9; das Menü bekommt keine interne Nummer.', [
                         'number' => $number,
                     ]);
                 }
@@ -510,7 +510,7 @@ final class Importer
                 $status = $this->exists('dids', 'number', $number) ? self::EXISTS : self::NEW;
                 if (!in_array($rule['condition'], ['BasedOnDID', 'ForwardAll'], true)) {
                     $status = self::UNSUPPORTED;
-                    $notes[] = t('Regel nach Anrufer-Nummer gibt es in CENX nicht.');
+                    $notes[] = t('Regel nach Anrufer-Nummer gibt es in TX9 nicht.');
                 }
                 $closed = $rule['use_closed'] && !self::sameDestination($rule['office'], $rule['closed']);
                 if ($status === self::NEW) {
@@ -529,7 +529,7 @@ final class Importer
                     $holidayTarget = $rule['holiday']['to'] === 'None' ? null : $rule['holiday'];
                     $otherwise = $closed ? $rule['closed'] : $rule['office'];
                     if ($holidayTarget !== null && !self::sameDestination($holidayTarget, $otherwise)) {
-                        $notes[] = t('Eigenes Feiertagsziel ({target}) gibt es in CENX nicht; an Feiertagen gilt '
+                        $notes[] = t('Eigenes Feiertagsziel ({target}) gibt es in TX9 nicht; an Feiertagen gilt '
                             . 'das Ziel außerhalb der Bürozeiten.', [
                             'target' => self::describe($holidayTarget),
                         ]);
@@ -563,10 +563,10 @@ final class Importer
             $emergency = $digits !== [] && array_diff($digits, ExtensionNumber::EMERGENCY_NUMBERS) === [];
             if ($emergency) {
                 $status = self::UNSUPPORTED;
-                $notes[] = t('Notrufe wählt CENX immer selbst über den Notruf-Trunk.');
+                $notes[] = t('Notrufe wählt TX9 immer selbst über den Notruf-Trunk.');
             } elseif ($rule['prefixes'] !== [] && $digits === []) {
                 $status = self::UNSUPPORTED;
-                $notes[] = t('Präfix „{prefix}“ ist keine Ziffernfolge; Nummern mit + wandelt CENX selbst um.', [
+                $notes[] = t('Präfix „{prefix}“ ist keine Ziffernfolge; Nummern mit + wandelt TX9 selbst um.', [
                     'prefix' => implode(',', $rule['prefixes']),
                 ]);
             } elseif ($rule['routes'] === []) {
@@ -574,7 +574,7 @@ final class Importer
                 $notes[] = t('Regel ohne Trunk.');
             }
             if ($status === self::NEW) {
-                $notes[] = t('In CENX wird mit Amtsholung {prefix} gewählt; die Regel prüft die Nummer danach.', [
+                $notes[] = t('In TX9 wird mit Amtsholung {prefix} gewählt; die Regel prüft die Nummer danach.', [
                     'prefix' => $prefix,
                 ]);
                 if (count($digits) < count($rule['prefixes'])) {
@@ -622,13 +622,13 @@ final class Importer
                     $notes[] = t('Ungültige MAC-Adresse.');
                 } elseif ($vendor === null) {
                     $status = self::UNSUPPORTED;
-                    $notes[] = t('CENX provisioniert Yealink, Snom und Grandstream; dieses Telefon bitte von Hand '
+                    $notes[] = t('TX9 provisioniert Yealink, Snom und Grandstream; dieses Telefon bitte von Hand '
                         . 'einrichten.');
                 } elseif ($this->exists('phones', 'mac', $mac)) {
                     $status = self::EXISTS;
                 } else {
                     $notes[] = t('Funktionstasten (BLF) und Einstellungen aus 3CX werden nicht übernommen.');
-                    $notes[] = t('Telefon auf die Provisionierungsadresse von CENX umstellen (Werkseinstellungen '
+                    $notes[] = t('Telefon auf die Provisionierungsadresse von TX9 umstellen (Werkseinstellungen '
                         . 'oder Hersteller-Dienst).');
                 }
                 $items[] = self::item(
@@ -661,7 +661,7 @@ final class Importer
     }
 
     /**
-     * Was es in CENX nicht gibt oder was absichtlich nicht übernommen wird.
+     * Was es in TX9 nicht gibt oder was absichtlich nicht übernommen wird.
      *
      * @param array<string, mixed> $snapshot
      * @return list<array{area: string, text: string}>
@@ -691,27 +691,27 @@ final class Importer
             ]));
         }
         $add(t('Lizenz und Domain'), t('3CX-Lizenz, 3CX-FQDN und Zertifikate gelten nur für 3CX. Zertifikat in '
-            . 'CENX unter Einstellungen > Zertifikat.'));
+            . 'TX9 unter Einstellungen > Zertifikat.'));
         if ($info['mail_server']) {
             $add(t('E-Mail'), t('Der SMTP-Server aus 3CX wird nicht übernommen; unter Einstellungen > E-Mail '
                 . 'eintragen.'));
         }
         if ((int) $info['denied_ips'] > 0) {
             $add(t('Sperrliste'), t('{count} gesperrte IP-Adressen der 3CX-Einbruchserkennung werden nicht '
-                . 'übernommen; CENX sperrt selbst (fail2ban).', [
+                . 'übernommen; TX9 sperrt selbst (fail2ban).', [
                 'count' => $info['denied_ips'],
             ]));
         }
         if ((int) $info['parking_slots'] > 0) {
-            $add(t('Parken'), t('Gemeinsame 3CX-Parkplätze (SP0 …): in CENX unter Parken einen Parkplatz anlegen.'));
+            $add(t('Parken'), t('Gemeinsame 3CX-Parkplätze (SP0 …): in TX9 unter Parken einen Parkplatz anlegen.'));
         }
         if ((string) $info['conference_number'] !== '') {
-            $add(t('Konferenzen'), t('Konferenz-Einwahl {number}: in CENX Konferenzräume mit PIN anlegen.', [
+            $add(t('Konferenzen'), t('Konferenz-Einwahl {number}: in TX9 Konferenzräume mit PIN anlegen.', [
                 'number' => $info['conference_number'],
             ]));
         }
         if ((string) $info['fax_number'] !== '') {
-            $add(t('Fax'), t('Fax-Nebenstelle {number} (Fax an E-Mail) gibt es in CENX '
+            $add(t('Fax'), t('Fax-Nebenstelle {number} (Fax an E-Mail) gibt es in TX9 '
                 . 'nicht.', ['number' => $info['fax_number']]));
         }
         if (!$info['office_hours']) {
@@ -722,7 +722,7 @@ final class Importer
         }
         if ((int) $info['holidays'] > 0) {
             $add(t('Feiertage'), t('{count} eigene Feiertage aus 3CX bitte im Zeitplan als Sonderzeiten eintragen '
-                . '(österreichische Feiertage kennt CENX).', [
+                . '(österreichische Feiertage kennt TX9).', [
                 'count' => $info['holidays'],
             ]));
         }
@@ -823,11 +823,11 @@ final class Importer
     private function createGroup(array $group): string
     {
         $this->pdo->prepare('INSERT INTO extension_groups (name, description) VALUES (?, ?)')
-            ->execute([$group['cenx_name'], t('aus 3CX übernommen')]);
+            ->execute([$group['tx9_name'], t('aus 3CX übernommen')]);
         $id = (int) $this->pdo->lastInsertId();
-        $this->addMembers('extension_group_members', 'group_id', $id, $group['members'], (string) $group['cenx_name']);
+        $this->addMembers('extension_group_members', 'group_id', $id, $group['members'], (string) $group['tx9_name']);
 
-        return (string) $group['cenx_name'];
+        return (string) $group['tx9_name'];
     }
 
     /**
@@ -1044,7 +1044,7 @@ final class Importer
         $trunk->execute([$rule['trunk']]);
         $trunkId = $trunk->fetchColumn();
         if ($trunkId === false) {
-            throw new InvalidArgumentException(t('Trunk „{name}“ gibt es in CENX nicht; bitte mit übernehmen.', [
+            throw new InvalidArgumentException(t('Trunk „{name}“ gibt es in TX9 nicht; bitte mit übernehmen.', [
                 'name' => $rule['trunk'],
             ]));
         }
@@ -1087,7 +1087,7 @@ final class Importer
         }
         $trunkIds = array_slice(array_values(array_unique($trunkIds)), 0, 3);
         if ($trunkIds === []) {
-            throw new InvalidArgumentException(t('Keiner der Trunks dieser Regel ist in CENX vorhanden.'));
+            throw new InvalidArgumentException(t('Keiner der Trunks dieser Regel ist in TX9 vorhanden.'));
         }
         $digits = array_values(array_filter($rule['prefixes'], static fn (string $p): bool => ctype_digit($p)));
         sort($digits);
@@ -1167,7 +1167,7 @@ final class Importer
     // ------------------------------------------------------------- Hilfen
 
     /**
-     * 3CX-Ziel auf ein CENX-Ziel abbilden; Unbekanntes wird zu „Auflegen“ mit Hinweis.
+     * 3CX-Ziel auf ein TX9-Ziel abbilden; Unbekanntes wird zu „Auflegen“ mit Hinweis.
      *
      * @param array{to: string, dn: string, external: string} $dest
      */
@@ -1200,7 +1200,7 @@ final class Importer
             default => null,
         };
         if ($result === null) {
-            $this->applyNotes[] = t('{context}: Ziel {target} gibt es in CENX nicht, dort wird aufgelegt. Bitte '
+            $this->applyNotes[] = t('{context}: Ziel {target} gibt es in TX9 nicht, dort wird aufgelegt. Bitte '
                 . 'prüfen.', [
                 'context' => $context,
                 'target' => self::describe($dest),
@@ -1256,7 +1256,7 @@ final class Importer
             $insert->execute([$id, (int) $extId, $position]);
         }
         if ($missing !== []) {
-            $this->applyNotes[] = t('{context}: Mitglieder {numbers} fehlen in CENX.', [
+            $this->applyNotes[] = t('{context}: Mitglieder {numbers} fehlen in TX9.', [
                 'context' => $context,
                 'numbers' => implode(', ', $missing),
             ]);
@@ -1269,7 +1269,7 @@ final class Importer
     private function numberStatus(string $number, array &$notes): string
     {
         if (preg_match('/^[1-9][0-9]{1,5}$/', $number) !== 1) {
-            $notes[] = t('Nummer „{number}“ passt nicht zu CENX (2 bis 6 Ziffern).', ['number' => $number]);
+            $notes[] = t('Nummer „{number}“ passt nicht zu TX9 (2 bis 6 Ziffern).', ['number' => $number]);
 
             return self::UNSUPPORTED;
         }
@@ -1438,7 +1438,7 @@ final class Importer
     }
 
     /**
-     * Externe Nummer so, wie man sie in CENX wählt: mit Amtsholung.
+     * Externe Nummer so, wie man sie in TX9 wählt: mit Amtsholung.
      */
     private static function dialable(string $number, string $prefix): string
     {

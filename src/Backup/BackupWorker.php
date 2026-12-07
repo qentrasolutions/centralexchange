@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
-use Cenx\Backup\Target\TargetRepository;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Installer\InstallState;
+use Tx9\Backup\Target\TargetRepository;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Installer\InstallState;
 use DateTimeImmutable;
 use Throwable;
 
 /**
- * Backup-Dienst: läuft minütlich als root (Cron, siehe deploy/cron/cenx-backup),
+ * Backup-Dienst: läuft minütlich als root (Cron, siehe deploy/cron/tx9-backup),
  * startet geplante Sicherungen und arbeitet die Aufträge aus dem Webinterface ab.
  */
 final class BackupWorker
@@ -76,7 +76,7 @@ final class BackupWorker
     }
 
     /**
-     * Erstellt sofort eine Sicherung (bin/cenx backup:create) und protokolliert sie als Auftrag.
+     * Erstellt sofort eine Sicherung (bin/tx9 backup:create) und protokolliert sie als Auftrag.
      *
      * @return array<string, mixed> der abgeschlossene Auftrag
      */
@@ -111,7 +111,7 @@ final class BackupWorker
             $this->events->record(
                 Severity::Error,
                 'Backup',
-                $job['type'] === 'restore' ? 'CENX-5102' : 'CENX-5002',
+                $job['type'] === 'restore' ? 'TX9-5102' : 'TX9-5002',
                 ($job['type'] === 'restore' ? 'Wiederherstellung' : 'Sicherung') . ' fehlgeschlagen: ' . $message,
             );
             ($this->log)("Auftrag {$id} fehlgeschlagen: {$message}");
@@ -162,11 +162,11 @@ final class BackupWorker
             $this->events->record(
                 Severity::Warning,
                 'Backup',
-                'CENX-5003',
+                'TX9-5003',
                 'Sicherung erstellt, Übertragung fehlgeschlagen: ' . implode(', ', $failed),
             );
         } else {
-            $this->events->record(Severity::Info, 'Backup', 'CENX-5001', $lines[0]);
+            $this->events->record(Severity::Info, 'Backup', 'TX9-5001', $lines[0]);
         }
 
         return ['message' => $message, 'archive' => $archive['name'], 'size' => $archive['size']];
@@ -210,7 +210,7 @@ final class BackupWorker
         $this->events->record(
             Severity::Warning,
             'Backup',
-            'CENX-5101',
+            'TX9-5101',
             'Sicherung ' . $job['archive'] . ' eingespielt.'
         );
 

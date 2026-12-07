@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Meet;
+namespace Tx9\Meet;
 
 use InvalidArgumentException;
 

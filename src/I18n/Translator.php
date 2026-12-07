@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\I18n;
+namespace Tx9\I18n;
 
 /**
  * Übersetzungen für Webinterface und Installer (F-ADM-08).
@@ -23,7 +23,9 @@ namespace Cenx\I18n;
 final class Translator
 {
     public const SOURCE = 'de';
-    public const COOKIE = 'cenx_lang';
+    public const COOKIE = 'tx9_lang';
+    /** Cookie aus der Zeit vor der Umbenennung, wird gelesen, bis der neue gesetzt ist */
+    public const LEGACY_COOKIE = 'cenx_lang';
 
     private static ?self $current = null;
 

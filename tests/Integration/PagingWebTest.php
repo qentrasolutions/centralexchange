@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Event\EventLog;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Provisioning\Provisioning;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Event\EventLog;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Provisioning\Provisioning;
+use Tx9\Settings\SettingsRepository;
 
 /**
  * Durchsage-Gruppen: Verwaltung mit Prüfungen, erzeugter Wählplan und
@@ -47,7 +47,7 @@ final class PagingWebTest extends DatabaseTestCase
         $insert->execute(['102', 'Ben Huber', $ben, '102-ghijkl', 'SecretBen12345678', '1234']);
         $this->benExt = (int) $this->pdo()->lastInsertId();
 
-        $this->dir = sys_get_temp_dir() . '/cenx-pg-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-pg-' . bin2hex(random_bytes(4));
         foreach (['asterisk', 'sounds', 'recordings', 'var'] as $sub) {
             mkdir($this->dir . '/' . $sub, 0777, true);
         }
@@ -103,11 +103,11 @@ final class PagingWebTest extends DatabaseTestCase
         );
 
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertMatchesRegularExpression('/exten => 800,1,Goto\(cenx-page-\d+,s,1\)/', $dialplan);
+        self::assertMatchesRegularExpression('/exten => 800,1,Goto\(tx9-page-\d+,s,1\)/', $dialplan);
         self::assertStringContainsString('&PJSIP/101-abcdef&PJSIP/101-abcdef-web))', $dialplan);
-        self::assertStringContainsString('Page(${CENX_PAGE:1},isb(cenx-autoanswer^page^1),20)', $dialplan);
-        self::assertStringContainsString('exten => _*55X.,1,Set(CENX_IC_TARGET=', $dialplan);
-        self::assertStringContainsString('Dial(PJSIP/102-ghijkl&PJSIP/102-ghijkl-web,20,ib(cenx-autoanswer^intercom^1))', $dialplan);
+        self::assertStringContainsString('Page(${TX9_PAGE:1},isb(tx9-autoanswer^page^1),20)', $dialplan);
+        self::assertStringContainsString('exten => _*55X.,1,Set(TX9_IC_TARGET=', $dialplan);
+        self::assertStringContainsString('Dial(PJSIP/102-ghijkl&PJSIP/102-ghijkl-web,20,ib(tx9-autoanswer^intercom^1))', $dialplan);
     }
 
     public function testMulticastGroupNeedsValidAddressAndReachesThePhones(): void
@@ -125,7 +125,7 @@ final class PagingWebTest extends DatabaseTestCase
         self::assertSame(422, $this->post('/paging/save', ['name' => 'Halle', 'number' => '811'] + $group)->status, 'Adresse doppelt');
 
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertStringContainsString('Set(CENX_PAGE=&MulticastRTP/basic/239.255.10.1:10000//c(alaw))', $dialplan);
+        self::assertStringContainsString('Set(TX9_PAGE=&MulticastRTP/basic/239.255.10.1:10000//c(alaw))', $dialplan);
 
         $this->pdo()->prepare('INSERT INTO phones (mac, vendor, extension_id) VALUES (?, ?, ?)')
             ->execute(['001565aabbcc', 'yealink', $this->annaExt]);

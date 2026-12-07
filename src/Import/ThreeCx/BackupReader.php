@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Import\ThreeCx;
+namespace Tx9\Import\ThreeCx;
 
 use DOMDocument;
 use InvalidArgumentException;
@@ -11,7 +11,7 @@ use ZipArchive;
 
 /**
  * Liest eine 3CX-Sicherung (Version 18, ZIP mit <Nummer>Db.xml) und macht daraus
- * einen neutralen Schnappschuss: nur die Daten, die CENX übernehmen kann, plus
+ * einen neutralen Schnappschuss: nur die Daten, die TX9 übernehmen kann, plus
  * Zählwerte für den Bericht über alles, was nicht übertragbar ist.
  *
  * Ansagen, auf die Sprachmenüs oder Mailboxen verweisen, werden in $audioDir
@@ -25,7 +25,7 @@ final class BackupReader
     public const MAX_XML_BYTES = 64 * 1024 * 1024;
     public const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 
-    /** Mitglieder der 3CX-Standardgruppe, unter diesem Namen in CENX */
+    /** Mitglieder der 3CX-Standardgruppe, unter diesem Namen in TX9 */
     public const DEFAULT_GROUP = '__DEFAULT__';
 
     private ZipArchive $zip;

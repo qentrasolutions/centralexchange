@@ -3,15 +3,15 @@
  * Grundlayout Admin-Webinterface (Abschnitt 5.11): Navigation links (F-UI-01),
  * Kopfleiste oben (F-UI-02), Inhalt rechts.
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var string $content
  * @var string $title
  * @var string $appName
  * @var callable(): string $csrfToken
  * @var list<array{path: string, label: string, icon: string, also?: list<string>}> $navigation
- * @var \Cenx\Auth\User $currentUser
+ * @var \Tx9\Auth\User $currentUser
  * @var string $currentPath
- * @var \Cenx\I18n\Translator $translator
+ * @var \Tx9\I18n\Translator $translator
  * @var string|null $logoVersion
  * @var string $uiDesign classic oder modern
  */
@@ -28,7 +28,7 @@
     <?= $view->partial('partials/theme-css') ?>
     <script src="/assets/js/admin.js" defer></script>
     <?php if ($translator->messages() !== []) : ?>
-        <script type="application/json" id="cenx-i18n"><?= json_encode(
+        <script type="application/json" id="tx9-i18n"><?= json_encode(
             $translator->messages(),
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
         ) ?></script>

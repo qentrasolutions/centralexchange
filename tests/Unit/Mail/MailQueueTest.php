@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Mail;
+namespace Tx9\Tests\Unit\Mail;
 
-use Cenx\Mail\MailException;
-use Cenx\Mail\MailQueue;
-use Cenx\Mail\MailTransport;
+use Tx9\Mail\MailException;
+use Tx9\Mail\MailQueue;
+use Tx9\Mail\MailTransport;
 use PHPUnit\Framework\TestCase;
 
 final class MailQueueTest extends TestCase
@@ -15,7 +15,7 @@ final class MailQueueTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir() . '/cenx-mailq-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-mailq-' . bin2hex(random_bytes(4));
         mkdir($this->dir);
     }
 
@@ -30,10 +30,10 @@ final class MailQueueTest extends TestCase
         $raw = "Date: Thu, 03 Dec 2026 10:00:00 +0100\nFrom: \"Asterisk\" <asterisk@pbx>\n"
             . "To: \"Anna Berger\" <anna@example.at>\nBcc: chef@example.at\nSubject: Neue Sprachnachricht\n"
             . "Message-ID: <x@pbx>\nMIME-Version: 1.0\n\nHallo\n";
-        $prepared = MailQueue::prepare($raw, 'pbx@example.at', 'CENX');
+        $prepared = MailQueue::prepare($raw, 'pbx@example.at', 'TX9');
 
         self::assertSame(['anna@example.at', 'chef@example.at'], $prepared['recipients']);
-        self::assertStringStartsWith("From: \"CENX\" <pbx@example.at>\r\n", $prepared['message']);
+        self::assertStringStartsWith("From: \"TX9\" <pbx@example.at>\r\n", $prepared['message']);
         self::assertStringNotContainsString('asterisk@pbx', $prepared['message']);
         self::assertStringNotContainsString('Bcc:', $prepared['message']);
         self::assertStringEndsWith("\r\n\r\nHallo\r\n", $prepared['message']);
@@ -100,7 +100,7 @@ final class MailQueueTest extends TestCase
 
     public function testSendmailScriptWritesIntoSpool(): void
     {
-        $script = dirname(__DIR__, 3) . '/bin/cenx-sendmail';
+        $script = dirname(__DIR__, 3) . '/bin/tx9-sendmail';
         $process = proc_open(
             [PHP_BINARY, $script, '-t', '--spool=' . $this->dir],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],

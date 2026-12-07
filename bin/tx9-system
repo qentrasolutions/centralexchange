@@ -5,45 +5,52 @@ declare(strict_types=1);
 
 /*
  * Privilegierter Helfer für Aufgaben, die root brauchen. Läuft als root,
- * aufgerufen vom Webinterface über sudo (siehe /etc/sudoers.d/cenx) oder
+ * aufgerufen vom Webinterface über sudo (siehe /etc/sudoers.d/tx9) oder
  * von certbot als Deploy-Hook.
  *
- *   cenx-system certificate-issue    Zertifikat für die Domain aus den Einstellungen holen und einsetzen
- *   cenx-system certificate-deploy   Zertifikat von certbot nach /etc/cenx/tls kopieren, Dienste neu laden
- *   cenx-system network-apply        Firewall (ufw) und fail2ban nach den Einstellungen einrichten
- *   cenx-system jitsi-apply          Jitsi Meet auf diesem Server an die Einstellungen anpassen
- *   cenx-system status               Zustand als JSON
+ *   tx9-system certificate-issue    Zertifikat für die Domain aus den Einstellungen holen und einsetzen
+ *   tx9-system certificate-deploy   Zertifikat von certbot nach /etc/tx9/tls kopieren, Dienste neu laden
+ *   tx9-system network-apply        Firewall (ufw) und fail2ban nach den Einstellungen einrichten
+ *   tx9-system jitsi-apply          Jitsi Meet auf diesem Server an die Einstellungen anpassen
+ *   tx9-system status               Zustand als JSON
  *
  * Absichtlich keine Argumente außer dem Befehl: Alle Werte kommen aus der
  * Datenbank und werden hier noch einmal geprüft, als wären sie feindlich.
  */
 
-use Cenx\Certificate\CertificateInfo;
-use Cenx\Certificate\Domain;
-use Cenx\Database\ConnectionFactory;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Meet\JitsiFiles;
-use Cenx\Meet\JitsiSettings;
-use Cenx\Security\SecretBox;
-use Cenx\Network\NetworkSettings;
-use Cenx\Settings\SettingsRepository;
-use Cenx\System\Fail2banConfig;
-use Cenx\System\FirewallPlan;
-use Cenx\System\Process;
-use Cenx\System\SystemResult;
+use Tx9\Certificate\CertificateInfo;
+use Tx9\Certificate\Domain;
+use Tx9\Database\ConnectionFactory;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Meet\JitsiFiles;
+use Tx9\Meet\JitsiSettings;
+use Tx9\Security\SecretBox;
+use Tx9\Network\NetworkSettings;
+use Tx9\Settings\SettingsRepository;
+use Tx9\System\Fail2banConfig;
+use Tx9\System\FirewallPlan;
+use Tx9\System\Process;
+use Tx9\System\SystemResult;
 
-const CENX_WEBROOT = '/var/lib/cenx/acme';
-const CENX_TLS_DIR = '/etc/cenx/tls';
-const CENX_CERT_NAME = 'cenx';
-const CENX_LIVE_DIR = '/etc/letsencrypt/live/' . CENX_CERT_NAME;
-const CENX_HELPER = '/usr/local/sbin/cenx-system';
-const CENX_FAIL2BAN_JAIL = '/etc/fail2ban/jail.d/cenx.conf';
-/** Merkt sich, dass CENX die Firewall eingeschaltet hat. Eine von Hand gepflegte ufw bleibt sonst unberührt. */
-const CENX_FIREWALL_MARKER = '/etc/cenx/firewall-managed';
-const CENX_WEB_USER = 'www-data';
+const TX9_WEBROOT = '/var/lib/tx9/acme';
+const TX9_TLS_DIR = '/etc/tx9/tls';
+/*
+ * Zertifikatsreihe bei certbot. Anlagen aus der Zeit vor der Umbenennung haben
+ * ihre Reihe unter "cenx"; certbot kann Reihen nicht umbenennen, deshalb läuft
+ * sie unter diesem Namen weiter, bis sie für eine neue Domain ersetzt wird.
+ */
+define('TX9_CERT_NAME', !is_dir('/etc/letsencrypt/live/tx9') && is_dir('/etc/letsencrypt/live/cenx') ? 'cenx' : 'tx9');
+define('TX9_LIVE_DIR', '/etc/letsencrypt/live/' . TX9_CERT_NAME);
+const TX9_HELPER = '/usr/local/sbin/tx9-system';
+const TX9_FAIL2BAN_JAIL = '/etc/fail2ban/jail.d/tx9.conf';
+/** Jail-Datei aus der Zeit vor der Umbenennung: wird entfernt, damit die Sperren nicht doppelt laufen */
+const TX9_LEGACY_FAIL2BAN_JAIL = '/etc/fail2ban/jail.d/cenx.conf';
+/** Merkt sich, dass TX9 die Firewall eingeschaltet hat. Eine von Hand gepflegte ufw bleibt sonst unberührt. */
+const TX9_FIREWALL_MARKER = '/etc/tx9/firewall-managed';
+const TX9_WEB_USER = 'www-data';
 /** Von jitsi-meet angelegt; fehlt das Verzeichnis, läuft Jitsi nicht auf diesem Server. */
-const CENX_JITSI_DIR = '/etc/jitsi/meet';
+const TX9_JITSI_DIR = '/etc/jitsi/meet';
 
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
@@ -52,7 +59,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 if (posix_geteuid() !== 0) {
-    fwrite(STDERR, "cenx-system muss als root laufen.\n");
+    fwrite(STDERR, "tx9-system muss als root laufen.\n");
     exit(1);
 }
 umask(0022);
@@ -65,7 +72,7 @@ $events = new EventLog($pdo);
 /**
  * @param list<string> $command
  */
-function cenx_run(array $command, int $timeout = 120): SystemResult
+function tx9_run(array $command, int $timeout = 120): SystemResult
 {
     echo '$ ' . implode(' ', $command) . "\n";
     $result = Process::run($command, $timeout, ['PATH' => '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'LANG' => 'C.UTF-8']);
@@ -76,57 +83,57 @@ function cenx_run(array $command, int $timeout = 120): SystemResult
     return $result;
 }
 
-function cenx_service(string $action, string $name): SystemResult
+function tx9_service(string $action, string $name): SystemResult
 {
     if (is_dir('/run/systemd/system')) {
-        return cenx_run(['systemctl', $action, $name]);
+        return tx9_run(['systemctl', $action, $name]);
     }
     // Ohne systemd (Container): init-Skripte kennen weder enable noch Timer
     if ($action === 'enable' || str_ends_with($name, '.timer')) {
         return new SystemResult(0, '');
     }
 
-    return cenx_run(['service', $name, $action]);
+    return tx9_run(['service', $name, $action]);
 }
 
-function cenx_fail(string $message): never
+function tx9_fail(string $message): never
 {
     fwrite(STDERR, $message . "\n");
     exit(1);
 }
 
 /** Datei atomar schreiben (Inhalt zuerst, dann umbenennen). */
-function cenx_write(string $path, string $content, int $mode, string $group = 'root'): void
+function tx9_write(string $path, string $content, int $mode, string $group = 'root'): void
 {
     $tmp = $path . '.tmp-' . bin2hex(random_bytes(4));
     if (file_put_contents($tmp, $content) === false) {
-        cenx_fail("Konnte {$path} nicht schreiben.");
+        tx9_fail("Konnte {$path} nicht schreiben.");
     }
     chmod($tmp, $mode);
     chgrp($tmp, $group);
     if (!rename($tmp, $path)) {
         @unlink($tmp);
-        cenx_fail("Konnte {$path} nicht ersetzen.");
+        tx9_fail("Konnte {$path} nicht ersetzen.");
     }
 }
 
 /**
- * Zertifikat aus certbot nach /etc/cenx/tls übernehmen. Apache und Asterisk
+ * Zertifikat aus certbot nach /etc/tx9/tls übernehmen. Apache und Asterisk
  * lesen nur dort, so bleiben die Rechte unter /etc/letsencrypt unangetastet.
  *
  * @return bool true, wenn sich das Zertifikat geändert hat
  */
-function cenx_deploy(string $root, EventLog $events): bool
+function tx9_deploy(string $root, EventLog $events, string $liveDir = TX9_LIVE_DIR): bool
 {
-    $chain = @file_get_contents(CENX_LIVE_DIR . '/fullchain.pem');
-    $key = @file_get_contents(CENX_LIVE_DIR . '/privkey.pem');
+    $chain = @file_get_contents($liveDir . '/fullchain.pem');
+    $key = @file_get_contents($liveDir . '/privkey.pem');
     if ($chain === false || $key === false || CertificateInfo::fromPem($chain) === null) {
-        cenx_fail('Kein gültiges Zertifikat unter ' . CENX_LIVE_DIR . '.');
+        tx9_fail('Kein gültiges Zertifikat unter ' . $liveDir . '.');
     }
-    if (!is_dir(CENX_TLS_DIR)) {
-        mkdir(CENX_TLS_DIR, 0755, true);
+    if (!is_dir(TX9_TLS_DIR)) {
+        mkdir(TX9_TLS_DIR, 0755, true);
     }
-    $before = (string) @file_get_contents(CENX_TLS_DIR . '/fullchain.pem');
+    $before = (string) @file_get_contents(TX9_TLS_DIR . '/fullchain.pem');
     if ($before === $chain) {
         echo "Zertifikat ist bereits eingesetzt.\n";
 
@@ -135,25 +142,25 @@ function cenx_deploy(string $root, EventLog $events): bool
 
     // Asterisk läuft als eigener Benutzer und liest den Schlüssel über die Gruppe.
     $group = posix_getgrnam('asterisk') !== false ? 'asterisk' : 'root';
-    cenx_write(CENX_TLS_DIR . '/privkey.pem', $key, 0640, $group);
-    cenx_write(CENX_TLS_DIR . '/fullchain.pem', $chain, 0644);
+    tx9_write(TX9_TLS_DIR . '/privkey.pem', $key, 0640, $group);
+    tx9_write(TX9_TLS_DIR . '/fullchain.pem', $chain, 0644);
 
     $info = CertificateInfo::fromPem($chain);
     // Jitsi auf demselben Server nutzt das Zertifikat mit, sobald es seinen Namen enthält.
     global $config, $settings;
-    $jitsi = cenx_jitsi($config, $settings);
-    if (cenx_jitsi_local($jitsi)) {
-        cenx_jitsi_apache($jitsi);
+    $jitsi = tx9_jitsi($config, $settings);
+    if (tx9_jitsi_local($jitsi)) {
+        tx9_jitsi_apache($jitsi);
     }
-    cenx_service('reload', 'apache2');
+    tx9_service('reload', 'apache2');
     // TLS-Transport in Asterisk anlegen bzw. aktualisieren (als Webbenutzer, dem die Dateien gehören).
-    cenx_run(['runuser', '-u', CENX_WEB_USER, '--', PHP_BINARY, $root . '/bin/cenx', 'asterisk:apply']);
+    tx9_run(['runuser', '-u', TX9_WEB_USER, '--', PHP_BINARY, $root . '/bin/tx9', 'asterisk:apply']);
     // Asterisk liest Zertifikate nur beim Anlegen des Transports. Neustart erst, wenn kein Gespräch läuft.
-    cenx_run(['asterisk', '-rx', 'core restart when convenient']);
+    tx9_run(['asterisk', '-rx', 'core restart when convenient']);
     $events->record(
         Severity::Info,
         'Zertifikat',
-        'CENX-5001',
+        'TX9-5001',
         sprintf(
             'Zertifikat für %s eingesetzt, gültig bis %s.',
             implode(', ', $info->names),
@@ -169,7 +176,7 @@ function cenx_deploy(string $root, EventLog $events): bool
  *
  * @param array<string, mixed> $config
  */
-function cenx_jitsi(array $config, SettingsRepository $settings): JitsiSettings
+function tx9_jitsi(array $config, SettingsRepository $settings): JitsiSettings
 {
     try {
         $box = new SecretBox((string) ($config['app_key'] ?? ''));
@@ -181,13 +188,13 @@ function cenx_jitsi(array $config, SettingsRepository $settings): JitsiSettings
 }
 
 /** Läuft Jitsi Meet für diese Domain auf diesem Server? */
-function cenx_jitsi_local(JitsiSettings $jitsi): bool
+function tx9_jitsi_local(JitsiSettings $jitsi): bool
 {
-    return $jitsi->domain !== '' && is_dir(CENX_JITSI_DIR) && is_file(CENX_JITSI_DIR . '/' . $jitsi->domain . '-config.js');
+    return $jitsi->domain !== '' && is_dir(TX9_JITSI_DIR) && is_file(TX9_JITSI_DIR . '/' . $jitsi->domain . '-config.js');
 }
 
 /** Ist das Paket jitsi-meet-tokens installiert (Token-Prüfung in Prosody)? */
-function cenx_jitsi_tokens_package(): bool
+function tx9_jitsi_tokens_package(): bool
 {
     $result = Process::run(['/usr/bin/dpkg-query', '-W', '-f=${Status}', 'jitsi-meet-tokens'], 10);
 
@@ -195,18 +202,18 @@ function cenx_jitsi_tokens_package(): bool
 }
 
 /**
- * Nimmt Prosody die Tokens von CENX an? null = Jitsi läuft nicht auf diesem Server.
+ * Nimmt Prosody die Tokens von TX9 an? null = Jitsi läuft nicht auf diesem Server.
  *
  * @return list<string>|null
  */
-function cenx_jitsi_token_problems(JitsiSettings $jitsi): ?array
+function tx9_jitsi_token_problems(JitsiSettings $jitsi): ?array
 {
-    if (!cenx_jitsi_local($jitsi) || $jitsi->appSecret === '') {
+    if (!tx9_jitsi_local($jitsi) || $jitsi->appSecret === '') {
         return null;
     }
     $prosody = (string) @file_get_contents('/etc/prosody/conf.avail/' . $jitsi->domain . '.cfg.lua');
 
-    return JitsiFiles::tokenProblems($prosody, $jitsi, cenx_jitsi_tokens_package());
+    return JitsiFiles::tokenProblems($prosody, $jitsi, tx9_jitsi_tokens_package());
 }
 
 /**
@@ -214,7 +221,7 @@ function cenx_jitsi_token_problems(JitsiSettings $jitsi): ?array
  *
  * @return bool true, wenn sich etwas geändert hat
  */
-function cenx_replace(string $path, string $content): bool
+function tx9_replace(string $path, string $content): bool
 {
     $before = @file_get_contents($path);
     if ($before === false) {
@@ -230,14 +237,14 @@ function cenx_replace(string $path, string $content): bool
     $group = filegroup($path);
     $tmp = $path . '.tmp-' . bin2hex(random_bytes(4));
     if (file_put_contents($tmp, $content) === false) {
-        cenx_fail("Konnte {$path} nicht schreiben.");
+        tx9_fail("Konnte {$path} nicht schreiben.");
     }
     chmod($tmp, $mode);
     chown($tmp, $owner);
     chgrp($tmp, $group);
     if (!rename($tmp, $path)) {
         @unlink($tmp);
-        cenx_fail("Konnte {$path} nicht ersetzen.");
+        tx9_fail("Konnte {$path} nicht ersetzen.");
     }
     echo "Angepasst: {$path}\n";
 
@@ -245,36 +252,36 @@ function cenx_replace(string $path, string $content): bool
 }
 
 /**
- * Apache-Site von Jitsi: ACME-Prüfung erlauben, Zertifikat von CENX nutzen,
+ * Apache-Site von Jitsi: ACME-Prüfung erlauben, Zertifikat von TX9 nutzen,
  * sobald es den Namen des Jitsi-Servers enthält.
  */
-function cenx_jitsi_apache(JitsiSettings $jitsi): bool
+function tx9_jitsi_apache(JitsiSettings $jitsi): bool
 {
     $site = '/etc/apache2/sites-available/' . $jitsi->domain . '.conf';
     if (!is_file($site)) {
         return false;
     }
-    $cert = CertificateInfo::fromFile(CENX_TLS_DIR . '/fullchain.pem');
+    $cert = CertificateInfo::fromFile(TX9_TLS_DIR . '/fullchain.pem');
     $covered = $cert !== null && $cert->covers($jitsi->domain);
 
-    return cenx_replace($site, JitsiFiles::apache(
+    return tx9_replace($site, JitsiFiles::apache(
         (string) file_get_contents($site),
-        CENX_WEBROOT,
-        $covered ? CENX_TLS_DIR . '/fullchain.pem' : null,
-        $covered ? CENX_TLS_DIR . '/privkey.pem' : null,
+        TX9_WEBROOT,
+        $covered ? TX9_TLS_DIR . '/fullchain.pem' : null,
+        $covered ? TX9_TLS_DIR . '/privkey.pem' : null,
     ));
 }
 
 /**
- * Firewall nach den Einstellungen aufbauen (nur, wenn CENX sie verwaltet).
+ * Firewall nach den Einstellungen aufbauen (nur, wenn TX9 sie verwaltet).
  *
  * @return bool false bei einem Fehler
  */
-function cenx_firewall(NetworkSettings $network, ?int $jitsiPort): bool
+function tx9_firewall(NetworkSettings $network, ?int $jitsiPort): bool
 {
-    $managed = is_file(CENX_FIREWALL_MARKER);
+    $managed = is_file(TX9_FIREWALL_MARKER);
     if (!$network->firewallEnabled && !$managed) {
-        echo "Firewall wird nicht von CENX verwaltet, keine Änderung.\n";
+        echo "Firewall wird nicht von TX9 verwaltet, keine Änderung.\n";
 
         return true;
     }
@@ -284,15 +291,15 @@ function cenx_firewall(NetworkSettings $network, ?int $jitsiPort): bool
         return !$network->firewallEnabled;
     }
     foreach (FirewallPlan::commands($network, $jitsiPort) as $ufw) {
-        if (!cenx_run($ufw)->ok()) {
+        if (!tx9_run($ufw)->ok()) {
             return false;
         }
     }
     if ($network->firewallEnabled) {
-        @mkdir(dirname(CENX_FIREWALL_MARKER), 0755, true);
-        touch(CENX_FIREWALL_MARKER);
+        @mkdir(dirname(TX9_FIREWALL_MARKER), 0755, true);
+        touch(TX9_FIREWALL_MARKER);
     } else {
-        @unlink(CENX_FIREWALL_MARKER);
+        @unlink(TX9_FIREWALL_MARKER);
     }
 
     return true;
@@ -306,71 +313,76 @@ switch ($command) {
             $domain = Domain::normalize($settings->get('fqdn'));
             $email = Domain::email($settings->get('acme_email'));
         } catch (InvalidArgumentException $e) {
-            cenx_fail($e->getMessage());
+            tx9_fail($e->getMessage());
         }
-        if (!is_dir(CENX_WEBROOT)) {
-            mkdir(CENX_WEBROOT, 0755, true);
+        if (!is_dir(TX9_WEBROOT)) {
+            mkdir(TX9_WEBROOT, 0755, true);
         }
 
         // Läuft Jitsi hier, bekommt sein Name einen Platz im selben Zertifikat.
         $domains = [$domain];
-        $jitsi = cenx_jitsi($config, $settings);
-        if (cenx_jitsi_local($jitsi) && $jitsi->domain !== $domain) {
+        $jitsi = tx9_jitsi($config, $settings);
+        if (tx9_jitsi_local($jitsi) && $jitsi->domain !== $domain) {
             $domains[] = $jitsi->domain;
-            cenx_jitsi_apache($jitsi); // ACME-Prüfung für den Jitsi-Namen erlauben
-            cenx_service('reload', 'apache2');
+            tx9_jitsi_apache($jitsi); // ACME-Prüfung für den Jitsi-Namen erlauben
+            tx9_service('reload', 'apache2');
         }
 
         // Neue Domain: alte Zertifikatsreihe löschen, sonst fragt certbot interaktiv nach.
-        $current = CertificateInfo::fromFile(CENX_LIVE_DIR . '/cert.pem');
+        $current = CertificateInfo::fromFile(TX9_LIVE_DIR . '/cert.pem');
         $missing = array_filter($domains, static fn (string $d): bool => $current === null || !$current->covers($d));
+        $certName = TX9_CERT_NAME;
         if ($current !== null && $missing !== []) {
-            cenx_run(['certbot', 'delete', '--non-interactive', '--cert-name', CENX_CERT_NAME]);
+            tx9_run(['certbot', 'delete', '--non-interactive', '--cert-name', TX9_CERT_NAME]);
+            $certName = 'tx9'; // neue Reihe unter dem neuen Namen
         }
 
         $certbot = [
             'certbot', 'certonly', '--non-interactive', '--agree-tos',
-            '--webroot', '--webroot-path', CENX_WEBROOT,
-            '--cert-name', CENX_CERT_NAME,
+            '--webroot', '--webroot-path', TX9_WEBROOT,
+            '--cert-name', $certName,
             '--keep-until-expiring',
             // Bei jeder automatischen Erneuerung (certbot.timer) wird neu eingesetzt.
-            '--deploy-hook', CENX_HELPER . ' certificate-deploy',
+            '--deploy-hook', TX9_HELPER . ' certificate-deploy',
         ];
         foreach ($domains as $name) {
             array_push($certbot, '--domain', $name);
         }
         array_push($certbot, ...($email === '' ? ['--register-unsafely-without-email'] : ['--email', $email]));
-        $result = cenx_run($certbot, 300);
+        $result = tx9_run($certbot, 300);
         if (!$result->ok()) {
-            $events->record(Severity::Error, 'Zertifikat', 'CENX-5002', "Let's Encrypt für " . implode(', ', $domains) . ' fehlgeschlagen.');
-            cenx_fail("certbot ist fehlgeschlagen (Exit-Code {$result->exitCode}).");
+            $events->record(Severity::Error, 'Zertifikat', 'TX9-5002', "Let's Encrypt für " . implode(', ', $domains) . ' fehlgeschlagen.');
+            tx9_fail("certbot ist fehlgeschlagen (Exit-Code {$result->exitCode}).");
         }
-        cenx_deploy($root, $events);
-        cenx_service('enable', 'certbot.timer');
-        cenx_service('start', 'certbot.timer');
+        tx9_deploy($root, $events, '/etc/letsencrypt/live/' . $certName);
+        tx9_service('enable', 'certbot.timer');
+        tx9_service('start', 'certbot.timer');
         echo "Fertig.\n";
         exit(0);
 
     case 'certificate-deploy':
         // certbot setzt RENEWED_LINEAGE; andere Zertifikate auf dem Server ignorieren.
         $lineage = getenv('RENEWED_LINEAGE');
-        if (is_string($lineage) && $lineage !== '' && rtrim($lineage, '/') !== CENX_LIVE_DIR) {
+        if (is_string($lineage) && $lineage !== '' && rtrim($lineage, '/') !== TX9_LIVE_DIR) {
             exit(0);
         }
-        cenx_deploy($root, $events);
+        tx9_deploy($root, $events, TX9_LIVE_DIR);
         exit(0);
 
     case 'network-apply':
         try {
             $network = NetworkSettings::fromSettings($settings->all());
         } catch (InvalidArgumentException $e) {
-            cenx_fail('Netzwerk-Einstellungen ungültig: ' . $e->getMessage());
+            tx9_fail('Netzwerk-Einstellungen ungültig: ' . $e->getMessage());
         }
 
-        $jitsi = cenx_jitsi($config, $settings);
-        $failed = !cenx_firewall($network, $jitsi->enabled && cenx_jitsi_local($jitsi) ? $jitsi->jvbPort : null);
+        $jitsi = tx9_jitsi($config, $settings);
+        $failed = !tx9_firewall($network, $jitsi->enabled && tx9_jitsi_local($jitsi) ? $jitsi->jvbPort : null);
 
         if (is_dir('/etc/fail2ban/jail.d')) {
+            if (is_file(TX9_LEGACY_FAIL2BAN_JAIL)) {
+                unlink(TX9_LEGACY_FAIL2BAN_JAIL);
+            }
             if ($network->fail2banEnabled) {
                 foreach (Fail2banConfig::ASTERISK_LOGS as $log) {
                     // fail2ban startet die Jail nicht, wenn eine Logdatei fehlt.
@@ -380,12 +392,12 @@ switch ($command) {
                         @chgrp($log, 'asterisk');
                     }
                 }
-                cenx_write(CENX_FAIL2BAN_JAIL, Fail2banConfig::render($network), 0644);
-                cenx_service('enable', 'fail2ban');
-                $failed = !cenx_service('restart', 'fail2ban')->ok() || $failed;
-            } elseif (is_file(CENX_FAIL2BAN_JAIL)) {
-                unlink(CENX_FAIL2BAN_JAIL);
-                cenx_service('restart', 'fail2ban');
+                tx9_write(TX9_FAIL2BAN_JAIL, Fail2banConfig::render($network), 0644);
+                tx9_service('enable', 'fail2ban');
+                $failed = !tx9_service('restart', 'fail2ban')->ok() || $failed;
+            } elseif (is_file(TX9_FAIL2BAN_JAIL)) {
+                unlink(TX9_FAIL2BAN_JAIL);
+                tx9_service('restart', 'fail2ban');
             }
         } elseif ($network->fail2banEnabled) {
             echo "fail2ban ist nicht installiert.\n";
@@ -395,7 +407,7 @@ switch ($command) {
         $events->record(
             $failed ? Severity::Error : Severity::Info,
             'Firewall',
-            $failed ? 'CENX-5102' : 'CENX-5101',
+            $failed ? 'TX9-5102' : 'TX9-5101',
             $failed ? 'Firewall-Einstellungen konnten nicht vollständig angewendet werden.'
                 : sprintf(
                     'Firewall %s, fail2ban %s.',
@@ -406,58 +418,58 @@ switch ($command) {
         exit($failed ? 1 : 0);
 
     case 'jitsi-apply':
-        $jitsi = cenx_jitsi($config, $settings);
-        if (!is_dir(CENX_JITSI_DIR)) {
+        $jitsi = tx9_jitsi($config, $settings);
+        if (!is_dir(TX9_JITSI_DIR)) {
             echo "Jitsi Meet ist auf diesem Server nicht installiert, nichts anzupassen.\n";
             exit(0);
         }
-        if (!cenx_jitsi_local($jitsi)) {
+        if (!tx9_jitsi_local($jitsi)) {
             echo "Jitsi Meet auf diesem Server gehört zu einer anderen Domain als eingetragen, nichts anzupassen.\n";
             exit(0);
         }
         if ($jitsi->appSecret === '') {
-            cenx_fail('Kein Token-Geheimnis eingetragen.');
+            tx9_fail('Kein Token-Geheimnis eingetragen.');
         }
-        if (!cenx_jitsi_tokens_package()) {
+        if (!tx9_jitsi_tokens_package()) {
             // Ohne das Paket lädt Prosody die Token-Anmeldung nicht, und Jitsi fragt nach Benutzername und Passwort.
-            cenx_fail("Das Paket jitsi-meet-tokens fehlt. Bitte als root installieren:\n"
+            tx9_fail("Das Paket jitsi-meet-tokens fehlt. Bitte als root installieren:\n"
                 . "  apt-get install jitsi-meet-tokens\n"
-                . "(App-ID und Geheimnis beim Nachfragen beliebig, CENX trägt danach die eigenen ein) "
+                . "(App-ID und Geheimnis beim Nachfragen beliebig, TX9 trägt danach die eigenen ein) "
                 . "und anschließend hier erneut speichern.");
         }
 
         $restart = [];
         try {
             $prosody = '/etc/prosody/conf.avail/' . $jitsi->domain . '.cfg.lua';
-            if (is_file($prosody) && cenx_replace($prosody, JitsiFiles::prosody((string) file_get_contents($prosody), $jitsi))) {
+            if (is_file($prosody) && tx9_replace($prosody, JitsiFiles::prosody((string) file_get_contents($prosody), $jitsi))) {
                 $restart = ['prosody', 'jicofo'];
             }
-            $meet = CENX_JITSI_DIR . '/' . $jitsi->domain . '-config.js';
-            cenx_replace($meet, JitsiFiles::meetConfig((string) file_get_contents($meet), $jitsi));
+            $meet = TX9_JITSI_DIR . '/' . $jitsi->domain . '-config.js';
+            tx9_replace($meet, JitsiFiles::meetConfig((string) file_get_contents($meet), $jitsi));
             $jvb = '/etc/jitsi/videobridge/jvb.conf';
-            if (is_file($jvb) && cenx_replace($jvb, JitsiFiles::videobridge((string) file_get_contents($jvb), $jitsi))) {
+            if (is_file($jvb) && tx9_replace($jvb, JitsiFiles::videobridge((string) file_get_contents($jvb), $jitsi))) {
                 $restart[] = 'jitsi-videobridge2';
             }
-            $apache = cenx_jitsi_apache($jitsi);
+            $apache = tx9_jitsi_apache($jitsi);
         } catch (InvalidArgumentException $e) {
-            cenx_fail('Jitsi-Konfiguration nicht angepasst: ' . $e->getMessage());
+            tx9_fail('Jitsi-Konfiguration nicht angepasst: ' . $e->getMessage());
         }
 
         $failed = false;
-        $problems = cenx_jitsi_token_problems($jitsi) ?? [];
+        $problems = tx9_jitsi_token_problems($jitsi) ?? [];
         if ($problems !== []) {
-            echo 'Prosody nimmt die Tokens von CENX noch nicht an: ' . implode(', ', $problems) . "\n";
+            echo 'Prosody nimmt die Tokens von TX9 noch nicht an: ' . implode(', ', $problems) . "\n";
             $failed = true;
         }
         foreach ($restart as $service) {
-            $failed = !cenx_service('restart', $service)->ok() || $failed;
+            $failed = !tx9_service('restart', $service)->ok() || $failed;
         }
         if ($apache) {
-            $failed = !cenx_service('reload', 'apache2')->ok() || $failed;
+            $failed = !tx9_service('reload', 'apache2')->ok() || $failed;
         }
         try {
             $network = NetworkSettings::fromSettings($settings->all());
-            $failed = !cenx_firewall($network, $jitsi->enabled ? $jitsi->jvbPort : null) || $failed;
+            $failed = !tx9_firewall($network, $jitsi->enabled ? $jitsi->jvbPort : null) || $failed;
         } catch (Throwable) {
             // Netzwerk-Einstellungen ungültig oder Datenbank noch leer (install.sh): Firewall bleibt
         }
@@ -466,7 +478,7 @@ switch ($command) {
             $events->record(
                 $failed ? Severity::Error : Severity::Info,
                 'Videokonferenzen',
-                $failed ? 'CENX-5202' : 'CENX-5201',
+                $failed ? 'TX9-5202' : 'TX9-5201',
                 $failed ? 'Jitsi Meet konnte nicht vollständig angepasst werden.'
                     : sprintf('Jitsi Meet für %s angepasst (höchstens %d Personen je Meeting).', $jitsi->domain, $jitsi->maxParticipants),
             );
@@ -497,8 +509,8 @@ switch ($command) {
             'banned' => $banned,
             'renewal_timer' => $timer,
             'certbot' => is_executable('/usr/bin/certbot'),
-            'jitsi' => is_dir(CENX_JITSI_DIR),
-            'jitsi_token' => cenx_jitsi_token_problems(cenx_jitsi($config, $settings)),
+            'jitsi' => is_dir(TX9_JITSI_DIR),
+            'jitsi_token' => tx9_jitsi_token_problems(tx9_jitsi($config, $settings)),
         ], JSON_THROW_ON_ERROR) . "\n";
         exit(0);
 

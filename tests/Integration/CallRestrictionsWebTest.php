@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Navigation\AdminNavigation;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Navigation\AdminNavigation;
 
 /**
  * Zentrale Anrufbeschränkungen und Sperrliste über das Webinterface,
@@ -33,7 +33,7 @@ final class CallRestrictionsWebTest extends DatabaseTestCase
         (new UserRepository($this->pdo()))
             ->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
 
-        $this->dir = sys_get_temp_dir() . '/cenx-tel-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-tel-' . bin2hex(random_bytes(4));
         foreach (['asterisk', 'sounds', 'recordings'] as $sub) {
             mkdir($this->dir . '/' . $sub, 0777, true);
         }
@@ -109,8 +109,8 @@ final class CallRestrictionsWebTest extends DatabaseTestCase
         $id = (int) $row['id'];
 
         $pjsip = (string) file_get_contents($this->dir . '/asterisk/pjsip.conf');
-        self::assertStringContainsString('set_var=CENX_EXEMPT=-' . $id . '-', $pjsip);
-        self::assertSame(4, substr_count($pjsip, 'set_var=CENX_EXEMPT=-' . $id . '-'), '150 und 151, je Telefon und Browser');
+        self::assertStringContainsString('set_var=TX9_EXEMPT=-' . $id . '-', $pjsip);
+        self::assertSame(4, substr_count($pjsip, 'set_var=TX9_EXEMPT=-' . $id . '-'), '150 und 151, je Telefon und Browser');
 
         $edit = $this->get('/call-restrictions/edit?id=' . $id)->body;
         self::assertStringContainsString("00\n004930", $edit);
@@ -148,7 +148,7 @@ final class CallRestrictionsWebTest extends DatabaseTestCase
             'ohne Überschreiben bleibt die Richtung',
         );
 
-        $file = tempnam(sys_get_temp_dir(), 'cenx-block');
+        $file = tempnam(sys_get_temp_dir(), 'tx9-block');
         file_put_contents($file, "number;direction;description\n+436641234567;both;Neu\n");
         $response = $this->kernel->handle(new Request(
             'POST',
@@ -166,7 +166,7 @@ final class CallRestrictionsWebTest extends DatabaseTestCase
         );
 
         $plan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertStringContainsString("[cenx-blocked-out]\n", $plan);
+        self::assertStringContainsString("[tx9-blocked-out]\n", $plan);
         self::assertStringContainsString("exten => 0900666666,1,Return()\n", $plan);
         self::assertStringContainsString("exten => 06641234567,1,Return()\n", $plan);
         self::assertStringNotContainsString('exten => 0049301111111,1,Return()', $plan, 'nur eingehend');

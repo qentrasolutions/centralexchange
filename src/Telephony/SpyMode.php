@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
 /**
  * Stufen beim Mithören (ChanSpy). Jede Stufe schließt die kleineren ein:

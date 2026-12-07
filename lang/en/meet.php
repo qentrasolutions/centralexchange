@@ -24,8 +24,8 @@ return [
         => 'Jitsi shows the same logo as the admin interface and the web client. Replace it under Settings > General.',
     'Firmenlogo in Meetings anzeigen' => 'Show the company logo in meetings',
     'Zugang und Netzwerk' => 'Access and network',
-    'Jitsi lässt nur hinein, wer ein von CENX signiertes Token für genau diesen Raum hat. Läuft Jitsi auf einem anderen Server, dort dieselbe App-ID und dasselbe Geheimnis eintragen (Paket jitsi-meet-tokens).'
-        => 'Jitsi only admits people holding a token signed by CENX for exactly that room. If Jitsi runs on another server, enter the same app ID and secret there (package jitsi-meet-tokens).',
+    'Jitsi lässt nur hinein, wer ein von TX9 signiertes Token für genau diesen Raum hat. Läuft Jitsi auf einem anderen Server, dort dieselbe App-ID und dasselbe Geheimnis eintragen (Paket jitsi-meet-tokens).'
+        => 'Jitsi only admits people holding a token signed by TX9 for exactly that room. If Jitsi runs on another server, enter the same app ID and secret there (package jitsi-meet-tokens).',
     'App-ID' => 'App ID',
     'Token-Geheimnis' => 'Token secret',
     'gesetzt, leer lassen = unverändert' => 'set, leave empty to keep',
@@ -92,12 +92,12 @@ return [
     'Zuletzt {time}' => 'Last used {time}',
     'Angelegt {time}' => 'Created {time}',
     'Beitreten' => 'Join',
-    'Jitsi auf diesem Server nimmt die Anmeldung von CENX nicht an. Im Meeting erscheint deshalb „Authentifizierung benötigt“ mit Benutzername und Passwort.' =>
-        'Jitsi on this server does not accept the sign-in from CENX. That is why meetings show “Authentication required” with username and password.',
+    'Jitsi auf diesem Server nimmt die Anmeldung von TX9 nicht an. Im Meeting erscheint deshalb „Authentifizierung benötigt“ mit Benutzername und Passwort.' =>
+        'Jitsi on this server does not accept the sign-in from TX9. That is why meetings show “Authentication required” with username and password.',
     'Das Paket jitsi-meet-tokens fehlt. Als root installieren: apt-get install jitsi-meet-tokens, danach hier speichern.' =>
         'The package jitsi-meet-tokens is missing. Install it as root: apt-get install jitsi-meet-tokens, then save here.',
-    'Prosody verlangt kein Token von CENX (authentication ist nicht „token“).' =>
-        'Prosody does not require a token from CENX (authentication is not “token”).',
+    'Prosody verlangt kein Token von TX9 (authentication ist nicht „token“).' =>
+        'Prosody does not require a token from TX9 (authentication is not “token”).',
     'Die App-ID in Prosody weicht von der hier eingetragenen ab.' => 'The app ID in Prosody differs from the one entered here.',
     'Das Token-Geheimnis in Prosody weicht vom hier eingetragenen ab.' => 'The token secret in Prosody differs from the one entered here.',
     'Im Konferenz-Modul von Prosody fehlt token_verification.' => 'token_verification is missing from the Prosody conference module.',

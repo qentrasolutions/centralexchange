@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Auth;
+namespace Tx9\Auth;
 
 /**
  * Rollen laut Lastenheft Abschnitt 3 (F-ADM-03).

@@ -1,4 +1,4 @@
-; CENX – Asterisk Manager Interface
+; TX9 – Asterisk Manager Interface
 ; Nur lokal erreichbar. Das Webinterface liest Status und lädt Konfiguration neu,
 ; der Webclient meldet Agenten an, löscht Sprachnachrichten und startet Anrufe übers Tischtelefon.
 
@@ -8,7 +8,7 @@ port=5038
 bindaddr=127.0.0.1
 displayconnects=no
 
-[cenx]
+[tx9]
 secret=@@AMI_SECRET@@
 deny=0.0.0.0/0.0.0.0
 permit=127.0.0.1/255.255.255.255

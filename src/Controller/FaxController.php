@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Admin\Modules\FaxBoxesModule;
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\User;
-use Cenx\Fax\FaxException;
-use Cenx\Fax\FaxJobs;
-use Cenx\Fax\FaxService;
-use Cenx\Fax\FaxSettings;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Settings\SettingsRepository;
-use Cenx\View\View;
+use Tx9\Admin\Modules\FaxBoxesModule;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\User;
+use Tx9\Fax\FaxException;
+use Tx9\Fax\FaxJobs;
+use Tx9\Fax\FaxService;
+use Tx9\Fax\FaxSettings;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Settings\SettingsRepository;
+use Tx9\View\View;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;

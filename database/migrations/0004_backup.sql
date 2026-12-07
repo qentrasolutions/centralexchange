@@ -1,6 +1,6 @@
 -- Backup und Wiederherstellung (F-ADM-05)
 
--- Aufträge an den Backup-Dienst (bin/cenx backup:worker, läuft als root per Cron).
+-- Aufträge an den Backup-Dienst (bin/tx9 backup:worker, läuft als root per Cron).
 -- Das Webinterface legt nur Aufträge an; Sichern und Wiederherstellen braucht
 -- Zugriff auf Voicemails und Asterisk-Dateien, den www-data nicht hat.
 -- Diese Tabelle wird bewusst nicht gesichert und bei einer Wiederherstellung

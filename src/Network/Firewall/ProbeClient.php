@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
 use RuntimeException;
 
 /**
- * Spricht mit der Gegenstelle bin/cenx-firewall-probe, die auf einem Rechner
+ * Spricht mit der Gegenstelle bin/tx9-firewall-probe, die auf einem Rechner
  * außerhalb des eigenen Netzes läuft und von dort aus prüft.
  *
  * Anfrage und Antwort sind mit HMAC-SHA256 über den gemeinsamen Schlüssel
@@ -16,7 +16,9 @@ use RuntimeException;
  */
 final class ProbeClient
 {
-    public const SIGNATURE_HEADER = 'X-Cenx-Signature';
+    public const SIGNATURE_HEADER = 'X-Tx9-Signature';
+    /** Gegenstellen mit älterem Stand (vor der Umbenennung) kennen nur diesen Namen */
+    public const LEGACY_SIGNATURE_HEADER = 'X-Cenx-Signature';
     public const PROTOCOL_VERSION = 1;
 
     public function __construct(private readonly int $timeoutSeconds = 90)
@@ -35,7 +37,8 @@ final class ProbeClient
             'http' => [
                 'method' => 'POST',
                 'header' => "Content-Type: application/json\r\n"
-                    . self::SIGNATURE_HEADER . ': ' . self::sign($body, $settings->probeToken) . "\r\n",
+                    . self::SIGNATURE_HEADER . ': ' . self::sign($body, $settings->probeToken) . "\r\n"
+                    . self::LEGACY_SIGNATURE_HEADER . ': ' . self::sign($body, $settings->probeToken) . "\r\n",
                 'content' => $body,
                 'timeout' => $this->timeoutSeconds,
                 'ignore_errors' => true,
@@ -69,8 +72,10 @@ final class ProbeClient
     {
         $signature = '';
         foreach ($headers as $header) {
-            if (stripos($header, self::SIGNATURE_HEADER . ':') === 0) {
-                $signature = trim(substr($header, strlen(self::SIGNATURE_HEADER) + 1));
+            foreach ([self::SIGNATURE_HEADER, self::LEGACY_SIGNATURE_HEADER] as $name) {
+                if ($signature === '' && stripos($header, $name . ':') === 0) {
+                    $signature = trim(substr($header, strlen($name) + 1));
+                }
             }
         }
         $data = json_decode($body, true);

@@ -2,8 +2,8 @@
 /**
  * Vorlagen und Länder für zentrale Anrufbeschränkungen.
  *
- * @var \Cenx\View\View $view
- * @var \Cenx\Admin\Modules\CallRestrictionsModule $module
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Admin\Modules\CallRestrictionsModule $module
  * @var array<string, array{name: string, description: string, prefixes: list<string>}> $presets
  * @var array<string, string> $countries Vorwahlen => Name
  * @var array<string, true> $used

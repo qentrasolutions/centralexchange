@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
 
 /**
  * Parkplätze und Konferenzräume: Verwaltung mit Nummernprüfung und erzeugter
@@ -42,7 +42,7 @@ final class ParkingConferenceWebTest extends DatabaseTestCase
         $this->annaExt = (int) $this->pdo()->lastInsertId();
         $insert->execute(['102', 'Ben Huber', $ben, '102-ghijkl', 'SecretBen12345678', '1234']);
 
-        $this->dir = sys_get_temp_dir() . '/cenx-pc-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-pc-' . bin2hex(random_bytes(4));
         foreach (['asterisk', 'sounds', 'recordings', 'var'] as $sub) {
             mkdir($this->dir . '/' . $sub, 0777, true);
         }
@@ -105,11 +105,11 @@ final class ParkingConferenceWebTest extends DatabaseTestCase
         self::assertStringContainsString("parkpos => 701-710\n", $parking);
         self::assertStringContainsString("parkingtime => 90\n", $parking);
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertMatchesRegularExpression('/include => cenx-park-\d+/', $dialplan);
-        self::assertMatchesRegularExpression('/exten => \*0,1,Park\(cenx-lot-\d+\)/', $dialplan);
+        self::assertMatchesRegularExpression('/include => tx9-park-\d+/', $dialplan);
+        self::assertMatchesRegularExpression('/exten => \*0,1,Park\(tx9-lot-\d+\)/', $dialplan);
         self::assertStringContainsString('exten => PJSIP_101-abcdef,1,', $dialplan);
         self::assertStringContainsString('exten => PJSIP_101-abcdef-web,1,Goto(PJSIP_101-abcdef,1)', $dialplan);
-        self::assertStringContainsString('Gosub(cenx-ext-101,s,1)', $dialplan);
+        self::assertStringContainsString('Gosub(tx9-ext-101,s,1)', $dialplan);
     }
 
     public function testConferenceRoomPinsModeratorsAndDestination(): void
@@ -129,12 +129,12 @@ final class ParkingConferenceWebTest extends DatabaseTestCase
         self::assertSame(200, $this->get('/conferences')->status);
 
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertStringContainsString("exten => 800,1,Goto(cenx-conf-{$id},s,1)", $dialplan);
-        self::assertStringContainsString('GotoIf($["${CENX_EXTENSION}" = "101"]?moderator)', $dialplan);
-        self::assertStringContainsString('GotoIf($["${CENX_PIN}" = "9999"]?moderator)', $dialplan);
-        self::assertStringContainsString('GotoIf($["${CENX_PIN}" = "4711"]?user)', $dialplan);
+        self::assertStringContainsString("exten => 800,1,Goto(tx9-conf-{$id},s,1)", $dialplan);
+        self::assertStringContainsString('GotoIf($["${TX9_EXTENSION}" = "101"]?moderator)', $dialplan);
+        self::assertStringContainsString('GotoIf($["${TX9_PIN}" = "9999"]?moderator)', $dialplan);
+        self::assertStringContainsString('GotoIf($["${TX9_PIN}" = "4711"]?user)', $dialplan);
         $bridge = (string) file_get_contents($this->dir . '/asterisk/confbridge.conf');
-        self::assertStringContainsString("[cenx-moderator-{$id}]\ntype=user\nadmin=yes\nmarked=yes\n", $bridge);
+        self::assertStringContainsString("[tx9-moderator-{$id}]\ntype=user\nadmin=yes\nmarked=yes\n", $bridge);
         self::assertStringContainsString("max_members=10\n", $bridge);
 
         // PINs stehen nicht im Revisionsprotokoll
@@ -152,7 +152,7 @@ final class ParkingConferenceWebTest extends DatabaseTestCase
         $this->pdo()->exec("DELETE FROM settings WHERE name = 'asterisk_config_hash'");
         $this->post('/conferences/save?id=' . $id, $room);
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertStringContainsString("Goto(cenx-conf-{$id},s,1)", $dialplan);
+        self::assertStringContainsString("Goto(tx9-conf-{$id},s,1)", $dialplan);
         $this->post('/conferences/delete', ['id' => (string) $id]);
         self::assertSame(1, (int) $this->pdo()->query('SELECT COUNT(*) FROM conference_rooms')->fetchColumn());
     }
@@ -167,11 +167,11 @@ final class ParkingConferenceWebTest extends DatabaseTestCase
             "INSERT INTO conference_moderators (room_id, extension_id, position) VALUES (6, {$this->annaExt}, 1)",
         );
         $this->engine->parked = [
-            ['lot' => 'cenx-lot-5', 'space' => '701', 'number' => '06641234567', 'name' => 'Kunde',
+            ['lot' => 'tx9-lot-5', 'space' => '701', 'number' => '06641234567', 'name' => 'Kunde',
                 'duration' => 12, 'timeout' => 108],
             ['lot' => 'fremd', 'space' => '9', 'number' => '1', 'name' => '', 'duration' => 1, 'timeout' => 1],
         ];
-        $this->engine->conferences = ['cenx-room-6' => ['locked' => false, 'participants' => [
+        $this->engine->conferences = ['tx9-room-6' => ['locked' => false, 'participants' => [
             ['channel' => 'PJSIP/102-ghijkl-00000001', 'number' => '102', 'name' => 'Ben Huber',
                 'moderator' => false, 'muted' => false, 'duration' => 30],
         ]]];
@@ -200,8 +200,8 @@ final class ParkingConferenceWebTest extends DatabaseTestCase
         $this->json($this->post('/app/api/conferences/invite', ['room_id' => '6', 'number' => '0664 765 4321']));
         self::assertSame(422, $this->post('/app/api/conferences/invite', ['room_id' => '6', 'number' => '1;x'])->status);
         self::assertSame([
-            ['action' => 'Confbridge', 'room' => 'cenx-room-6', 'do' => 'mute', 'channel' => 'PJSIP/102-ghijkl-00000001'],
-            ['action' => 'Originate', 'channel' => 'Local/06647654321@cenx-forward-101/n', 'context' => 'cenx-conf-6',
+            ['action' => 'Confbridge', 'room' => 'tx9-room-6', 'do' => 'mute', 'channel' => 'PJSIP/102-ghijkl-00000001'],
+            ['action' => 'Originate', 'channel' => 'Local/06647654321@tx9-forward-101/n', 'context' => 'tx9-conf-6',
                 'exten' => 'invited', 'callerid' => '"Team" <800>'],
         ], $this->engine->actions);
 

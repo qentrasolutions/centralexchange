@@ -2,121 +2,121 @@
 
 declare(strict_types=1);
 
-namespace CENX;
+namespace TX9;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\AuthService;
-use Cenx\Auth\LoginThrottle;
-use Cenx\Auth\TwoFactorService;
-use Cenx\Auth\User;
-use Cenx\Auth\UserProfile;
-use Cenx\Auth\UserRepository;
-use Cenx\Controller\AccountController;
-use Cenx\Controller\AuthController;
-use Cenx\Controller\BackupController;
-use Cenx\Controller\CallRestrictionsController;
-use Cenx\Backup\BackupFactory;
-use Cenx\Backup\Target\HttpClient;
-use Cenx\Controller\CertificateController;
-use Cenx\Controller\DashboardController;
-use Cenx\Controller\ColorSchemeController;
-use Cenx\Controller\DesignController;
-use Cenx\Controller\FeatureCodesController;
-use Cenx\Controller\ThreeCxImportController;
-use Cenx\Import\ThreeCx\Importer;
-use Cenx\Import\ThreeCx\PendingImport;
-use Cenx\Controller\FirewallCheckController;
-use Cenx\Controller\NetworkController;
-use Cenx\Controller\MeshController;
-use Cenx\Mesh\CurlTransport;
-use Cenx\Mesh\MeshService;
-use Cenx\Mesh\MeshTransport;
-use Cenx\Controller\BrandingController;
-use Cenx\Controller\ModuleController;
-use Cenx\Controller\PhoneProvisioningController;
-use Cenx\Controller\ReportsController;
-use Cenx\Controller\TelephonyController;
-use Cenx\Controller\SettingsController;
-use Cenx\Controller\MeetingSettingsController;
-use Cenx\Controller\MailSettingsController;
-use Cenx\Mail\MailQueue;
-use Cenx\Meet\JitsiSettings;
-use Cenx\Meet\MeetController;
-use Cenx\Meet\Meetings;
-use Cenx\Dashboard\DashboardService;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Event\EventLog;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Http\Router;
-use Cenx\Http\SecurityHeaders;
-use Cenx\I18n\Translator;
-use Cenx\Http\Session;
-use Cenx\Installer\InstallerController;
-use Cenx\Installer\InstallState;
-use Cenx\Installer\SystemCheck;
-use Cenx\Admin\Modules\BlockedNumbersModule;
-use Cenx\Admin\Modules\CallRestrictionsModule;
-use Cenx\Admin\Modules\ConferenceRoomsModule;
-use Cenx\Admin\Modules\ContactsModule;
-use Cenx\Admin\Modules\ExtensionsModule;
-use Cenx\Admin\Modules\GroupsModule;
-use Cenx\Admin\Modules\InboundRulesModule;
-use Cenx\Admin\Modules\IvrModule;
-use Cenx\Admin\Modules\OutboundRulesModule;
-use Cenx\Admin\Modules\PagingModule;
-use Cenx\Admin\Modules\ParkingLotsModule;
-use Cenx\Admin\Modules\PhonesModule;
-use Cenx\Admin\Modules\PromptsModule;
-use Cenx\Admin\Modules\QueuesModule;
-use Cenx\Admin\Modules\RingGroupsModule;
-use Cenx\Admin\Modules\SchedulesModule;
-use Cenx\Admin\Modules\SiteLinksModule;
-use Cenx\Admin\Modules\TrunksModule;
-use Cenx\Admin\Modules\UsersModule;
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Asterisk\AsteriskFactory;
-use Cenx\Branding\Logo;
-use Cenx\Provisioning\AddressBook;
-use Cenx\Provisioning\Provisioning;
-use Cenx\Provisioning\Redirect\RedirectSettings;
-use Cenx\Provisioning\Redirect\Redirector;
-use Cenx\Navigation\AdminNavigation;
-use Cenx\Navigation\QuickSearch;
-use Cenx\Network\DnsLookupResult;
-use Cenx\Network\DnsResolver;
-use Cenx\Network\Firewall\FirewallCheck;
-use Cenx\Pbx\NullEngine;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
-use Cenx\System\SudoRunner;
-use Cenx\System\SystemRunner;
-use Cenx\Telephony\AudioFile;
-use Cenx\Telephony\MobileDevices;
-use Cenx\Telephony\PromptInbox;
-use Cenx\View\ColorScheme;
-use Cenx\View\UiDesign;
-use Cenx\View\UiTheme;
-use Cenx\View\View;
-use Cenx\Webclient\CallHistory;
-use Cenx\Webclient\Chat;
-use Cenx\Webclient\ChatController;
-use Cenx\Webclient\ConferenceController;
-use Cenx\Webclient\ContactBook;
-use Cenx\Webclient\Presence;
-use Cenx\Webclient\CardDavController;
-use Cenx\Webclient\MobileController;
-use Cenx\Webclient\Team;
-use Cenx\Webclient\Voicemail;
-use Cenx\Webclient\WebclientController;
-use Cenx\Webclient\FaxController as WebclientFaxController;
-use Cenx\Controller\FaxController;
-use Cenx\Admin\Modules\FaxBoxesModule;
-use Cenx\Fax\FaxConverter;
-use Cenx\Fax\FaxService;
-use Cenx\Fax\GhostscriptConverter;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\AuthService;
+use Tx9\Auth\LoginThrottle;
+use Tx9\Auth\TwoFactorService;
+use Tx9\Auth\User;
+use Tx9\Auth\UserProfile;
+use Tx9\Auth\UserRepository;
+use Tx9\Controller\AccountController;
+use Tx9\Controller\AuthController;
+use Tx9\Controller\BackupController;
+use Tx9\Controller\CallRestrictionsController;
+use Tx9\Backup\BackupFactory;
+use Tx9\Backup\Target\HttpClient;
+use Tx9\Controller\CertificateController;
+use Tx9\Controller\DashboardController;
+use Tx9\Controller\ColorSchemeController;
+use Tx9\Controller\DesignController;
+use Tx9\Controller\FeatureCodesController;
+use Tx9\Controller\ThreeCxImportController;
+use Tx9\Import\ThreeCx\Importer;
+use Tx9\Import\ThreeCx\PendingImport;
+use Tx9\Controller\FirewallCheckController;
+use Tx9\Controller\NetworkController;
+use Tx9\Controller\MeshController;
+use Tx9\Mesh\CurlTransport;
+use Tx9\Mesh\MeshService;
+use Tx9\Mesh\MeshTransport;
+use Tx9\Controller\BrandingController;
+use Tx9\Controller\ModuleController;
+use Tx9\Controller\PhoneProvisioningController;
+use Tx9\Controller\ReportsController;
+use Tx9\Controller\TelephonyController;
+use Tx9\Controller\SettingsController;
+use Tx9\Controller\MeetingSettingsController;
+use Tx9\Controller\MailSettingsController;
+use Tx9\Mail\MailQueue;
+use Tx9\Meet\JitsiSettings;
+use Tx9\Meet\MeetController;
+use Tx9\Meet\Meetings;
+use Tx9\Dashboard\DashboardService;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Event\EventLog;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Http\Router;
+use Tx9\Http\SecurityHeaders;
+use Tx9\I18n\Translator;
+use Tx9\Http\Session;
+use Tx9\Installer\InstallerController;
+use Tx9\Installer\InstallState;
+use Tx9\Installer\SystemCheck;
+use Tx9\Admin\Modules\BlockedNumbersModule;
+use Tx9\Admin\Modules\CallRestrictionsModule;
+use Tx9\Admin\Modules\ConferenceRoomsModule;
+use Tx9\Admin\Modules\ContactsModule;
+use Tx9\Admin\Modules\ExtensionsModule;
+use Tx9\Admin\Modules\GroupsModule;
+use Tx9\Admin\Modules\InboundRulesModule;
+use Tx9\Admin\Modules\IvrModule;
+use Tx9\Admin\Modules\OutboundRulesModule;
+use Tx9\Admin\Modules\PagingModule;
+use Tx9\Admin\Modules\ParkingLotsModule;
+use Tx9\Admin\Modules\PhonesModule;
+use Tx9\Admin\Modules\PromptsModule;
+use Tx9\Admin\Modules\QueuesModule;
+use Tx9\Admin\Modules\RingGroupsModule;
+use Tx9\Admin\Modules\SchedulesModule;
+use Tx9\Admin\Modules\SiteLinksModule;
+use Tx9\Admin\Modules\TrunksModule;
+use Tx9\Admin\Modules\UsersModule;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Asterisk\AsteriskFactory;
+use Tx9\Branding\Logo;
+use Tx9\Provisioning\AddressBook;
+use Tx9\Provisioning\Provisioning;
+use Tx9\Provisioning\Redirect\RedirectSettings;
+use Tx9\Provisioning\Redirect\Redirector;
+use Tx9\Navigation\AdminNavigation;
+use Tx9\Navigation\QuickSearch;
+use Tx9\Network\DnsLookupResult;
+use Tx9\Network\DnsResolver;
+use Tx9\Network\Firewall\FirewallCheck;
+use Tx9\Pbx\NullEngine;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
+use Tx9\System\SudoRunner;
+use Tx9\System\SystemRunner;
+use Tx9\Telephony\AudioFile;
+use Tx9\Telephony\MobileDevices;
+use Tx9\Telephony\PromptInbox;
+use Tx9\View\ColorScheme;
+use Tx9\View\UiDesign;
+use Tx9\View\UiTheme;
+use Tx9\View\View;
+use Tx9\Webclient\CallHistory;
+use Tx9\Webclient\Chat;
+use Tx9\Webclient\ChatController;
+use Tx9\Webclient\ConferenceController;
+use Tx9\Webclient\ContactBook;
+use Tx9\Webclient\Presence;
+use Tx9\Webclient\CardDavController;
+use Tx9\Webclient\MobileController;
+use Tx9\Webclient\Team;
+use Tx9\Webclient\Voicemail;
+use Tx9\Webclient\WebclientController;
+use Tx9\Webclient\FaxController as WebclientFaxController;
+use Tx9\Controller\FaxController;
+use Tx9\Admin\Modules\FaxBoxesModule;
+use Tx9\Fax\FaxConverter;
+use Tx9\Fax\FaxService;
+use Tx9\Fax\GhostscriptConverter;
 use PDO;
 use Throwable;
 
@@ -177,7 +177,7 @@ final class Kernel
         $this->view = new View(dirname(__DIR__) . '/templates');
         $this->view->share('translator', $this->translator);
         $this->view->share('csrfToken', fn (): string => $this->csrf->token());
-        $this->view->share('appName', (string) ($config['app_name'] ?? 'CENX'));
+        $this->view->share('appName', (string) ($config['app_name'] ?? 'TX9'));
         $this->view->share('navigation', AdminNavigation::items());
         $logo = new Logo($pdo);
         $this->view->share('logoVersion', $logo->version());
@@ -208,7 +208,7 @@ final class Kernel
             $audit,
             $session,
             $this->view,
-            (string) ($config['app_name'] ?? 'CENX'),
+            (string) ($config['app_name'] ?? 'TX9'),
         );
         $settings = new SettingsController($this->twoFactor, $audit, $this->view);
         $system ??= new SudoRunner((string) ($config['system_helper'] ?? SudoRunner::DEFAULT_HELPER));
@@ -276,7 +276,7 @@ final class Kernel
             new SettingsRepository($pdo),
             self::secretBox($config),
             static fn (): FirewallCheck => new FirewallCheck(
-                (string) ($config['acme_dir'] ?? '/var/lib/cenx/acme'),
+                (string) ($config['acme_dir'] ?? '/var/lib/tx9/acme'),
                 (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
                 // Öffentlicher DNS wie bei Let's Encrypt: Der Router löst den eigenen Namen oft intern auf
                 resolveDomain: ($config['dns_lookup'] ?? true)
@@ -285,7 +285,7 @@ final class Kernel
             ),
             $audit,
             $this->view,
-            dirname(__DIR__) . '/bin/cenx-firewall-probe',
+            dirname(__DIR__) . '/bin/tx9-firewall-probe',
         );
         $this->router->get('/settings/firewall-check', $this->admin(
             static fn (Request $r, User $u): Response => $firewallCheck->show($r, $u),
@@ -718,7 +718,7 @@ final class Kernel
 
     /**
      * Faxdienst für Admin und Webclient (Versand anlegen, Journal); Empfang und
-     * Wählen übernimmt „bin/cenx fax:run“.
+     * Wählen übernimmt „bin/tx9 fax:run“.
      */
     private function faxService(PDO $pdo, PbxEngine $engine, AsteriskConfigurator $configurator): FaxService
     {
@@ -733,7 +733,7 @@ final class Kernel
             AsteriskFactory::faxArchive($this->config),
             new EventLog($pdo),
             null,
-            (string) ($this->config['app_name'] ?? 'CENX'),
+            (string) ($this->config['app_name'] ?? 'TX9'),
         );
     }
 
@@ -847,7 +847,7 @@ final class Kernel
             try {
                 $this->view->share('themeVersion', $this->colorScheme->version());
             } catch (Throwable $e) {
-                error_log('[CENX] Farbschema: ' . $e->getMessage());
+                error_log('[TX9] Farbschema: ' . $e->getMessage());
             }
         }
 
@@ -858,7 +858,7 @@ final class Kernel
         try {
             $response = $this->router->dispatch($request);
         } catch (Throwable $e) {
-            error_log('[CENX] ' . $e);
+            error_log('[TX9] ' . $e);
             $message = !empty($this->config['debug'])
                 ? (string) $e
                 : t('Interner Fehler. Details stehen im Server-Log.');
@@ -896,7 +896,7 @@ final class Kernel
         $remembered = $this->session->get('locale');
         $candidates = [
             is_string($remembered) ? $remembered : '',
-            $request->cookie(Translator::COOKIE) ?? '',
+            $request->cookie(Translator::COOKIE) ?? $request->cookie(Translator::LEGACY_COOKIE) ?? '',
             $this->defaultLocale(),
             $this->translator->negotiate($request->header('Accept-Language')) ?? '',
         ];

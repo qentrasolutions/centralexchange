@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Installer;
+namespace Tx9\Installer;
 
 /**
  * Zustand der Ersteinrichtung.

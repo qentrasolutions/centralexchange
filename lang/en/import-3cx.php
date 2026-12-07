@@ -10,13 +10,13 @@ return [
 
     // Hochladen
     'Bitte die 3CX-Sicherung (.zip) auswählen.' => 'Please choose the 3CX backup (.zip).',
-    'Die Datei ist größer als erlaubt ({limit}). Auf dem Server mit bin/cenx import:3cx <datei> einlesen.'
-        => 'The file is larger than allowed ({limit}). Read it on the server with bin/cenx import:3cx <file>.',
+    'Die Datei ist größer als erlaubt ({limit}). Auf dem Server mit bin/tx9 import:3cx <datei> einlesen.'
+        => 'The file is larger than allowed ({limit}). Read it on the server with bin/tx9 import:3cx <file>.',
     '3CX-Sicherung hochladen' => 'Upload 3CX backup',
-    'In 3CX (Version 18) unter Sicherung eine Sicherung erstellen und herunterladen. Die ZIP-Datei hier hochladen. Danach zeigt CENX, was übernommen werden kann; erst mit „Ausgewählte übernehmen“ wird etwas angelegt.'
-        => 'In 3CX (version 18), create and download a backup under Backup. Upload the ZIP file here. CENX then shows what can be imported; nothing is created until you click “Import selected”.',
-    'Übernommen werden Nebenstellen, Gruppen, Klingelgruppen, Warteschlangen, Sprachmenüs mit Ansagen, SIP-Trunks, eingehende und ausgehende Regeln, Telefone und Kontakte. Vorhandenes in CENX bleibt unverändert.'
-        => 'Extensions, groups, ring groups, queues, IVRs with announcements, SIP trunks, inbound and outbound rules, phones and contacts are imported. Existing entries in CENX stay unchanged.',
+    'In 3CX (Version 18) unter Sicherung eine Sicherung erstellen und herunterladen. Die ZIP-Datei hier hochladen. Danach zeigt TX9, was übernommen werden kann; erst mit „Ausgewählte übernehmen“ wird etwas angelegt.'
+        => 'In 3CX (version 18), create and download a backup under Backup. Upload the ZIP file here. TX9 then shows what can be imported; nothing is created until you click “Import selected”.',
+    'Übernommen werden Nebenstellen, Gruppen, Klingelgruppen, Warteschlangen, Sprachmenüs mit Ansagen, SIP-Trunks, eingehende und ausgehende Regeln, Telefone und Kontakte. Vorhandenes in TX9 bleibt unverändert.'
+        => 'Extensions, groups, ring groups, queues, IVRs with announcements, SIP trunks, inbound and outbound rules, phones and contacts are imported. Existing entries in TX9 stay unchanged.',
     '3CX-Sicherung (.zip)' => '3CX backup (.zip)',
     'Höchstens {limit}. Größere Sicherungen auf dem Server mit {command} einlesen.'
         => 'At most {limit}. Read larger backups on the server with {command}.',
@@ -41,8 +41,8 @@ return [
     'Verwerfen' => 'Discard',
     '3CX-Version' => '3CX version',
     'Landesvorwahl' => 'Country code',
-    'Die Nebenstellen in 3CX haben {to} Ziffern. Mit der Übernahme wird die Länge der Kurzwahl in CENX von {from} auf {to} gestellt.'
-        => 'The extensions in 3CX have {to} digits. Importing changes the extension length in CENX from {from} to {to}.',
+    'Die Nebenstellen in 3CX haben {to} Ziffern. Mit der Übernahme wird die Länge der Kurzwahl in TX9 von {from} auf {to} gestellt.'
+        => 'The extensions in 3CX have {to} digits. Importing changes the extension length in TX9 from {from} to {to}.',
     'alle {count} neuen auswählen' => 'select all {count} new',
     'Eintrag' => 'Entry',
     'Details' => 'Details',
@@ -51,8 +51,8 @@ return [
     'schon vorhanden' => 'already exists',
     'nicht übertragbar' => 'not transferable',
     'Nicht übertragbar' => 'Not transferable',
-    'Diese Teile der 3CX-Sicherung übernimmt CENX nicht. Sie stehen auch im Bericht.'
-        => 'CENX does not import these parts of the 3CX backup. They are also listed in the report.',
+    'Diese Teile der 3CX-Sicherung übernimmt TX9 nicht. Sie stehen auch im Bericht.'
+        => 'TX9 does not import these parts of the 3CX backup. They are also listed in the report.',
     'Ausgewählte übernehmen' => 'Import selected',
     'Legt nur neue Einträge an. Die Asterisk-Konfiguration wird danach neu erzeugt.'
         => 'Only creates new entries. The Asterisk configuration is regenerated afterwards.',
@@ -67,8 +67,8 @@ return [
     'Nicht übernommen' => 'Not imported',
     'Bitte prüfen' => 'Please check',
     'Nächste Schritte' => 'Next steps',
-    'Telefone auf CENX umstellen: unter Telefone die Provisionierungsadresse ablesen und am Telefon bzw. beim Hersteller-Dienst eintragen.'
-        => 'Move the phones to CENX: read the provisioning address under Phones and enter it on the phone or in the vendor service.',
+    'Telefone auf TX9 umstellen: unter Telefone die Provisionierungsadresse ablesen und am Telefon bzw. beim Hersteller-Dienst eintragen.'
+        => 'Move the phones to TX9: read the provisioning address under Phones and enter it on the phone or in the vendor service.',
     'SIP-Trunk erst umstellen, wenn 3CX abgeschaltet ist; beide Anlagen gleichzeitig an einem Anschluss stören sich.'
         => 'Only switch the SIP trunk once 3CX is shut down; two systems on the same line interfere with each other.',
     'Zeitpläne, Durchwahlen und ausgehende Regeln mit einem Testanruf prüfen.'
@@ -85,23 +85,23 @@ return [
     'besetzt' => 'busy',
     'keine Annahme' => 'no answer',
     'nicht angemeldet' => 'not registered',
-    'Statusprofile (Abwesend, Urlaub …) gibt es in CENX nicht; nur „Verfügbar“ wird übernommen.'
-        => 'CENX has no status profiles (away, holiday …); only “Available” is imported.',
-    'Handynummer: in CENX über Follow Me eintragen.' => 'Mobile number: enter it in CENX via Follow Me.',
+    'Statusprofile (Abwesend, Urlaub …) gibt es in TX9 nicht; nur „Verfügbar“ wird übernommen.'
+        => 'TX9 has no status profiles (away, holiday …); only “Available” is imported.',
+    'Handynummer: in TX9 über Follow Me eintragen.' => 'Mobile number: enter it in TX9 via Follow Me.',
     'Rollen und Rechte der 3CX-Gruppe (Manager, Präsenz sehen …) werden nicht übernommen.'
         => 'Roles and rights of the 3CX group (manager, see presence …) are not imported.',
     'Wird als Durchsage-Gruppe angelegt (3CX-Strategie „Paging“).' => 'Created as a paging group (3CX strategy “Paging”).',
     'Strategie „{strategy}“ wird zu „alle gleichzeitig“.' => 'Strategy “{strategy}” becomes “ring all”.',
     'Ziel ohne Annahme: {target}' => 'Destination if unanswered: {target}',
-    'Ansagen, Rückruf und SLA-Einstellungen der 3CX-Warteschlange bitte in CENX prüfen.'
-        => 'Please check announcements, callback and SLA settings of the 3CX queue in CENX.',
-    'Internes 3CX-Menü (PIN-Schutz bzw. Rückruf aus der Warteschlange), in CENX nicht nötig.'
-        => 'Internal 3CX menu (PIN protection or queue callback), not needed in CENX.',
+    'Ansagen, Rückruf und SLA-Einstellungen der 3CX-Warteschlange bitte in TX9 prüfen.'
+        => 'Please check announcements, callback and SLA settings of the 3CX queue in TX9.',
+    'Internes 3CX-Menü (PIN-Schutz bzw. Rückruf aus der Warteschlange), in TX9 nicht nötig.'
+        => 'Internal 3CX menu (PIN protection or queue callback), not needed in TX9.',
     'Menü ohne Tasten und ohne Ansage.' => 'Menu without keys and without announcement.',
     'Menü ohne Tasten: wird zur Ansage „{name}“ (abspielen, dann auflegen).'
         => 'Menu without keys: becomes the announcement “{name}” (play, then hang up).',
-    'Nummer „{number}“ passt nicht zu CENX; das Menü bekommt keine interne Nummer.'
-        => 'Number “{number}” does not fit CENX; the menu gets no internal number.',
+    'Nummer „{number}“ passt nicht zu TX9; das Menü bekommt keine interne Nummer.'
+        => 'Number “{number}” does not fit TX9; the menu gets no internal number.',
     'Ansage „{file}“ fehlt im Archiv.' => 'Announcement “{file}” is missing in the archive.',
     'Ansage „{name}“ fehlt im Archiv.' => 'Announcement “{name}” is missing in the archive.',
     'Mailbox-Begrüßung {number} (3CX)' => 'Mailbox greeting {number} (3CX)',
@@ -113,19 +113,19 @@ return [
         => 'Credentials are imported. Check the number format and transport (UDP) with the provider.',
     'Rufnummern mit Platzhaltern (*) werden nicht übernommen; dafür Durchwahlblöcke nutzen.'
         => 'Numbers with wildcards (*) are not imported; use direct-dial blocks instead.',
-    'Regel nach Anrufer-Nummer gibt es in CENX nicht.' => 'CENX has no rules by caller number.',
+    'Regel nach Anrufer-Nummer gibt es in TX9 nicht.' => 'TX9 has no rules by caller number.',
     'Bedingung „{type}“ wird nicht übernommen; die Regel gilt für alle Anrufe.'
         => 'Condition “{type}” is not imported; the rule applies to all calls.',
     'Außerhalb der Bürozeiten: {target}. Zeitplan „{schedule}“ (Mo–Fr 8–17 Uhr, Feiertage) bitte anpassen.'
         => 'Outside office hours: {target}. Please adjust the schedule “{schedule}” (Mon–Fri 8 am–5 pm, public holidays).',
-    'Eigenes Feiertagsziel ({target}) gibt es in CENX nicht; an Feiertagen gilt das Ziel außerhalb der Bürozeiten.'
-        => 'CENX has no separate holiday destination ({target}); on holidays the out-of-office destination applies.',
-    'Notrufe wählt CENX immer selbst über den Notruf-Trunk.' => 'CENX always dials emergency numbers itself via the emergency trunk.',
-    'Präfix „{prefix}“ ist keine Ziffernfolge; Nummern mit + wandelt CENX selbst um.'
-        => 'Prefix “{prefix}” is not a digit string; CENX converts numbers with + itself.',
+    'Eigenes Feiertagsziel ({target}) gibt es in TX9 nicht; an Feiertagen gilt das Ziel außerhalb der Bürozeiten.'
+        => 'TX9 has no separate holiday destination ({target}); on holidays the out-of-office destination applies.',
+    'Notrufe wählt TX9 immer selbst über den Notruf-Trunk.' => 'TX9 always dials emergency numbers itself via the emergency trunk.',
+    'Präfix „{prefix}“ ist keine Ziffernfolge; Nummern mit + wandelt TX9 selbst um.'
+        => 'Prefix “{prefix}” is not a digit string; TX9 converts numbers with + itself.',
     'Regel ohne Trunk.' => 'Rule without trunk.',
-    'In CENX wird mit Amtsholung {prefix} gewählt; die Regel prüft die Nummer danach.'
-        => 'In CENX you dial the outside line prefix {prefix} first; the rule checks the number after it.',
+    'In TX9 wird mit Amtsholung {prefix} gewählt; die Regel prüft die Nummer danach.'
+        => 'In TX9 you dial the outside line prefix {prefix} first; the rule checks the number after it.',
     'Präfixe mit anderen Zeichen als Ziffern entfallen.' => 'Prefixes with characters other than digits are dropped.',
     'Ersatz-Trunks wählen mit derselben Umschreibung wie der erste Trunk.'
         => 'Fallback trunks dial with the same rewriting as the first trunk.',
@@ -133,13 +133,13 @@ return [
     'Die Einschränkung auf bestimmte Nebenstellen oder Gruppen entfällt; die Regel gilt für alle.'
         => 'The restriction to certain extensions or groups is dropped; the rule applies to everyone.',
     'Ungültige MAC-Adresse.' => 'Invalid MAC address.',
-    'CENX provisioniert Yealink, Snom und Grandstream; dieses Telefon bitte von Hand einrichten.'
-        => 'CENX provisions Yealink, Snom and Grandstream; please set up this phone manually.',
+    'TX9 provisioniert Yealink, Snom und Grandstream; dieses Telefon bitte von Hand einrichten.'
+        => 'TX9 provisions Yealink, Snom and Grandstream; please set up this phone manually.',
     'Funktionstasten (BLF) und Einstellungen aus 3CX werden nicht übernommen.'
         => 'Function keys (BLF) and settings from 3CX are not imported.',
-    'Telefon auf die Provisionierungsadresse von CENX umstellen (Werkseinstellungen oder Hersteller-Dienst).'
-        => 'Point the phone to the CENX provisioning address (factory reset or vendor service).',
-    'Nummer „{number}“ passt nicht zu CENX (2 bis 6 Ziffern).' => 'Number “{number}” does not fit CENX (2 to 6 digits).',
+    'Telefon auf die Provisionierungsadresse von TX9 umstellen (Werkseinstellungen oder Hersteller-Dienst).'
+        => 'Point the phone to the TX9 provisioning address (factory reset or vendor service).',
+    'Nummer „{number}“ passt nicht zu TX9 (2 bis 6 Ziffern).' => 'Number “{number}” does not fit TX9 (2 to 6 digits).',
     '3CX-Standardgruppe' => '3CX default group',
     '3CX: {name}' => '3CX: {name}',
 
@@ -150,23 +150,23 @@ return [
     '{count} Aufzeichnungen sind nicht in der Sicherung enthalten bzw. werden nicht übernommen.'
         => '{count} recordings are not contained in the backup or are not imported.',
     'Lizenz und Domain' => 'Licence and domain',
-    '3CX-Lizenz, 3CX-FQDN und Zertifikate gelten nur für 3CX. Zertifikat in CENX unter Einstellungen > Zertifikat.'
-        => '3CX licence, 3CX FQDN and certificates only apply to 3CX. Certificate in CENX under Settings > Certificate.',
+    '3CX-Lizenz, 3CX-FQDN und Zertifikate gelten nur für 3CX. Zertifikat in TX9 unter Einstellungen > Zertifikat.'
+        => '3CX licence, 3CX FQDN and certificates only apply to 3CX. Certificate in TX9 under Settings > Certificate.',
     'Der SMTP-Server aus 3CX wird nicht übernommen; unter Einstellungen > E-Mail eintragen.'
         => 'The SMTP server from 3CX is not imported; enter it under Settings > Email.',
-    '{count} gesperrte IP-Adressen der 3CX-Einbruchserkennung werden nicht übernommen; CENX sperrt selbst (fail2ban).'
-        => '{count} IP addresses blocked by 3CX intrusion detection are not imported; CENX blocks on its own (fail2ban).',
-    'Gemeinsame 3CX-Parkplätze (SP0 …): in CENX unter Parken einen Parkplatz anlegen.'
-        => 'Shared 3CX parking slots (SP0 …): create a parking lot in CENX under Parking.',
-    'Konferenz-Einwahl {number}: in CENX Konferenzräume mit PIN anlegen.'
-        => 'Conference dial-in {number}: create conference rooms with PIN in CENX.',
+    '{count} gesperrte IP-Adressen der 3CX-Einbruchserkennung werden nicht übernommen; TX9 sperrt selbst (fail2ban).'
+        => '{count} IP addresses blocked by 3CX intrusion detection are not imported; TX9 blocks on its own (fail2ban).',
+    'Gemeinsame 3CX-Parkplätze (SP0 …): in TX9 unter Parken einen Parkplatz anlegen.'
+        => 'Shared 3CX parking slots (SP0 …): create a parking lot in TX9 under Parking.',
+    'Konferenz-Einwahl {number}: in TX9 Konferenzräume mit PIN anlegen.'
+        => 'Conference dial-in {number}: create conference rooms with PIN in TX9.',
     'Fax' => 'Fax',
-    'Fax-Nebenstelle {number} (Fax an E-Mail) gibt es in CENX nicht.' => 'CENX has no fax extension {number} (fax to email).',
+    'Fax-Nebenstelle {number} (Fax an E-Mail) gibt es in TX9 nicht.' => 'TX9 has no fax extension {number} (fax to email).',
     'Die Sicherung enthält keine Bürozeiten. Regeln mit eigenem Ziel außerhalb der Bürozeiten bekommen den Zeitplan „{name}“.'
         => 'The backup contains no office hours. Rules with their own out-of-office destination get the schedule “{name}”.',
     'Feiertage' => 'Holidays',
-    '{count} eigene Feiertage aus 3CX bitte im Zeitplan als Sonderzeiten eintragen (österreichische Feiertage kennt CENX).'
-        => 'Please enter {count} custom holidays from 3CX as special dates in the schedule (CENX knows Austrian public holidays).',
+    '{count} eigene Feiertage aus 3CX bitte im Zeitplan als Sonderzeiten eintragen (österreichische Feiertage kennt TX9).'
+        => 'Please enter {count} custom holidays from 3CX as special dates in the schedule (TX9 knows Austrian public holidays).',
     'Provisionierungsdateien, Funktionstasten und Firmware-Einstellungen aus 3CX werden nicht übernommen.'
         => 'Provisioning files, function keys and firmware settings from 3CX are not imported.',
     'Die Sicherung enthält kein Firmentelefonbuch. Kontakte aus 3CX als CSV exportieren und unter Kontakte importieren.'
@@ -179,10 +179,10 @@ return [
     // Übernahme
     'Durchsage-Gruppe {number}: festlegen, wer durchsagen darf.' => 'Paging group {number}: define who may page.',
     'Trunk „{name}“ ist der Notruf-Trunk.' => 'Trunk “{name}” is the emergency trunk.',
-    'Trunk „{name}“ gibt es in CENX nicht; bitte mit übernehmen.' => 'Trunk “{name}” does not exist in CENX; please import it too.',
-    'Keiner der Trunks dieser Regel ist in CENX vorhanden.' => 'None of the trunks of this rule exists in CENX.',
+    'Trunk „{name}“ gibt es in TX9 nicht; bitte mit übernehmen.' => 'Trunk “{name}” does not exist in TX9; please import it too.',
+    'Keiner der Trunks dieser Regel ist in TX9 vorhanden.' => 'None of the trunks of this rule exists in TX9.',
     'Telefon {model} ist keiner Nebenstelle zugeordnet.' => 'Phone {model} is not assigned to an extension.',
-    '{context}: Ziel {target} gibt es in CENX nicht, dort wird aufgelegt. Bitte prüfen.'
-        => '{context}: destination {target} does not exist in CENX, the call is hung up there. Please check.',
-    '{context}: Mitglieder {numbers} fehlen in CENX.' => '{context}: members {numbers} are missing in CENX.',
+    '{context}: Ziel {target} gibt es in TX9 nicht, dort wird aufgelegt. Bitte prüfen.'
+        => '{context}: destination {target} does not exist in TX9, the call is hung up there. Please check.',
+    '{context}: Mitglieder {numbers} fehlen in TX9.' => '{context}: members {numbers} are missing in TX9.',
 ];

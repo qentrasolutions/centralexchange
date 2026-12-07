@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
 /**
  * Ein Speicherziel für Sicherungen. Alle Methoden werfen bei Fehlern eine
@@ -16,7 +16,7 @@ interface BackupTarget
     public function upload(string $localFile, string $name): void;
 
     /**
-     * @return list<string> Dateinamen im Ziel (nur Sicherungen von CENX)
+     * @return list<string> Dateinamen im Ziel (nur Sicherungen von TX9)
      */
     public function list(): array;
 

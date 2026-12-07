@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\User;
-use Cenx\Controller\FaxController as AdminFaxController;
-use Cenx\Fax\FaxException;
-use Cenx\Fax\FaxJobs;
-use Cenx\Fax\FaxService;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\User;
+use Tx9\Controller\FaxController as AdminFaxController;
+use Tx9\Fax\FaxException;
+use Tx9\Fax\FaxJobs;
+use Tx9\Fax\FaxService;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
 use InvalidArgumentException;
 
 /**

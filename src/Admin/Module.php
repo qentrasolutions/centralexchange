@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin;
+namespace Tx9\Admin;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\Destination;
-use Cenx\Telephony\FeatureCodes;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\Destination;
+use Tx9\Telephony\FeatureCodes;
 use InvalidArgumentException;
 use PDO;
 use Throwable;

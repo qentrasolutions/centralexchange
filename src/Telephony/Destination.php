@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
-use Cenx\Asterisk\ConfigValue;
+use Tx9\Asterisk\ConfigValue;
 use InvalidArgumentException;
 use PDO;
 
@@ -151,21 +151,21 @@ final class Destination
         return match ($this->type) {
             self::EXTENSION => $ext === null
                 ? ['NoOp(Ziel-Nebenstelle fehlt)', 'Hangup(1)']
-                : ['Gosub(cenx-ext-' . ConfigValue::number((string) $ext['number']) . ',s,1)', 'Hangup()'],
+                : ['Gosub(tx9-ext-' . ConfigValue::number((string) $ext['number']) . ',s,1)', 'Hangup()'],
             self::VOICEMAIL => $ext === null || !self::hasMailbox($ext)
                 ? ['NoOp(Ziel-Mailbox fehlt)', 'Hangup(1)']
                 : ['Answer()', 'VoiceMail(' . ConfigValue::number((string) $ext['number']) . '@default,u)', 'Hangup()'],
-            self::RING_GROUP => $this->jump('cenx-rg-', $exists),
-            self::QUEUE => $this->jump('cenx-queue-', $exists),
-            self::IVR => $this->jump('cenx-ivr-', $exists),
-            self::CONFERENCE => $this->jump('cenx-conf-', $exists),
-            self::FAX => $this->jump('cenx-faxbox-', $exists),
+            self::RING_GROUP => $this->jump('tx9-rg-', $exists),
+            self::QUEUE => $this->jump('tx9-queue-', $exists),
+            self::IVR => $this->jump('tx9-ivr-', $exists),
+            self::CONFERENCE => $this->jump('tx9-conf-', $exists),
+            self::FAX => $this->jump('tx9-faxbox-', $exists),
             // Den Pfad zur Ansage kennt nur der Generator (FeatureGenerator::destination)
             self::PROMPT => ['NoOp(Ansage fehlt)', 'Hangup()'],
             // Weiterleitung nach außen mit fester Stufe Ausland, nie Mehrwertnummern (NF-SEC-05)
             self::EXTERNAL => $this->number === null ? ['Hangup(1)'] : [
-                'Set(CENX_PERM=3)',
-                'Goto(cenx-outbound,' . ConfigValue::number(ltrim($this->number, '+') === $this->number
+                'Set(TX9_PERM=3)',
+                'Goto(tx9-outbound,' . ConfigValue::number(ltrim($this->number, '+') === $this->number
                     ? $this->number
                     : '00' . ltrim($this->number, '+')) . ',1)',
             ],

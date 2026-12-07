@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
 use RuntimeException;
 
@@ -15,13 +15,17 @@ use RuntimeException;
  * authentisiert; ein abgeschnittenes oder verändertes Archiv wird erkannt.
  *
  * Dateiaufbau:
- *   "CENXENC1" | opslimit (4 Byte) | memlimit (4 Byte) | Salt (16) | Stream-Header (24)
+ *   "TX9ENC01" | opslimit (4 Byte) | memlimit (4 Byte) | Salt (16) | Stream-Header (24)
  *   danach je Block: Länge (4 Byte, big endian) | Chiffretext
+ * Sicherungen aus der Zeit vor der Umbenennung beginnen mit "CENXENC1"
+ * (gleicher Aufbau) und lassen sich weiter entschlüsseln.
  */
 final class ArchiveCipher
 {
     public const EXTENSION = '.enc';
-    private const MAGIC = 'CENXENC1';
+    private const MAGIC = 'TX9ENC01';
+    /** Kennung verschlüsselter Sicherungen vor der Umbenennung (gleich lang wie MAGIC) */
+    private const LEGACY_MAGIC = 'CENXENC1';
     private const CHUNK = 1048576;
 
     public function __construct(
@@ -39,7 +43,7 @@ final class ArchiveCipher
         $magic = fread($handle, strlen(self::MAGIC));
         fclose($handle);
 
-        return $magic === self::MAGIC;
+        return $magic === self::MAGIC || $magic === self::LEGACY_MAGIC;
     }
 
     public function encrypt(string $source, string $target, string $passphrase): void
@@ -83,8 +87,8 @@ final class ArchiveCipher
         try {
             $head = (string) fread($in, strlen(self::MAGIC) + 8 + SODIUM_CRYPTO_PWHASH_SALTBYTES
                 + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES);
-            if (!str_starts_with($head, self::MAGIC)) {
-                throw new RuntimeException('Die Datei ist kein verschlüsseltes CENX-Backup.');
+            if (!str_starts_with($head, self::MAGIC) && !str_starts_with($head, self::LEGACY_MAGIC)) {
+                throw new RuntimeException('Die Datei ist kein verschlüsseltes TX9-Backup.');
             }
             $offset = strlen(self::MAGIC);
             ['ops' => $ops, 'mem' => $mem] = (array) unpack('Nops/Nmem', substr($head, $offset, 8));

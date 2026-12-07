@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Branding\Logo;
-use Cenx\Telephony\BusinessHours;
+use Tx9\Branding\Logo;
+use Tx9\Telephony\BusinessHours;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -43,8 +43,8 @@ final class TelephonyHelpersTest extends TestCase
 
     public function testDurationHelper(): void
     {
-        self::assertSame('0:00', cenx_duration(0));
-        self::assertSame('1:05', cenx_duration(65));
-        self::assertSame('1:01:01', cenx_duration(3661));
+        self::assertSame('0:00', tx9_duration(0));
+        self::assertSame('1:05', tx9_duration(65));
+        self::assertSame('1:01:01', tx9_duration(3661));
     }
 }

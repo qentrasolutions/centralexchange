@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Event\EventLog;
-use Cenx\Fax\FaxJobs;
-use Cenx\Fax\FaxService;
-use Cenx\Fax\MailToFax;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Mail\MailQueue;
-use Cenx\Mail\Mailer;
-use Cenx\Mail\MailSettings;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Event\EventLog;
+use Tx9\Fax\FaxJobs;
+use Tx9\Fax\FaxService;
+use Tx9\Fax\MailToFax;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Mail\MailQueue;
+use Tx9\Mail\Mailer;
+use Tx9\Mail\MailSettings;
+use Tx9\Settings\SettingsRepository;
 
 /**
  * Fax: Faxboxen im Admin, Ziel eingehender Regeln, T.38 am Trunk, Versand
@@ -57,7 +57,7 @@ final class FaxWebTest extends DatabaseTestCase
             . " VALUES (5, 'Provider', 'sip.example.at', 'register', 'user5', 'pass5pass5', 'alaw')",
         );
 
-        $this->dir = sys_get_temp_dir() . '/cenx-fax-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-fax-' . bin2hex(random_bytes(4));
         foreach (['asterisk', 'sounds', 'recordings', 'var', 'spool/in', 'spool/out', 'archive', 'mail'] as $sub) {
             mkdir($this->dir . '/' . $sub, 0777, true);
         }
@@ -130,14 +130,14 @@ final class FaxWebTest extends DatabaseTestCase
         self::assertSame(303, $response->status, strip_tags($response->body));
 
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
-        self::assertStringContainsString("exten => +4312345699,1,NoOp(Durchwahl Fax)\n same => n,Goto(cenx-faxbox-{$boxId},s,1)", $dialplan);
-        self::assertStringContainsString("exten => 790,1,Goto(cenx-faxbox-{$boxId},s,1)", $dialplan);
+        self::assertStringContainsString("exten => +4312345699,1,NoOp(Durchwahl Fax)\n same => n,Goto(tx9-faxbox-{$boxId},s,1)", $dialplan);
+        self::assertStringContainsString("exten => 790,1,Goto(tx9-faxbox-{$boxId},s,1)", $dialplan);
         self::assertStringContainsString('Set(FAXOPT(localstationid)=+43 1 2345678)', $dialplan);
         self::assertStringContainsString('Set(FAXOPT(headerinfo)=Mueller GmbH)', $dialplan);
-        self::assertStringContainsString('ReceiveFax(${CENX_FAXBASE}.tif,f)', $dialplan);
-        self::assertStringContainsString($this->dir . '/spool/in/fax-${CENX_FAXBOX}-', $dialplan);
-        self::assertStringContainsString("[cenx-faxdial-{$boxId}]", $dialplan);
-        self::assertStringContainsString('Set(CENX_PERM=1)', $dialplan);
+        self::assertStringContainsString('ReceiveFax(${TX9_FAXBASE}.tif,f)', $dialplan);
+        self::assertStringContainsString($this->dir . '/spool/in/fax-${TX9_FAXBOX}-', $dialplan);
+        self::assertStringContainsString("[tx9-faxdial-{$boxId}]", $dialplan);
+        self::assertStringContainsString('Set(TX9_PERM=1)', $dialplan);
         $pjsip = (string) file_get_contents($this->dir . '/asterisk/pjsip.conf');
         self::assertStringContainsString("t38_udptl=yes\n", $pjsip);
 
@@ -178,8 +178,8 @@ final class FaxWebTest extends DatabaseTestCase
         $now = time();
         self::assertSame(1, $service->run($now)['started']);
         $originate = end($this->engine->actions);
-        self::assertSame("Local/{$id}-00493012345" . "67@cenx-faxdial-{$boxId}", $originate['channel']);
-        self::assertSame('cenx-faxout-' . $boxId, $originate['context']);
+        self::assertSame("Local/{$id}-00493012345" . "67@tx9-faxdial-{$boxId}", $originate['channel']);
+        self::assertSame('tx9-faxout-' . $boxId, $originate['context']);
         self::assertSame((string) $id, $originate['exten']);
         file_put_contents($this->dir . "/spool/out/dial-{$id}.txt", 'dialstatus=BUSY');
         self::assertSame(1, $service->run($now + 5)['retry']);
@@ -223,7 +223,7 @@ final class FaxWebTest extends DatabaseTestCase
         $job = (new FaxJobs($this->pdo()))->find($id);
         self::assertSame('failed', $job['status']);
         self::assertStringContainsString('Berechtigung', $job['error']);
-        self::assertSame(1, (int) $this->pdo()->query("SELECT COUNT(*) FROM event_log WHERE event_code = 'CENX-7103'")->fetchColumn());
+        self::assertSame(1, (int) $this->pdo()->query("SELECT COUNT(*) FROM event_log WHERE event_code = 'TX9-7103'")->fetchColumn());
 
         $this->adminLogin();
         $journal = $this->get('/fax/journal');
@@ -318,7 +318,7 @@ final class FaxWebTest extends DatabaseTestCase
         try {
             $call();
             self::fail('Fehler erwartet: ' . $text);
-        } catch (\Cenx\Fax\FaxException $e) {
+        } catch (\Tx9\Fax\FaxException $e) {
             self::assertStringContainsString($text, $e->getMessage());
         }
     }

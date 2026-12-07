@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\View\UiDesign;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\View\UiDesign;
 
 /**
  * Umschalten zwischen klassischem und modernem Design, gespeichert am Konto.

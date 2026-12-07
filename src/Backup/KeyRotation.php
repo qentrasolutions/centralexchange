@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
-use Cenx\Security\SecretBox;
+use Tx9\Security\SecretBox;
 use PDO;
 use RuntimeException;
 

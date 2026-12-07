@@ -2,7 +2,7 @@
 /**
  * Backup und Wiederherstellung (F-ADM-05).
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var bool $canEdit
  * @var string|null $notice
  * @var string|null $error
@@ -11,7 +11,7 @@
  * @var bool $pending
  * @var bool $workerOk
  * @var \DateTimeImmutable|null $workerSeen
- * @var \Cenx\Backup\Schedule $schedule
+ * @var \Tx9\Backup\Schedule $schedule
  * @var \DateTimeImmutable|null $nextRun
  * @var string $timezone
  * @var int $keepLocal
@@ -27,7 +27,7 @@
  * @var callable(): string $csrfToken
  */
 
-use Cenx\Backup\Schedule;
+use Tx9\Backup\Schedule;
 
 $tz = new DateTimeZone($timezone);
 $local = static fn (?string $utc): string => $utc === null || $utc === ''
@@ -66,8 +66,8 @@ $triggers = [
             . '{cron} eingerichtet; zum Prüfen auf dem Server {command} ausführen.',
             [
                 'installer' => '<code>install.sh</code>',
-                'cron' => '<code>/etc/cron.d/cenx-backup</code>',
-                'command' => '<code>sudo bin/cenx backup:worker</code>',
+                'cron' => '<code>/etc/cron.d/tx9-backup</code>',
+                'command' => '<code>sudo bin/tx9 backup:worker</code>',
             ],
         ) ?>
     </p>
@@ -322,7 +322,7 @@ $triggers = [
             'Ersetzt Datenbank, Voicemails und Aufzeichnungen durch den Stand der Sicherung. Vorher wird automatisch '
             . 'eine Sicherheitskopie des aktuellen Stands erstellt. Größte Datei: {limit}; größere Sicherungen auf '
             . 'den Server kopieren und mit {command} einspielen.',
-            ['limit' => e($uploadLimit), 'command' => '<code>sudo bin/cenx backup:restore &lt;' . e(t('datei')) . '&gt;</code>'],
+            ['limit' => e($uploadLimit), 'command' => '<code>sudo bin/tx9 backup:restore &lt;' . e(t('datei')) . '&gt;</code>'],
         ) ?>
     </p>
     <form method="post" action="/backup/upload" enctype="multipart/form-data" class="form form--narrow">

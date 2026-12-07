@@ -1,7 +1,7 @@
 -- E-Mail-Versand über einen SMTP-Server (Einstellungen > E-Mail): Sprachnachrichten
 -- als Anhang, verpasste Anrufe und Systembenachrichtigungen an die Administratoren.
--- Verschickt wird über eine Warteschlange (Verzeichnis), die bin/cenx mail:run
--- minütlich abarbeitet; Asterisk legt Sprachnachrichten über bin/cenx-sendmail dort ab.
+-- Verschickt wird über eine Warteschlange (Verzeichnis), die bin/tx9 mail:run
+-- minütlich abarbeitet; Asterisk legt Sprachnachrichten über bin/tx9-sendmail dort ab.
 
 ALTER TABLE extensions
     ADD COLUMN missed_call_email TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Verpasste Anrufe an email melden' AFTER email;
@@ -15,7 +15,7 @@ INSERT INTO settings (name, value) VALUES
     ('mail_username', ''),
     ('mail_password', ''),                -- verschlüsselt mit app_key
     ('mail_from', ''),
-    ('mail_from_name', 'CENX'),
+    ('mail_from_name', 'TX9'),
     ('mail_voicemail', '1'),              -- Sprachnachrichten an die E-Mail-Adresse der Nebenstelle
     ('mail_missed_calls', '1'),           -- verpasste Anrufe an Nebenstellen, die es eingeschaltet haben
     ('mail_admin_recipients', ''),        -- Empfänger der Systembenachrichtigungen, eine Adresse je Zeile

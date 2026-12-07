@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Fax\FaxConverter;
-use Cenx\Fax\FaxException;
-use Cenx\Fax\GhostscriptConverter;
+use Tx9\Fax\FaxConverter;
+use Tx9\Fax\FaxException;
+use Tx9\Fax\GhostscriptConverter;
 
 /**
  * Ersatz für Ghostscript/tiff2pdf: prüft nur, ob ein PDF vorliegt, und

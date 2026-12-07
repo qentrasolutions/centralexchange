@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PbxData;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PbxData;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class AnnouncementDialplanTest extends TestCase
 {
-    private const SOUNDS = '/var/lib/cenx/sounds';
+    private const SOUNDS = '/var/lib/tx9/sounds';
 
     /**
      * @return array<string, mixed>
@@ -47,7 +47,7 @@ final class AnnouncementDialplanTest extends TestCase
             [['id' => 1, 'name' => 'A', 'host' => 'sip.example.at', 'port' => 5060, 'transport' => 'udp',
                 'auth_mode' => 'ip', 'codecs' => 'alaw', 'is_emergency_trunk' => 0]],
             $dids,
-            ['outbound_prefix' => '0', 'sounds_dir' => self::SOUNDS, 'prompt_inbox_dir' => '/var/spool/asterisk/cenx-prompts'],
+            ['outbound_prefix' => '0', 'sounds_dir' => self::SOUNDS, 'prompt_inbox_dir' => '/var/spool/asterisk/tx9-prompts'],
             $data,
         );
     }
@@ -73,7 +73,7 @@ final class AnnouncementDialplanTest extends TestCase
         )['extensions.conf'];
 
         self::assertStringContainsString(
-            " same => n,Answer()\n same => n,Playback(" . self::SOUNDS . "/prompt-5)\n same => n,Gosub(cenx-ext-100,s,1)",
+            " same => n,Answer()\n same => n,Playback(" . self::SOUNDS . "/prompt-5)\n same => n,Gosub(tx9-ext-100,s,1)",
             $plan,
         );
         self::assertStringContainsString(
@@ -90,7 +90,7 @@ final class AnnouncementDialplanTest extends TestCase
         ]])['extensions.conf'];
 
         self::assertStringNotContainsString('prompt-7', $plan);
-        self::assertStringContainsString("NoOp(Durchwahl Zentrale)\n same => n,Gosub(cenx-ext-100,s,1)", $plan);
+        self::assertStringContainsString("NoOp(Durchwahl Zentrale)\n same => n,Gosub(tx9-ext-100,s,1)", $plan);
     }
 
     public function testRingGroupAnnouncementAndQueuePrompts(): void
@@ -113,13 +113,13 @@ final class AnnouncementDialplanTest extends TestCase
             $plan,
         );
         self::assertStringContainsString(
-            " same => n,Playback(" . self::SOUNDS . "/prompt-5)\n same => n,Queue(cenx-queue-2,t,,,300)\n"
+            " same => n,Playback(" . self::SOUNDS . "/prompt-5)\n same => n,Queue(tx9-queue-2,t,,,300)\n"
                 . " same => n,Answer()\n same => n,Playback(" . self::SOUNDS . "/prompt-6)\n same => n,Wait(1)\n"
                 . " same => n,Hangup()",
             $plan,
         );
         self::assertStringContainsString('periodic-announce=' . self::SOUNDS . "/prompt-6\nperiodic-announce-frequency=45\n", $files['queues.conf']);
-        self::assertStringContainsString('musicclass=cenx-moh-7', $files['queues.conf']);
+        self::assertStringContainsString('musicclass=tx9-moh-7', $files['queues.conf']);
     }
 
     public function testRecordingByPhoneOnlyForPermittedExtensions(): void
@@ -130,19 +130,19 @@ final class AnnouncementDialplanTest extends TestCase
         ]);
         $plan = $files['extensions.conf'];
 
-        self::assertStringContainsString("exten => *77,1,Set(CENX_PROMPT_TARGET=0)\n same => n,Goto(cenx-promptrec,s,1)", $plan);
-        self::assertStringContainsString('exten => _*77.,1,Set(CENX_PROMPT_TARGET=${FILTER(0123456789,${EXTEN:3})})', $plan);
-        self::assertStringContainsString('[cenx-promptrec]', $plan);
+        self::assertStringContainsString("exten => *77,1,Set(TX9_PROMPT_TARGET=0)\n same => n,Goto(tx9-promptrec,s,1)", $plan);
+        self::assertStringContainsString('exten => _*77.,1,Set(TX9_PROMPT_TARGET=${FILTER(0123456789,${EXTEN:3})})', $plan);
+        self::assertStringContainsString('[tx9-promptrec]', $plan);
         self::assertStringContainsString('?denied)', $plan);
         self::assertStringContainsString(
-            'Set(CENX_RECBASE=/var/spool/asterisk/cenx-prompts/${CENX_PROMPT_TARGET}-${FILTER(0123456789,${CENX_EXTENSION})}-${EPOCH})',
+            'Set(TX9_RECBASE=/var/spool/asterisk/tx9-prompts/${TX9_PROMPT_TARGET}-${FILTER(0123456789,${TX9_EXTENSION})}-${EPOCH})',
             $plan,
         );
-        self::assertStringContainsString('Record(${CENX_RECBASE}.part.wav,0,300,k)', $plan);
-        self::assertStringContainsString('System(mv -f ${CENX_RECBASE}.part.wav ${CENX_RECBASE}.wav)', $plan);
+        self::assertStringContainsString('Record(${TX9_RECBASE}.part.wav,0,300,k)', $plan);
+        self::assertStringContainsString('System(mv -f ${TX9_RECBASE}.part.wav ${TX9_RECBASE}.wav)', $plan);
 
         $pjsip = $files['pjsip.conf'];
-        self::assertMatchesRegularExpression('/\[ext100\][^\[]*set_var=CENX_PROMPTREC=0/s', $pjsip);
-        self::assertMatchesRegularExpression('/\[ext101\][^\[]*set_var=CENX_PROMPTREC=1/s', $pjsip);
+        self::assertMatchesRegularExpression('/\[ext100\][^\[]*set_var=TX9_PROMPTREC=0/s', $pjsip);
+        self::assertMatchesRegularExpression('/\[ext101\][^\[]*set_var=TX9_PROMPTREC=1/s', $pjsip);
     }
 }

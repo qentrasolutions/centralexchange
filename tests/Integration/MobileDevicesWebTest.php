@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
 
 /**
  * Smartphones per QR-Code verbinden: Webclient, Einmal-Abruf durch die App,
@@ -41,7 +41,7 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         $insert->execute(['101', 'Anna Berger', $anna, '101-abcdef', 'SecretAnna1234567', '1234']);
         $insert->execute(['102', 'Ben Huber', $ben, '102-ghijkl', 'SecretBen12345678', '1234']);
 
-        $this->dir = sys_get_temp_dir() . '/cenx-mobile-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-mobile-' . bin2hex(random_bytes(4));
         foreach (['asterisk', 'sounds', 'recordings', 'var'] as $sub) {
             mkdir($this->dir . '/' . $sub, 0777, true);
         }
@@ -118,7 +118,7 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         $pjsip = $this->pjsip();
         self::assertStringContainsString("[{$username}]\ntype=endpoint", $pjsip);
         self::assertStringContainsString("password={$entries['auth_info_0.passwd']}", $pjsip);
-        self::assertStringContainsString('set_var=CENX_EXTENSION=101', $pjsip);
+        self::assertStringContainsString('set_var=TX9_EXTENSION=101', $pjsip);
         self::assertStringContainsString(
             'Dial(PJSIP/101-abcdef&PJSIP/101-abcdef-web&PJSIP/' . $username,
             (string) file_get_contents($this->dir . '/asterisk/extensions.conf'),
@@ -145,7 +145,7 @@ final class MobileDevicesWebTest extends DatabaseTestCase
             'HTTP_ACCEPT' => 'application/json',
         ]);
         $data = $this->json($response);
-        self::assertSame('cenx-mobile/1', $data['format']);
+        self::assertSame('tx9-mobile/1', $data['format']);
         self::assertSame('https://pbx.example.at', $data['server']);
         self::assertSame('101', $data['extension']);
         self::assertSame('tcp', $data['sip']['transport']);
@@ -346,7 +346,7 @@ final class MobileDevicesWebTest extends DatabaseTestCase
         $challenge = $this->dav('PROPFIND', '/carddav', '', ['HTTP_DEPTH' => '0']);
         self::assertSame(401, $challenge->status);
         $header = (string) $challenge->header('WWW-Authenticate');
-        self::assertStringStartsWith('Digest realm="CENX", qop="auth"', $header);
+        self::assertStringStartsWith('Digest realm="TX9", qop="auth"', $header);
         preg_match('/nonce="([^"]+)"/', $header, $m);
         $nonce = $m[1];
 
@@ -425,12 +425,12 @@ final class MobileDevicesWebTest extends DatabaseTestCase
 
     private static function digest(string $user, string $password, string $method, string $uri, string $nonce): string
     {
-        $ha1 = md5($user . ':CENX:' . $password);
+        $ha1 = md5($user . ':TX9:' . $password);
         $ha2 = md5($method . ':' . $uri);
         $response = md5($ha1 . ':' . $nonce . ':00000001:abc123:auth:' . $ha2);
 
         return sprintf(
-            'Digest username="%s", realm="CENX", nonce="%s", uri="%s", qop=auth, nc=00000001, cnonce="abc123", response="%s"',
+            'Digest username="%s", realm="TX9", nonce="%s", uri="%s", qop=auth, nc=00000001, cnonce="abc123", response="%s"',
             $user,
             $nonce,
             $uri,

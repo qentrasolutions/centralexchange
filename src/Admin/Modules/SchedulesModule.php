@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\BusinessHours;
-use Cenx\Telephony\FeatureCodes;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\BusinessHours;
+use Tx9\Telephony\FeatureCodes;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;
@@ -138,7 +138,7 @@ final class SchedulesModule extends Module
             return null;
         }
         try {
-            $value = $this->engine->databaseGet('cenx', 'sched' . $id);
+            $value = $this->engine->databaseGet('tx9', 'sched' . $id);
         } catch (RuntimeException) {
             return null;
         }
@@ -152,9 +152,9 @@ final class SchedulesModule extends Module
             throw new RuntimeException(t('Asterisk ist nicht verbunden.'));
         }
         if ($mode === 'auto') {
-            $this->engine->databaseDelete('cenx', 'sched' . $id);
+            $this->engine->databaseDelete('tx9', 'sched' . $id);
         } else {
-            $this->engine->databasePut('cenx', 'sched' . $id, $mode);
+            $this->engine->databasePut('tx9', 'sched' . $id, $mode);
         }
     }
 

@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Asterisk\ConfigValue;
-use Cenx\Http\Request;
-use Cenx\Telephony\ExtensionNumber;
-use Cenx\Telephony\SecretGenerator;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Asterisk\ConfigValue;
+use Tx9\Http\Request;
+use Tx9\Telephony\ExtensionNumber;
+use Tx9\Telephony\SecretGenerator;
 use InvalidArgumentException;
 
 /**
- * Standortverbindungen (F-ADM-09): eine zweite Telefonanlage (z. B. CENX in
+ * Standortverbindungen (F-ADM-09): eine zweite Telefonanlage (z. B. TX9 in
  * einer Filiale) per SIP verbinden. Nebenstellen der Gegenstelle sind über
  * eine Vorwahl oder ihren Nummernbereich direkt wählbar; Anrufe von dort
  * dürfen nur interne Ziele erreichen, außer es ist ausdrücklich erlaubt.
@@ -89,7 +89,7 @@ final class SiteLinksModule extends Module
             new Field('enabled', t('Aktiv'), 'checkbox', default: '1', section: $remote),
             new Field(
                 'mesh',
-                t('CENX-Knoten im Verbund (Nummern und Ausfall automatisch)'),
+                t('TX9-Knoten im Verbund (Nummern und Ausfall automatisch)'),
                 'checkbox',
                 section: $mesh,
                 hint: t('Die Gegenstelle meldet ihre Nummernbereiche selbst; Vorwahl, Nummernbereich und Zugang '
@@ -213,7 +213,7 @@ final class SiteLinksModule extends Module
      */
     public static function localUsername(array $row): string
     {
-        return 'cenx-site-' . (int) $row['id'];
+        return 'tx9-site-' . (int) $row['id'];
     }
 
     protected function check(array $values, Request $request, ?array $existing): array

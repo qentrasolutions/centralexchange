@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PbxData;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PbxData;
 use PHPUnit\Framework\TestCase;
 
 final class ParkConferenceGeneratorTest extends TestCase
@@ -23,8 +23,8 @@ final class ParkConferenceGeneratorTest extends TestCase
             "exten => *0,1,Answer()\n same => n,Playback(pbx-invalidpark)",
             $files['extensions.conf'],
         );
-        self::assertStringNotContainsString('[cenx-lot-', $files['res_parking.conf']);
-        self::assertStringContainsString('[cenx-moderator-menu]', $files['confbridge.conf']);
+        self::assertStringNotContainsString('[tx9-lot-', $files['res_parking.conf']);
+        self::assertStringContainsString('[tx9-moderator-menu]', $files['confbridge.conf']);
     }
 
     public function testParkCodeFollowsFeatureCodeAndLotWithoutReturnGoesToFallback(): void
@@ -39,18 +39,18 @@ final class ParkConferenceGeneratorTest extends TestCase
         );
         $files = (new ConfigGenerator())->generate([self::EXT], [], [], ['feature_code_park' => '*55'], $data);
 
-        self::assertStringContainsString("exten => *55,1,Park(cenx-lot-2)\n", $files['extensions.conf']);
-        self::assertStringContainsString("parkpos => 751-752\nparkedmusicclass = cenx-moh-7\n", str_replace(
-            "context => cenx-park-2\nparkinghints = yes\nparkingtime => 45\ncomebacktoorigin = no\n"
-                . "comebackcontext = cenx-park-timeout-2\ncomebackdialtime = 20\nfindslot => first\n"
+        self::assertStringContainsString("exten => *55,1,Park(tx9-lot-2)\n", $files['extensions.conf']);
+        self::assertStringContainsString("parkpos => 751-752\nparkedmusicclass = tx9-moh-7\n", str_replace(
+            "context => tx9-park-2\nparkinghints = yes\nparkingtime => 45\ncomebacktoorigin = no\n"
+                . "comebackcontext = tx9-park-timeout-2\ncomebackdialtime = 20\nfindslot => first\n"
                 . "courtesytone = beep\nparkedplay = caller\n",
             '',
             $files['res_parking.conf'],
         ));
         self::assertStringNotContainsString('PJSIP_e201', $files['extensions.conf']);
         self::assertStringContainsString(
-            "[cenx-park-timeout-2] ; Lager\nexten => s,1,NoOp(Geparkter Anruf auf \${PARKING_SPACE} nicht abgeholt)\n"
-                . " same => n,Gosub(cenx-ext-201,s,1)\n",
+            "[tx9-park-timeout-2] ; Lager\nexten => s,1,NoOp(Geparkter Anruf auf \${PARKING_SPACE} nicht abgeholt)\n"
+                . " same => n,Gosub(tx9-ext-201,s,1)\n",
             $files['extensions.conf'],
         );
     }
@@ -65,12 +65,12 @@ final class ParkConferenceGeneratorTest extends TestCase
         $files = (new ConfigGenerator())->generate([self::EXT], [], [], [], $data);
 
         self::assertStringContainsString(
-            " same => n,GotoIf(\$[\"\${CENX_EXTENSION}\" = \"201\"]?moderator)\n same => n,Goto(user)\n",
+            " same => n,GotoIf(\$[\"\${TX9_EXTENSION}\" = \"201\"]?moderator)\n same => n,Goto(user)\n",
             $files['extensions.conf'],
         );
-        self::assertStringNotContainsString('Read(CENX_PIN', $files['extensions.conf']);
+        self::assertStringNotContainsString('Read(TX9_PIN', $files['extensions.conf']);
         self::assertStringContainsString(
-            "[cenx-user-3]\ntype=user\nannounce_user_count=no\nmusic_on_hold_when_empty=no\n"
+            "[tx9-user-3]\ntype=user\nannounce_user_count=no\nmusic_on_hold_when_empty=no\n"
                 . "announce_only_user=yes\ndsp_drop_silence=yes\nwait_marked=yes\nend_marked=yes\n",
             $files['confbridge.conf'],
         );

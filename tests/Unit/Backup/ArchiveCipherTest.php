@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Backup;
+namespace Tx9\Tests\Unit\Backup;
 
-use Cenx\Backup\ArchiveCipher;
+use Tx9\Backup\ArchiveCipher;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -15,7 +15,7 @@ final class ArchiveCipherTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir() . '/cenx-cipher-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-cipher-' . bin2hex(random_bytes(4));
         mkdir($this->dir);
         // Schnelle Parameter für Tests; der Dienst nutzt die libsodium-Vorgaben.
         $this->cipher = new ArchiveCipher(1, 8192);

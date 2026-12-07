@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Network\Firewall\CheckSettings;
-use Cenx\Network\Firewall\FirewallCheck;
-use Cenx\Network\Firewall\Report;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
-use Cenx\View\View;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Network\Firewall\CheckSettings;
+use Tx9\Network\Firewall\FirewallCheck;
+use Tx9\Network\Firewall\Report;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
+use Tx9\View\View;
 use InvalidArgumentException;
 
 /**
  * Einstellungen > Firewall-Prüfung: Ist die Anlage von außen richtig erreichbar?
  *
  * Öffentliche Adresse und NAT prüft der Server selbst über STUN. Ports von
- * außen und SIP-ALG prüft die Gegenstelle bin/cenx-firewall-probe, die der
+ * außen und SIP-ALG prüft die Gegenstelle bin/tx9-firewall-probe, die der
  * Administrator auf einem Rechner außerhalb des eigenen Netzes startet.
  */
 final class FirewallCheckController
@@ -155,7 +155,7 @@ final class FirewallCheckController
 
         return new Response($script, 200, [
             'Content-Type' => 'text/x-php; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="cenx-firewall-probe"',
+            'Content-Disposition' => 'attachment; filename="tx9-firewall-probe"',
         ]);
     }
 }

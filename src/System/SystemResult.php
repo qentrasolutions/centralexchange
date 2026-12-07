@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\System;
+namespace Tx9\System;
 
 final class SystemResult
 {

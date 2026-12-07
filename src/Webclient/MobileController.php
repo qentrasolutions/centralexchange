@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Controller\ModuleController;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Provisioning\MobileProvisioning;
-use Cenx\Provisioning\Provisioning;
-use Cenx\Security\QrCode;
-use Cenx\Telephony\MobileDevices;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Controller\ModuleController;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Provisioning\MobileProvisioning;
+use Tx9\Provisioning\Provisioning;
+use Tx9\Security\QrCode;
+use Tx9\Telephony\MobileDevices;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
@@ -100,7 +100,7 @@ final class MobileController
 
     /**
      * GET /mobile/provision/<token>: einmalig die Zugangsdaten. Linphone bekommt
-     * XML, wer JSON verlangt (Accept oder ?format=json), bekommt cenx-mobile/1.
+     * XML, wer JSON verlangt (Accept oder ?format=json), bekommt tx9-mobile/1.
      */
     public function provision(Request $request): Response
     {
@@ -275,7 +275,7 @@ final class MobileController
         try {
             $this->configurator->apply();
         } catch (Throwable $e) {
-            error_log('[CENX] Smartphone übernehmen: ' . $e->getMessage());
+            error_log('[TX9] Smartphone übernehmen: ' . $e->getMessage());
 
             return t('Gespeichert, aber Asterisk konnte nicht neu geladen werden.');
         }

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning\Redirect;
+namespace Tx9\Provisioning\Redirect;
 
-use Cenx\Backup\Target\HttpClient;
+use Tx9\Backup\Target\HttpClient;
 use RuntimeException;
 
 /**
@@ -42,7 +42,7 @@ final class YealinkYmcs implements RedirectService
             'uniqueServerUrl' => $url,
             'authName' => $username,
             'password' => $password,
-            'remark' => 'CENX',
+            'remark' => 'TX9',
         ]]);
         if ((int) ($result['successCount'] ?? 0) < 1) {
             $info = (string) ($result['errors'][0]['errorInfo'] ?? json_encode($result));

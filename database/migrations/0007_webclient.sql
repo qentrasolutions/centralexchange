@@ -7,9 +7,9 @@
 -- Präsenzstatus, den jede Person selbst setzt (F-WC-12). „Im Gespräch“ und
 -- „klingelt“ kommen live aus Asterisk und werden hier nicht gespeichert.
 -- Der Status „dnd“ wird zusätzlich in die Datenbank von Asterisk geschrieben
--- (Familie cenx-status), damit der Wählplan Anrufe sofort zur Mailbox bzw.
+-- (Familie tx9-status), damit der Wählplan Anrufe sofort zur Mailbox bzw.
 -- zur Umleitung bei besetzt schickt, ohne die Konfiguration neu zu laden.
--- Ebenso away_target (cenx-away): Ziel, solange der Status nicht „verfügbar“ ist.
+-- Ebenso away_target (tx9-away): Ziel, solange der Status nicht „verfügbar“ ist.
 CREATE TABLE user_presence (
     user_id         INT UNSIGNED NOT NULL,
     status          ENUM('available', 'away', 'dnd', 'lunch', 'trip') NOT NULL DEFAULT 'available',

@@ -2,7 +2,7 @@
 /**
  * Anrufliste (F-REP-02).
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array{from: string, to: string, q: string, direction: string, disposition: string} $filter
  * @var list<array<string, mixed>> $rows
  * @var int $total
@@ -14,7 +14,7 @@
  * @var string|null $error
  * @var callable(): string $csrfToken
  */
-use Cenx\Reports\CallRecords;
+use Tx9\Reports\CallRecords;
 
 $directions = ['in' => t('eingehend'), 'out' => t('ausgehend'), 'internal' => t('intern')];
 ?>
@@ -54,8 +54,8 @@ $directions = ['in' => t('eingehend'), 'out' => t('ausgehend'), 'internal' => t(
                         <?php if ($name !== '' && $name !== $row['src']) : ?><span class="muted"><?= e($name) ?></span><?php endif; ?>
                     </td>
                     <td><?= e(CallRecords::mask((string) $row['dst'], $mask)) ?></td>
-                    <td><?= e(cenx_duration((int) $row['billsec'])) ?></td>
-                    <td><span class="pill pill--<?= $row['disposition'] === 'ANSWERED' ? 'ok' : 'warning' ?>"><?= e(cenx_disposition((string) $row['disposition'])) ?></span></td>
+                    <td><?= e(tx9_duration((int) $row['billsec'])) ?></td>
+                    <td><span class="pill pill--<?= $row['disposition'] === 'ANSWERED' ? 'ok' : 'warning' ?>"><?= e(tx9_disposition((string) $row['disposition'])) ?></span></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

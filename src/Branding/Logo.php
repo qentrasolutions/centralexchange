@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Branding;
+namespace Tx9\Branding;
 
 use InvalidArgumentException;
 use PDO;

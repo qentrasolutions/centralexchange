@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Branding\Logo;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Branding\Logo;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
 use InvalidArgumentException;
 
 /**

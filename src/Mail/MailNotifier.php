@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mail;
+namespace Tx9\Mail;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Certificate\CertificateInfo;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Webclient\CallHistory;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Certificate\CertificateInfo;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Webclient\CallHistory;
 use DateTimeImmutable;
 use PDO;
 use Throwable;
 
 /**
- * Systembenachrichtigungen per E-Mail, minütlich aus bin/cenx mail:run:
+ * Systembenachrichtigungen per E-Mail, minütlich aus bin/tx9 mail:run:
  *
  * - Ereignisse ab dem eingestellten Schweregrad (Backup fehlgeschlagen,
  *   Zertifikat läuft ab, Trunk-Ausfall …) gesammelt an die Administratoren
@@ -39,7 +39,7 @@ final class MailNotifier
         private readonly Mailer $mailer,
         private readonly EventLog $events,
         private readonly string $certificateFile,
-        private readonly string $appName = 'CENX',
+        private readonly string $appName = 'TX9',
     ) {
     }
 
@@ -80,7 +80,7 @@ final class MailNotifier
         $this->events->record(
             $days < self::CERT_ERROR_DAYS ? Severity::Error : Severity::Warning,
             'Zertifikat',
-            'CENX-5010',
+            'TX9-5010',
             $days < 0
                 ? "Das Zertifikat für {$name} ist abgelaufen."
                 : "Das Zertifikat für {$name} läuft in {$days} Tag(en) ab ("

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning;
+namespace Tx9\Provisioning;
 
-use Cenx\Telephony\Paging;
+use Tx9\Telephony\Paging;
 
 /**
  * Konfigurationsdateien je Hersteller (F-END-01, F-END-02): ein Konto,
@@ -48,7 +48,7 @@ final class PhoneConfig
     ) {
     }
 
-    /** So viele Multicast-Kanäle trägt CENX ein; freie Plätze werden geleert. */
+    /** So viele Multicast-Kanäle trägt TX9 ein; freie Plätze werden geleert. */
     public const MULTICAST_SLOTS = 10;
 
     /**
@@ -84,7 +84,7 @@ final class PhoneConfig
         $active = $this->username !== '';
         $lines = [
             '#!version:1.0.0.1',
-            '## Automatisch erzeugt von CENX',
+            '## Automatisch erzeugt von TX9',
             'account.1.enable = ' . ($active ? '1' : '0'),
             'account.1.label = ' . self::line($this->number),
             'account.1.display_name = ' . self::line($this->displayName),
@@ -117,7 +117,7 @@ final class PhoneConfig
             'lang.wui = German',
             'voice.tone.country = Austria',
             'remote_phonebook.data.1.url = ' . self::line($this->phonebookBase . 'phonebook-yealink.xml'),
-            'remote_phonebook.data.1.name = CENX',
+            'remote_phonebook.data.1.name = TX9',
             'remote_phonebook.data.2.url = '
                 . self::line($this->phonebookBase . 'phonebook-yealink-' . $this->mac . '.xml'),
             'remote_phonebook.data.2.name = Persönlich',

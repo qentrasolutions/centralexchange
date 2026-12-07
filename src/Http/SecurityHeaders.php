@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Http;
+namespace Tx9\Http;
 
 final class SecurityHeaders
 {

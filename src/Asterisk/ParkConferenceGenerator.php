@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Telephony\Destination;
-use Cenx\Telephony\FeatureCodes;
+use Tx9\Telephony\Destination;
+use Tx9\Telephony\FeatureCodes;
 
 /**
  * Anruf parken (res_parking) und Audio-Konferenzräume (ConfBridge). Teil von
  * ConfigGenerator, reine Funktion.
  *
  * Parken:
- *   res_parking.conf        je Parkplatz ein Parking Lot cenx-lot-<id>
- *   cenx-park-<id>          legt Asterisk selbst an: Parknummer (Park) und
+ *   res_parking.conf        je Parkplatz ein Parking Lot tx9-lot-<id>
+ *   tx9-park-<id>          legt Asterisk selbst an: Parknummer (Park) und
  *                           Positionen (ParkedCall) mit Hinweisen für BLF;
- *                           in cenx-internal eingebunden
- *   cenx-park-timeout-<id>  nicht abgeholt: zurück zum Parkenden, danach Ziel
+ *                           in tx9-internal eingebunden
+ *   tx9-park-timeout-<id>  nicht abgeholt: zurück zum Parkenden, danach Ziel
  *   Funktionscode (Standard *0) parkt im ersten Parkplatz
  *
  * Konferenzen:
  *   confbridge.conf         Profile je Raum und Tastenmenüs
- *   cenx-conf-<id>          PIN-Abfrage, Moderatoren erkennen, ConfBridge
+ *   tx9-conf-<id>          PIN-Abfrage, Moderatoren erkennen, ConfBridge
  *                           (Nebenstelle "invited": per Webclient eingeladen)
  */
 final class ParkConferenceGenerator
@@ -38,12 +38,12 @@ final class ParkConferenceGenerator
 
     public static function lotName(int $id): string
     {
-        return 'cenx-lot-' . $id;
+        return 'tx9-lot-' . $id;
     }
 
     public static function roomName(int $id): string
     {
-        return 'cenx-room-' . $id;
+        return 'tx9-room-' . $id;
     }
 
     // ---------------------------------------------------------------- Parken
@@ -60,11 +60,11 @@ final class ParkConferenceGenerator
             $out .= 'parkext => ' . ConfigValue::number((string) $lot['number']) . "\n";
             $out .= "parkext_exclusive = yes\n";
             $out .= "parkpos => {$start}-{$end}\n";
-            $out .= "context => cenx-park-{$id}\n";
+            $out .= "context => tx9-park-{$id}\n";
             $out .= "parkinghints = yes\n";
             $out .= 'parkingtime => ' . max(10, min(3600, (int) $lot['timeout_seconds'])) . "\n";
             $out .= "comebacktoorigin = no\n";
-            $out .= "comebackcontext = cenx-park-timeout-{$id}\n";
+            $out .= "comebackcontext = tx9-park-timeout-{$id}\n";
             $out .= 'comebackdialtime = ' . $this->ringSeconds($lot) . "\n";
             $out .= "findslot => first\n";
             $out .= "courtesytone = beep\n";
@@ -81,14 +81,14 @@ final class ParkConferenceGenerator
     }
 
     /**
-     * Zeilen in cenx-internal: Parkplätze einbinden (Parknummer, Positionen,
+     * Zeilen in tx9-internal: Parkplätze einbinden (Parknummer, Positionen,
      * Hinweise für BLF) und Funktionscode zum Parken.
      */
     public function internalLines(): string
     {
         $out = '';
         foreach ($this->data->parkingLots as $lot) {
-            $out .= 'include => cenx-park-' . (int) $lot['id'] . "\n";
+            $out .= 'include => tx9-park-' . (int) $lot['id'] . "\n";
         }
         $code = $this->features->code(FeatureCodes::PARK);
         $first = $this->data->parkingLots[0] ?? null;
@@ -101,14 +101,14 @@ final class ParkConferenceGenerator
     }
 
     /**
-     * Zeilen in cenx-local: Nummern der Konferenzräume.
+     * Zeilen in tx9-local: Nummern der Konferenzräume.
      */
     public function localLines(): string
     {
         $out = '';
         foreach ($this->data->conferenceRooms as $room) {
             $number = ConfigValue::number((string) $room['number']);
-            $out .= "exten => {$number},1,Goto(cenx-conf-" . (int) $room['id'] . ",s,1)\n";
+            $out .= "exten => {$number},1,Goto(tx9-conf-" . (int) $room['id'] . ",s,1)\n";
         }
 
         return $out;
@@ -136,7 +136,7 @@ final class ParkConferenceGenerator
     private function timeoutContext(array $lot): string
     {
         $id = (int) $lot['id'];
-        $out = "[cenx-park-timeout-{$id}] ; " . ConfigValue::text((string) $lot['name']) . "\n";
+        $out = "[tx9-park-timeout-{$id}] ; " . ConfigValue::text((string) $lot['name']) . "\n";
         if ((int) $lot['return_to_parker'] === 1) {
             $ring = $this->ringSeconds($lot);
             foreach ($this->extensionsById as $ext) {
@@ -161,11 +161,11 @@ final class ParkConferenceGenerator
     public function confbridgeConf(string $header): string
     {
         $out = $header . "\n";
-        $out .= "[cenx-menu]\ntype=menu\n*=playback_and_continue(conf-usermenu)\n";
+        $out .= "[tx9-menu]\ntype=menu\n*=playback_and_continue(conf-usermenu)\n";
         $out .= self::menuKeys(['1' => 'toggle_mute', '4' => 'decrease_listening_volume',
             '6' => 'increase_listening_volume', '7' => 'decrease_talking_volume',
             '8' => 'leave_conference', '9' => 'increase_talking_volume']);
-        $out .= "\n[cenx-moderator-menu]\ntype=menu\n*=playback_and_continue(conf-adminmenu)\n";
+        $out .= "\n[tx9-moderator-menu]\ntype=menu\n*=playback_and_continue(conf-adminmenu)\n";
         $out .= self::menuKeys(['1' => 'toggle_mute', '2' => 'admin_toggle_conference_lock',
             '3' => 'admin_kick_last', '4' => 'decrease_listening_volume', '6' => 'increase_listening_volume',
             '7' => 'decrease_talking_volume', '8' => 'leave_conference', '9' => 'increase_talking_volume']);
@@ -173,20 +173,20 @@ final class ParkConferenceGenerator
         foreach ($this->data->conferenceRooms as $room) {
             $id = (int) $room['id'];
             $out .= "; Konferenzraum: " . ConfigValue::text((string) $room['name']) . "\n";
-            $out .= "[cenx-bridge-{$id}]\ntype=bridge\n";
+            $out .= "[tx9-bridge-{$id}]\ntype=bridge\n";
             $out .= 'max_members=' . max(2, min(200, (int) $room['max_members'])) . "\n";
             $out .= "mixing_interval=20\ninternal_sample_rate=auto\n\n";
             $common = 'announce_user_count=' . ((int) $room['announce_count'] === 1 ? 'yes' : 'no') . "\n"
                 . 'music_on_hold_when_empty=' . ((int) $room['music_when_alone'] === 1 ? 'yes' : 'no') . "\n"
                 . "announce_only_user=yes\ndsp_drop_silence=yes\n";
-            $out .= "[cenx-user-{$id}]\ntype=user\n" . $common;
+            $out .= "[tx9-user-{$id}]\ntype=user\n" . $common;
             if ((int) $room['wait_for_moderator'] === 1) {
                 $out .= "wait_marked=yes\n";
             }
             if ((int) $room['end_with_moderator'] === 1) {
                 $out .= "end_marked=yes\n";
             }
-            $out .= "\n[cenx-moderator-{$id}]\ntype=user\nadmin=yes\nmarked=yes\n" . $common . "\n";
+            $out .= "\n[tx9-moderator-{$id}]\ntype=user\nadmin=yes\nmarked=yes\n" . $common . "\n";
         }
 
         return $out;
@@ -217,8 +217,8 @@ final class ParkConferenceGenerator
         $id = (int) $room['id'];
         $pin = self::pin((string) $room['pin']);
         $moderatorPin = self::pin((string) $room['moderator_pin']);
-        $bridge = self::roomName($id) . ",cenx-bridge-{$id}";
-        $out = "[cenx-conf-{$id}] ; " . ConfigValue::text((string) $room['name']) . "\n";
+        $bridge = self::roomName($id) . ",tx9-bridge-{$id}";
+        $out = "[tx9-conf-{$id}] ; " . ConfigValue::text((string) $room['name']) . "\n";
         $out .= "exten => s,1,Answer()\n same => n,Wait(1)\n";
         $moderators = [];
         foreach (array_map('intval', $room['members'] ?? []) as $extensionId) {
@@ -228,7 +228,7 @@ final class ParkConferenceGenerator
         }
         if ($moderators !== []) {
             $test = implode(' | ', array_map(
-                static fn (string $n): string => "\"\${CENX_EXTENSION}\" = \"{$n}\"",
+                static fn (string $n): string => "\"\${TX9_EXTENSION}\" = \"{$n}\"",
                 $moderators,
             ));
             $out .= " same => n,GotoIf(\$[{$test}]?moderator)\n";
@@ -236,25 +236,25 @@ final class ParkConferenceGenerator
         if ($pin === '' && $moderatorPin === '') {
             $out .= " same => n,Goto(user)\n";
         } else {
-            $out .= " same => n,Set(CENX_TRIES=0)\n";
-            $out .= " same => n(pin),Read(CENX_PIN,conf-getpin,12,,1,10)\n";
+            $out .= " same => n,Set(TX9_TRIES=0)\n";
+            $out .= " same => n(pin),Read(TX9_PIN,conf-getpin,12,,1,10)\n";
             if ($moderatorPin !== '') {
-                $out .= " same => n,GotoIf(\$[\"\${CENX_PIN}\" = \"{$moderatorPin}\"]?moderator)\n";
+                $out .= " same => n,GotoIf(\$[\"\${TX9_PIN}\" = \"{$moderatorPin}\"]?moderator)\n";
             }
             $out .= $pin === ''
                 ? " same => n,Goto(user)\n"
-                : " same => n,GotoIf(\$[\"\${CENX_PIN}\" = \"{$pin}\"]?user)\n";
+                : " same => n,GotoIf(\$[\"\${TX9_PIN}\" = \"{$pin}\"]?user)\n";
             $out .= " same => n,Playback(conf-invalidpin)\n";
-            $out .= " same => n,Set(CENX_TRIES=\$[\${CENX_TRIES} + 1])\n";
-            $out .= " same => n,GotoIf(\$[\${CENX_TRIES} < 3]?pin)\n";
+            $out .= " same => n,Set(TX9_TRIES=\$[\${TX9_TRIES} + 1])\n";
+            $out .= " same => n,GotoIf(\$[\${TX9_TRIES} < 3]?pin)\n";
             $out .= " same => n,Hangup()\n";
         }
-        $out .= " same => n(user),ConfBridge({$bridge},cenx-user-{$id},cenx-menu)\n same => n,Hangup()\n";
-        $out .= " same => n(moderator),ConfBridge({$bridge},cenx-moderator-{$id},cenx-moderator-menu)\n";
+        $out .= " same => n(user),ConfBridge({$bridge},tx9-user-{$id},tx9-menu)\n same => n,Hangup()\n";
+        $out .= " same => n(moderator),ConfBridge({$bridge},tx9-moderator-{$id},tx9-moderator-menu)\n";
         $out .= " same => n,Hangup()\n";
         // Vom Moderator im Webclient eingeladen: ohne PIN als Teilnehmer
         $out .= "exten => invited,1,Answer()\n";
-        $out .= " same => n,ConfBridge({$bridge},cenx-user-{$id},cenx-menu)\n same => n,Hangup()\n";
+        $out .= " same => n,ConfBridge({$bridge},tx9-user-{$id},tx9-menu)\n same => n,Hangup()\n";
 
         return $out . "\n";
     }

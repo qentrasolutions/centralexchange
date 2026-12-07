@@ -4,8 +4,8 @@
  * @var string $login
  * @var string $appName
  * @var callable(): string $csrfToken
- * @var \Cenx\View\View $view
- * @var \Cenx\I18n\Translator $translator
+ * @var \Tx9\View\View $view
+ * @var \Tx9\I18n\Translator $translator
  * Optional für den Webclient:
  * @var string|null $action
  * @var string|null $subtitle

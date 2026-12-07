@@ -1,5 +1,5 @@
 /*
- * CENX Webclient: Service Worker (Geltungsbereich /app).
+ * TX9 Webclient: Service Worker (Geltungsbereich /app).
  *
  * Zeigt Benachrichtigungen für eingehende Anrufe und neue Chatnachrichten an. Android-Chrome erlaubt
  * Benachrichtigungen nur über einen Service Worker, nicht per „new Notification()“.
@@ -29,7 +29,7 @@ self.addEventListener('notificationclick', function (event) {
             return new URL(c.url).pathname.indexOf('/app') === 0;
         })[0];
         if (client) {
-            client.postMessage({ type: 'cenx-notification', action: action, call: data.call || null, chat: data.chat || null });
+            client.postMessage({ type: 'tx9-notification', action: action, call: data.call || null, chat: data.chat || null });
             return client.focus ? client.focus() : null;
         }
         return self.clients.openWindow ? self.clients.openWindow(data.chat ? '/app#chat/' + data.chat : '/app') : null;

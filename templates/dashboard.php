@@ -3,7 +3,7 @@
  * Dashboard (F-UI-03 bis F-UI-09). Werte kommen beim ersten Aufruf vom Server
  * und werden danach von admin.js über /api/dashboard aktualisiert.
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array<string, mixed> $snapshot
  * @var list<array<string, mixed>> $events
  * @var callable(): string $csrfToken

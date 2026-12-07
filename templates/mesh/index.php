@@ -2,9 +2,9 @@
 /**
  * Knotenverbund: Einstellungen dieses Knotens und Übersicht aller Knoten (M-KNO-08).
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array<string, string> $values
- * @var \Cenx\Mesh\MeshSettings $config
+ * @var \Tx9\Mesh\MeshSettings $config
  * @var list<array<string, mixed>> $nodes
  * @var list<array<string, mixed>> $links
  * @var array<int, string> $prompts
@@ -61,7 +61,7 @@ $datasetLabels = [
         <?= e(t('Jeder Knoten ist eine vollständige Telefonanlage mit eigenem Nummernbereich. Die Knoten melden sich gegenseitig alle paar Sekunden, welche Nummern sie erreichen. Fällt die Verbindung weg, telefoniert jeder Knoten lokal weiter; Anrufe zu nicht erreichbaren Knoten hören eine Ansage. Kommen die Knoten wieder zusammen, finden sie sich ohne Eingriff.')) ?>
     </p>
     <?php if ($config->enabled && !$running) : ?>
-        <p class="alert alert--error"><?= e(t('Der Dienst „bin/cenx mesh:run“ hat sich seit über einer Minute nicht gemeldet. Er wird minütlich per Cron gestartet (/etc/cron.d/cenx-telephony).')) ?></p>
+        <p class="alert alert--error"><?= e(t('Der Dienst „bin/tx9 mesh:run“ hat sich seit über einer Minute nicht gemeldet. Er wird minütlich per Cron gestartet (/etc/cron.d/tx9-telephony).')) ?></p>
     <?php endif; ?>
     <div class="table-wrap">
         <table class="table">
@@ -133,7 +133,7 @@ $datasetLabels = [
                 </tr>
             <?php endforeach; ?>
             <?php if ($nodes === []) : ?>
-                <tr><td colspan="9" class="muted"><?= e(t('Noch keine anderen Knoten bekannt. Unter Standortverbindungen einen Nachbarn mit „CENX-Knoten im Verbund“ anlegen; es reicht eine Richtung.')) ?></td></tr>
+                <tr><td colspan="9" class="muted"><?= e(t('Noch keine anderen Knoten bekannt. Unter Standortverbindungen einen Nachbarn mit „TX9-Knoten im Verbund“ anlegen; es reicht eine Richtung.')) ?></td></tr>
             <?php endif; ?>
             </tbody>
         </table>

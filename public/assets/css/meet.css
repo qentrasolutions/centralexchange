@@ -1,4 +1,4 @@
-/* CENX Videokonferenzen: Einladungsseite und eingebettetes Jitsi Meet */
+/* TX9 Videokonferenzen: Einladungsseite und eingebettetes Jitsi Meet */
 .meet-invite__title { margin: 0 0 1rem; font-size: 1.2rem; text-align: center; }
 
 body.meet { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: #1d2733; color: #fff; }

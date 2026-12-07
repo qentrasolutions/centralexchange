@@ -2,7 +2,7 @@
 /**
  * CSV-Import (F-ADM-02).
  *
- * @var \Cenx\Admin\Module $module
+ * @var \Tx9\Admin\Module $module
  * @var string $columns
  * @var string|null $error
  * @var string|null $notice

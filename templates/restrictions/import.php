@@ -2,8 +2,8 @@
 /**
  * Sperrliste importieren (CSV oder einfache Liste).
  *
- * @var \Cenx\View\View $view
- * @var \Cenx\Admin\Modules\BlockedNumbersModule $module
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Admin\Modules\BlockedNumbersModule $module
  * @var array<string, string> $directions
  * @var string|null $error
  * @var string|null $notice

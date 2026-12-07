@@ -2,7 +2,7 @@
 /**
  * Einstellungen > Funktionscodes.
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array<string, string> $codes
  * @var array<string, string> $defaults
  * @var array<string, string> $labels

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Auth;
+namespace Tx9\Auth;
 
 use PDO;
 

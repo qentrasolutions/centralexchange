@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Tests\Unit\Import\ThreeCxFixture;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Tests\Unit\Import\ThreeCxFixture;
 
 /**
  * Backup > Aus 3CX übernehmen: Hochladen, Vorschau, Auswahl, Übernahme, Bericht.
@@ -33,7 +33,7 @@ final class ThreeCxImportWebTest extends DatabaseTestCase
         $users->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
         $users->create('technik', 'technik@example.at', 'Tom Technik', 'geheim-123', Role::TelephonyAdmin);
 
-        $this->root = sys_get_temp_dir() . '/cenx-3cx-' . bin2hex(random_bytes(4));
+        $this->root = sys_get_temp_dir() . '/tx9-3cx-' . bin2hex(random_bytes(4));
         mkdir($this->root . '/asterisk', 0777, true);
         $this->session = new ArraySession();
         $this->kernel = new Kernel(
@@ -83,7 +83,7 @@ final class ThreeCxImportWebTest extends DatabaseTestCase
         self::assertStringNotContainsString('value="ivr:7777"', $page, 'internes 3CX-Menü ist nicht auswählbar');
         self::assertStringContainsString('Internes 3CX-Menü', $page);
         self::assertStringNotContainsString('value="outbound:EM_No_Rettung"', $page);
-        self::assertStringContainsString('Notrufe wählt CENX immer selbst', $page);
+        self::assertStringContainsString('Notrufe wählt TX9 immer selbst', $page);
         self::assertStringContainsString('value="inbound:+43123456703"', $page, 'Rufnummer ohne eigene Regel aus „Alle Anrufe“');
         self::assertStringNotContainsString('*99', $page);
         self::assertStringContainsString('Mailbox-PIN wird neu erzeugt.', $page, 'PIN 12 ist zu kurz');
@@ -188,15 +188,15 @@ final class ThreeCxImportWebTest extends DatabaseTestCase
         // Ergebnis, Bericht und erzeugte Asterisk-Konfiguration
         $page = $this->get('/backup/import-3cx')->body;
         self::assertStringContainsString('Ergebnis der Übernahme', $page);
-        self::assertStringContainsString('Mitglieder 2999 fehlen in CENX', $page);
-        self::assertStringContainsString('Ziel Fax 888 gibt es in CENX nicht', $page);
+        self::assertStringContainsString('Mitglieder 2999 fehlen in TX9', $page);
+        self::assertStringContainsString('Ziel Fax 888 gibt es in TX9 nicht', $page);
         self::assertStringContainsString('3CX-Sicherung hochladen', $page, 'danach ist ein neuer Upload möglich');
         self::assertSame([], glob($this->root . '/var/import-3cx/audio/*') ?: [], 'Ansagen und Schnappschuss sind gelöscht');
         self::assertFileDoesNotExist($this->root . '/var/import-3cx/snapshot.json');
         $report = $this->get('/backup/import-3cx/report')->body;
         self::assertStringContainsString('3CX-Import: Ergebnis', $report);
         self::assertStringContainsString('Nebenstellen: 2001 Anna Beispiel', $report);
-        self::assertStringContainsString('[cenx-ext-2001]', (string) file_get_contents($this->root . '/asterisk/extensions.conf'));
+        self::assertStringContainsString('[tx9-ext-2001]', (string) file_get_contents($this->root . '/asterisk/extensions.conf'));
         self::assertSame(1, (int) $pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'import.3cx_apply'")->fetchColumn());
     }
 

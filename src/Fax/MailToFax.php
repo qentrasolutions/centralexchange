@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Fax;
+namespace Tx9\Fax;
 
-use Cenx\Mail\MailSettings;
+use Tx9\Mail\MailSettings;
 use PDO;
 
 /**
- * Mail-to-Fax: Der Mailserver übergibt eine E-Mail an „bin/cenx fax:mail“
+ * Mail-to-Fax: Der Mailserver übergibt eine E-Mail an „bin/tx9 fax:mail“
  * (z. B. Postfix-Transport für <faxnummer>@fax.example.at). Die PDF-Anhänge
  * gehen als ein Fax an die Nummer vor dem @.
  *
@@ -77,7 +77,7 @@ final class MailToFax
         $paths = [];
         try {
             foreach ($pdfs as $i => $pdf) {
-                $path = $dir . '/cenx-mail2fax-' . bin2hex(random_bytes(6)) . '-' . $i . '.pdf';
+                $path = $dir . '/tx9-mail2fax-' . bin2hex(random_bytes(6)) . '-' . $i . '.pdf';
                 file_put_contents($path, $pdf['data']);
                 $paths[] = $path;
             }

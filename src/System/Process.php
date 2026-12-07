@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\System;
+namespace Tx9\System;
 
 /**
  * Startet ein Programm ohne Shell (Argumentliste) und sammelt stdout und stderr.

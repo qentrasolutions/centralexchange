@@ -2,8 +2,8 @@
 /**
  * Formular eines Verwaltungsbereichs.
  *
- * @var \Cenx\View\View $view
- * @var \Cenx\Admin\Module $module
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Admin\Module $module
  * @var array<string, mixed>|null $row
  * @var array<string, mixed> $values
  * @var string|null $error

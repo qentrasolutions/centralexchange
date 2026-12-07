@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Fax;
+namespace Tx9\Tests\Unit\Fax;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PbxData;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PbxData;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -37,7 +37,7 @@ final class FaxDialplanTest extends TestCase
             [],
             [$trunk],
             [$did],
-            $settings + ['fax_spool_dir' => '/var/spool/asterisk/cenx-fax'],
+            $settings + ['fax_spool_dir' => '/var/spool/asterisk/tx9-fax'],
             new PbxData(faxBoxes: [$box]),
         );
     }
@@ -47,30 +47,30 @@ final class FaxDialplanTest extends TestCase
         $dialplan = self::generate()['extensions.conf'];
 
         self::assertStringContainsString(
-            "exten => +4312345699,1,NoOp(Durchwahl Fax)\n same => n,Goto(cenx-faxbox-4,s,1)\n",
+            "exten => +4312345699,1,NoOp(Durchwahl Fax)\n same => n,Goto(tx9-faxbox-4,s,1)\n",
             $dialplan,
         );
-        self::assertStringContainsString("exten => 790,1,Goto(cenx-faxbox-4,s,1)\n", $dialplan);
+        self::assertStringContainsString("exten => 790,1,Goto(tx9-faxbox-4,s,1)\n", $dialplan);
         self::assertStringContainsString(
-            "[cenx-faxbox-4] ; Buchhaltung\nexten => s,1,NoOp(Faxbox Buchhaltung)\n"
-            . " same => n,Set(CENX_FAXBOX=4)\n"
+            "[tx9-faxbox-4] ; Buchhaltung\nexten => s,1,NoOp(Faxbox Buchhaltung)\n"
+            . " same => n,Set(TX9_FAXBOX=4)\n"
             . " same => n,Set(FAXOPT(localstationid)=+43 1 2345678)\n"
             . " same => n,Set(FAXOPT(headerinfo)=Muster GmbH)\n"
-            . " same => n,Goto(cenx-faxin,s,1)\n",
+            . " same => n,Goto(tx9-faxin,s,1)\n",
             $dialplan,
         );
         self::assertStringContainsString(
-            "[cenx-faxin]\n"
-            . "exten => s,1,Set(CENX_FAXBASE=/var/spool/asterisk/cenx-fax/in/fax-\${CENX_FAXBOX}-\${FILTER(0123456789.,\${UNIQUEID})})\n"
+            "[tx9-faxin]\n"
+            . "exten => s,1,Set(TX9_FAXBASE=/var/spool/asterisk/tx9-fax/in/fax-\${TX9_FAXBOX}-\${FILTER(0123456789.,\${UNIQUEID})})\n"
             . " same => n,Set(FAXOPT(ecm)=yes)\n"
             . " same => n,Set(FAXOPT(maxrate)=14400)\n"
             . " same => n,Set(FAXOPT(minrate)=2400)\n"
             . " same => n,Answer()\n"
-            . " same => n,ReceiveFax(\${CENX_FAXBASE}.tif,f)\n",
+            . " same => n,ReceiveFax(\${TX9_FAXBASE}.tif,f)\n",
             $dialplan,
         );
         self::assertStringContainsString(
-            ' same => n,Set(FILE(${CENX_FAXBASE}.txt)=box=${CENX_FAXBOX}|status=${FAXSTATUS}|'
+            ' same => n,Set(FILE(${TX9_FAXBASE}.txt)=box=${TX9_FAXBOX}|status=${FAXSTATUS}|'
             . 'error=${FILTER(A-Za-z0-9_,${FAXERROR})}|pages=${FILTER(0-9,${FAXPAGES})}|',
             $dialplan,
         );
@@ -82,29 +82,29 @@ final class FaxDialplanTest extends TestCase
         $dialplan = self::generate(['fax_ecm' => '0', 'fax_max_rate' => '9600'])['extensions.conf'];
 
         self::assertStringContainsString(
-            "[cenx-faxout-4]\nexten => _X!,1,Set(CENX_FAXJOB=\${FILTER(0123456789,\${EXTEN})})\n"
-            . " same => n,Set(FILE(/var/spool/asterisk/cenx-fax/out/job-\${CENX_FAXJOB}.txt)=answered=1)\n",
+            "[tx9-faxout-4]\nexten => _X!,1,Set(TX9_FAXJOB=\${FILTER(0123456789,\${EXTEN})})\n"
+            . " same => n,Set(FILE(/var/spool/asterisk/tx9-fax/out/job-\${TX9_FAXJOB}.txt)=answered=1)\n",
             $dialplan,
         );
         self::assertStringContainsString(" same => n,Set(FAXOPT(ecm)=no)\n same => n,Set(FAXOPT(maxrate)=9600)\n", $dialplan);
         self::assertStringContainsString(
-            " same => n,SendFax(/var/spool/asterisk/cenx-fax/out/job-\${CENX_FAXJOB}.tif,f)\n",
+            " same => n,SendFax(/var/spool/asterisk/tx9-fax/out/job-\${TX9_FAXJOB}.tif,f)\n",
             $dialplan,
         );
         self::assertStringContainsString(
-            "[cenx-faxdial-4]\nexten => _X.,1,Set(CENX_FAXJOB=\${FILTER(0123456789,\${CUT(EXTEN,-,1)})})\n"
-            . " same => n,Set(CHANNEL(hangup_handler_push)=cenx-faxdial-end,s,1)\n"
-            . " same => n,Set(CENX_PERM=2)\n"
-            . " same => n,Set(CENX_OUTBOUND_CID=+4312345670)\n",
+            "[tx9-faxdial-4]\nexten => _X.,1,Set(TX9_FAXJOB=\${FILTER(0123456789,\${CUT(EXTEN,-,1)})})\n"
+            . " same => n,Set(CHANNEL(hangup_handler_push)=tx9-faxdial-end,s,1)\n"
+            . " same => n,Set(TX9_PERM=2)\n"
+            . " same => n,Set(TX9_OUTBOUND_CID=+4312345670)\n",
             $dialplan,
         );
         self::assertStringContainsString(
-            ' same => n,Goto(cenx-outbound,${FILTER(0123456789,${CUT(EXTEN,-,2)})},1)',
+            ' same => n,Goto(tx9-outbound,${FILTER(0123456789,${CUT(EXTEN,-,2)})},1)',
             $dialplan,
         );
         self::assertStringContainsString(
-            "[cenx-faxdial-end]\n"
-            . "exten => s,1,Set(FILE(/var/spool/asterisk/cenx-fax/out/dial-\${CENX_FAXJOB}.txt)=dialstatus=\${DIALSTATUS})\n",
+            "[tx9-faxdial-end]\n"
+            . "exten => s,1,Set(FILE(/var/spool/asterisk/tx9-fax/out/dial-\${TX9_FAXJOB}.txt)=dialstatus=\${DIALSTATUS})\n",
             $dialplan,
         );
     }
@@ -122,6 +122,6 @@ final class FaxDialplanTest extends TestCase
     public function testNoFaxContextsWithoutBoxes(): void
     {
         $files = (new ConfigGenerator())->generate([], [], [], []);
-        self::assertStringNotContainsString('cenx-faxin', $files['extensions.conf']);
+        self::assertStringNotContainsString('tx9-faxin', $files['extensions.conf']);
     }
 }

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
-use Cenx\Settings\SettingsRepository;
+use Tx9\Settings\SettingsRepository;
 use InvalidArgumentException;
 use PDO;
 

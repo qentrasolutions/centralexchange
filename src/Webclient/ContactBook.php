@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Auth\User;
+use Tx9\Auth\User;
 use InvalidArgumentException;
 use PDO;
 

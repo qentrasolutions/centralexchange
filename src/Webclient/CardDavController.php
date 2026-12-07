@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Provisioning\AddressBook;
-use Cenx\Provisioning\Provisioning;
-use Cenx\Telephony\MobileDevices;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Provisioning\AddressBook;
+use Tx9\Provisioning\Provisioning;
+use Tx9\Telephony\MobileDevices;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -26,7 +26,9 @@ use DOMXPath;
 final class CardDavController
 {
     public const PATH = '/carddav';
-    public const REALM = 'CENX';
+    public const REALM = 'TX9';
+    /** Realm vor der Umbenennung: Antworten damit werden weiter angenommen */
+    public const LEGACY_REALM = 'CENX';
     private const NONCE_SECONDS = 300;
     private const MAX_RESULTS = 500;
 
@@ -147,7 +149,10 @@ final class CardDavController
                 return false;
             }
         }
-        if ($p['realm'] !== self::REALM || preg_match('/^([0-9]{1,12})\.[0-9a-f]{32}$/', $p['nonce'], $m) !== 1) {
+        if (
+            !in_array($p['realm'], [self::REALM, self::LEGACY_REALM], true)
+            || preg_match('/^([0-9]{1,12})\.[0-9a-f]{32}$/', $p['nonce'], $m) !== 1
+        ) {
             return false;
         }
         if (!hash_equals($this->nonce((int) $m[1]), $p['nonce'])) {
@@ -158,7 +163,7 @@ final class CardDavController
         if ($uriPath !== $request->path) {
             return false;
         }
-        $ha1 = md5($p['username'] . ':' . self::REALM . ':' . $password);
+        $ha1 = md5($p['username'] . ':' . $p['realm'] . ':' . $password);
         $ha2 = md5($request->method . ':' . $p['uri']);
         $expected = isset($p['qop'])
             ? md5(implode(':', [$ha1, $p['nonce'], $p['nc'] ?? '', $p['cnonce'] ?? '', $p['qop'], $ha2]))
@@ -461,7 +466,7 @@ final class CardDavController
 
     private static function syncToken(string $ctag): string
     {
-        return 'https://cenx.invalid/carddav/sync/' . $ctag;
+        return 'https://tx9.invalid/carddav/sync/' . $ctag;
     }
 
     private static function xmlResponse(DOMDocument $xml): Response

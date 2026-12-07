@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Fax;
+namespace Tx9\Fax;
 
 /**
  * Liest eine E-Mail (RFC 5322/2045) so weit, wie Mail-to-Fax es braucht:

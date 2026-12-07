@@ -1,7 +1,7 @@
 <?php
 /**
- * @var \Cenx\View\View $view
- * @var \Cenx\I18n\Translator $translator
+ * @var \Tx9\View\View $view
+ * @var \Tx9\I18n\Translator $translator
  * @var string $content
  * @var string $appName
  * @var array<string, string> $steps

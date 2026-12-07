@@ -34,9 +34,9 @@ return [
     'Jetzt übernehmen' => 'Import now',
     'So kommen Ansagen in die Anlage' => 'How to add announcements',
     'Datei hochladen:' => 'Upload a file:',
-    '„Neu anlegen“, Namen vergeben und eine WAV-, MP3-, OGG- oder FLAC-Datei auswählen. CENX wandelt sie automatisch '
+    '„Neu anlegen“, Namen vergeben und eine WAV-, MP3-, OGG- oder FLAC-Datei auswählen. TX9 wandelt sie automatisch '
         . 'in das Telefonformat um.'
-        => '“Create new”, enter a name and choose a WAV, MP3, OGG or FLAC file. CENX converts it to the telephone '
+        => '“Create new”, enter a name and choose a WAV, MP3, OGG or FLAC file. TX9 converts it to the telephone '
         . 'format automatically.',
     'Im Browser aufnehmen:' => 'Record in the browser:',
     '„Neu anlegen“, dann „Aufnahme starten“, sprechen, „Aufnahme beenden“, anhören und speichern.'

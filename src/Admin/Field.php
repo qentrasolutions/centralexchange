@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin;
+namespace Tx9\Admin;
 
 /**
  * Ein Formularfeld einer Verwaltungsseite.

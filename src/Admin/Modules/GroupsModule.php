@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Telephony\FeatureCodes;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Telephony\FeatureCodes;
 
 /**
  * Gruppen bzw. Abteilungen: Heranholen innerhalb der Gruppe per Funktionscode (Standard *8, F-TEL-09).

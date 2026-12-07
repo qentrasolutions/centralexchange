@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Mail;
+namespace Tx9\Tests\Unit\Mail;
 
-use Cenx\Mail\MailException;
-use Cenx\Mail\MailSettings;
-use Cenx\Mail\SmtpTransport;
+use Tx9\Mail\MailException;
+use Tx9\Mail\MailSettings;
+use Tx9\Mail\SmtpTransport;
 use PHPUnit\Framework\TestCase;
 
 /**

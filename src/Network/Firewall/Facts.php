@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
-use Cenx\Network\Cidr;
+use Tx9\Network\Cidr;
 
 /**
  * Rohdaten einer Firewall-Prüfung. Gesammelt von FirewallCheck (Netzwerk),
@@ -40,14 +40,14 @@ final class Facts
     /** @var array<string, bool> Dienst => hört lokal (sip-udp, sip-tcp, sip-tls, http, https) */
     public array $local = [];
 
-    /** Inhalt von /.well-known/acme-challenge/cenx-id, wenn vorhanden */
+    /** Inhalt von /.well-known/acme-challenge/tx9-id, wenn vorhanden */
     public ?string $marker = null;
     /** SHA-256-Fingerabdruck des eingesetzten Zertifikats */
     public ?string $tlsFingerprint = null;
 
     public bool $probeConfigured = false;
     public ?string $probeError = null;
-    /** Adresse, unter der die Gegenstelle die Anfrage von CENX gesehen hat */
+    /** Adresse, unter der die Gegenstelle die Anfrage von TX9 gesehen hat */
     public ?string $probeSeenIp = null;
     /** Adresse, die die Gegenstelle geprüft hat */
     public ?string $probeTarget = null;

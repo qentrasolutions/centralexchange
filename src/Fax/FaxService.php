@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Fax;
+namespace Tx9\Fax;
 
-use Cenx\Asterisk\FaxGenerator;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Mail\Mailer;
-use Cenx\Mail\MailSettings;
-use Cenx\Mail\Message;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Asterisk\FaxGenerator;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Mail\Mailer;
+use Tx9\Mail\MailSettings;
+use Tx9\Mail\Message;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Settings\SettingsRepository;
 use PDO;
 use Throwable;
 
@@ -19,7 +19,7 @@ use Throwable;
  * Faxe annehmen und versenden.
  *
  *   queue()           Sendeauftrag aus PDF anlegen (Webclient, Mail-to-Fax)
- *   run()             minütlich per „bin/cenx fax:run“:
+ *   run()             minütlich per „bin/tx9 fax:run“:
  *     importReceived  empfangene Faxe aus dem Eingangsverzeichnis übernehmen, als PDF
  *                     ablegen und an die Box mailen
  *     collect         Ergebnisse laufender Sendungen auswerten, Wiederholung planen
@@ -53,7 +53,7 @@ final class FaxService
         private readonly string $archive,
         private readonly EventLog $events,
         private readonly ?Mailer $mailer = null,
-        private readonly string $appName = 'CENX',
+        private readonly string $appName = 'TX9',
     ) {
         $this->jobs = new FaxJobs($pdo);
     }
@@ -294,7 +294,7 @@ final class FaxService
         $id = (int) $this->pdo->lastInsertId();
         $boxName = $box === null ? '?' : (string) $box['name'];
         if (!$ok) {
-            $this->events->record(Severity::Warning, 'Fax', 'CENX-7101', sprintf(
+            $this->events->record(Severity::Warning, 'Fax', 'TX9-7101', sprintf(
                 'Faxempfang für %s von %s fehlgeschlagen: %s',
                 $boxName,
                 ($meta['number'] ?? '') !== '' ? $meta['number'] : 'unbekannt',
@@ -337,7 +337,7 @@ final class FaxService
             }
             $this->pdo->prepare("UPDATE fax_jobs SET error = ? WHERE id = ?")
                 ->execute([mb_substr($e->getMessage(), 0, 255), $id]);
-            $this->events->record(Severity::Error, 'Fax', 'CENX-7102', $e->getMessage());
+            $this->events->record(Severity::Error, 'Fax', 'TX9-7102', $e->getMessage());
 
             return false;
         }
@@ -436,7 +436,7 @@ final class FaxService
             . ' WHERE id = ?',
         )->execute([mb_substr($error, 0, 255), $id]);
         @unlink($this->outTiff($id));
-        $this->events->record(Severity::Warning, 'Fax', 'CENX-7103', sprintf(
+        $this->events->record(Severity::Warning, 'Fax', 'TX9-7103', sprintf(
             'Fax an %s nach %d Versuch(en) nicht gesendet: %s',
             $job['remote_number'],
             (int) $job['attempts'],
@@ -497,8 +497,8 @@ final class FaxService
             )->execute([gmdate('Y-m-d H:i:s', $now), $id]);
             try {
                 $this->engine->originate(
-                    "Local/{$id}-{$number}@cenx-faxdial-{$boxId}",
-                    'cenx-faxout-' . $boxId,
+                    "Local/{$id}-{$number}@tx9-faxdial-{$boxId}",
+                    'tx9-faxout-' . $boxId,
                     (string) $id,
                     '"' . str_replace(['"', '\\'], '', (string) $box['name']) . '" <' . $callerNumber . '>',
                     60,
@@ -614,7 +614,7 @@ final class FaxService
                 $this->pdo->prepare('UPDATE fax_jobs SET mailed = 1 WHERE id = ?')->execute([(int) $job['id']]);
             }
         } catch (Throwable $e) {
-            $this->events->record(Severity::Warning, 'Fax', 'CENX-7104', 'Fax per E-Mail: ' . $e->getMessage());
+            $this->events->record(Severity::Warning, 'Fax', 'TX9-7104', 'Fax per E-Mail: ' . $e->getMessage());
         }
     }
 
@@ -657,7 +657,7 @@ final class FaxService
             $this->events->record(
                 Severity::Warning,
                 'Fax',
-                'CENX-7104',
+                'TX9-7104',
                 'Sendebericht per E-Mail: ' . $e->getMessage(),
             );
         }

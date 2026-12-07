@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Backup;
+namespace Tx9\Tests\Unit\Backup;
 
-use Cenx\Backup\Schedule;
+use Tx9\Backup\Schedule;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;

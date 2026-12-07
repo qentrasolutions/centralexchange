@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Fax;
+namespace Tx9\Fax;
 
 /**
  * Wandelt zwischen PDF (Webclient, E-Mail) und TIFF (Asterisk/spandsp).

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PbxData;
-use Cenx\Telephony\FeatureCodes;
-use Cenx\Telephony\FollowMe;
-use Cenx\Telephony\SpyMode;
-use Cenx\Telephony\Supervision;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PbxData;
+use Tx9\Telephony\FeatureCodes;
+use Tx9\Telephony\FollowMe;
+use Tx9\Telephony\SpyMode;
+use Tx9\Telephony\Supervision;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -56,8 +56,8 @@ final class SupervisionFollowMeDialplanTest extends TestCase
             self::ext(2, '101'),
         ], new PbxData())['pjsip.conf'];
 
-        self::assertSame(2, substr_count($pjsip, 'set_var=CENX_SPY=2'), 'Telefon und Browser');
-        self::assertSame(2, substr_count($pjsip, 'set_var=CENX_SPY='), 'nur die Teamleitung');
+        self::assertSame(2, substr_count($pjsip, 'set_var=TX9_SPY=2'), 'Telefon und Browser');
+        self::assertSame(2, substr_count($pjsip, 'set_var=TX9_SPY='), 'nur die Teamleitung');
     }
 
     public function testFeatureCodesLeadToPermissionCheckedChanSpy(): void
@@ -69,22 +69,22 @@ final class SupervisionFollowMeDialplanTest extends TestCase
         ], new PbxData())['extensions.conf'];
 
         self::assertStringContainsString(
-            "exten => _*90X.,1,Set(CENX_SPY_TARGET=\${FILTER(0123456789,\${EXTEN:3})})\n"
-            . " same => n,Set(CENX_SPY_MODE=1)\n same => n,Goto(cenx-spy,s,1)\n",
+            "exten => _*90X.,1,Set(TX9_SPY_TARGET=\${FILTER(0123456789,\${EXTEN:3})})\n"
+            . " same => n,Set(TX9_SPY_MODE=1)\n same => n,Goto(tx9-spy,s,1)\n",
             $plan,
         );
         self::assertStringContainsString("exten => _*91X.,1,", $plan);
         self::assertStringContainsString("exten => _*92X.,1,", $plan);
-        self::assertStringContainsString('0${CENX_SPY} < 0${CENX_SPY_MODE}]?denied)', $plan);
-        self::assertStringContainsString('DIALPLAN_EXISTS(cenx-spy-acl-${FILTER(0123456789,${CENX_EXTENSION})},${CENX_SPY_TARGET},1)', $plan);
-        self::assertStringContainsString(' same => n(mode1),ChanSpy(${CENX_SPY_CHAN},qE)', $plan);
-        self::assertStringContainsString(' same => n(mode2),ChanSpy(${CENX_SPY_CHAN},qEw)', $plan);
-        self::assertStringContainsString(' same => n(mode3),ChanSpy(${CENX_SPY_CHAN},qEB)', $plan);
-        self::assertStringContainsString("exten => 101,1,Set(CENX_SPY_CHAN=PJSIP/ext101)\n", $plan);
+        self::assertStringContainsString('0${TX9_SPY} < 0${TX9_SPY_MODE}]?denied)', $plan);
+        self::assertStringContainsString('DIALPLAN_EXISTS(tx9-spy-acl-${FILTER(0123456789,${TX9_EXTENSION})},${TX9_SPY_TARGET},1)', $plan);
+        self::assertStringContainsString(' same => n(mode1),ChanSpy(${TX9_SPY_CHAN},qE)', $plan);
+        self::assertStringContainsString(' same => n(mode2),ChanSpy(${TX9_SPY_CHAN},qEw)', $plan);
+        self::assertStringContainsString(' same => n(mode3),ChanSpy(${TX9_SPY_CHAN},qEB)', $plan);
+        self::assertStringContainsString("exten => 101,1,Set(TX9_SPY_CHAN=PJSIP/ext101)\n", $plan);
         // Geschützte Nebenstelle: kein Kanal, also kein Mithören möglich
-        self::assertStringNotContainsString('CENX_SPY_CHAN=PJSIP/ext102', $plan);
+        self::assertStringNotContainsString('TX9_SPY_CHAN=PJSIP/ext102', $plan);
         // Alle erlaubt heißt: alle außer sich selbst und geschützten
-        self::assertStringContainsString("[cenx-spy-acl-100]\nexten => 101,1,Return()\n\n", $plan);
+        self::assertStringContainsString("[tx9-spy-acl-100]\nexten => 101,1,Return()\n\n", $plan);
     }
 
     public function testSpyTargetsComeFromExtensionsAndGroups(): void
@@ -104,10 +104,10 @@ final class SupervisionFollowMeDialplanTest extends TestCase
         ], $data)['extensions.conf'];
 
         self::assertStringContainsString(
-            "[cenx-spy-acl-100]\nexten => 101,1,Return()\nexten => 102,1,Return()\n\n",
+            "[tx9-spy-acl-100]\nexten => 101,1,Return()\nexten => 102,1,Return()\n\n",
             $plan,
         );
-        self::assertStringNotContainsString('[cenx-spy-acl-105]', $plan);
+        self::assertStringNotContainsString('[tx9-spy-acl-105]', $plan);
     }
 
     public function testCustomFeatureCodesAreUsed(): void
@@ -119,7 +119,7 @@ final class SupervisionFollowMeDialplanTest extends TestCase
             ['outbound_prefix' => '0', FeatureCodes::SETTING_PREFIX . FeatureCodes::SPY_LISTEN => '*55'],
         )['extensions.conf'];
 
-        self::assertStringContainsString('exten => _*55X.,1,Set(CENX_SPY_TARGET=${FILTER(0123456789,${EXTEN:3})})', $plan);
+        self::assertStringContainsString('exten => _*55X.,1,Set(TX9_SPY_TARGET=${FILTER(0123456789,${EXTEN:3})})', $plan);
         self::assertStringNotContainsString('_*90X.', $plan);
     }
 
@@ -159,12 +159,12 @@ final class SupervisionFollowMeDialplanTest extends TestCase
         ], $data)['extensions.conf'];
 
         self::assertStringContainsString(
-            " same => n,GotoIf(\$[\${DB_EXISTS(cenx/fmoff/100)}]?nofm) ; Follow Me\n"
+            " same => n,GotoIf(\$[\${DB_EXISTS(tx9/fmoff/100)}]?nofm) ; Follow Me\n"
             . " same => n,Dial(PJSIP/ext100&PJSIP/ext100-web,20,t)\n"
             . " same => n,ExecIf(\$[\"\${DIALSTATUS}\" = \"ANSWER\"]?Return())\n"
             . " same => n,Dial(PJSIP/ext101&PJSIP/ext101-web,15,t)\n"
             . " same => n,ExecIf(\$[\"\${DIALSTATUS}\" = \"ANSWER\"]?Return())\n"
-            . " same => n,Dial(Local/000436641234567@cenx-followme-100/n,25,t)\n"
+            . " same => n,Dial(Local/000436641234567@tx9-followme-100/n,25,t)\n"
             . " same => n,ExecIf(\$[\"\${DIALSTATUS}\" = \"ANSWER\"]?Return())\n"
             . " same => n,Goto(noanswer)\n"
             . " same => n(nofm),NoOp(Follow Me am Telefon ausgeschaltet)\n"
@@ -172,18 +172,18 @@ final class SupervisionFollowMeDialplanTest extends TestCase
             $plan,
         );
         self::assertStringContainsString(
-            "[cenx-followme-100]\nexten => _X.,1,Set(CENX_DIALOPT=U(cenx-fmconfirm))\n"
-            . " same => n,Goto(cenx-forward-100,\${EXTEN},1)\n",
+            "[tx9-followme-100]\nexten => _X.,1,Set(TX9_DIALOPT=U(tx9-fmconfirm))\n"
+            . " same => n,Goto(tx9-forward-100,\${EXTEN},1)\n",
             $plan,
         );
-        self::assertStringContainsString("[cenx-fmconfirm]\nexten => s,1,Read(CENX_FMKEY,followme/options,1,,3,5)\n", $plan);
+        self::assertStringContainsString("[tx9-fmconfirm]\nexten => s,1,Read(TX9_FMKEY,followme/options,1,,3,5)\n", $plan);
         self::assertStringContainsString('Set(GOSUB_RESULT=CONTINUE)', $plan);
         // Externe Ziele: Wählen über den Trunk hängt die Option an
         $withTrunk = self::generate([self::ext(1, '100')], new PbxData(), [[
             'id' => 1, 'name' => 'A', 'host' => 'sip.example.at', 'port' => 5060, 'transport' => 'udp',
             'username' => '', 'secret' => '', 'is_emergency_trunk' => 0,
         ]])['extensions.conf'];
-        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@cenx-trunk-1,,T${CENX_DIALOPT})', $withTrunk);
+        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@tx9-trunk-1,,T${TX9_DIALOPT})', $withTrunk);
     }
 
     public function testSimultaneousFollowMeRingsEverythingAtOnce(): void
@@ -198,12 +198,12 @@ final class SupervisionFollowMeDialplanTest extends TestCase
         ], $data)['extensions.conf'];
 
         self::assertStringContainsString(
-            ' same => n,Dial(PJSIP/ext100&PJSIP/ext100-web&Local/06641234567@cenx-followme-100/n'
+            ' same => n,Dial(PJSIP/ext100&PJSIP/ext100-web&Local/06641234567@tx9-followme-100/n'
             . "&PJSIP/ext101&PJSIP/ext101-web,30,t)\n",
             $plan,
         );
-        self::assertStringContainsString("[cenx-followme-100]\nexten => _X.,1,Goto(cenx-forward-100,\${EXTEN},1)\n", $plan);
-        self::assertStringNotContainsString('[cenx-fmconfirm]', $plan);
+        self::assertStringContainsString("[tx9-followme-100]\nexten => _X.,1,Goto(tx9-forward-100,\${EXTEN},1)\n", $plan);
+        self::assertStringNotContainsString('[tx9-fmconfirm]', $plan);
     }
 
     public function testFollowMeIsSkippedWhenDisabledOrDoNotDisturb(): void
@@ -211,8 +211,8 @@ final class SupervisionFollowMeDialplanTest extends TestCase
         $data = new PbxData(followMe: [1 => [['number' => '06641234567', 'ring_seconds' => 20]]]);
         foreach ([['followme_enabled' => 0], ['followme_enabled' => 1, 'do_not_disturb' => 1]] as $overrides) {
             $plan = self::generate([self::ext(1, '100', $overrides)], $data)['extensions.conf'];
-            self::assertStringNotContainsString('cenx/fmoff/100', $plan);
-            self::assertStringNotContainsString('[cenx-followme-100]', $plan);
+            self::assertStringNotContainsString('tx9/fmoff/100', $plan);
+            self::assertStringNotContainsString('[tx9-followme-100]', $plan);
         }
     }
 
@@ -222,9 +222,9 @@ final class SupervisionFollowMeDialplanTest extends TestCase
 
         self::assertStringContainsString(
             "exten => *21,1,Answer()\n"
-            . " same => n,GotoIf(\$[\"\${FILTER(0123456789,\${CENX_EXTENSION})}\" = \"\"]?denied)\n"
-            . " same => n,GotoIf(\$[\${DB_EXISTS(cenx/fmoff/\${FILTER(0123456789,\${CENX_EXTENSION})})}]?on)\n"
-            . " same => n,Set(DB(cenx/fmoff/\${FILTER(0123456789,\${CENX_EXTENSION})})=1)\n",
+            . " same => n,GotoIf(\$[\"\${FILTER(0123456789,\${TX9_EXTENSION})}\" = \"\"]?denied)\n"
+            . " same => n,GotoIf(\$[\${DB_EXISTS(tx9/fmoff/\${FILTER(0123456789,\${TX9_EXTENSION})})}]?on)\n"
+            . " same => n,Set(DB(tx9/fmoff/\${FILTER(0123456789,\${TX9_EXTENSION})})=1)\n",
             $plan,
         );
     }

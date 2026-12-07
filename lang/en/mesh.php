@@ -24,8 +24,8 @@ return [
     'Neuer Verbundschlüssel erzeugt, aber noch nicht gespeichert. Denselben Schlüssel auf allen Knoten eintragen.'
         => 'New network key generated but not saved yet. Enter the same key on all nodes.',
     '{a} ({nodeA}) überschneidet sich mit {b} ({nodeB})' => '{a} ({nodeA}) overlaps with {b} ({nodeB})',
-    'CENX-Knoten im Verbund (Nummern und Ausfall automatisch)'
-        => 'CENX node in the network (numbers and failover automatic)',
+    'TX9-Knoten im Verbund (Nummern und Ausfall automatisch)'
+        => 'TX9 node in the network (numbers and failover automatic)',
     'Die Gegenstelle meldet ihre Nummernbereiche selbst; Vorwahl, Nummernbereich und Zugang '
         . 'unten werden dann nicht gebraucht. Einstellungen unter Knotenverbund.'
         => 'The remote site reports its number ranges itself; prefix, number range and access below are '
@@ -52,10 +52,10 @@ return [
         . 'which numbers they can reach. If the connection is lost, every node keeps working locally; calls to '
         . 'unreachable nodes hear an announcement. When the nodes are back in reach, they find each other '
         . 'without any intervention.',
-    'Der Dienst „bin/cenx mesh:run“ hat sich seit über einer Minute nicht gemeldet. Er wird minütlich per Cron '
-        . 'gestartet (/etc/cron.d/cenx-telephony).'
-        => 'The service "bin/cenx mesh:run" has not reported for more than a minute. It is started every minute '
-        . 'by cron (/etc/cron.d/cenx-telephony).',
+    'Der Dienst „bin/tx9 mesh:run“ hat sich seit über einer Minute nicht gemeldet. Er wird minütlich per Cron '
+        . 'gestartet (/etc/cron.d/tx9-telephony).'
+        => 'The service "bin/tx9 mesh:run" has not reported for more than a minute. It is started every minute '
+        . 'by cron (/etc/cron.d/tx9-telephony).',
     'Knoten' => 'Node',
     'Zustand' => 'State',
     'Weg' => 'Path',
@@ -71,9 +71,9 @@ return [
     'Kosten {cost}, {hops} Sprung/Sprünge' => 'Cost {cost}, {hops} hop(s)',
     'Knoten aus der Liste entfernen? Seine Nummern gelten dann als unbekannt statt als nicht erreichbar.'
         => 'Remove the node from the list? Its numbers are then treated as unknown instead of unreachable.',
-    'Noch keine anderen Knoten bekannt. Unter Standortverbindungen einen Nachbarn mit „CENX-Knoten im Verbund“ '
+    'Noch keine anderen Knoten bekannt. Unter Standortverbindungen einen Nachbarn mit „TX9-Knoten im Verbund“ '
         . 'anlegen; es reicht eine Richtung.'
-        => 'No other nodes known yet. Add a neighbour under Site links with "CENX node in the network"; '
+        => 'No other nodes known yet. Add a neighbour under Site links with "TX9 node in the network"; '
         . 'one direction is enough.',
     'Ausweich-Knoten für {node}: {count} Gerätezugang/Gerätezugänge hinterlegt.'
         => 'Fallback node for {node}: {count} device account(s) stored.',

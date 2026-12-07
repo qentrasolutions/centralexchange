@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
 
 /**
  * Bereich mit festen Daten statt Datenbank.

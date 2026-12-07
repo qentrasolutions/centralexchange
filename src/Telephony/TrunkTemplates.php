@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
 /**
  * Vorlagen für SIP-Trunks gängiger Anbieter in Österreich, Deutschland und der
@@ -133,7 +133,7 @@ final class TrunkTemplates
                 'username' => '',
                 'from_user' => '',
                 'notes' => t(
-                    'Für TLS braucht CENX ein Zertifikat (Einstellungen > Zertifikat). Zugangsdaten stehen im '
+                    'Für TLS braucht TX9 ein Zertifikat (Einstellungen > Zertifikat). Zugangsdaten stehen im '
                         . 'easybell-Kundenportal.',
                 ),
             ],
@@ -177,7 +177,7 @@ final class TrunkTemplates
                 'username' => '',
                 'from_user' => '+41441234567',
                 'notes' => t(
-                    'Zugangsdaten und Stammnummer laut Swisscom-Datenblatt. Für TLS braucht CENX ein Zertifikat '
+                    'Zugangsdaten und Stammnummer laut Swisscom-Datenblatt. Für TLS braucht TX9 ein Zertifikat '
                         . '(Einstellungen > Zertifikat).',
                 ),
             ],

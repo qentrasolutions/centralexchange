@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Certificate\CertificateInfo;
-use Cenx\Certificate\Domain;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Network\DnsLookupResult;
-use Cenx\Network\DnsResolver;
-use Cenx\Settings\SettingsRepository;
-use Cenx\System\SystemCommand;
-use Cenx\System\SystemRunner;
-use Cenx\View\View;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Certificate\CertificateInfo;
+use Tx9\Certificate\Domain;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Network\DnsLookupResult;
+use Tx9\Network\DnsResolver;
+use Tx9\Settings\SettingsRepository;
+use Tx9\System\SystemCommand;
+use Tx9\System\SystemRunner;
+use Tx9\View\View;
 use Closure;
 use InvalidArgumentException;
 

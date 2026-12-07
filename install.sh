@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CENX – Installation auf einem frischen Ubuntu 24.04 LTS (oder Debian 13)
+# TX9 – Installation auf einem frischen Ubuntu 24.04 LTS (oder Debian 13)
 #
 # Installiert Apache, PHP, MariaDB und Asterisk, richtet Datenbank, Zugänge
 # und Asterisk-Grundkonfiguration ein und gibt am Ende den Link zum
@@ -9,35 +9,49 @@
 #   sudo ./install.sh
 #
 # Optionen über Umgebungsvariablen:
-#   CENX_DIR=/opt/cenx   Zielverzeichnis
-#   CENX_SKIP_APT=1      Pakete nicht installieren (schon vorhanden)
-#   CENX_LANG=de|en      Sprache der Ausgabe und des Web-Installers (auch: --lang=en).
+#   TX9_DIR=/opt/tx9   Zielverzeichnis
+#   TX9_SKIP_APT=1      Pakete nicht installieren (schon vorhanden)
+#   TX9_LANG=de|en      Sprache der Ausgabe und des Web-Installers (auch: --lang=en).
 #                      Ohne Angabe wird im Terminal gefragt, sonst gilt $LANG.
-#   CENX_JITSI=meet.firma.at
+#   TX9_JITSI=meet.firma.at
 #                      Jitsi Meet für Videokonferenzen unter diesem Namen mitinstallieren
 #                      (auch: --jitsi=meet.firma.at; --no-jitsi = nicht fragen). Der Name
 #                      braucht einen DNS-Eintrag auf diesen Server. Ohne Angabe wird im
 #                      Terminal gefragt.
+#   Die früheren Namen CENX_DIR, CENX_SKIP_APT, CENX_LANG und CENX_JITSI gelten weiter.
+#
+# Update einer Installation aus der Zeit vor der Umbenennung (CENX): install.sh
+# erkennt /opt/cenx, verschiebt Anwendung, Daten und Konfiguration auf die
+# neuen Namen (tx9) und lässt unter den alten Pfaden Verweise stehen. Datenbank,
+# Zugangsdaten und Jitsi-App-ID werden übernommen.
 
 set -Eeuo pipefail
 
-CENX_DIR="${CENX_DIR:-/opt/cenx}"
+# Frühere Namen der Optionen (vor der Umbenennung) gelten weiter
+TX9_DIR="${TX9_DIR:-${CENX_DIR:-}}"
+TX9_SKIP_APT="${TX9_SKIP_APT:-${CENX_SKIP_APT:-0}}"
+[ -n "${TX9_LANG:-}" ] || [ -z "${CENX_LANG:-}" ] || TX9_LANG="$CENX_LANG"
+[ -n "${TX9_JITSI:-}" ] || [ -z "${CENX_JITSI:-}" ] || TX9_JITSI="$CENX_JITSI"
+LEGACY_DIR="/opt/cenx"
+if [ -z "$TX9_DIR" ]; then
+    TX9_DIR="/opt/tx9"
+fi
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DB_NAME="cenx"
-DB_USER="cenx"
+DB_NAME="tx9"
+DB_USER="tx9"
 WEB_USER="www-data"
 ASTERISK_DIR="/etc/asterisk"
-TLS_DIR="/etc/cenx/tls"
-ACME_DIR="/var/lib/cenx/acme"
-LOG="/var/log/cenx-install.log"
+TLS_DIR="/etc/tx9/tls"
+ACME_DIR="/var/lib/tx9/acme"
+LOG="/var/log/tx9-install.log"
 
 # ---------------------------------------------------------------------------
 # Sprache (Texte in lang/install/<code>.sh)
 for arg in "$@"; do
     case "$arg" in
-        --lang=*) CENX_LANG="${arg#--lang=}" ;;
-        --jitsi=*) CENX_JITSI="${arg#--jitsi=}" ;;
-        --no-jitsi) CENX_JITSI="-" ;;
+        --lang=*) TX9_LANG="${arg#--lang=}" ;;
+        --jitsi=*) TX9_JITSI="${arg#--jitsi=}" ;;
+        --no-jitsi) TX9_JITSI="-" ;;
     esac
 done
 available_langs() {
@@ -46,7 +60,7 @@ available_langs() {
         [ -f "$f" ] && basename "$f" .sh
     done
 }
-if [ -z "${CENX_LANG:-}" ] && [ -t 0 ] && [ -t 1 ]; then
+if [ -z "${TX9_LANG:-}" ] && [ -t 0 ] && [ -t 1 ]; then
     mapfile -t langs < <(available_langs)
     if [ "${#langs[@]}" -gt 1 ]; then
         printf '\nSprache / Language:\n'
@@ -56,20 +70,20 @@ if [ -z "${CENX_LANG:-}" ] && [ -t 0 ] && [ -t 1 ]; then
         done
         read -r -p '[1]: ' choice || choice=""
         if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#langs[@]}" ]; then
-            CENX_LANG="${langs[$((choice - 1))]}"
+            TX9_LANG="${langs[$((choice - 1))]}"
         else
-            CENX_LANG="${langs[0]}"
+            TX9_LANG="${langs[0]}"
         fi
     fi
 fi
-if [ -z "${CENX_LANG:-}" ]; then
+if [ -z "${TX9_LANG:-}" ]; then
     locale_name="${LC_ALL:-${LANG:-}}"
-    CENX_LANG="${locale_name%%[_.]*}"
+    TX9_LANG="${locale_name%%[_.]*}"
 fi
-[[ "$CENX_LANG" =~ ^[a-z]{2}$ ]] && [ -f "$SRC_DIR/lang/install/$CENX_LANG.sh" ] || CENX_LANG=de
+[[ "$TX9_LANG" =~ ^[a-z]{2}$ ]] && [ -f "$SRC_DIR/lang/install/$TX9_LANG.sh" ] || TX9_LANG=de
 # shellcheck source=lang/install/de.sh
-. "$SRC_DIR/lang/install/$CENX_LANG.sh"
-export CENX_LANG
+. "$SRC_DIR/lang/install/$TX9_LANG.sh"
+export TX9_LANG
 
 # Text in der gewählten Sprache; weitere Argumente füllen die %s-Platzhalter
 msg() {
@@ -119,18 +133,123 @@ esac
 : > "$LOG"
 
 # ---------------------------------------------------------------------------
+# Bestehende Installation aus der Zeit vor der Umbenennung (CENX) übernehmen.
+# Verzeichnisse werden verschoben, unter dem alten Namen bleibt ein Verweis,
+# damit gespeicherte Pfade (Aufzeichnungen, Zertifikate, laufende Prozesse)
+# weiter gelten.
+move_legacy() {
+    local old="$1" new="$2"
+    [ -d "$old" ] && [ ! -L "$old" ] || return 0
+    if [ -e "$new" ]; then
+        warn "$(msg legacy_both "$old" "$new" "$old")"
+        return 0
+    fi
+    mkdir -p "$(dirname "$new")"
+    mv "$old" "$new"
+    ln -s "$new" "$old"
+}
+
+migrate_legacy() {
+    say "$(msg step_legacy)"
+    move_legacy "$LEGACY_DIR" "$TX9_DIR"
+    move_legacy /etc/cenx /etc/tx9
+    move_legacy /var/lib/cenx /var/lib/tx9
+    move_legacy "$ASTERISK_DIR/cenx" "$ASTERISK_DIR/tx9"
+    move_legacy /var/spool/asterisk/monitor/cenx /var/spool/asterisk/monitor/tx9
+    move_legacy /var/spool/asterisk/cenx-prompts /var/spool/asterisk/tx9-prompts
+    move_legacy /var/spool/asterisk/cenx-fax /var/spool/asterisk/tx9-fax
+    move_legacy /var/spool/cenx-mail /var/spool/tx9-mail
+    if [ -f "$ACME_DIR/.well-known/acme-challenge/cenx-id" ] && [ ! -e "$ACME_DIR/.well-known/acme-challenge/tx9-id" ]; then
+        mv "$ACME_DIR/.well-known/acme-challenge/cenx-id" "$ACME_DIR/.well-known/acme-challenge/tx9-id"
+    fi
+    # Protokolle unter neuem Namen weiterführen
+    local log
+    for log in backup telephony mesh; do
+        [ ! -f "/var/log/cenx-$log.log" ] || [ -e "/var/log/tx9-$log.log" ] \
+            || mv "/var/log/cenx-$log.log" "/var/log/tx9-$log.log"
+    done
+    # Systemdateien mit altem Namen: werden weiter unten unter neuem Namen angelegt
+    rm -f /etc/cron.d/cenx-backup /etc/cron.d/cenx-telephony /etc/logrotate.d/cenx-backup /etc/sudoers.d/cenx
+    rm -f /etc/php/*/apache2/conf.d/90-cenx.ini
+    if [ -f /etc/apache2/sites-available/cenx.conf ]; then
+        a2dissite -q cenx >>"$LOG" 2>&1 || true
+        rm -f /etc/apache2/sites-available/cenx.conf
+    fi
+    # fail2ban: Sperren laufen unter neuem Dateinamen weiter (Einstellungen > Netzwerk schreibt sie neu)
+    if [ -f /etc/fail2ban/jail.d/cenx.conf ] && [ ! -e /etc/fail2ban/jail.d/tx9.conf ]; then
+        mv /etc/fail2ban/jail.d/cenx.conf /etc/fail2ban/jail.d/tx9.conf
+    fi
+    # Let's Encrypt: die Zertifikatsreihe "cenx" bleibt (certbot kann sie nicht umbenennen),
+    # die Erneuerung ruft aber den neuen Helfer auf und nutzt das neue Verzeichnis.
+    if [ -f /etc/letsencrypt/renewal/cenx.conf ]; then
+        sed -i 's#/usr/local/sbin/cenx-system#/usr/local/sbin/tx9-system#g; s#/var/lib/cenx/#/var/lib/tx9/#g' \
+            /etc/letsencrypt/renewal/cenx.conf
+    fi
+    if [ -f /usr/local/sbin/cenx-system ] && [ ! -L /usr/local/sbin/cenx-system ]; then
+        rm -f /usr/local/sbin/cenx-system
+        ln -s /usr/local/sbin/tx9-system /usr/local/sbin/cenx-system   # für ältere certbot-Hooks
+    fi
+}
+
+# Werte der Asterisk-Datenbank (AstDB) mit altem Namen übernehmen: Nicht stören,
+# Rufumleitung, Follow Me, Zeitplan-Schalter (cenx/…), Status und Abwesenheit
+# (cenx-status, cenx-away) sowie angemeldete Warteschlangen-Agenten.
+# Die Wege des Knotenverbunds (cenxroute) schreibt bin/tx9 mesh:run neu.
+migrate_legacy_astdb() {
+    asterisk -rx 'core show version' >/dev/null 2>&1 || return 0
+    local line key value newkey family name
+    while IFS= read -r line; do
+        key="${line%%[[:space:]]:*}"
+        key="${key%"${key##*[![:space:]]}"}"
+        value="${line#*[[:space:]]: }"
+        value="${value%"${value##*[![:space:]]}"}"
+        case "$key" in
+            /cenx/*|/cenx-status/*|/cenx-away/*) newkey="/tx9${key#/cenx}" ;;
+            /Queue/PersistentMembers/cenx-*) newkey="/Queue/PersistentMembers/tx9-${key#/Queue/PersistentMembers/cenx-}" ;;
+            *) continue ;;
+        esac
+        value="${value//@cenx-/@tx9-}"
+        family="${newkey%/*}"; family="${family#/}"
+        name="${newkey##*/}"
+        asterisk -rx "database put \"$family\" \"$name\" \"${value//\"/}\"" >>"$LOG" 2>&1 || true
+        family="${key%/*}"; family="${family#/}"
+        asterisk -rx "database del \"$family\" \"${key##*/}\"" >>"$LOG" 2>&1 || true
+    done < <(asterisk -rx 'database show' 2>/dev/null | grep -E '^/(cenx(/|-status/|-away/)|Queue/PersistentMembers/cenx-)' || true)
+    asterisk -rx 'database deltree cenxroute' >>"$LOG" 2>&1 || true
+}
+
+# Nach dem Update übrig gebliebene Dateien mit altem Namen im Anwendungsverzeichnis
+cleanup_legacy_files() {
+    rm -f "$TX9_DIR"/bin/cenx "$TX9_DIR"/bin/cenx-firewall-probe "$TX9_DIR"/bin/cenx-sendmail "$TX9_DIR"/bin/cenx-system
+    rm -f "$TX9_DIR"/deploy/apache/cenx.conf.template "$TX9_DIR"/deploy/cron/cenx-*.template \
+        "$TX9_DIR"/deploy/php/cenx.ini "$TX9_DIR"/deploy/system/cenx-system.template
+    rm -rf "$TX9_DIR"/deploy/asterisk/cenx
+}
+
+if { [ -f "$LEGACY_DIR/config/config.php" ] && [ ! -L "$LEGACY_DIR" ]; } || { [ -d /etc/cenx ] && [ ! -L /etc/cenx ]; }; then
+    migrate_legacy
+    # Lag das ausgecheckte Repository selbst in /opt/cenx, ist es jetzt das Zielverzeichnis
+    if [ "$(readlink -f "$SRC_DIR")" = "$(readlink -f "$TX9_DIR")" ]; then
+        SRC_DIR="$TX9_DIR"
+    fi
+fi
+
+# ---------------------------------------------------------------------------
 # Videokonferenzen (Jitsi Meet): Name festlegen, eingerichtet wird nach Apache
 JITSI_DOMAIN=""
-JITSI_APP_ID="cenx"
+JITSI_APP_ID="tx9"
 JITSI_SECRET=""
 JITSI_JVB_PORT="20500"
-if [ -f "$CENX_DIR/config/config.php" ]; then
-    JITSI_DOMAIN="$(php -r '$c = require $argv[1]; echo $c["jitsi"]["domain"] ?? "";' "$CENX_DIR/config/config.php" 2>/dev/null || true)"
-    JITSI_SECRET="$(php -r '$c = require $argv[1]; echo $c["jitsi"]["app_secret"] ?? "";' "$CENX_DIR/config/config.php" 2>/dev/null || true)"
+if [ -f "$TX9_DIR/config/config.php" ]; then
+    JITSI_DOMAIN="$(php -r '$c = require $argv[1]; echo $c["jitsi"]["domain"] ?? "";' "$TX9_DIR/config/config.php" 2>/dev/null || true)"
+    JITSI_SECRET="$(php -r '$c = require $argv[1]; echo $c["jitsi"]["app_secret"] ?? "";' "$TX9_DIR/config/config.php" 2>/dev/null || true)"
+    # Bestehende App-ID behalten (vor der Umbenennung "cenx"), sonst passen die Tokens nicht zu Prosody
+    existing_app_id="$(php -r '$c = require $argv[1]; echo $c["jitsi"]["app_id"] ?? "";' "$TX9_DIR/config/config.php" 2>/dev/null || true)"
+    [ -z "$existing_app_id" ] || JITSI_APP_ID="$existing_app_id"
 fi
-if [ -n "${CENX_JITSI:-}" ] && [ "$CENX_JITSI" != "-" ]; then
-    JITSI_DOMAIN="$CENX_JITSI"
-elif [ "${CENX_JITSI:-}" = "-" ]; then
+if [ -n "${TX9_JITSI:-}" ] && [ "$TX9_JITSI" != "-" ]; then
+    JITSI_DOMAIN="$TX9_JITSI"
+elif [ "${TX9_JITSI:-}" = "-" ]; then
     JITSI_DOMAIN=""
 elif [ -z "$JITSI_DOMAIN" ] && [ -t 0 ] && [ -t 1 ]; then
     printf '\n%s\n' "$(msg ask_jitsi)"
@@ -144,7 +263,7 @@ fi
 
 # ---------------------------------------------------------------------------
 say "$(msg step_packages)"
-if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
+if [ "${TX9_SKIP_APT:-0}" != "1" ]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q >>"$LOG" 2>&1
     # Erst in eine Variable: grep -q würde apt-cache per SIGPIPE beenden (pipefail)
@@ -164,17 +283,17 @@ if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-say "$(msg step_copy "$CENX_DIR")"
-mkdir -p "$CENX_DIR"
-if [ "$SRC_DIR" != "$CENX_DIR" ]; then
+say "$(msg step_copy "$TX9_DIR")"
+mkdir -p "$TX9_DIR"
+if [ "$SRC_DIR" != "$TX9_DIR" ]; then
     # config/ und var/ einer bestehenden Installation bleiben erhalten
     tar -C "$SRC_DIR" --exclude=./vendor --exclude=./config/config.php --exclude=./var --exclude=./.git -cf - . \
-        | tar -C "$CENX_DIR" -xf -
+        | tar -C "$TX9_DIR" -xf -
 fi
-cd "$CENX_DIR"
+cd "$TX9_DIR"
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --optimize-autoloader >>"$LOG" 2>&1
 mkdir -p var
-chown -R root:root "$CENX_DIR"
+chown -R root:root "$TX9_DIR"
 chown -R "$WEB_USER":"$WEB_USER" var
 chmod 0750 var
 
@@ -182,19 +301,24 @@ chmod 0750 var
 say "$(msg step_mariadb)"
 svc enable mariadb || true
 svc start mariadb
-CONFIG="$CENX_DIR/config/config.php"
+CONFIG="$TX9_DIR/config/config.php"
 if [ -f "$CONFIG" ]; then
     warn "$(msg config_exists)"
     DB_PASS="$(php -r '$c = require $argv[1]; echo $c["database"]["password"];' "$CONFIG")"
     AMI_SECRET="$(php -r '$c = require $argv[1]; echo $c["asterisk"]["ami"]["secret"] ?? "";' "$CONFIG")"
     APP_KEY="$(php -r '$c = require $argv[1]; echo $c["app_key"] ?? "";' "$CONFIG")"
+    # Datenbank und Benutzer der bestehenden Installation behalten (vor der Umbenennung "cenx")
+    existing_db="$(php -r '$c = require $argv[1]; echo preg_match("/dbname=([^;]+)/", $c["database"]["dsn"] ?? "", $m) ? $m[1] : "";' "$CONFIG")"
+    existing_db_user="$(php -r '$c = require $argv[1]; echo $c["database"]["user"] ?? "";' "$CONFIG")"
+    [ -z "$existing_db" ] || DB_NAME="$existing_db"
+    [ -z "$existing_db_user" ] || DB_USER="$existing_db_user"
 else
     DB_PASS="$(random 32)"
     AMI_SECRET="$(random 32)"
-    APP_KEY="$(php "$CENX_DIR/bin/cenx" key:generate)"
+    APP_KEY="$(php "$TX9_DIR/bin/tx9" key:generate)"
 fi
 [ -n "$AMI_SECRET" ] || AMI_SECRET="$(random 32)"
-[ -n "$APP_KEY" ] || APP_KEY="$(php "$CENX_DIR/bin/cenx" key:generate)"
+[ -n "$APP_KEY" ] || APP_KEY="$(php "$TX9_DIR/bin/tx9" key:generate)"
 
 mysql --protocol=socket -uroot <<SQL >>"$LOG" 2>&1
 CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -214,19 +338,19 @@ cat > "$CONFIG" <<PHP
 
 // Erzeugt von install.sh am $(date -u +%Y-%m-%dT%H:%M:%SZ). Enthält Zugangsdaten: nicht weitergeben.
 return [
-    'app_name' => 'CENX',
+    'app_name' => 'TX9',
     'debug' => false,
     'force_secure_cookie' => true,
     'app_key' => '$APP_KEY',
-    'var_dir' => '$CENX_DIR/var',
+    'var_dir' => '$TX9_DIR/var',
     'asterisk' => [
         'ami' => [
             'host' => '127.0.0.1',
             'port' => 5038,
-            'username' => 'cenx',
+            'username' => 'tx9',
             'secret' => '$AMI_SECRET',
         ],
-        'config_dir' => '$ASTERISK_DIR/cenx',
+        'config_dir' => '$ASTERISK_DIR/tx9',
     ],
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=$DB_NAME;charset=utf8mb4',
@@ -265,32 +389,32 @@ chmod 0640 "$ASTERISK_DIR/manager.conf" "$ASTERISK_DIR/res_odbc.conf"
 render deploy/asterisk/odbc.ini.template /etc/odbc.ini DB_HOST 127.0.0.1 DB_PORT 3306 DB_NAME "$DB_NAME"
 
 # Hier schreibt das Webinterface; Asterisk liest über die Gruppe.
-install -d -m 2770 -o "$WEB_USER" -g asterisk "$ASTERISK_DIR/cenx"
+install -d -m 2770 -o "$WEB_USER" -g asterisk "$ASTERISK_DIR/tx9"
 for f in pjsip.conf extensions.conf voicemail.conf queues.conf musiconhold.conf res_parking.conf confbridge.conf; do
-    [ -f "$ASTERISK_DIR/cenx/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk /dev/null "$ASTERISK_DIR/cenx/$f"
+    [ -f "$ASTERISK_DIR/tx9/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk /dev/null "$ASTERISK_DIR/tx9/$f"
 done
 # Startwerte für Transports und RTP, bis das Webinterface sie mit den eigenen Einstellungen ersetzt
 for f in transports.conf rtp.conf; do
-    [ -f "$ASTERISK_DIR/cenx/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk "deploy/asterisk/cenx/$f" "$ASTERISK_DIR/cenx/$f"
+    [ -f "$ASTERISK_DIR/tx9/$f" ] || install -m 0640 -o "$WEB_USER" -g asterisk "deploy/asterisk/tx9/$f" "$ASTERISK_DIR/tx9/$f"
 done
-rm -f "$ASTERISK_DIR/cenx/transport-tls.conf"   # Vorgänger, jetzt Teil von transports.conf
+rm -f "$ASTERISK_DIR/tx9/transport-tls.conf"   # Vorgänger, jetzt Teil von transports.conf
 # Ansagen und Wartemusik schreibt das Webinterface, Aufzeichnungen schreibt Asterisk;
 # die jeweils andere Seite liest (und löscht abgelaufene Aufzeichnungen) über die Gruppe.
-install -d -m 0755 /var/lib/cenx
-install -d -m 2770 -o "$WEB_USER" -g asterisk /var/lib/cenx/sounds
+install -d -m 0755 /var/lib/tx9
+install -d -m 2770 -o "$WEB_USER" -g asterisk /var/lib/tx9/sounds
 install -d -m 0755 -o asterisk -g asterisk /var/spool/asterisk/monitor
-install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/monitor/cenx
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/monitor/tx9
 # Per Telefon (*77) aufgenommene Ansagen: Asterisk schreibt, das Webinterface übernimmt und löscht
-install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-prompts
-# Ausgehende E-Mails: Asterisk legt Sprachnachrichten über bin/cenx-sendmail ab,
-# das Webinterface Benachrichtigungen; bin/cenx mail:run verschickt per SMTP.
-install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/cenx-mail
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/tx9-prompts
+# Ausgehende E-Mails: Asterisk legt Sprachnachrichten über bin/tx9-sendmail ab,
+# das Webinterface Benachrichtigungen; bin/tx9 mail:run verschickt per SMTP.
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/tx9-mail
 # Fax: Asterisk legt empfangene Faxe in in/ ab, das Webinterface die zu sendenden in out/,
-# Asterisk schreibt dort die Ergebnisse; die PDFs liegen im Faxarchiv (bin/cenx fax:run).
-install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-fax
-install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/cenx-fax/in
-install -d -m 2770 -o "$WEB_USER" -g asterisk /var/spool/asterisk/cenx-fax/out
-install -d -m 0750 -o "$WEB_USER" -g "$WEB_USER" /var/lib/cenx/fax
+# Asterisk schreibt dort die Ergebnisse; die PDFs liegen im Faxarchiv (bin/tx9 fax:run).
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/tx9-fax
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/tx9-fax/in
+install -d -m 2770 -o "$WEB_USER" -g asterisk /var/spool/asterisk/tx9-fax/out
+install -d -m 0750 -o "$WEB_USER" -g "$WEB_USER" /var/lib/tx9/fax
 # Webclient: Sprachnachrichten liest das Webinterface direkt aus dem Spool von
 # Asterisk (Löschen und Verschieben laufen über AMI). Wirksam nach dem Neustart
 # des Webservers am Ende der Installation.
@@ -306,9 +430,9 @@ fi
 # Kennung dieses Servers für die Firewall-Prüfung: Die Gegenstelle ruft sie
 # über Port 80 ab, so ist sicher, dass die Weiterleitung auf diesen Server zeigt.
 install -d -m 0755 "$ACME_DIR/.well-known/acme-challenge"
-if [ ! -s "$ACME_DIR/.well-known/acme-challenge/cenx-id" ]; then
-    od -An -N16 -tx1 /dev/urandom | tr -d ' \n' >"$ACME_DIR/.well-known/acme-challenge/cenx-id"
-    chmod 0644 "$ACME_DIR/.well-known/acme-challenge/cenx-id"
+if [ ! -s "$ACME_DIR/.well-known/acme-challenge/tx9-id" ]; then
+    od -An -N16 -tx1 /dev/urandom | tr -d ' \n' >"$ACME_DIR/.well-known/acme-challenge/tx9-id"
+    chmod 0644 "$ACME_DIR/.well-known/acme-challenge/tx9-id"
 fi
 
 svc enable asterisk || true
@@ -318,13 +442,14 @@ for _ in $(seq 1 20); do
     sleep 1
 done
 asterisk -rx 'core show version' >/dev/null 2>&1 || warn "$(msg asterisk_not_ready)"
+migrate_legacy_astdb
 
 # ---------------------------------------------------------------------------
 say "$(msg step_apache)"
-render deploy/apache/cenx.conf.template /etc/apache2/sites-available/cenx.conf APP_DIR "$CENX_DIR"
+render deploy/apache/tx9.conf.template /etc/apache2/sites-available/tx9.conf APP_DIR "$TX9_DIR"
 a2enmod -q ssl rewrite headers proxy proxy_http proxy_wstunnel >>"$LOG" 2>&1
 a2dissite -q 000-default >>"$LOG" 2>&1 || true
-a2ensite -q cenx >>"$LOG" 2>&1
+a2ensite -q tx9 >>"$LOG" 2>&1
 apache2ctl configtest >>"$LOG" 2>&1 || die "$(msg apache_broken "$LOG")"
 svc enable apache2 || true
 svc restart apache2 || svc start apache2
@@ -332,7 +457,7 @@ svc restart apache2 || svc start apache2
 # ---------------------------------------------------------------------------
 if [ -n "$JITSI_DOMAIN" ]; then
     say "$(msg step_jitsi "$JITSI_DOMAIN")"
-    if [ "${CENX_SKIP_APT:-0}" != "1" ]; then
+    if [ "${TX9_SKIP_APT:-0}" != "1" ]; then
         # Paketquelle des Jitsi-Projekts (signiert)
         install -d -m 0755 /usr/share/keyrings
         curl -fsSL https://download.jitsi.org/jitsi-key.gpg.key \
@@ -342,7 +467,7 @@ if [ -n "$JITSI_DOMAIN" ]; then
         apt-get update -q >>"$LOG" 2>&1
         # Antworten für die Paket-Einrichtung: eigener Name, vorerst selbst signiert
         # (Let's Encrypt holt danach Einstellungen > Zertifikat für beide Namen),
-        # Anmeldung nur mit Token von CENX.
+        # Anmeldung nur mit Token von TX9.
         debconf-set-selections <<DEBCONF
 jitsi-videobridge2 jitsi-videobridge/jvb-hostname string $JITSI_DOMAIN
 jitsi-meet-web-config jitsi-meet/cert-choice select Generate a new self-signed certificate
@@ -361,19 +486,19 @@ fi
 # ---------------------------------------------------------------------------
 say "$(msg step_backup)"
 # Sicherungen liegen in var/backups; Apache darf lesen (Herunterladen) und schreiben (Hochladen).
-install -d -m 0770 -o root -g "$WEB_USER" "$CENX_DIR/var/backups"
-render deploy/cron/cenx-backup.template /etc/cron.d/cenx-backup APP_DIR "$CENX_DIR"
-chmod 0644 /etc/cron.d/cenx-backup
-touch /var/log/cenx-backup.log && chmod 0640 /var/log/cenx-backup.log
+install -d -m 0770 -o root -g "$WEB_USER" "$TX9_DIR/var/backups"
+render deploy/cron/tx9-backup.template /etc/cron.d/tx9-backup APP_DIR "$TX9_DIR"
+chmod 0644 /etc/cron.d/tx9-backup
+touch /var/log/tx9-backup.log && chmod 0640 /var/log/tx9-backup.log
 # Tägliche Wartung der Telefonanlage (Feiertage, Aufbewahrung der Aufzeichnungen)
-render deploy/cron/cenx-telephony.template /etc/cron.d/cenx-telephony APP_DIR "$CENX_DIR" WEB_USER "$WEB_USER"
-chmod 0644 /etc/cron.d/cenx-telephony
-install -m 0640 -o "$WEB_USER" -g adm /dev/null /var/log/cenx-telephony.log 2>/dev/null \
-    || touch /var/log/cenx-telephony.log
-install -m 0640 -o "$WEB_USER" -g adm /dev/null /var/log/cenx-mesh.log 2>/dev/null \
-    || touch /var/log/cenx-mesh.log
-cat > /etc/logrotate.d/cenx-backup <<'ROTATE'
-/var/log/cenx-backup.log {
+render deploy/cron/tx9-telephony.template /etc/cron.d/tx9-telephony APP_DIR "$TX9_DIR" WEB_USER "$WEB_USER"
+chmod 0644 /etc/cron.d/tx9-telephony
+install -m 0640 -o "$WEB_USER" -g adm /dev/null /var/log/tx9-telephony.log 2>/dev/null \
+    || touch /var/log/tx9-telephony.log
+install -m 0640 -o "$WEB_USER" -g adm /dev/null /var/log/tx9-mesh.log 2>/dev/null \
+    || touch /var/log/tx9-mesh.log
+cat > /etc/logrotate.d/tx9-backup <<'ROTATE'
+/var/log/tx9-backup.log {
     weekly
     rotate 8
     compress
@@ -382,7 +507,7 @@ cat > /etc/logrotate.d/cenx-backup <<'ROTATE'
 }
 ROTATE
 for dir in /etc/php/*/apache2/conf.d; do
-    [ -d "$dir" ] && install -m 0644 deploy/php/cenx.ini "$dir/90-cenx.ini"
+    [ -d "$dir" ] && install -m 0644 deploy/php/tx9.ini "$dir/90-tx9.ini"
 done
 svc enable cron || true
 svc start cron || true
@@ -391,22 +516,22 @@ svc reload apache2 || true
 # ---------------------------------------------------------------------------
 say "$(msg step_helper)"
 # Das Webinterface (www-data) darf über sudo genau drei feste Befehle als root starten.
-render deploy/system/cenx-system.template /usr/local/sbin/cenx-system APP_DIR "$CENX_DIR"
-chown root:root /usr/local/sbin/cenx-system
-chmod 0755 /usr/local/sbin/cenx-system
-chmod 0755 "$CENX_DIR/bin/cenx-system"
-install -m 0440 -o root -g root deploy/system/sudoers /etc/sudoers.d/cenx.tmp
-if visudo -cf /etc/sudoers.d/cenx.tmp >>"$LOG" 2>&1; then
-    mv /etc/sudoers.d/cenx.tmp /etc/sudoers.d/cenx
+render deploy/system/tx9-system.template /usr/local/sbin/tx9-system APP_DIR "$TX9_DIR"
+chown root:root /usr/local/sbin/tx9-system
+chmod 0755 /usr/local/sbin/tx9-system
+chmod 0755 "$TX9_DIR/bin/tx9-system"
+install -m 0440 -o root -g root deploy/system/sudoers /etc/sudoers.d/tx9.tmp
+if visudo -cf /etc/sudoers.d/tx9.tmp >>"$LOG" 2>&1; then
+    mv /etc/sudoers.d/tx9.tmp /etc/sudoers.d/tx9
 else
-    rm -f /etc/sudoers.d/cenx.tmp
+    rm -f /etc/sudoers.d/tx9.tmp
     warn "$(msg sudoers_invalid)"
 fi
 # Erneuerung der Zertifikate: certbot bringt einen systemd-Timer mit
 svc enable certbot.timer || true
 if [ -n "$JITSI_DOMAIN" ]; then
     # Teilnehmerzahl, Token-Zugang, Medien-Port und Firmenlogo in Jitsi eintragen
-    /usr/local/sbin/cenx-system jitsi-apply >>"$LOG" 2>&1 || warn "$(msg jitsi_apply_failed "$LOG")"
+    /usr/local/sbin/tx9-system jitsi-apply >>"$LOG" 2>&1 || warn "$(msg jitsi_apply_failed "$LOG")"
 fi
 
 # ---------------------------------------------------------------------------
@@ -414,16 +539,18 @@ say "$(msg step_unlock)"
 TOKEN="$(runuser -u "$WEB_USER" -- php -r '
     require $argv[1] . "/vendor/autoload.php";
     if (is_file($argv[1] . "/var/installed.lock")) { exit(3); }
-    echo (new Cenx\Installer\InstallState($argv[1] . "/var"))->createToken();
-' "$CENX_DIR")" || {
+    echo (new Tx9\Installer\InstallState($argv[1] . "/var"))->createToken();
+' "$TX9_DIR")" || {
     say "$(msg already_installed)"
-    runuser -u "$WEB_USER" -- php "$CENX_DIR/bin/cenx" migrate
+    runuser -u "$WEB_USER" -- php "$TX9_DIR/bin/tx9" migrate
     # Transports, NAT und RTP aus den gespeicherten Einstellungen neu erzeugen
-    runuser -u "$WEB_USER" -- php "$CENX_DIR/bin/cenx" asterisk:apply --force \
+    runuser -u "$WEB_USER" -- php "$TX9_DIR/bin/tx9" asterisk:apply --force \
         || warn "$(msg apply_failed)"
     svc restart asterisk || true
+    cleanup_legacy_files
     exit 0
 }
+cleanup_legacy_files
 
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 cat <<DONE
@@ -432,7 +559,7 @@ $(printf '\033[1;32m')$(msg done_title)$(printf '\033[0m')
 
 $(msg done_open)
 
-    https://${IP:-<server-ip>}/install?token=$TOKEN&lang=$CENX_LANG
+    https://${IP:-<server-ip>}/install?token=$TOKEN&lang=$TX9_LANG
 
 $(msg done_cert)
 

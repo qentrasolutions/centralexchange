@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
 /**
  * Zentrale Anrufbeschränkungen und Sperrliste im Wählplan.
  *
- * Ausgehend prüft cenx-route nach der Berechtigungsstufe der Nebenstelle:
- *   1. gesperrte Einzelnummern (Kontext cenx-blocked-out, alle Schreibweisen),
+ * Ausgehend prüft tx9-route nach der Berechtigungsstufe der Nebenstelle:
+ *   1. gesperrte Einzelnummern (Kontext tx9-blocked-out, alle Schreibweisen),
  *   2. gesperrte Nummernbereiche je Eintrag, außer die Nebenstelle ist davon
- *      ausgenommen. Die Ausnahmen trägt jede Nebenstelle als CENX_EXEMPT mit
+ *      ausgenommen. Die Ausnahmen trägt jede Nebenstelle als TX9_EXEMPT mit
  *      (z. B. "-3-7-" = Einträge 3 und 7 gelten für sie nicht).
- * Eingehend prüft cenx-screen die Rufnummer des Anrufers gegen die Bereiche
+ * Eingehend prüft tx9-screen die Rufnummer des Anrufers gegen die Bereiche
  * mit Richtung "inbound" oder "both".
  *
- * Notrufe laufen nie über cenx-route und sind deshalb nie betroffen.
+ * Notrufe laufen nie über tx9-route und sind deshalb nie betroffen.
  */
 final class CallRestrictions
 {
@@ -110,7 +110,7 @@ final class CallRestrictions
     }
 
     /**
-     * Wert für CENX_EXEMPT einer Nebenstelle, leer ohne Ausnahmen.
+     * Wert für TX9_EXEMPT einer Nebenstelle, leer ohne Ausnahmen.
      */
     public function exemptVar(int $extensionId): string
     {
@@ -130,20 +130,20 @@ final class CallRestrictions
     }
 
     /**
-     * Zeilen für cenx-route (nach der Prüfung der Berechtigungsstufe).
+     * Zeilen für tx9-route (nach der Prüfung der Berechtigungsstufe).
      * Springt zur Marke "restricted", wenn die Nummer gesperrt ist.
      */
     public function routeLines(): string
     {
         $out = '';
         if ($this->blockedOutbound !== []) {
-            $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(cenx-blocked-out,\${EXTEN},1)}]?restricted)"
+            $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(tx9-blocked-out,\${EXTEN},1)}]?restricted)"
                 . " ; Sperrliste\n";
         }
         foreach ($this->outbound() as $restriction) {
             $id = $restriction['id'];
             $out .= ' same => n,GotoIf($[${REGEX("^(' . implode('|', $restriction['prefixes']) . ')" ${EXTEN})}'
-                . " & \${REGEX(\"-{$id}-\" \${CENX_EXEMPT})} = 0]?restricted)"
+                . " & \${REGEX(\"-{$id}-\" \${TX9_EXEMPT})} = 0]?restricted)"
                 . ' ; ' . ConfigValue::text($restriction['name']) . "\n";
         }
 
@@ -151,7 +151,7 @@ final class CallRestrictions
     }
 
     /**
-     * Ende von cenx-route: Ansage "nicht erlaubt" statt besetzt.
+     * Ende von tx9-route: Ansage "nicht erlaubt" statt besetzt.
      */
     public function restrictedLines(): string
     {
@@ -162,7 +162,7 @@ final class CallRestrictions
     }
 
     /**
-     * Zeilen für cenx-screen: Rufnummer des Anrufers in die Schreibweise ohne
+     * Zeilen für tx9-screen: Rufnummer des Anrufers in die Schreibweise ohne
      * Amtsholung bringen (+43… und 0043… => 0…, +49… => 0049…) und prüfen.
      */
     public function screenLines(): string
@@ -174,11 +174,11 @@ final class CallRestrictions
         if ($prefixes === []) {
             return '';
         }
-        $out = " same => n,Set(CENX_CALLER=\${FILTER(0123456789+,\${CALLERID(num)})})\n";
-        $out .= " same => n,ExecIf(\$[\"\${CENX_CALLER:0:1}\" = \"+\"]?Set(CENX_CALLER=00\${CENX_CALLER:1}))\n";
-        $out .= " same => n,ExecIf(\$[\"\${CENX_CALLER:0:4}\" = \"0043\"]?Set(CENX_CALLER=0\${CENX_CALLER:4}))\n";
+        $out = " same => n,Set(TX9_CALLER=\${FILTER(0123456789+,\${CALLERID(num)})})\n";
+        $out .= " same => n,ExecIf(\$[\"\${TX9_CALLER:0:1}\" = \"+\"]?Set(TX9_CALLER=00\${TX9_CALLER:1}))\n";
+        $out .= " same => n,ExecIf(\$[\"\${TX9_CALLER:0:4}\" = \"0043\"]?Set(TX9_CALLER=0\${TX9_CALLER:4}))\n";
         foreach (array_chunk(array_values(array_unique($prefixes)), 40) as $chunk) {
-            $out .= ' same => n,GotoIf(${REGEX("^(' . implode('|', $chunk) . ')" ${CENX_CALLER})}?block)'
+            $out .= ' same => n,GotoIf(${REGEX("^(' . implode('|', $chunk) . ')" ${TX9_CALLER})}?block)'
                 . " ; Beschraenkung eingehend\n";
         }
 
@@ -193,7 +193,7 @@ final class CallRestrictions
         if ($this->blockedOutbound === []) {
             return '';
         }
-        $out = "[cenx-blocked-out]\n";
+        $out = "[tx9-blocked-out]\n";
         $seen = [];
         foreach ($this->blockedOutbound as $number) {
             $variants = FeatureGenerator::numberVariants($number);

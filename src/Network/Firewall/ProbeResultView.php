@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
 /**
  * Ein Einzelergebnis der Gegenstelle, mit festen Typen statt eines losen Arrays.

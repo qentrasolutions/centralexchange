@@ -4,14 +4,14 @@
  * Wählfeld oben, Statusmenü rechts oben. Inhalte baut webclient.js aus der
  * JSON-Schnittstelle unter /app/api.
  *
- * @var \Cenx\View\View $view
- * @var \Cenx\Auth\User $user
- * @var \Cenx\Auth\UserProfile|null $profile
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Auth\User $user
+ * @var \Tx9\Auth\UserProfile|null $profile
  * @var array<string, mixed>|null $extension
  * @var list<array{id: string, label: string}> $statuses
  * @var string $appName
  * @var callable(): string $csrfToken
- * @var \Cenx\I18n\Translator $translator
+ * @var \Tx9\I18n\Translator $translator
  * @var string|null $logoVersion
  * @var string $uiDesign classic oder modern
  */
@@ -52,7 +52,7 @@ $nav = [
     <script src="/assets/js/meet.js" defer></script>
     <script src="/assets/js/webclient.js" defer></script>
     <?php if ($translator->messages() !== []) : ?>
-        <script type="application/json" id="cenx-i18n"><?= json_encode(
+        <script type="application/json" id="tx9-i18n"><?= json_encode(
             $translator->messages(),
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
         ) ?></script>

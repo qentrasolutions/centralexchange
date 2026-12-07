@@ -16,7 +16,7 @@ ALTER TABLE phones
     ADD COLUMN redirect_message VARCHAR(255) NOT NULL DEFAULT '' AFTER redirect_status,
     ADD COLUMN redirect_at      DATETIME     NULL AFTER redirect_message;
 
--- Telefone, die Dateien abrufen, aber in CENX (noch) nicht angelegt sind
+-- Telefone, die Dateien abrufen, aber in TX9 (noch) nicht angelegt sind
 CREATE TABLE phone_discoveries (
     mac             CHAR(12)     NOT NULL COMMENT 'klein, ohne Trennzeichen',
     vendor          ENUM('yealink', 'snom', 'grandstream') NOT NULL,

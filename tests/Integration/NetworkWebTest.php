@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\System\SystemCommand;
-use Cenx\System\SystemResult;
-use Cenx\Tests\Unit\CertificateTest;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\System\SystemCommand;
+use Tx9\System\SystemResult;
+use Tx9\Tests\Unit\CertificateTest;
 
 /**
  * Einstellungen > Netzwerk und Firewall sowie > Zertifikat.
@@ -40,7 +40,7 @@ final class NetworkWebTest extends DatabaseTestCase
         $users = new UserRepository($this->pdo());
         $users->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
 
-        $base = sys_get_temp_dir() . '/cenx-net-' . bin2hex(random_bytes(4));
+        $base = sys_get_temp_dir() . '/tx9-net-' . bin2hex(random_bytes(4));
         $this->asteriskDir = $base . '/asterisk';
         $this->tlsDir = $base . '/tls';
         mkdir($this->asteriskDir, 0777, true);

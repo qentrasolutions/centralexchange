@@ -30,9 +30,9 @@ return [
     'bis' => 'to',
     'Pro Gespräch werden zwei Ports gebraucht.' => 'Each call needs two ports.',
     'Firewall' => 'Firewall',
-    'Server-Firewall (ufw) von CENX verwalten lassen' => 'Let CENX manage the server firewall (ufw)',
-    'CENX setzt die Firewall dann bei jedem Speichern komplett neu auf und lässt nur die Ports der Telefonanlage zu. Eigene ufw-Regeln gehen dabei verloren. SSH und Port 80 (für Let\'s Encrypt) bleiben immer offen.'
-        => 'CENX then rebuilds the firewall completely on every save and only allows the ports of the phone system. Your own ufw rules will be lost. SSH and port 80 (for Let\'s Encrypt) always stay open.',
+    'Server-Firewall (ufw) von TX9 verwalten lassen' => 'Let TX9 manage the server firewall (ufw)',
+    'TX9 setzt die Firewall dann bei jedem Speichern komplett neu auf und lässt nur die Ports der Telefonanlage zu. Eigene ufw-Regeln gehen dabei verloren. SSH und Port 80 (für Let\'s Encrypt) bleiben immer offen.'
+        => 'TX9 then rebuilds the firewall completely on every save and only allows the ports of the phone system. Your own ufw rules will be lost. SSH and port 80 (for Let\'s Encrypt) always stay open.',
     'SSH-Port' => 'SSH port',
     'Webinterface erreichbar aus' => 'Web interface reachable from',
     'leer = von überall' => 'empty = from anywhere',
@@ -122,6 +122,6 @@ return [
     'Eine IP-Adresse oder ein Netz in CIDR-Schreibweise pro Zeile, z. B. 192.0.2.10 oder 10.0.0.0/24 (IPv6 ebenso, z. B. 2001:db8::/48). Diese Adressen werden von fail2ban nie gesperrt.'
         => 'One IP address or one network in CIDR notation per line, e.g. 192.0.2.10 or 10.0.0.0/24 (IPv6 works too, e.g. 2001:db8::/48). fail2ban never blocks these addresses.',
     'Firewall dieses Linux-Servers (ufw)' => 'Firewall of this Linux server (ufw)',
-    'Gemeint ist ausschließlich die Firewall direkt auf dem Server, auf dem CENX läuft (ufw unter Linux). Router, Hardware-Firewalls oder Firewalls beim Provider werden hier nicht verwaltet; dort müssen die Ports bei Bedarf selbst freigegeben werden.'
-        => 'This only refers to the firewall on the server CENX runs on (ufw on Linux). Routers, hardware firewalls and provider firewalls are not managed here; open the ports there yourself if needed.',
+    'Gemeint ist ausschließlich die Firewall direkt auf dem Server, auf dem TX9 läuft (ufw unter Linux). Router, Hardware-Firewalls oder Firewalls beim Provider werden hier nicht verwaltet; dort müssen die Ports bei Bedarf selbst freigegeben werden.'
+        => 'This only refers to the firewall on the server TX9 runs on (ufw on Linux). Routers, hardware firewalls and provider firewalls are not managed here; open the ports there yourself if needed.',
 ];

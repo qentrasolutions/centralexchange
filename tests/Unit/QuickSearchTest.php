@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Admin\Module;
-use Cenx\I18n\Translator;
-use Cenx\Navigation\QuickSearch;
+use Tx9\Admin\Module;
+use Tx9\I18n\Translator;
+use Tx9\Navigation\QuickSearch;
 use PDO;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

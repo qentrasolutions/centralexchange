@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mail;
+namespace Tx9\Mail;
 
 /**
  * Übergibt eine fertige Nachricht an einen Mailserver.

@@ -7,7 +7,7 @@
 
 -- ---------------------------------------------------------------------------
 -- Ansagen und Wartemusik (F-ACD-01, F-TEL-10). Die Audiodatei liegt in der
--- Datenbank, damit sie mitgesichert wird; beim Übernehmen schreibt CENX sie
+-- Datenbank, damit sie mitgesichert wird; beim Übernehmen schreibt TX9 sie
 -- in das Sound-Verzeichnis von Asterisk.
 -- ---------------------------------------------------------------------------
 CREATE TABLE prompts (

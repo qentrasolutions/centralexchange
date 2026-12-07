@@ -6,50 +6,50 @@ declare(strict_types=1);
 /*
  * Kommandozeile für Einrichtung und Wartung.
  *
- *   bin/cenx migrate                      Datenbankschema einspielen bzw. aktualisieren
- *   bin/cenx key:generate                 Neuen app_key für config/config.php ausgeben
- *   bin/cenx asterisk:apply [--force]     Asterisk-Konfiguration erzeugen und neu laden
- *   bin/cenx asterisk:show <datei>        Erzeugte Datei anzeigen (pjsip.conf, extensions.conf, voicemail.conf)
- *   bin/cenx user:create <name> <email> [rolle]
+ *   bin/tx9 migrate                      Datenbankschema einspielen bzw. aktualisieren
+ *   bin/tx9 key:generate                 Neuen app_key für config/config.php ausgeben
+ *   bin/tx9 asterisk:apply [--force]     Asterisk-Konfiguration erzeugen und neu laden
+ *   bin/tx9 asterisk:show <datei>        Erzeugte Datei anzeigen (pjsip.conf, extensions.conf, voicemail.conf)
+ *   bin/tx9 user:create <name> <email> [rolle]
  *                                       Konto anlegen; Passwort wird zufällig erzeugt
  *                                       und einmalig angezeigt (NF-SEC-02)
- *   bin/cenx backup:worker                Backup-Dienst: geplante Sicherungen und Aufträge
+ *   bin/tx9 backup:worker                Backup-Dienst: geplante Sicherungen und Aufträge
  *                                       aus dem Webinterface (minütlich per Cron als root)
- *   bin/cenx backup:create [--no-upload]  Sicherung sofort erstellen und an die Ziele übertragen
- *   bin/cenx backup:restore <archiv>      Sicherung einspielen (Passphrase: Umgebungsvariable
- *                                       CENX_BACKUP_PASSPHRASE oder Abfrage)
- *   bin/cenx backup:list                  Sicherungen auf diesem Server anzeigen
- *   bin/cenx prompts:import               Per Telefon (*77) aufgenommene Ansagen übernehmen und
+ *   bin/tx9 backup:create [--no-upload]  Sicherung sofort erstellen und an die Ziele übertragen
+ *   bin/tx9 backup:restore <archiv>      Sicherung einspielen (Passphrase: Umgebungsvariable
+ *                                       TX9_BACKUP_PASSPHRASE oder Abfrage)
+ *   bin/tx9 backup:list                  Sicherungen auf diesem Server anzeigen
+ *   bin/tx9 prompts:import               Per Telefon (*77) aufgenommene Ansagen übernehmen und
  *                                       Asterisk neu laden (minütlich per Cron)
- *   bin/cenx recordings:cleanup           Aufzeichnungen nach Ablauf der Aufbewahrungsfrist löschen
+ *   bin/tx9 recordings:cleanup           Aufzeichnungen nach Ablauf der Aufbewahrungsfrist löschen
  *                                       (täglich per Cron, NF-DS-04)
- *   bin/cenx mail:run                     Benachrichtigungen erzeugen (Ereignisse, verpasste Anrufe,
+ *   bin/tx9 mail:run                     Benachrichtigungen erzeugen (Ereignisse, verpasste Anrufe,
  *                                       Zertifikat) und die E-Mail-Warteschlange abarbeiten
  *                                       (minütlich per Cron)
- *   bin/cenx mail:test <adresse>          Testnachricht sofort über den SMTP-Server schicken
- *   bin/cenx mesh:run [--seconds=57] [--once]
+ *   bin/tx9 mail:test <adresse>          Testnachricht sofort über den SMTP-Server schicken
+ *   bin/tx9 mesh:run [--seconds=57] [--once]
  *                                       Knotenverbund: Herzschlag, Wege in Asterisk, Abgleich der
  *                                       Stammdaten (minütlich per Cron, läuft knapp eine Minute)
- *   bin/cenx mesh:status                  Bekannte Knoten und Wege anzeigen
- *   bin/cenx fax:run                      Fax: empfangene Faxe übernehmen und mailen, Sendungen
+ *   bin/tx9 mesh:status                  Bekannte Knoten und Wege anzeigen
+ *   bin/tx9 fax:run                      Fax: empfangene Faxe übernehmen und mailen, Sendungen
  *                                       starten, Ergebnisse und Wiederholungen (minütlich per Cron)
- *   bin/cenx fax:mail [empfänger]         Mail-to-Fax: E-Mail von der Standardeingabe als Fax senden
+ *   bin/tx9 fax:mail [empfänger]         Mail-to-Fax: E-Mail von der Standardeingabe als Fax senden
  *                                       (Aufruf durch den Mailserver, Empfänger <nummer>@<domain>)
- *   bin/cenx fax:send <box-id> <nummer> <pdf>...
+ *   bin/tx9 fax:send <box-id> <nummer> <pdf>...
  *                                       Fax von der Kommandozeile in die Warteschlange stellen
- *   bin/cenx import:3cx <datei.zip>       3CX-Sicherung (v18) einlesen; Vorschau und Übernahme
+ *   bin/tx9 import:3cx <datei.zip>       3CX-Sicherung (v18) einlesen; Vorschau und Übernahme
  *                                       danach im Webinterface unter Backup > Aus 3CX übernehmen
  */
 
-use Cenx\Asterisk\AsteriskFactory;
-use Cenx\Backup\BackupFactory;
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Database\ConnectionFactory;
-use Cenx\Database\Migrator;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Security\SecretBox;
+use Tx9\Asterisk\AsteriskFactory;
+use Tx9\Backup\BackupFactory;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Database\ConnectionFactory;
+use Tx9\Database\Migrator;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Security\SecretBox;
 
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
@@ -64,7 +64,7 @@ if (($argv[1] ?? '') === 'key:generate') {
     exit(0);
 }
 
-$configFile = getenv('CENX_CONFIG') ?: $root . '/config/config.php';
+$configFile = getenv('TX9_CONFIG') ?: $root . '/config/config.php';
 if (!is_file($configFile)) {
     fwrite(STDERR, "Konfiguration fehlt: {$configFile}\n");
     exit(1);
@@ -82,7 +82,7 @@ switch ($command) {
             (new EventLog($pdo))->record(
                 Severity::Info,
                 'System',
-                'CENX-0001',
+                'TX9-0001',
                 'Datenbankschema aktualisiert: ' . implode(', ', $ran),
             );
         }
@@ -94,8 +94,8 @@ switch ($command) {
         exit(0);
 
     case 'recordings:cleanup':
-        $days = (int) (new \Cenx\Settings\SettingsRepository($pdo))->get('recording_retention_days', '90');
-        $deleted = \Cenx\Controller\ReportsController::cleanup(
+        $days = (int) (new \Tx9\Settings\SettingsRepository($pdo))->get('recording_retention_days', '90');
+        $deleted = \Tx9\Controller\ReportsController::cleanup(
             $pdo,
             AsteriskFactory::configurator($config, $pdo)->recordingsDirectory(),
             $days,
@@ -105,7 +105,7 @@ switch ($command) {
 
     case 'prompts:import':
         $configurator = AsteriskFactory::configurator($config, $pdo);
-        $result = (new \Cenx\Telephony\PromptInbox($pdo, $configurator->promptInboxDirectory()))->import();
+        $result = (new \Tx9\Telephony\PromptInbox($pdo, $configurator->promptInboxDirectory()))->import();
         foreach ($result['errors'] as $error) {
             fwrite(STDERR, "Fehler: {$error}\n");
         }
@@ -113,7 +113,7 @@ switch ($command) {
             (new EventLog($pdo))->record(
                 Severity::Info,
                 'Telefonie',
-                'CENX-4010',
+                'TX9-4010',
                 'Ansage per Telefon aufgenommen: ' . implode(', ', $result['imported']),
             );
             $configurator->apply();
@@ -128,26 +128,26 @@ switch ($command) {
         } catch (PDOException) {
             exit(0); // Schema noch nicht aktuell
         }
-        $store = new \Cenx\Settings\SettingsRepository($pdo);
+        $store = new \Tx9\Settings\SettingsRepository($pdo);
         // Texte der Benachrichtigungen in der Standardsprache der Anlage
-        $translator = new \Cenx\I18n\Translator($root . '/lang');
+        $translator = new \Tx9\I18n\Translator($root . '/lang');
         $translator->setLocale($store->get('default_language', 'de'));
-        \Cenx\I18n\Translator::setCurrent($translator);
+        \Tx9\I18n\Translator::setCurrent($translator);
         try {
             $box = new SecretBox((string) ($config['app_key'] ?? ''));
         } catch (InvalidArgumentException) {
             $box = null;
         }
-        $mailer = new \Cenx\Mail\Mailer(
-            \Cenx\Mail\MailSettings::load($store, $box),
-            new \Cenx\Mail\MailQueue(AsteriskFactory::mailSpool($config)),
+        $mailer = new \Tx9\Mail\Mailer(
+            \Tx9\Mail\MailSettings::load($store, $box),
+            new \Tx9\Mail\MailQueue(AsteriskFactory::mailSpool($config)),
         );
         if ($command === 'mail:test') {
             $to = $argv[2] ?? '';
             try {
-                $mailer->sendNow((new \Cenx\Mail\Message(
-                    'Testnachricht von ' . ($config['app_name'] ?? 'CENX'),
-                    "Diese Testnachricht wurde mit bin/cenx mail:test verschickt.\n",
+                $mailer->sendNow((new \Tx9\Mail\Message(
+                    'Testnachricht von ' . ($config['app_name'] ?? 'TX9'),
+                    "Diese Testnachricht wurde mit bin/tx9 mail:test verschickt.\n",
                 ))->to($to));
             } catch (Throwable $e) {
                 fwrite(STDERR, $e->getMessage() . "\n");
@@ -157,13 +157,13 @@ switch ($command) {
             exit(0);
         }
         $events = new EventLog($pdo);
-        $notified = (new \Cenx\Mail\MailNotifier(
+        $notified = (new \Tx9\Mail\MailNotifier(
             $pdo,
             $store,
             $mailer,
             $events,
             (string) ($config['tls_dir'] ?? AsteriskFactory::DEFAULT_TLS_DIR) . '/fullchain.pem',
-            (string) ($config['app_name'] ?? 'CENX'),
+            (string) ($config['app_name'] ?? 'TX9'),
         ))->run();
         $result = $mailer->flush($events);
         if ($result['sent'] + $result['deferred'] + $result['failed'] + $notified['events'] + $notified['missed'] > 0) {
@@ -188,12 +188,12 @@ switch ($command) {
         }
         $engine = AsteriskFactory::engine($config);
         $configurator = AsteriskFactory::configurator($config, $pdo, $engine);
-        $mesh = new \Cenx\Mesh\MeshService(
+        $mesh = new \Tx9\Mesh\MeshService(
             $pdo,
-            new \Cenx\Settings\SettingsRepository($pdo),
+            new \Tx9\Settings\SettingsRepository($pdo),
             $engine,
             new EventLog($pdo),
-            new \Cenx\Mesh\CurlTransport(),
+            new \Tx9\Mesh\CurlTransport(),
             static function () use ($configurator): void {
                 $configurator->apply();
             },
@@ -267,10 +267,10 @@ switch ($command) {
         } catch (PDOException) {
             exit(0); // Schema noch nicht aktuell
         }
-        $store = new \Cenx\Settings\SettingsRepository($pdo);
-        $translator = new \Cenx\I18n\Translator($root . '/lang');
+        $store = new \Tx9\Settings\SettingsRepository($pdo);
+        $translator = new \Tx9\I18n\Translator($root . '/lang');
         $translator->setLocale($store->get('default_language', 'de'));
-        \Cenx\I18n\Translator::setCurrent($translator);
+        \Tx9\I18n\Translator::setCurrent($translator);
         try {
             $box = new SecretBox((string) ($config['app_key'] ?? ''));
         } catch (InvalidArgumentException) {
@@ -278,28 +278,28 @@ switch ($command) {
         }
         $engine = AsteriskFactory::engine($config);
         $events = new EventLog($pdo);
-        $fax = new \Cenx\Fax\FaxService(
+        $fax = new \Tx9\Fax\FaxService(
             $pdo,
             $store,
-            new \Cenx\Fax\GhostscriptConverter(),
+            new \Tx9\Fax\GhostscriptConverter(),
             $engine,
             AsteriskFactory::faxSpool($config),
             AsteriskFactory::faxArchive($config),
             $events,
-            new \Cenx\Mail\Mailer(
-                \Cenx\Mail\MailSettings::load($store, $box),
-                new \Cenx\Mail\MailQueue(AsteriskFactory::mailSpool($config)),
+            new \Tx9\Mail\Mailer(
+                \Tx9\Mail\MailSettings::load($store, $box),
+                new \Tx9\Mail\MailQueue(AsteriskFactory::mailSpool($config)),
             ),
-            (string) ($config['app_name'] ?? 'CENX'),
+            (string) ($config['app_name'] ?? 'TX9'),
         );
         if ($command === 'fax:mail') {
             $raw = (string) stream_get_contents(STDIN, 30 * 1024 * 1024);
             try {
-                $id = (new \Cenx\Fax\MailToFax($pdo, $fax))->handle($raw, (string) ($argv[2] ?? ''));
+                $id = (new \Tx9\Fax\MailToFax($pdo, $fax))->handle($raw, (string) ($argv[2] ?? ''));
             } catch (Throwable $e) {
                 // Der Mailserver schickt die Meldung als Unzustellbarkeitsnachricht zurück
                 fwrite(STDERR, 'Mail-to-Fax: ' . $e->getMessage() . "\n");
-                $events->record(Severity::Warning, 'Fax', 'CENX-7105', 'Mail-to-Fax abgelehnt: ' . $e->getMessage());
+                $events->record(Severity::Warning, 'Fax', 'TX9-7105', 'Mail-to-Fax abgelehnt: ' . $e->getMessage());
                 exit(65); // EX_DATAERR
             }
             echo "Fax-Auftrag {$id} angelegt.\n";
@@ -307,7 +307,7 @@ switch ($command) {
         }
         if ($command === 'fax:send') {
             if (count($argv) < 5) {
-                fwrite(STDERR, "Aufruf: bin/cenx fax:send <box-id> <nummer> <pdf>...\n");
+                fwrite(STDERR, "Aufruf: bin/tx9 fax:send <box-id> <nummer> <pdf>...\n");
                 exit(1);
             }
             try {
@@ -354,7 +354,7 @@ switch ($command) {
         [$username, $email] = [$argv[2] ?? '', $argv[3] ?? ''];
         $role = Role::tryFrom($argv[4] ?? 'system_admin');
         if ($username === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $role === null) {
-            fwrite(STDERR, "Aufruf: bin/cenx user:create <benutzername> <email> [rolle]\n");
+            fwrite(STDERR, "Aufruf: bin/tx9 user:create <benutzername> <email> [rolle]\n");
             fwrite(STDERR, 'Rollen: ' . implode(', ', array_map(fn (Role $r) => $r->value, Role::cases())) . "\n");
             exit(1);
         }
@@ -393,7 +393,7 @@ switch ($command) {
     case 'backup:restore':
         $file = $argv[2] ?? '';
         if ($file === '' || !is_file($file)) {
-            fwrite(STDERR, "Aufruf: bin/cenx backup:restore <archiv>\n");
+            fwrite(STDERR, "Aufruf: bin/tx9 backup:restore <archiv>\n");
             exit(1);
         }
         // Auf einem frisch installierten Server fehlt das Schema noch.
@@ -401,10 +401,10 @@ switch ($command) {
         $backup = new BackupFactory($config, $pdo, $root);
         $service = $backup->service();
         $service->ensureDirectories();
-        $encrypted = Cenx\Backup\ArchiveCipher::isEncrypted($file);
+        $encrypted = Tx9\Backup\ArchiveCipher::isEncrypted($file);
         $passphrase = '';
         if ($encrypted) {
-            $passphrase = (string) getenv('CENX_BACKUP_PASSPHRASE');
+            $passphrase = (string) getenv('TX9_BACKUP_PASSPHRASE');
             if ($passphrase === '' && function_exists('posix_isatty') && posix_isatty(STDIN)) {
                 echo 'Passphrase: ';
                 shell_exec('stty -echo');
@@ -413,7 +413,7 @@ switch ($command) {
                 echo "\n";
             }
             if ($passphrase === '') {
-                fwrite(STDERR, "Das Archiv ist verschlüsselt: Passphrase über CENX_BACKUP_PASSPHRASE angeben.\n");
+                fwrite(STDERR, "Das Archiv ist verschlüsselt: Passphrase über TX9_BACKUP_PASSPHRASE angeben.\n");
                 exit(1);
             }
         }
@@ -426,7 +426,7 @@ switch ($command) {
             }
         }
         $name = basename($file);
-        if (realpath(dirname($file)) !== realpath($backup->paths->archiveDir) || !Cenx\Backup\ArchiveName::isValid($name)) {
+        if (realpath(dirname($file)) !== realpath($backup->paths->archiveDir) || !Tx9\Backup\ArchiveName::isValid($name)) {
             $name = $service->uploadName($encrypted);
             if (!copy($file, $backup->paths->archive($name))) {
                 fwrite(STDERR, "Archiv konnte nicht nach {$backup->paths->archiveDir} kopiert werden.\n");
@@ -449,13 +449,13 @@ switch ($command) {
     case 'import:3cx':
         $file = $argv[2] ?? '';
         if ($file === '' || !is_file($file)) {
-            fwrite(STDERR, "Aufruf: bin/cenx import:3cx <3cx-sicherung.zip>\n");
+            fwrite(STDERR, "Aufruf: bin/tx9 import:3cx <3cx-sicherung.zip>\n");
             exit(1);
         }
         $varDir = (string) ($config['var_dir'] ?? $root . '/var');
         $dir = $varDir . '/import-3cx';
         try {
-            $snapshot = (new \Cenx\Import\ThreeCx\PendingImport($dir))->store($file, basename($file), 'cli');
+            $snapshot = (new \Tx9\Import\ThreeCx\PendingImport($dir))->store($file, basename($file), 'cli');
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             fwrite(STDERR, $e->getMessage() . "\n");
             exit(1);

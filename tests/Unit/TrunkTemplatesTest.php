@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Admin\Modules\TrunksModule;
-use Cenx\Asterisk\ConfigValue;
-use Cenx\Telephony\TrunkTemplates;
+use Tx9\Admin\Modules\TrunksModule;
+use Tx9\Asterisk\ConfigValue;
+use Tx9\Telephony\TrunkTemplates;
 use PDO;
 use PHPUnit\Framework\TestCase;
 

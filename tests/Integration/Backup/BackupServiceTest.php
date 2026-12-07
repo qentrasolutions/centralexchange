@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration\Backup;
+namespace Tx9\Tests\Integration\Backup;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Backup\ArchiveCipher;
-use Cenx\Backup\BackupJobs;
-use Cenx\Backup\BackupPaths;
-use Cenx\Backup\BackupService;
-use Cenx\Backup\BackupSettings;
-use Cenx\Backup\BackupWorker;
-use Cenx\Backup\Process;
-use Cenx\Backup\SecretField;
-use Cenx\Backup\Target\TargetRepository;
-use Cenx\Event\EventLog;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Tests\Integration\DatabaseTestCase;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Backup\ArchiveCipher;
+use Tx9\Backup\BackupJobs;
+use Tx9\Backup\BackupPaths;
+use Tx9\Backup\BackupService;
+use Tx9\Backup\BackupSettings;
+use Tx9\Backup\BackupWorker;
+use Tx9\Backup\Process;
+use Tx9\Backup\SecretField;
+use Tx9\Backup\Target\TargetRepository;
+use Tx9\Event\EventLog;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Tests\Integration\DatabaseTestCase;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
@@ -44,14 +44,14 @@ final class BackupServiceTest extends DatabaseTestCase
         $this->pdo()->exec("UPDATE settings SET value = 'off' WHERE name = 'backup_schedule'");
         $this->pdo()->exec("UPDATE settings SET value = '7' WHERE name = 'backup_keep_local'");
 
-        $this->root = sys_get_temp_dir() . '/cenx-backup-' . bin2hex(random_bytes(4));
-        mkdir($this->root . '/etc/asterisk/cenx', 0777, true);
-        mkdir($this->root . '/etc/cenx/tls', 0777, true);
+        $this->root = sys_get_temp_dir() . '/tx9-backup-' . bin2hex(random_bytes(4));
+        mkdir($this->root . '/etc/asterisk/tx9', 0777, true);
+        mkdir($this->root . '/etc/tx9/tls', 0777, true);
         mkdir($this->root . '/spool/voicemail/default/100/INBOX', 0777, true);
         mkdir($this->root . '/spool/monitor', 0777, true);
         mkdir($this->root . '/sessions', 0777, true);
         file_put_contents($this->root . '/etc/asterisk/manager.conf', "[general]\n");
-        file_put_contents($this->root . '/etc/cenx/tls/fullchain.pem', 'CERT');
+        file_put_contents($this->root . '/etc/tx9/tls/fullchain.pem', 'CERT');
         file_put_contents($this->root . '/spool/voicemail/default/100/INBOX/msg0000.wav', 'RIFF-voicemail');
         file_put_contents($this->root . '/spool/monitor/call-1.wav', 'RIFF-recording');
 
@@ -63,7 +63,7 @@ final class BackupServiceTest extends DatabaseTestCase
             'www-data',
             'asterisk',
             $this->root . '/var',
-            [$this->root . '/etc/cenx'],
+            [$this->root . '/etc/tx9'],
         );
     }
 
@@ -84,10 +84,10 @@ final class BackupServiceTest extends DatabaseTestCase
         $service = $this->service(self::APP_KEY);
         $archive = $service->create(new DateTimeImmutable('2026-12-01 02:30:00', new DateTimeZone('UTC')));
 
-        self::assertSame('cenx-backup-20261201-023000.tar.gz', $archive['name']);
+        self::assertSame('tx9-backup-20261201-023000.tar.gz', $archive['name']);
         self::assertFalse($archive['encrypted']);
         $listing = Process::mustRun(['tar', '--list', '--gzip', '--file', $this->paths->archive($archive['name'])]);
-        foreach (['manifest.json', 'database.sql', 'secrets.json', 'asterisk/manager.conf', 'cenx/tls/fullchain.pem'] as $member) {
+        foreach (['manifest.json', 'database.sql', 'secrets.json', 'asterisk/manager.conf', 'tx9/tls/fullchain.pem'] as $member) {
             self::assertStringContainsString($member, $listing);
         }
         self::assertStringContainsString('voicemail/default/100/INBOX/msg0000.wav', $listing);
@@ -119,7 +119,7 @@ final class BackupServiceTest extends DatabaseTestCase
         self::assertNotNull((new BackupJobs($this->pdo()))->find($jobId));
         self::assertStringContainsString('Datenbank eingespielt', implode("\n", $notes));
         self::assertStringContainsString('Voicemails eingespielt', implode("\n", $notes));
-        self::assertSame([], glob($this->root . '/spool/*.cenx-alt-*') ?: []);
+        self::assertSame([], glob($this->root . '/spool/*.tx9-alt-*') ?: []);
         self::assertSame([], glob($this->paths->tempDir() . '/*') ?: []);
     }
 
@@ -238,7 +238,7 @@ final class BackupServiceTest extends DatabaseTestCase
         $secrets = new SecretField(new SecretBox(self::APP_KEY));
         $targets = new TargetRepository($this->pdo(), $secrets, sys_get_temp_dir(), [$this->root . '/']);
         mkdir($this->root . '/nas');
-        file_put_contents($this->root . '/nas/cenx-backup-20261101-000000.tar.gz', 'alt');
+        file_put_contents($this->root . '/nas/tx9-backup-20261101-000000.tar.gz', 'alt');
         file_put_contents($this->root . '/nas/fremd.txt', 'bleibt');
         $targets->save($targets->validate([
             'type' => 'directory', 'name' => 'NAS', 'enabled' => '1', 'keep_count' => '1', 'path' => $this->root . '/nas',
@@ -258,10 +258,11 @@ final class BackupServiceTest extends DatabaseTestCase
         self::assertStringContainsString('NAS: übertragen, 1 alte Sicherung(en) gelöscht', (string) $job['message']);
         self::assertStringContainsString('Kaputt: FEHLER', (string) $job['message']);
         $nas = array_map('basename', glob($this->root . '/nas/*') ?: []);
-        self::assertSame([$job['archive'], 'fremd.txt'], $nas);
+        sort($nas);
+        self::assertSame(['fremd.txt', $job['archive']], $nas);
         self::assertSame('error', $this->pdo()->query("SELECT last_status FROM backup_targets WHERE name = 'Kaputt'")->fetchColumn());
         self::assertSame(
-            'CENX-5003',
+            'TX9-5003',
             $this->pdo()->query('SELECT event_code FROM event_log ORDER BY id DESC LIMIT 1')->fetchColumn(),
         );
         // Gleicher Zeitpunkt: keine zweite geplante Sicherung
@@ -280,7 +281,7 @@ final class BackupServiceTest extends DatabaseTestCase
         self::assertSame('done', $jobs[1]['status'], (string) $jobs[1]['message']);
         self::assertStringContainsString('Sicherheitskopie des vorherigen Stands', (string) $jobs[1]['message']);
         // Aufbewahrung lokal: höchstens 2 Sicherungen
-        self::assertCount(2, glob($this->paths->archiveDir . '/cenx-backup-*') ?: []);
+        self::assertCount(2, glob($this->paths->archiveDir . '/tx9-backup-*') ?: []);
     }
 
     public function testSftpHostKeyIsFetchedOnceAndKeptOnEdit(): void
@@ -294,7 +295,7 @@ final class BackupServiceTest extends DatabaseTestCase
         $targets = new TargetRepository($this->pdo(), new SecretField(new SecretBox(self::APP_KEY)), sys_get_temp_dir(), [], $scanner);
         $input = [
             'type' => 'sftp', 'name' => 'Storage Box', 'enabled' => '1', 'keep_count' => '7', 'host' => 'box.example.at',
-            'port' => '23', 'username' => 'u1', 'password' => 'pw', 'path' => '/cenx', 'known_hosts' => 'manipuliert',
+            'port' => '23', 'username' => 'u1', 'password' => 'pw', 'path' => '/tx9', 'known_hosts' => 'manipuliert',
         ];
         $id = $targets->save($targets->validate($input));
         self::assertSame('[box.example.at]:23 ssh-ed25519 AAAAschluessel1', $targets->find($id)['config']['known_hosts']);

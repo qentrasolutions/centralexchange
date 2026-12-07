@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Pbx\PbxEngine;
+use Tx9\Pbx\PbxEngine;
 use PDO;
 use Throwable;
 
@@ -12,7 +12,7 @@ use Throwable;
  * Selbst gesetzter Status (F-WC-12) und Umleitung bei Abwesenheit (F-WC-13).
  *
  * Die Datenbank ist die Quelle der Wahrheit; der Wählplan liest Status und
- * Ziel aus der Datenbank von Asterisk (Familien cenx-status und cenx-away),
+ * Ziel aus der Datenbank von Asterisk (Familien tx9-status und tx9-away),
  * damit ein Wechsel sofort gilt, ohne die Konfiguration neu zu laden.
  */
 final class Presence
@@ -118,18 +118,18 @@ final class Presence
     {
         try {
             if ($status === PresenceStatus::Available) {
-                $this->engine->databaseDelete('cenx-status', $extension);
+                $this->engine->databaseDelete('tx9-status', $extension);
             } else {
-                $this->engine->databasePut('cenx-status', $extension, $status->value);
+                $this->engine->databasePut('tx9-status', $extension, $status->value);
             }
             if ($awayTarget === '') {
-                $this->engine->databaseDelete('cenx-away', $extension);
+                $this->engine->databaseDelete('tx9-away', $extension);
             } else {
-                $this->engine->databasePut('cenx-away', $extension, $awayTarget);
+                $this->engine->databasePut('tx9-away', $extension, $awayTarget);
             }
         } catch (Throwable $e) {
             // Ohne Asterisk gilt der Status nur in der Anzeige; beim nächsten Wechsel erneut versucht.
-            error_log('[CENX] Status nach Asterisk: ' . $e->getMessage());
+            error_log('[TX9] Status nach Asterisk: ' . $e->getMessage());
         }
     }
 }

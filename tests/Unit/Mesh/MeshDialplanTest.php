@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Mesh;
+namespace Tx9\Tests\Unit\Mesh;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PbxData;
-use Cenx\Mesh\MeshSettings;
-use Cenx\Provisioning\MobileProvisioning;
-use Cenx\Provisioning\PhoneConfig;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PbxData;
+use Tx9\Mesh\MeshSettings;
+use Tx9\Provisioning\MobileProvisioning;
+use Tx9\Provisioning\PhoneConfig;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -54,35 +54,35 @@ final class MeshDialplanTest extends TestCase
     {
         $dialplan = self::generate(self::mesh())['extensions.conf'];
 
-        // Nach cenx-local, damit eigene Nummern immer zuerst kommen
-        self::assertMatchesRegularExpression('/include => cenx-local\n(.*\n)*include => cenx-mesh-out\n/', $dialplan);
-        self::assertStringContainsString('[cenx-mesh]', $dialplan);
-        self::assertStringContainsString('DB_EXISTS(cenxroute/${EXTEN:0:${CENX_L}})', $dialplan);
-        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@${CENX_ROUTE},,Tb(cenx-mesh-hdr^s^1(', $dialplan);
-        self::assertStringContainsString('GotoIf($[${CENX_MESH_HOPS} >= 8]?loop)', $dialplan);
-        self::assertStringContainsString('DEVICE_STATE(PJSIP/${CENX_ROUTE})', $dialplan);
+        // Nach tx9-local, damit eigene Nummern immer zuerst kommen
+        self::assertMatchesRegularExpression('/include => tx9-local\n(.*\n)*include => tx9-mesh-out\n/', $dialplan);
+        self::assertStringContainsString('[tx9-mesh]', $dialplan);
+        self::assertStringContainsString('DB_EXISTS(tx9route/${EXTEN:0:${TX9_L}})', $dialplan);
+        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@${TX9_ROUTE},,Tb(tx9-mesh-hdr^s^1(', $dialplan);
+        self::assertStringContainsString('GotoIf($[${TX9_MESH_HOPS} >= 8]?loop)', $dialplan);
+        self::assertStringContainsString('DEVICE_STATE(PJSIP/${TX9_ROUTE})', $dialplan);
         self::assertStringContainsString('Playback(all-circuits-busy-now&please-try-call-later,noanswer)', $dialplan);
         self::assertStringContainsString('Hangup(20)', $dialplan);
         // Von anderen Knoten: eigene Nummern, dann weiter (Mehrsprung) mit gezählten Sprüngen
         self::assertMatchesRegularExpression(
-            '/\[cenx-from-node\]\ninclude => cenx-local\ninclude => cenx-mesh-transit\n/',
+            '/\[tx9-from-node\]\ninclude => tx9-local\ninclude => tx9-mesh-transit\n/',
             $dialplan,
         );
-        self::assertStringContainsString('PJSIP_HEADER(read,X-CENX-Hops)', $dialplan);
+        self::assertStringContainsString('PJSIP_HEADER(read,X-TX9-Hops)', $dialplan);
         // Gäste dürfen Notruf über die Trunks dieses Knotens
-        self::assertMatchesRegularExpression('/\[cenx-from-guest\]\nexten => 112,1,Goto\(cenx-emergency,112,1\)/', $dialplan);
+        self::assertMatchesRegularExpression('/\[tx9-from-guest\]\nexten => 112,1,Goto\(tx9-emergency,112,1\)/', $dialplan);
     }
 
     public function testEndpointPerKnownNodeButNotForItself(): void
     {
         $pjsip = self::generate(self::mesh())['pjsip.conf'];
 
-        self::assertStringContainsString("[cenx-node-wien]\ntype=endpoint\ntransport=cenx-udp\ncontext=cenx-from-node", $pjsip);
-        self::assertStringContainsString("[cenx-node-wien]\ntype=aor\ncontact=sip:10.0.0.12:5060\nqualify_frequency=15", $pjsip);
-        self::assertStringContainsString("[cenx-node-wien-identify]\ntype=identify\nendpoint=cenx-node-wien\nmatch=10.0.0.12", $pjsip);
-        self::assertStringContainsString("[cenx-mesh-auth]\ntype=auth\nauth_type=userpass\nusername=cenx-mesh\n", $pjsip);
+        self::assertStringContainsString("[tx9-node-wien]\ntype=endpoint\ntransport=tx9-udp\ncontext=tx9-from-node", $pjsip);
+        self::assertStringContainsString("[tx9-node-wien]\ntype=aor\ncontact=sip:10.0.0.12:5060\nqualify_frequency=15", $pjsip);
+        self::assertStringContainsString("[tx9-node-wien-identify]\ntype=identify\nendpoint=tx9-node-wien\nmatch=10.0.0.12", $pjsip);
+        self::assertStringContainsString("[tx9-mesh-auth]\ntype=auth\nauth_type=userpass\nusername=tx9-mesh\n", $pjsip);
         self::assertStringContainsString('password=' . self::mesh()->sipSecret(), $pjsip);
-        self::assertStringNotContainsString('[cenx-node-graz]', $pjsip);
+        self::assertStringNotContainsString('[tx9-node-graz]', $pjsip);
     }
 
     public function testGuestsGetEndpointsUnlessNameIsTaken(): void
@@ -98,7 +98,7 @@ final class MeshDialplanTest extends TestCase
         ];
         $pjsip = self::generate(self::mesh(), $guests)['pjsip.conf'];
 
-        self::assertStringContainsString("[42100]\ntype=endpoint\ncontext=cenx-from-guest", $pjsip);
+        self::assertStringContainsString("[42100]\ntype=endpoint\ncontext=tx9-from-guest", $pjsip);
         self::assertStringContainsString('callerid="Bert" <42100>', $pjsip);
         self::assertStringContainsString("[42100-m3-auth]\ntype=auth\nauth_type=userpass\nusername=42100-m3\npassword=pw42100m", $pjsip);
         self::assertMatchesRegularExpression('/\[42100-m3\]\ntype=endpoint\n(.*\n)*media_encryption=sdes\n/', $pjsip);
@@ -109,9 +109,9 @@ final class MeshDialplanTest extends TestCase
     {
         $files = self::generate(self::mesh(false));
 
-        self::assertStringNotContainsString('cenx-mesh', $files['extensions.conf']);
-        self::assertStringNotContainsString('cenx-node-', $files['pjsip.conf']);
-        self::assertStringNotContainsString('cenx-mesh', self::generate(null)['extensions.conf']);
+        self::assertStringNotContainsString('tx9-mesh', $files['extensions.conf']);
+        self::assertStringNotContainsString('tx9-node-', $files['pjsip.conf']);
+        self::assertStringNotContainsString('tx9-mesh', self::generate(null)['extensions.conf']);
     }
 
     public function testDeskPhonesGetFallbackServer(): void
@@ -157,7 +157,7 @@ final class MeshDialplanTest extends TestCase
             'display_name' => 'Anna', 'extension' => '41100', 'username' => '41100-m1', 'password' => 'pw',
             'domain' => '10.0.0.11', 'transport' => 'udp', 'port' => 5060, 'srtp' => false,
             'server' => 'https://10.0.0.11', 'label' => 'Handy', 'carddav' => 'https://10.0.0.11/carddav/',
-            'carddav_realm' => 'CENX', 'backup' => '10.0.0.12',
+            'carddav_realm' => 'TX9', 'backup' => '10.0.0.12',
         ];
         $doc = simplexml_load_string(MobileProvisioning::linphoneXml($account));
         self::assertNotFalse($doc);

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Network\NetworkSettings;
-use Cenx\System\Fail2banConfig;
-use Cenx\System\FirewallPlan;
+use Tx9\Network\NetworkSettings;
+use Tx9\System\Fail2banConfig;
+use Tx9\System\FirewallPlan;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -95,10 +95,10 @@ final class NetworkSettingsTest extends TestCase
         self::assertEquals($settings, NetworkSettings::fromSettings($stored));
 
         $commands = array_map(static fn (array $c): string => implode(' ', $c), FirewallPlan::commands($settings));
-        self::assertContains('ufw allow 5070/udp comment CENX SIP', $commands);
-        self::assertContains('ufw allow 5070/tcp comment CENX SIP', $commands);
-        self::assertContains('ufw allow 5071/tcp comment CENX SIP', $commands);
-        self::assertNotContains('ufw allow 5060/udp comment CENX SIP', $commands);
+        self::assertContains('ufw allow 5070/udp comment TX9 SIP', $commands);
+        self::assertContains('ufw allow 5070/tcp comment TX9 SIP', $commands);
+        self::assertContains('ufw allow 5071/tcp comment TX9 SIP', $commands);
+        self::assertNotContains('ufw allow 5060/udp comment TX9 SIP', $commands);
         self::assertStringContainsString("port = 5070,5071\n", Fail2banConfig::render($settings));
 
         // Ohne Angabe die Standardports, kaputte Werte in der Datenbank ebenso
@@ -133,12 +133,12 @@ final class NetworkSettingsTest extends TestCase
         self::assertSame('ufw --force reset', $commands[0]);
         self::assertSame('ufw --force enable', end($commands));
         self::assertContains('ufw default deny incoming', $commands);
-        self::assertContains('ufw allow 22/tcp comment CENX SSH', $commands);
-        self::assertContains('ufw allow proto tcp from 192.168.0.0/16 to any port 443 comment CENX Webinterface', $commands);
-        self::assertContains('ufw allow 5060/udp comment CENX SIP', $commands);
-        self::assertContains('ufw allow 5061/tcp comment CENX SIP', $commands);
-        self::assertContains('ufw allow 10000:20000/udp comment CENX RTP', $commands);
-        self::assertNotContains('ufw allow 443/tcp comment CENX Webinterface', $commands);
+        self::assertContains('ufw allow 22/tcp comment TX9 SSH', $commands);
+        self::assertContains('ufw allow proto tcp from 192.168.0.0/16 to any port 443 comment TX9 Webinterface', $commands);
+        self::assertContains('ufw allow 5060/udp comment TX9 SIP', $commands);
+        self::assertContains('ufw allow 5061/tcp comment TX9 SIP', $commands);
+        self::assertContains('ufw allow 10000:20000/udp comment TX9 RTP', $commands);
+        self::assertNotContains('ufw allow 443/tcp comment TX9 Webinterface', $commands);
     }
 
     public function testDisabledFirewallIsOnlySwitchedOff(): void

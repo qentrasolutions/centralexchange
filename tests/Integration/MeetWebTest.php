@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Meet\Jwt;
-use Cenx\Meet\Meetings;
-use Cenx\System\SystemCommand;
-use Cenx\System\SystemResult;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Meet\Jwt;
+use Tx9\Meet\Meetings;
+use Tx9\System\SystemCommand;
+use Tx9\System\SystemResult;
 
 /**
  * Videokonferenzen mit Jitsi Meet: Einstellungen, Meetings im Webclient,
@@ -43,7 +43,7 @@ final class MeetWebTest extends DatabaseTestCase
         $users->create('tel', 'tel@example.at', 'Tom Telefonie', 'geheim-123', Role::TelephonyAdmin);
         $this->annaId = $users->create('anna', 'anna@example.at', 'Anna Berger', 'geheim-123', Role::User);
         $users->create('ben', 'ben@example.at', 'Ben Huber', 'geheim-123', Role::User);
-        $this->dir = sys_get_temp_dir() . '/cenx-meet-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-meet-' . bin2hex(random_bytes(4));
         mkdir($this->dir . '/asterisk', 0777, true);
         $this->session = new ArraySession();
         $this->system = new FakeSystemRunner();
@@ -73,7 +73,7 @@ final class MeetWebTest extends DatabaseTestCase
         $kernel = $this->kernel([
             'enabled' => true,
             'domain' => 'meet.example.at',
-            'app_id' => 'cenx',
+            'app_id' => 'tx9',
             'app_secret' => self::SECRET,
         ]);
         $this->loginApp('anna', $kernel);
@@ -168,7 +168,7 @@ final class MeetWebTest extends DatabaseTestCase
         self::assertSame('meet.example.at', $join['domain']);
         $claims = Jwt::decode($join['jwt'], self::SECRET);
         self::assertIsArray($claims);
-        self::assertSame('cenx', $claims['iss']);
+        self::assertSame('tx9', $claims['iss']);
         self::assertSame('meet.example.at', $claims['sub']);
         // Jitsi-Raum ohne Bindestriche, Token und URL nennen denselben Raum
         self::assertSame(Meetings::jitsiRoom($meeting['room']), $claims['room']);
@@ -228,8 +228,8 @@ final class MeetWebTest extends DatabaseTestCase
         $room = $this->post('/meet/join', ['code' => $code, 'name' => 'Karl Kunde']);
         self::assertSame(200, $room->status);
         self::assertStringContainsString('https://meet.example.at', (string) $room->header('Content-Security-Policy'));
-        self::assertMatchesRegularExpression('#<script type="application/json" id="cenx-meet">(.*?)</script>#s', $room->body);
-        preg_match('#<script type="application/json" id="cenx-meet">(.*?)</script>#s', $room->body, $m);
+        self::assertMatchesRegularExpression('#<script type="application/json" id="tx9-meet">(.*?)</script>#s', $room->body);
+        preg_match('#<script type="application/json" id="tx9-meet">(.*?)</script>#s', $room->body, $m);
         $data = json_decode($m[1], true);
         $claims = Jwt::decode($data['jwt'], self::SECRET);
         self::assertSame('Karl Kunde', $claims['context']['user']['name']);
@@ -276,7 +276,7 @@ final class MeetWebTest extends DatabaseTestCase
             'HTTP_HOST' => '127.0.0.1',
             'HTTP_X_FORWARDED_HOST' => 'meet.example.at',
         ]));
-        self::assertSame('https://meet.example.at/cenx-logo?v=abababababab', $this->json($proxied)['logoImageUrl']);
+        self::assertSame('https://meet.example.at/tx9-logo?v=abababababab', $this->json($proxied)['logoImageUrl']);
 
         // Logo im Meeting ausgeschaltet
         $this->pdo()->exec("UPDATE settings SET value = '0' WHERE name = 'jitsi_branding'");
@@ -303,8 +303,8 @@ final class MeetWebTest extends DatabaseTestCase
         $values = $extra + [
             'jitsi_enabled' => '1',
             'jitsi_domain' => 'meet.example.at',
-            'jitsi_app_id' => 'cenx',
-            'jitsi_app_secret' => base64_encode((new \Cenx\Security\SecretBox(self::APP_KEY))->encrypt(self::SECRET)),
+            'jitsi_app_id' => 'tx9',
+            'jitsi_app_secret' => base64_encode((new \Tx9\Security\SecretBox(self::APP_KEY))->encrypt(self::SECRET)),
         ];
         $stmt = $this->pdo()->prepare('UPDATE settings SET value = ? WHERE name = ?');
         foreach ($values as $name => $value) {
@@ -321,7 +321,7 @@ final class MeetWebTest extends DatabaseTestCase
         return $overrides + [
             'enabled' => '1',
             'domain' => 'https://Meet.Example.at/',
-            'app_id' => 'cenx',
+            'app_id' => 'tx9',
             'app_secret' => self::SECRET,
             'max_participants' => '8',
             'guests' => '1',

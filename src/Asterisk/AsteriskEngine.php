@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Pbx\EngineStatus;
-use Cenx\Pbx\PbxEngine;
+use Tx9\Pbx\EngineStatus;
+use Tx9\Pbx\PbxEngine;
 use RuntimeException;
 use Throwable;
 
@@ -36,7 +36,7 @@ final class AsteriskEngine implements PbxEngine
         foreach ($endpoints as $endpoint) {
             $name = $endpoint['ObjectName'] ?? '';
             $online = ($endpoint['DeviceState'] ?? 'Unavailable') !== 'Unavailable';
-            if (str_starts_with($name, 'cenx-trunk-')) {
+            if (str_starts_with($name, 'tx9-trunk-')) {
                 $reachableTrunks[$name] = $online;
             } elseif ($online) {
                 // Telefon und Webclient (…-web) derselben Nebenstelle zählen einmal
@@ -92,7 +92,7 @@ final class AsteriskEngine implements PbxEngine
         $states = [];
         foreach ($endpoints as $endpoint) {
             $name = $endpoint['ObjectName'] ?? '';
-            if (str_starts_with($name, 'cenx-trunk-') || str_starts_with($name, 'cenx-site-')) {
+            if (str_starts_with($name, 'tx9-trunk-') || str_starts_with($name, 'tx9-site-')) {
                 $states[$name] = ($endpoint['DeviceState'] ?? 'Unavailable') !== 'Unavailable';
             }
         }
@@ -149,7 +149,7 @@ final class AsteriskEngine implements PbxEngine
         $queues = [];
         foreach ($items as $item) {
             $queue = (string) ($item['Queue'] ?? '');
-            if (!str_starts_with($queue, 'cenx-queue-')) {
+            if (!str_starts_with($queue, 'tx9-queue-')) {
                 continue;
             }
             $queues[$queue] ??= [
@@ -219,7 +219,7 @@ final class AsteriskEngine implements PbxEngine
         }
         $states = [];
         foreach ($items as $item) {
-            if (($item['Context'] ?? '') !== 'cenx-local' || !ctype_digit($item['Exten'] ?? '')) {
+            if (($item['Context'] ?? '') !== 'tx9-local' || !ctype_digit($item['Exten'] ?? '')) {
                 continue;
             }
             $states[(string) $item['Exten']] = self::extensionState((int) ($item['Status'] ?? -1));
@@ -341,7 +341,7 @@ final class AsteriskEngine implements PbxEngine
             $result = [];
             foreach ($rooms as $room) {
                 $name = (string) ($room['Conference'] ?? '');
-                if (($room['Event'] ?? '') !== 'ConfbridgeListRooms' || !str_starts_with($name, 'cenx-room-')) {
+                if (($room['Event'] ?? '') !== 'ConfbridgeListRooms' || !str_starts_with($name, 'tx9-room-')) {
                     continue;
                 }
                 $participants = [];

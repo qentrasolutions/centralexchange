@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Meet;
+namespace Tx9\Meet;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\AuthService;
-use Cenx\Auth\User;
-use Cenx\Branding\Logo;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\View\View;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\AuthService;
+use Tx9\Auth\User;
+use Tx9\Branding\Logo;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\View\View;
 use InvalidArgumentException;
 
 /**
  * Videokonferenzen mit Jitsi Meet: Meetings im Webclient anlegen und
  * betreten, Einladungslinks für Gäste, Firmenlogo für die Jitsi-Oberfläche.
  *
- * CENX stellt für jeden Beitritt ein Token aus, das nur für den einen Raum
- * gilt. Wer ein CENX-Konto hat, ist im Meeting Moderator; Gäste nicht.
+ * TX9 stellt für jeden Beitritt ein Token aus, das nur für den einen Raum
+ * gilt. Wer ein TX9-Konto hat, ist im Meeting Moderator; Gäste nicht.
  *
  * @phpstan-import-type Meeting from Meetings
  */
@@ -112,7 +112,7 @@ final class MeetController
     }
 
     /**
-     * Token zum Betreten. Mit Konto darf man jedes CENX-Meeting betreten, zu
+     * Token zum Betreten. Mit Konto darf man jedes TX9-Meeting betreten, zu
      * dem man den Link hat (eigene per id, fremde über den Raumnamen).
      */
     public function join(Request $request, User $user): Response
@@ -128,7 +128,7 @@ final class MeetController
         }
         $this->meetings->touch($meeting['id']);
 
-        return Response::json($this->joinData($meeting, $user->name(), true, 'cenx-' . $user->id, $user->email));
+        return Response::json($this->joinData($meeting, $user->name(), true, 'tx9-' . $user->id, $user->email));
     }
 
     // ----------------------------------------------------- Gäste (ohne Konto)
@@ -182,7 +182,7 @@ final class MeetController
         // Wer angemeldet ist, kommt mit seinem Konto (als Moderator) hinein.
         $user = $this->auth->user();
         $data = $user !== null
-            ? $this->joinData($meeting, $name, true, 'cenx-' . $user->id, $user->email)
+            ? $this->joinData($meeting, $name, true, 'tx9-' . $user->id, $user->email)
             : $this->joinData($meeting, $name, false, 'guest-' . bin2hex(random_bytes(6)));
         $this->meetings->touch($meeting['id']);
 

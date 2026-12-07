@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Http;
+namespace Tx9\Http;
 
 /**
  * Synchronizer-Token gegen CSRF (NF-SEC-07). Jedes POST-Formular trägt das
