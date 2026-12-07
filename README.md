@@ -217,7 +217,7 @@ immer als Rückfall. Die Seite zeigt, welche Codecs Asterisk umkodieren kann
 umkodiert wird.
 
 **G.729:** Die Patente sind abgelaufen, das Modul `codec_g729` gehört aber nicht
-zu den Asterisk-Paketen. `sudo /opt/tx9/bin/tx9-install-g729` (oder
+zu den Asterisk-Paketen. `sudo bash /opt/tx9/bin/tx9-install-g729` (oder
 `install.sh --g729`) baut es aus [asterisk-g72x](https://github.com/arkadijs/asterisk-g72x)
 mit der freien Bibliothek bcg729 aus dem Paketarchiv. War es installiert, baut
 `install.sh` es bei jedem Update neu. Ohne das Modul geht G.729 nur durch, wenn
