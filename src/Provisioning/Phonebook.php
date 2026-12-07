@@ -62,4 +62,48 @@ final class Phonebook
 
         return $out . "</AddressBook>\n";
     }
+
+    /**
+     * Yealink-Vorlage (Firmware bis V81) für die Liste unter der Taste „Verzeichnis“:
+     * externes Telefonbuch zuerst, dann lokales Verzeichnis und Anrufliste.
+     */
+    public static function yealinkDirectorySetting(): string
+    {
+        return self::yealinkTemplate('root_favorite_set', [
+            ['remotedirectory', 'Externes Telefonbuch', 1],
+            ['localdirectory', 'Lokales Verzeichnis', 1],
+            ['history', 'Anrufliste', 1],
+            ['networkcalllog', 'Netzwerk-Anrufliste', 0],
+            ['ldap', 'LDAP', 0],
+            ['networkdirectory', 'Netzwerk-Verzeichnis', 0],
+        ]);
+    }
+
+    /**
+     * Yealink-Vorlage (Firmware bis V81): wo das Telefon beim Wählen nach Namen sucht.
+     */
+    public static function yealinkSuperSearch(): string
+    {
+        return self::yealinkTemplate('root_super_search', [
+            ['local_directory_search', 'Lokales Verzeichnis', 1],
+            ['remote_directory_search', 'Externes Telefonbuch', 1],
+            ['calllog_search', 'Anrufliste', 1],
+            ['ldap_search', 'LDAP', 0],
+            ['Network_directory_search', 'Netzwerk-Verzeichnis', 0],
+        ]);
+    }
+
+    /**
+     * @param list<array{0: string, 1: string, 2: int}> $items id_name, Anzeigename, eingeschaltet
+     */
+    private static function yealinkTemplate(string $root, array $items): string
+    {
+        $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n<{$root}>\n";
+        foreach ($items as $i => [$id, $name, $enable]) {
+            $out .= '<item id_name="' . $id . '" display_name="' . PhoneConfig::xml($name)
+                . '" priority="' . ($i + 1) . '" enable="' . $enable . "\" />\n";
+        }
+
+        return $out . "</{$root}>\n";
+    }
 }

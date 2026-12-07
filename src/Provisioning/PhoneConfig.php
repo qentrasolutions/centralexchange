@@ -152,6 +152,12 @@ final class PhoneConfig
             // auf vielen Modellen (z. B. T46G, T4x mit V81) nicht unter der Taste „Verzeichnis“.
             'directory_setting.remote_phone_book.enable = 1',
             'search_in_dialing.remote_phone_book.enable = 1',
+            // Firmware bis V81 (z. B. T46G 28.81) kennt die Schalter oben nicht, sondern nur
+            // Vorlagen-Dateien für die Verzeichnisliste und die Suche beim Wählen.
+            'directory_setting.url = '
+                . self::line('https://' . $this->provisioningHost . '/provision/favorite_setting.xml'),
+            'super_search.url = '
+                . self::line('https://' . $this->provisioningHost . '/provision/super_search.xml'),
             'features.pickup.group_pickup_enable = 1',
             'features.pickup.group_pickup_code = ' . $this->pickupCode,
             'features.pickup.direct_pickup_enable = 1',
