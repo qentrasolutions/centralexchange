@@ -127,6 +127,7 @@ final class BrandingWebTest extends DatabaseTestCase
         imagejpeg($image, null, 95);
         $jpeg = (string) ob_get_clean();
         (new Logo($this->pdo(), Logo::LOGO))->store($jpeg);
+        $this->boot(); // Kernel liest das Logo beim Start
 
         $this->login('/login', 'admin', 'geheim-123');
         self::assertStringContainsString('/settings/logo/transparent', $this->get('/settings/branding')->body);
