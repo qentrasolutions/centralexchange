@@ -73,7 +73,7 @@ $pill = static fn (bool $on): string => '<span class="pill pill--' . ($on ? 'ok'
 
     <section class="card">
         <h2><?= e(t('Passwort der Telefon-Weboberfläche')) ?></h2>
-        <p class="muted"><?= e(t('CENX setzt dieses Passwort für den Benutzer „admin“ auf allen Telefonen. Leer lassen, um das Passwort der Telefone nicht zu ändern.')) ?></p>
+        <p class="muted"><?= e(t('TX9 setzt dieses Passwort für den Benutzer „admin“ auf allen Telefonen. Leer lassen, um das Passwort der Telefone nicht zu ändern.')) ?></p>
         <div class="form__row">
             <label><?= e(t('Passwort')) ?>
                 <input type="text" name="admin_password" value="<?= e($adminPassword) ?>" maxlength="32" spellcheck="false">
@@ -87,9 +87,9 @@ $pill = static fn (bool $on): string => '<span class="pill pill--' . ($on ? 'ok'
 
     <section class="card">
         <h2><?= e(t('Hersteller-Dienste (Zero-Touch)')) ?></h2>
-        <p class="muted"><?= e(t('Fabrikneue Telefone fragen beim ersten Start den Dienst ihres Herstellers, wo sie ihre Konfiguration bekommen. Ist ein Dienst eingerichtet, trägt CENX jedes neue Telefon dort mit seinem eigenen Zugang ein.')) ?></p>
+        <p class="muted"><?= e(t('Fabrikneue Telefone fragen beim ersten Start den Dienst ihres Herstellers, wo sie ihre Konfiguration bekommen. Ist ein Dienst eingerichtet, trägt TX9 jedes neue Telefon dort mit seinem eigenen Zugang ein.')) ?></p>
         <?php if (!$canEncrypt) : ?>
-            <p class="alert alert--error"><?= e(t('Ohne app_key in der Konfiguration kann CENX keine Zugänge verschlüsselt speichern.')) ?></p>
+            <p class="alert alert--error"><?= e(t('Ohne app_key in der Konfiguration kann TX9 keine Zugänge verschlüsselt speichern.')) ?></p>
         <?php endif; ?>
 
         <h3>Yealink YMCS/RPS <?= $pill($configured['yealink']) ?></h3>

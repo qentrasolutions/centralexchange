@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
-use Cenx\I18n\Translator;
+use Tx9\I18n\Translator;
 
 /**
  * Internationale Vorwahlen (ITU-T E.164) mit Ländernamen auf Deutsch und

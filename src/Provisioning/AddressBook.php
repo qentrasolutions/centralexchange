@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning;
+namespace Tx9\Provisioning;
 
-use Cenx\Admin\Modules\ContactsModule;
+use Tx9\Admin\Modules\ContactsModule;
 use PDO;
 
 /**
@@ -93,7 +93,7 @@ final class AddressBook
      */
     private static function card(string $uid, array $fields): array
     {
-        $lines = ['BEGIN:VCARD', 'VERSION:4.0', 'UID:urn:cenx:' . $uid];
+        $lines = ['BEGIN:VCARD', 'VERSION:4.0', 'UID:urn:tx9:' . $uid];
         $plain = [];
         foreach ($fields as $name => $values) {
             foreach ($values as $value) {

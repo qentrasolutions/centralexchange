@@ -4,7 +4,7 @@
  * @var string|null $error
  * @var callable(): string $csrfToken
  */
-$allOk = \Cenx\Installer\SystemCheck::allRequiredOk($checks);
+$allOk = \Tx9\Installer\SystemCheck::allRequiredOk($checks);
 ?>
 <section class="card">
     <h1 class="page-title"><?= e(t('Systemprüfung')) ?></h1>

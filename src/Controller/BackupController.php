@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Backup\ArchiveCipher;
-use Cenx\Backup\ArchiveName;
-use Cenx\Backup\BackupFactory;
-use Cenx\Backup\BackupService;
-use Cenx\Backup\Schedule;
-use Cenx\Backup\Target\TargetRepository;
-use Cenx\Backup\Target\TargetTypes;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\View\View;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Backup\ArchiveCipher;
+use Tx9\Backup\ArchiveName;
+use Tx9\Backup\BackupFactory;
+use Tx9\Backup\BackupService;
+use Tx9\Backup\Schedule;
+use Tx9\Backup\Target\TargetRepository;
+use Tx9\Backup\Target\TargetTypes;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\View\View;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use RuntimeException;
@@ -25,7 +25,7 @@ use RuntimeException;
  * Backup und Wiederherstellung (F-ADM-05): Sicherungen erstellen, herunterladen,
  * hochladen und einspielen, Zeitplan, Verschlüsselung und Speicherziele.
  *
- * Sichern und Einspielen erledigt der Backup-Dienst (bin/cenx backup:worker, root);
+ * Sichern und Einspielen erledigt der Backup-Dienst (bin/tx9 backup:worker, root);
  * das Webinterface legt nur Aufträge an. Alles hier dürfen nur Systemadministratoren,
  * weil Sicherungen sämtliche Zugangsdaten der Anlage enthalten.
  */
@@ -179,7 +179,7 @@ final class BackupController
             $message = in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
                 ? t(
                     'Die Datei ist größer als erlaubt ({limit}). Große Sicherungen mit '
-                    . 'bin/cenx backup:restore auf dem Server einspielen.',
+                    . 'bin/tx9 backup:restore auf dem Server einspielen.',
                     ['limit' => $this->uploadLimit()],
                 )
                 : t('Hochladen fehlgeschlagen (Fehler {code}).', ['code' => $file['error']]);
@@ -192,7 +192,7 @@ final class BackupController
 
         $encrypted = ArchiveCipher::isEncrypted($file['tmp_name']);
         if (!$encrypted && !self::isGzip($file['tmp_name'])) {
-            return $this->show($request, $user, error: t('Die Datei ist keine CENX-Sicherung (.tar.gz, .tar.gz.enc).'));
+            return $this->show($request, $user, error: t('Die Datei ist keine TX9-Sicherung (.tar.gz, .tar.gz.enc).'));
         }
         $passphrase = $request->input('passphrase');
         if ($encrypted && $passphrase === '') {

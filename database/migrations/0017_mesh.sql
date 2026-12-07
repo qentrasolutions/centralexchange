@@ -1,15 +1,15 @@
--- Knotenverbund: verteilte CENX-Knoten mit Notbetrieb (Lastenheft M-KNO, B-SW-01/02)
+-- Knotenverbund: verteilte TX9-Knoten mit Notbetrieb (Lastenheft M-KNO, B-SW-01/02)
 --
--- Jeder Knoten ist eine vollständige CENX-Anlage mit eigenem Nummernbereich.
--- Der Dienst `bin/cenx mesh:run` tauscht alle paar Sekunden verschlüsselte
+-- Jeder Knoten ist eine vollständige TX9-Anlage mit eigenem Nummernbereich.
+-- Der Dienst `bin/tx9 mesh:run` tauscht alle paar Sekunden verschlüsselte
 -- Routing-Meldungen mit den Nachbarn aus und schreibt die Wege in die
--- Asterisk-Datenbank (AstDB, Familie cenxroute); der Wählplan liest sie dort
+-- Asterisk-Datenbank (AstDB, Familie tx9route); der Wählplan liest sie dort
 -- ohne Neuladen. Kein Datenbank-Cluster: jeder Knoten hat seine eigene MariaDB,
 -- gemeinsame Stammdaten werden versioniert abgeglichen (mesh_records).
 
 -- Standortverbindungen dienen als Erstkontakt zu Nachbarknoten
 ALTER TABLE site_links
-    ADD COLUMN mesh       TINYINT(1)        NOT NULL DEFAULT 0 COMMENT 'Gegenstelle ist ein CENX-Knoten im Verbund'
+    ADD COLUMN mesh       TINYINT(1)        NOT NULL DEFAULT 0 COMMENT 'Gegenstelle ist ein TX9-Knoten im Verbund'
         AFTER enabled,
     ADD COLUMN mesh_cost  SMALLINT UNSIGNED NOT NULL DEFAULT 10 COMMENT 'Kosten der Verbindung, kleiner = bevorzugt'
         AFTER mesh,

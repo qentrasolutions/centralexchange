@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Mail\MailSettings;
-use Cenx\Mesh\MeshSettings;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\FollowMe;
-use Cenx\Telephony\MobileDevices;
-use Cenx\Telephony\Supervision;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Mail\MailSettings;
+use Tx9\Mesh\MeshSettings;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\FollowMe;
+use Tx9\Telephony\MobileDevices;
+use Tx9\Telephony\Supervision;
 use PDO;
 use RuntimeException;
 
@@ -38,13 +38,13 @@ final class AsteriskConfigurator
     ) {
     }
 
-    /** Ein- und Ausgang der Faxe zwischen Asterisk und CENX */
+    /** Ein- und Ausgang der Faxe zwischen Asterisk und TX9 */
     public function faxSpoolDirectory(): string
     {
         return $this->faxSpoolDirectory;
     }
 
-    /** Per Telefon aufgenommene Ansagen, bevor CENX sie übernimmt */
+    /** Per Telefon aufgenommene Ansagen, bevor TX9 sie übernimmt */
     public function promptInboxDirectory(): string
     {
         return $this->promptInboxDirectory;
@@ -263,13 +263,13 @@ final class AsteriskConfigurator
             $this->engine->reload();
         } catch (RuntimeException $e) {
             $message = 'Neu laden fehlgeschlagen: ' . $e->getMessage();
-            $this->events->record(Severity::Error, 'Asterisk', 'CENX-4002', $message);
+            $this->events->record(Severity::Error, 'Asterisk', 'TX9-4002', $message);
             throw $e;
         }
 
         $this->settings->set('asterisk_config_hash', $hash);
         $this->settings->set('asterisk_applied_at', gmdate('Y-m-d H:i:s'));
-        $this->events->record(Severity::Info, 'Asterisk', 'CENX-4001', 'Konfiguration übernommen und neu geladen.');
+        $this->events->record(Severity::Info, 'Asterisk', 'TX9-4001', 'Konfiguration übernommen und neu geladen.');
 
         return true;
     }

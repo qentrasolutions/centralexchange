@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Telephony\FollowMe;
+use Tx9\Telephony\FollowMe;
 
 /**
  * Follow Me im Wählplan der Nebenstelle. Teil von ConfigGenerator.
@@ -13,9 +13,9 @@ use Cenx\Telephony\FollowMe;
  * Follow-Me-Ziele nacheinander, oder alles gleichzeitig. Interne Ziele
  * klingeln direkt auf ihren Geräten (ohne deren Umleitung und Mailbox, sonst
  * nähme deren Mailbox den Anruf an). Externe Ziele wählen über
- * cenx-followme-<nr> mit der Berechtigung der Nebenstelle; auf Wunsch muss
+ * tx9-followme-<nr> mit der Berechtigung der Nebenstelle; auf Wunsch muss
  * der Angerufene mit Taste 1 annehmen, damit keine Handy-Mailbox den Anruf
- * schluckt. Mit dem Funktionscode (cenx/fmoff/<nr>) lässt es sich am
+ * schluckt. Mit dem Funktionscode (tx9/fmoff/<nr>) lässt es sich am
  * Telefon vorübergehend aus- und wieder einschalten.
  */
 final class FollowMeGenerator
@@ -74,7 +74,7 @@ final class FollowMeGenerator
             }
             $number = ConfigValue::number($number);
             $targets[] = [
-                'dial' => "Local/{$number}@cenx-followme-{$own}/n",
+                'dial' => "Local/{$number}@tx9-followme-{$own}/n",
                 'seconds' => $seconds,
                 'external' => true,
             ];
@@ -84,7 +84,7 @@ final class FollowMeGenerator
     }
 
     /**
-     * Zeilen in cenx-ext-<nr> vor dem normalen Klingeln. Ist Follow Me per
+     * Zeilen in tx9-ext-<nr> vor dem normalen Klingeln. Ist Follow Me per
      * Telefon ausgeschaltet, geht es bei (nofm) normal weiter; nimmt niemand
      * ab, geht es zu (noanswer) wie ohne Follow Me.
      *
@@ -97,7 +97,7 @@ final class FollowMeGenerator
         $targets = $this->targets($ext);
         $answered = " same => n,ExecIf(\$[\"\${DIALSTATUS}\" = \"ANSWER\"]?Return())\n";
 
-        $out = " same => n,GotoIf(\$[\${DB_EXISTS(cenx/fmoff/{$number})}]?nofm) ; Follow Me\n";
+        $out = " same => n,GotoIf(\$[\${DB_EXISTS(tx9/fmoff/{$number})}]?nofm) ; Follow Me\n";
         if (($ext['followme_strategy'] ?? '') === FollowMe::SIMULTANEOUS) {
             $seconds = max($timeout, ...array_column($targets, 'seconds'));
             $out .= ' same => n,Dial(' . implode('&', [$own, ...array_column($targets, 'dial')]) . ",{$seconds},t)\n";
@@ -116,18 +116,18 @@ final class FollowMeGenerator
     }
 
     /**
-     * Funktionscode in cenx-internal: Follow Me der eigenen Nebenstelle aus-
+     * Funktionscode in tx9-internal: Follow Me der eigenen Nebenstelle aus-
      * bzw. wieder einschalten (ein Piepton = an, zwei = aus).
      */
     public static function toggleLines(string $code): string
     {
-        $own = '${FILTER(0123456789,${CENX_EXTENSION})}';
+        $own = '${FILTER(0123456789,${TX9_EXTENSION})}';
         $out = "exten => {$code},1,Answer()\n";
         $out .= " same => n,GotoIf(\$[\"{$own}\" = \"\"]?denied)\n";
-        $out .= " same => n,GotoIf(\$[\${DB_EXISTS(cenx/fmoff/{$own})}]?on)\n";
-        $out .= " same => n,Set(DB(cenx/fmoff/{$own})=1)\n";
+        $out .= " same => n,GotoIf(\$[\${DB_EXISTS(tx9/fmoff/{$own})}]?on)\n";
+        $out .= " same => n,Set(DB(tx9/fmoff/{$own})=1)\n";
         $out .= " same => n,Playback(beep&beep)\n same => n,Hangup()\n";
-        $out .= " same => n(on),NoOp(\${DB_DELETE(cenx/fmoff/{$own})})\n";
+        $out .= " same => n(on),NoOp(\${DB_DELETE(tx9/fmoff/{$own})})\n";
         $out .= " same => n,Playback(beep)\n same => n,Hangup()\n";
         $out .= " same => n(denied),Playback(access-denied)\n same => n,Hangup()\n";
 
@@ -146,21 +146,21 @@ final class FollowMeGenerator
                 continue;
             }
             $number = ConfigValue::number((string) $ext['number']);
-            $out .= "[cenx-followme-{$number}]\n";
+            $out .= "[tx9-followme-{$number}]\n";
             if ((int) ($ext['followme_confirm'] ?? 0) === 1) {
                 $confirm = true;
                 // Wird beim Wählen über den Trunk als Dial-Option angehängt (siehe ConfigGenerator::dialTrunks).
-                $out .= "exten => _X.,1,Set(CENX_DIALOPT=U(cenx-fmconfirm))\n";
-                $out .= " same => n,Goto(cenx-forward-{$number},\${EXTEN},1)\n\n";
+                $out .= "exten => _X.,1,Set(TX9_DIALOPT=U(tx9-fmconfirm))\n";
+                $out .= " same => n,Goto(tx9-forward-{$number},\${EXTEN},1)\n\n";
             } else {
-                $out .= "exten => _X.,1,Goto(cenx-forward-{$number},\${EXTEN},1)\n\n";
+                $out .= "exten => _X.,1,Goto(tx9-forward-{$number},\${EXTEN},1)\n\n";
             }
         }
         if ($confirm) {
             // Läuft beim Angerufenen nach dem Abheben: 1 = annehmen, sonst auflegen und weiter klingeln lassen.
-            $out .= "[cenx-fmconfirm]\n";
-            $out .= "exten => s,1,Read(CENX_FMKEY,followme/options,1,,3,5)\n";
-            $out .= " same => n,GotoIf(\$[\"\${CENX_FMKEY}\" = \"1\"]?accept)\n";
+            $out .= "[tx9-fmconfirm]\n";
+            $out .= "exten => s,1,Read(TX9_FMKEY,followme/options,1,,3,5)\n";
+            $out .= " same => n,GotoIf(\$[\"\${TX9_FMKEY}\" = \"1\"]?accept)\n";
             $out .= " same => n,Set(GOSUB_RESULT=CONTINUE)\n";
             $out .= " same => n,Return()\n";
             $out .= " same => n(accept),Return()\n\n";

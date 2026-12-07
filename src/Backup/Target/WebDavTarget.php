@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
-use Cenx\Backup\ArchiveName;
+use Tx9\Backup\ArchiveName;
 use RuntimeException;
 
 /**
  * WebDAV, z. B. Nextcloud, ownCloud, viele NAS-Systeme.
- * Nextcloud-URL: https://cloud.example.at/remote.php/dav/files/<benutzer>/Backups/CENX/
+ * Nextcloud-URL: https://cloud.example.at/remote.php/dav/files/<benutzer>/Backups/TX9/
  */
 final class WebDavTarget implements BackupTarget
 {

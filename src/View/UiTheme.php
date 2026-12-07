@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Cenx\View;
+namespace Tx9\View;
 
-use Cenx\Http\Request;
+use Tx9\Http\Request;
 
 /**
  * Nachtmodus je Browser: hell (Tag), dunkel (Nacht) oder automatisch wie das
- * Gerät. Gemerkt im Cookie cenx_theme, damit Admin-Webinterface, Anmeldung
+ * Gerät. Gemerkt im Cookie tx9_theme, damit Admin-Webinterface, Anmeldung
  * und Webclient im selben Browser gleich erscheinen und schon die erste
  * Antwort des Servers das richtige Attribut <html data-theme> trägt.
  *
@@ -20,7 +20,9 @@ final class UiTheme
     public const LIGHT = 'light';
     public const DARK = 'dark';
     public const AUTO = 'auto';
-    public const COOKIE = 'cenx_theme';
+    public const COOKIE = 'tx9_theme';
+    /** Cookie aus der Zeit vor der Umbenennung, wird gelesen, bis der neue gesetzt ist */
+    public const LEGACY_COOKIE = 'cenx_theme';
 
     /**
      * @return array<string, string> Wert => Bezeichnung (nicht übersetzt)
@@ -45,7 +47,7 @@ final class UiTheme
      */
     public static function fromCookie(Request $request): ?string
     {
-        $value = $request->cookie(self::COOKIE);
+        $value = $request->cookie(self::COOKIE) ?? $request->cookie(self::LEGACY_COOKIE);
 
         return is_string($value) && self::isValid($value) ? $value : null;
     }

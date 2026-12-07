@@ -1,5 +1,5 @@
 /*
- * CENX Benutzer-Webclient (Lastenheft 5.12)
+ * TX9 Benutzer-Webclient (Lastenheft 5.12)
  *
  * - Team mit Live-Präsenz und Favoriten (F-WC-11), eigener Status (F-WC-12)
  * - Browser-Telefon über WebRTC mit SIP.js (F-WC-04, F-WC-05), Benachrichtigungen (F-WC-09)
@@ -9,14 +9,14 @@
  * - Umleitungen selbst einstellen (F-WC-13), hell/dunkel (F-WC-25)
  *
  * Kein Framework, keine Inline-Skripte (Content-Security-Policy). Texte laufen
- * über die Funktion t(); die Übersetzungen legt das Template als JSON in #cenx-i18n ab.
+ * über die Funktion t(); die Übersetzungen legt das Template als JSON in #tx9-i18n ab.
  */
 (function () {
     'use strict';
 
     // --- Übersetzungen und Hilfen ---------------------------------------------
     var messages = {};
-    var catalog = document.getElementById('cenx-i18n');
+    var catalog = document.getElementById('tx9-i18n');
     if (catalog) {
         try {
             messages = JSON.parse(catalog.textContent) || {};
@@ -214,9 +214,11 @@
     function storage(key, value) {
         try {
             if (value === undefined) {
-                return window.localStorage.getItem('cenx-wc-' + key);
+                var stored = window.localStorage.getItem('tx9-wc-' + key);
+                // Gemerktes aus der Zeit vor der Umbenennung (cenx-wc-…) weiter verwenden
+                return stored !== null ? stored : window.localStorage.getItem('cenx-wc-' + key);
             }
-            window.localStorage.setItem('cenx-wc-' + key, value);
+            window.localStorage.setItem('tx9-wc-' + key, value);
         } catch (e) {
             return null;
         }
@@ -1397,7 +1399,7 @@
                 var title = c && c.type === 'group' ? m.sender + ' · ' + c.title : m.sender;
                 notify(title, m.text.length > 140 ? m.text.slice(0, 140) + '…' : m.text, function () {
                     openChat(m.conversation_id);
-                }, { tag: 'cenx-chat-' + m.conversation_id, data: { chat: m.conversation_id }, requireInteraction: false, vibrate: [120] });
+                }, { tag: 'tx9-chat-' + m.conversation_id, data: { chat: m.conversation_id }, requireInteraction: false, vibrate: [120] });
             }
         });
         if (chat.active && chat.pages[chat.active]) {
@@ -1991,7 +1993,7 @@
             toast(t('Es läuft bereits ein Meeting.'), true);
             return;
         }
-        if (!window.CenxMeet) {
+        if (!window.Tx9Meet) {
             failed(new Error(t('Der Videokonferenz-Server ist nicht erreichbar.')));
             return;
         }
@@ -2000,7 +2002,7 @@
             document.body.classList.add('wc-in-meeting');
             window.location.hash = 'meet';
             show('meet');
-            return window.CenxMeet.open(meetStage(), data, { onClose: function () {
+            return window.Tx9Meet.open(meetStage(), data, { onClose: function () {
                 meeting.session = null;
                 leaveMeeting();
             } }).then(function (session) {
@@ -2405,10 +2407,11 @@
         });
     }
 
-    // Nachtmodus je Browser im Cookie cenx_theme (gilt auch im Admin-Webinterface
+    // Nachtmodus je Browser im Cookie tx9_theme (gilt auch im Admin-Webinterface
     // und auf der Anmeldeseite). Früher stand die Wahl nur im localStorage.
     function readThemeCookie() {
-        var m = /(?:^|;\s*)cenx_theme=(light|dark|auto)(?:;|$)/.exec(document.cookie);
+        var m = /(?:^|;\s*)tx9_theme=(light|dark|auto)(?:;|$)/.exec(document.cookie)
+            || /(?:^|;\s*)cenx_theme=(light|dark|auto)(?:;|$)/.exec(document.cookie);
         return m ? m[1] : null;
     }
     function currentTheme() {
@@ -2438,7 +2441,7 @@
     }
     function setTheme(theme) {
         theme = theme === 'light' || theme === 'dark' ? theme : 'auto';
-        document.cookie = 'cenx_theme=' + theme + '; Path=/; Max-Age=31536000; SameSite=Lax'
+        document.cookie = 'tx9_theme=' + theme + '; Path=/; Max-Age=31536000; SameSite=Lax'
             + (window.location.protocol === 'https:' ? '; Secure' : '');
         storage('theme', theme);
         applyTheme();
@@ -2661,7 +2664,7 @@
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('message', function (event) {
             var data = event.data || {};
-            if (data.type === 'cenx-notification') {
+            if (data.type === 'tx9-notification') {
                 if (data.chat) {
                     openChat(Number(data.chat));
                     return;
@@ -2844,7 +2847,7 @@
         }
         options = options || {};
         if (swRegistration && typeof swRegistration.showNotification === 'function') {
-            var tag = options.tag || 'cenx-call';
+            var tag = options.tag || 'tx9-call';
             swRegistration.showNotification(title, {
                 body: body,
                 tag: tag,
@@ -2866,7 +2869,7 @@
             };
         }
         try {
-            var n = new Notification(title, { body: body, tag: options.tag || 'cenx-call', requireInteraction: options.requireInteraction !== false, icon: '/branding/logo' });
+            var n = new Notification(title, { body: body, tag: options.tag || 'tx9-call', requireInteraction: options.requireInteraction !== false, icon: '/branding/logo' });
             n.onclick = function () {
                 window.focus();
                 n.close();
@@ -3153,7 +3156,7 @@
                 authorizationUsername: sip.username,
                 authorizationPassword: sip.password,
                 displayName: sip.display_name,
-                userAgentString: 'CENX Webclient',
+                userAgentString: 'TX9 Webclient',
                 logLevel: 'error',
                 sessionDescriptionHandlerFactory: window.SIP.Web.defaultSessionDescriptionHandlerFactory(mediaStreamFactory),
                 sessionDescriptionHandlerFactoryOptions: {
@@ -3351,14 +3354,14 @@
             }
         }
 
-        // Durchsage oder Gegensprechen: Die Anlage setzt X-CENX-Autoanswer (page|intercom)
+        // Durchsage oder Gegensprechen: Die Anlage setzt X-TX9-Autoanswer (page|intercom)
         // zusätzlich zu Call-Info answer-after=0 für Tischtelefone.
         function autoAnswerKind(invitation) {
             var request = invitation.request;
             if (!request || typeof request.getHeader !== 'function') {
                 return '';
             }
-            var kind = request.getHeader('X-CENX-Autoanswer') || '';
+            var kind = request.getHeader('X-TX9-Autoanswer') || '';
             if (kind === 'page' || kind === 'intercom') {
                 return kind;
             }
@@ -3389,7 +3392,7 @@
             c.notification = notify(t('Anruf von {name}', { name: name || number }), name ? number : '', function () {
                 open();
             }, {
-                tag: 'cenx-call-' + c.id,
+                tag: 'tx9-call-' + c.id,
                 data: { call: c.id },
                 actions: [{ action: 'answer', title: t('Annehmen') }, { action: 'decline', title: t('Ablehnen') }]
             });

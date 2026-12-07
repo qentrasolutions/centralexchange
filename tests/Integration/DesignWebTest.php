@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Controller\DesignController;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\View\UiDesign;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Controller\DesignController;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\View\UiDesign;
 
 /**
  * Umschalten zwischen klassischem und modernem Design: am Konto gespeichert,
@@ -63,7 +63,7 @@ final class DesignWebTest extends DatabaseTestCase
         $switched = $this->post('/account/design', ['design' => 'modern', 'return' => '/extensions']);
         self::assertSame(303, $switched->status);
         self::assertSame('/extensions', $switched->header('Location'));
-        self::assertStringStartsWith('cenx_design=modern;', (string) $switched->header('Set-Cookie'));
+        self::assertStringStartsWith('tx9_design=modern;', (string) $switched->header('Set-Cookie'));
         self::assertSame(UiDesign::MODERN, (new UiDesign($this->pdo()))->forUser($this->adminId));
 
         foreach (['/', '/account', '/extensions', '/settings'] as $path) {
@@ -109,7 +109,7 @@ final class DesignWebTest extends DatabaseTestCase
         $response = $this->post('/app/api/design', ['design' => 'modern']);
         self::assertSame(200, $response->status, $response->body);
         self::assertSame(['design' => 'modern'], json_decode($response->body, true));
-        self::assertStringStartsWith('cenx_design=modern;', (string) $response->header('Set-Cookie'));
+        self::assertStringStartsWith('tx9_design=modern;', (string) $response->header('Set-Cookie'));
 
         $app = $this->get('/app');
         self::assertStringContainsString(self::MODERN_ATTR, $app->body);

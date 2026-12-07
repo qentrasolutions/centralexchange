@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mail;
+namespace Tx9\Mail;
 
-use Cenx\Event\Severity;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Event\Severity;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
 use InvalidArgumentException;
 use Throwable;
 
@@ -36,7 +36,7 @@ final class MailSettings
         public readonly string $username = '',
         public readonly string $password = '',
         public readonly string $fromAddress = '',
-        public readonly string $fromName = 'CENX',
+        public readonly string $fromName = 'TX9',
         public readonly bool $voicemail = true,
         public readonly bool $missedCalls = true,
         public readonly array $adminRecipients = [],
@@ -161,7 +161,7 @@ final class MailSettings
             username: (string) ($s['mail_username'] ?? ''),
             password: $password,
             fromAddress: trim((string) ($s['mail_from'] ?? '')),
-            fromName: (string) ($s['mail_from_name'] ?? 'CENX'),
+            fromName: (string) ($s['mail_from_name'] ?? 'TX9'),
             voicemail: ($s['mail_voicemail'] ?? '1') === '1',
             missedCalls: ($s['mail_missed_calls'] ?? '1') === '1',
             adminRecipients: self::parseRecipients((string) ($s['mail_admin_recipients'] ?? '')),

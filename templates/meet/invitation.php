@@ -10,8 +10,8 @@
  * @var string|null $logoVersion
  * @var string $appName
  * @var callable(): string $csrfToken
- * @var \Cenx\View\View $view
- * @var \Cenx\I18n\Translator $translator
+ * @var \Tx9\View\View $view
+ * @var \Tx9\I18n\Translator $translator
  */
 ?><!DOCTYPE html>
 <html lang="<?= e($translator->locale()) ?>">

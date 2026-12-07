@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin;
+namespace Tx9\Admin;
 
-use Cenx\Http\Response;
+use Tx9\Http\Response;
 use InvalidArgumentException;
 
 /**

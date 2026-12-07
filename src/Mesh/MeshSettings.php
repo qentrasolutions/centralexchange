@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mesh;
+namespace Tx9\Mesh;
 
-use Cenx\Asterisk\ConfigValue;
-use Cenx\Network\NetworkSettings;
-use Cenx\Telephony\ExtensionNumber;
+use Tx9\Asterisk\ConfigValue;
+use Tx9\Network\NetworkSettings;
+use Tx9\Telephony\ExtensionNumber;
 use InvalidArgumentException;
 
 /**
@@ -220,7 +220,7 @@ final class MeshSettings
     /** SIP-Passwort zwischen den Knoten, aus dem Verbundschlüssel abgeleitet. */
     public function sipSecret(): string
     {
-        return substr(hash_hmac('sha256', 'cenx-mesh-sip', $this->key), 0, 40);
+        return substr(hash_hmac('sha256', 'tx9-mesh-sip', $this->key), 0, 40);
     }
 
     /** Gehört eine Nummer zum eigenen Nummernbereich? */

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning;
+namespace Tx9\Provisioning;
 
 /**
  * Telefonbuch der Anlage im Format der Tischtelefone (F-END-02, F-USR-02).

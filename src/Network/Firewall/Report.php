@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
 final class Report
 {

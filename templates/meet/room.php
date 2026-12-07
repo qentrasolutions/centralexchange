@@ -8,8 +8,8 @@
  * @var string $jitsiBase
  * @var string $code
  * @var string $appName
- * @var \Cenx\View\View $view
- * @var \Cenx\I18n\Translator $translator
+ * @var \Tx9\View\View $view
+ * @var \Tx9\I18n\Translator $translator
  */
 ?><!DOCTYPE html>
 <html lang="<?= e($translator->locale()) ?>">
@@ -22,7 +22,7 @@
     <link rel="preconnect" href="<?= e($jitsiBase) ?>">
     <link rel="stylesheet" href="/assets/css/admin.css">
     <link rel="stylesheet" href="/assets/css/meet.css">
-    <script type="application/json" id="cenx-meet"><?= json_encode(
+    <script type="application/json" id="tx9-meet"><?= json_encode(
         $join,
         JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
     ) ?></script>

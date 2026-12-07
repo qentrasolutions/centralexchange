@@ -1,12 +1,12 @@
 <?php
 /**
  * Vorlage für einen SIP-Trunk: füllt Server, Transport, Codecs usw. für den
- * gewählten Anbieter vor (Cenx\Telephony\TrunkTemplates).
+ * gewählten Anbieter vor (Tx9\Telephony\TrunkTemplates).
  *
  * @var array<string, mixed>|null $row
  */
-$trunkTemplates = \Cenx\Telephony\TrunkTemplates::all();
-$choices = \Cenx\Telephony\TrunkTemplates::choices();
+$trunkTemplates = \Tx9\Telephony\TrunkTemplates::all();
+$choices = \Tx9\Telephony\TrunkTemplates::choices();
 ?>
 <div class="trunk-template" data-trunk-template
      data-templates="<?= e((string) json_encode($trunkTemplates, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">

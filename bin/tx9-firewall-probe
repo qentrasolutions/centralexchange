@@ -2,24 +2,24 @@
 <?php
 
 /*
- * CENX – Gegenstelle für die Firewall-Prüfung (Einstellungen > Firewall-Prüfung).
+ * TX9 – Gegenstelle für die Firewall-Prüfung (Einstellungen > Firewall-Prüfung).
  *
  * Läuft auf einem Rechner AUSSERHALB des Netzes der Telefonanlage, z. B. auf
  * einem kleinen Cloud-Server, einem Webhosting mit SSH oder einem Laptop am
- * Handy-Hotspot. CENX schickt eine signierte Anfrage, und dieses Skript prüft
+ * Handy-Hotspot. TX9 schickt eine signierte Anfrage, und dieses Skript prüft
  * von außen, ob die Ports der Anlage wirklich erreichbar sind. Welche Ports das
  * sind (SIP, SIP-TLS, RTP-Bereich), steht in jeder Anfrage: Nach einer Änderung
  * unter Einstellungen > Netzwerk muss dieses Skript nicht angepasst oder neu
- * gestartet werden. Ein Update ist nur nötig, wenn CENX eine neue Protokollversion
+ * gestartet werden. Ein Update ist nur nötig, wenn TX9 eine neue Protokollversion
  * meldet. Außerdem schickt
- * es Test-INVITEs zurück, damit CENX ein SIP-ALG im Router erkennen kann.
+ * es Test-INVITEs zurück, damit TX9 ein SIP-ALG im Router erkennen kann.
  *
  * Einzelne Datei, keine Abhängigkeiten, PHP 7.4 oder neuer mit openssl.
  *
- *   CENX_PROBE_TOKEN='langer-zufälliger-schlüssel' php cenx-firewall-probe
+ *   TX9_PROBE_TOKEN='langer-zufälliger-schlüssel' php tx9-firewall-probe
  *
  * Optionen:
- *   --http-port=8099   Port für die Anfragen von CENX (TCP)
+ *   --http-port=8099   Port für die Anfragen von TX9 (TCP)
  *   --sip-port=5060    Port für den SIP-ALG-Test (UDP). An 5060 erkennt man ein
  *                      ALG am zuverlässigsten, weil Router meist nur diesen
  *                      Port umschreiben. Root-Rechte braucht das Skript nicht.
@@ -28,7 +28,7 @@
  *                      kommt. Standardmäßig prüft die Gegenstelle nur den
  *                      Absender selbst, damit sie niemand als Portscanner
  *                      missbrauchen kann.
- *   --token=…          statt CENX_PROBE_TOKEN (dann aber in der Prozessliste sichtbar)
+ *   --token=…          statt TX9_PROBE_TOKEN (dann aber in der Prozessliste sichtbar)
  *
  * In der Firewall dieses Rechners müssen --http-port/tcp und --sip-port/udp offen sein.
  */
@@ -51,9 +51,9 @@ if (isset($options['help'])) {
     echo preg_replace('/^ \* ?/m', '', $m[1] ?? '') . "\n";
     exit(0);
 }
-$token = (string) ($options['token'] ?? getenv('CENX_PROBE_TOKEN') ?: '');
+$token = (string) ($options['token'] ?? getenv('TX9_PROBE_TOKEN') ?: getenv('CENX_PROBE_TOKEN') ?: '');
 if (strlen($token) < 16) {
-    fwrite(STDERR, "Bitte einen Schlüssel mit mindestens 16 Zeichen in CENX_PROBE_TOKEN angeben (siehe --help).\n");
+    fwrite(STDERR, "Bitte einen Schlüssel mit mindestens 16 Zeichen in TX9_PROBE_TOKEN angeben (siehe --help).\n");
     exit(2);
 }
 $listen = (string) ($options['listen'] ?? '0.0.0.0');
@@ -72,7 +72,7 @@ if ($udp === false) {
     fwrite(STDERR, "Kann nicht auf {$listen}:{$sipPort}/udp lauschen: {$errstr}\n");
     exit(1);
 }
-probe_log("CENX-Gegenstelle bereit: Anfragen auf {$listen}:{$httpPort}/tcp, SIP-ALG-Test auf {$listen}:{$sipPort}/udp");
+probe_log("TX9-Gegenstelle bereit: Anfragen auf {$listen}:{$httpPort}/tcp, SIP-ALG-Test auf {$listen}:{$sipPort}/udp");
 
 /** @var array<string, int> $seen Nonces der letzten Minuten gegen Wiederholung */
 $seen = [];
@@ -161,7 +161,7 @@ function probe_http($conn, string $peer, string $token, bool $anyTarget, array &
     $ip = probe_peer_ip($peer);
 
     if ($method === 'GET' && $path === '/') {
-        probe_respond($conn, 200, "CENX-Gegenstelle für die Firewall-Prüfung. Deine Adresse: {$ip}\n", 'text/plain');
+        probe_respond($conn, 200, "TX9-Gegenstelle für die Firewall-Prüfung. Deine Adresse: {$ip}\n", 'text/plain');
 
         return;
     }
@@ -183,7 +183,9 @@ function probe_http($conn, string $peer, string $token, bool $anyTarget, array &
         }
         $body .= $chunk;
     }
-    $signature = $fields['x-cenx-signature'] ?? '';
+    // Server mit älterem Stand (vor der Umbenennung) signieren unter X-Cenx-Signature
+    $legacy = !isset($fields['x-tx9-signature']) && isset($fields['x-cenx-signature']);
+    $signature = $fields['x-tx9-signature'] ?? $fields['x-cenx-signature'] ?? '';
     if (!hash_equals(hash_hmac('sha256', $body, $token), $signature)) {
         probe_log("{$ip}: falsche Signatur, abgelehnt");
         probe_respond($conn, 403, json_encode(['error' => 'Die Gegenstelle hat die Anfrage abgelehnt: Der Schlüssel stimmt nicht.']) ?: '');
@@ -192,13 +194,14 @@ function probe_http($conn, string $peer, string $token, bool $anyTarget, array &
     }
     $data = json_decode($body, true);
     $nonce = is_array($data) && is_string($data['nonce'] ?? null) ? $data['nonce'] : '';
-    $reply = static function (array $answer) use ($conn, $token, $nonce): void {
+    $reply = static function (array $answer) use ($conn, $token, $nonce, $legacy): void {
         $answer = ['version' => PROBE_VERSION, 'nonce' => $nonce] + $answer;
         $json = json_encode($answer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
-        probe_respond($conn, 200, $json, 'application/json', ['X-Cenx-Signature: ' . hash_hmac('sha256', $json, $token)]);
+        $header = $legacy ? 'X-Cenx-Signature: ' : 'X-Tx9-Signature: ';
+        probe_respond($conn, 200, $json, 'application/json', [$header . hash_hmac('sha256', $json, $token)]);
     };
     if (!is_array($data) || ($data['version'] ?? null) !== PROBE_VERSION || !is_array($data['checks'] ?? null)) {
-        $reply(['error' => 'Unbekanntes Anfrageformat. Gegenstelle und CENX auf denselben Stand bringen.']);
+        $reply(['error' => 'Unbekanntes Anfrageformat. Gegenstelle und TX9 auf denselben Stand bringen.']);
 
         return;
     }
@@ -272,7 +275,7 @@ function probe_check(string $target, array $check): array
             if ($conn === null) {
                 return ['reachable' => false, 'error' => $error];
             }
-            fwrite($conn, "GET {$path} HTTP/1.0\r\nHost: {$host}\r\nUser-Agent: CENX-Firewall-Probe\r\nConnection: close\r\n\r\n");
+            fwrite($conn, "GET {$path} HTTP/1.0\r\nHost: {$host}\r\nUser-Agent: TX9-Firewall-Probe\r\nConnection: close\r\n\r\n");
             $response = probe_read($conn, 16384);
             fclose($conn);
             [$status, $body] = probe_http_parse($response);
@@ -295,7 +298,7 @@ function probe_check(string $target, array $check): array
             $key = base64_encode(random_bytes(16));
             fwrite($conn, "GET {$path} HTTP/1.1\r\nHost: {$host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: sip\r\n"
-                . "User-Agent: CENX-Firewall-Probe\r\n\r\n");
+                . "User-Agent: TX9-Firewall-Probe\r\n\r\n");
             [$status] = probe_http_parse(probe_read($conn, 4096, true));
             fclose($conn);
 
@@ -397,7 +400,7 @@ function probe_connect(string $uri): array
 
 /**
  * TCP verbinden, dann TLS aushandeln. Zertifikate werden absichtlich nicht
- * geprüft: Es geht um Erreichbarkeit, die Zuordnung prüft CENX über den Fingerabdruck.
+ * geprüft: Es geht um Erreichbarkeit, die Zuordnung prüft TX9 über den Fingerabdruck.
  *
  * @return array{0: resource|null, 1: string, 2: bool|null, 3: string} Verbindung, Fehler, TLS ok (null = kein TCP), Fingerabdruck
  */
@@ -481,16 +484,16 @@ function probe_options($conn, string $target, string $transport): string
     return "OPTIONS sip:{$target} SIP/2.0\r\n"
         . "Via: SIP/2.0/{$transport} {$local};branch=z9hG4bK{$id};rport\r\n"
         . "Max-Forwards: 70\r\n"
-        . "From: <sip:cenx-probe@{$local}>;tag={$id}\r\n"
+        . "From: <sip:tx9-probe@{$local}>;tag={$id}\r\n"
         . "To: <sip:{$target}>\r\n"
-        . "Call-ID: {$id}@cenx-probe\r\n"
+        . "Call-ID: {$id}@tx9-probe\r\n"
         . "CSeq: 1 OPTIONS\r\n"
-        . "User-Agent: CENX-Firewall-Probe\r\n"
+        . "User-Agent: TX9-Firewall-Probe\r\n"
         . "Content-Length: 0\r\n\r\n";
 }
 
 /**
- * SIP-ALG-Test: Das Test-INVITE von CENX so zurückschicken, wie es hier ankam.
+ * SIP-ALG-Test: Das Test-INVITE von TX9 so zurückschicken, wie es hier ankam.
  * Nur für Pakete mit gültiger Signatur, damit die Gegenstelle kein offener Reflektor ist.
  *
  * @param resource $udp
@@ -502,9 +505,12 @@ function probe_alg_echo($udp, string $token, array &$seen): void
     if (!is_string($packet) || $packet === '' || strlen($packet) > 4000) {
         return;
     }
-    if (!preg_match('/^X-Cenx-Probe:[ \t]*([0-9a-f-]+)\.([0-9a-f]{64})[ \t\r]*$/mi', $packet, $m)) {
+    // Server mit älterem Stand (vor der Umbenennung) senden X-Cenx-Probe und erwarten X-Cenx-Echo
+    if (!preg_match('/^X-(Tx9|Cenx)-Probe:[ \t]*([0-9a-f-]+)\.([0-9a-f]{64})[ \t\r]*$/mi', $packet, $match)) {
         return;
     }
+    $echoName = $match[1];
+    $m = [1 => $match[2], 2 => $match[3]];
     if (!hash_equals(hash_hmac('sha256', 'alg:' . $m[1], $token), $m[2])) {
         return;
     }
@@ -518,11 +524,11 @@ function probe_alg_echo($udp, string $token, array &$seen): void
     $copy = '';
     foreach (preg_split('/\r?\n/', $packet) ?: [] as $line) {
         if (preg_match('/^(Via|From|To|Call-ID|CSeq):/i', $line)) {
-            $copy .= $line . (stripos($line, 'To:') === 0 ? ';tag=cenxprobe' : '') . "\r\n";
+            $copy .= $line . (stripos($line, 'To:') === 0 ? ';tag=tx9probe' : '') . "\r\n";
         }
     }
     $answer = "SIP/2.0 486 Busy Here\r\n" . $copy
-        . 'X-Cenx-Echo: ' . base64_encode($packet) . "\r\n"
+        . 'X-' . $echoName . '-Echo: ' . base64_encode($packet) . "\r\n"
         . "Content-Length: 0\r\n\r\n";
     @stream_socket_sendto($udp, $answer, 0, (string) $peer);
     probe_log(probe_peer_ip((string) $peer) . ': SIP-ALG-Test beantwortet');

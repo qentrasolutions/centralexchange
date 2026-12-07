@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Import\ThreeCx;
+namespace Tx9\Import\ThreeCx;
 
 use RuntimeException;
 

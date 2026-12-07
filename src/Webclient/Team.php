@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Auth\UserProfile;
-use Cenx\Pbx\PbxEngine;
+use Tx9\Auth\UserProfile;
+use Tx9\Pbx\PbxEngine;
 use PDO;
 
 /**
@@ -128,7 +128,7 @@ final class Team
         }
         $lots = [];
         foreach ($this->pdo->query('SELECT id, name FROM parking_lots')->fetchAll() as $row) {
-            $lots['cenx-lot-' . (int) $row['id']] = (string) $row['name'];
+            $lots['tx9-lot-' . (int) $row['id']] = (string) $row['name'];
         }
         $out = [];
         foreach ($calls as $call) {

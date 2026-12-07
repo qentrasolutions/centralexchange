@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Provisioning;
+namespace Tx9\Tests\Unit\Provisioning;
 
-use Cenx\Provisioning\MobileProvisioning;
+use Tx9\Provisioning\MobileProvisioning;
 use PHPUnit\Framework\TestCase;
 
 final class MobileProvisioningTest extends TestCase
@@ -27,7 +27,7 @@ final class MobileProvisioningTest extends TestCase
             'server' => 'https://pbx.example.at',
             'label' => 'iPhone',
             'carddav' => 'https://pbx.example.at/carddav/',
-            'carddav_realm' => 'CENX',
+            'carddav_realm' => 'TX9',
         ];
     }
 
@@ -54,7 +54,7 @@ final class MobileProvisioningTest extends TestCase
         self::assertSame('1', $values['misc.transient_provisioning']);
         self::assertSame('carddav', $values['remote_contact_directory_0.type']);
         self::assertSame('https://pbx.example.at/carddav/', $values['remote_contact_directory_0.uri']);
-        self::assertSame('CENX', $values['auth_info_1.realm']);
+        self::assertSame('TX9', $values['auth_info_1.realm']);
     }
 
     public function testLinphoneKeepsRunningInBackgroundWithoutPush(): void
@@ -89,7 +89,7 @@ final class MobileProvisioningTest extends TestCase
     public function testJsonFormat(): void
     {
         $json = MobileProvisioning::json(self::account(['srtp' => false, 'transport' => 'udp', 'port' => 5060]));
-        self::assertSame('cenx-mobile/1', $json['format']);
+        self::assertSame('tx9-mobile/1', $json['format']);
         self::assertSame('pbx.example.at:5060', $json['sip']['proxy']);
         self::assertSame('off', $json['sip']['srtp']);
         self::assertSame('https://pbx.example.at/carddav/', $json['contacts']['url']);

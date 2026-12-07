@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Asterisk\ParkConferenceGenerator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Pbx\PbxEngine;
+use Tx9\Asterisk\ParkConferenceGenerator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Pbx\PbxEngine;
 use PDO;
 use RuntimeException;
 
@@ -117,8 +117,8 @@ final class ConferenceController
         }
         try {
             $this->engine->originate(
-                'Local/' . $number . '@cenx-forward-' . (string) $ext['number'] . '/n',
-                'cenx-conf-' . (int) $room['id'],
+                'Local/' . $number . '@tx9-forward-' . (string) $ext['number'] . '/n',
+                'tx9-conf-' . (int) $room['id'],
                 'invited',
                 sprintf('"%s" <%s>', str_replace('"', '', (string) $room['name']), (string) $room['number']),
             );

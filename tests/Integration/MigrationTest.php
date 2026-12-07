@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Database\Migrator;
+use Tx9\Database\Migrator;
 use PDO;
 use PDOException;
 

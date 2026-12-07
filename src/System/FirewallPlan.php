@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\System;
+namespace Tx9\System;
 
-use Cenx\Network\Cidr;
-use Cenx\Network\NetworkSettings;
+use Tx9\Network\Cidr;
+use Tx9\Network\NetworkSettings;
 
 /**
  * Übersetzt die Firewall-Einstellungen in ufw-Aufrufe (NF-SEC-05).
  *
- * CENX verwaltet die Firewall vollständig: Beim Anwenden wird ufw
+ * TX9 verwaltet die Firewall vollständig: Beim Anwenden wird ufw
  * zurückgesetzt und neu aufgebaut. SSH bleibt immer offen, damit sich
  * niemand aussperrt; Port 80 bleibt offen für Let's Encrypt.
  */
@@ -30,24 +30,24 @@ final class FirewallPlan
             ['ufw', '--force', 'reset'],
             ['ufw', 'default', 'deny', 'incoming'],
             ['ufw', 'default', 'allow', 'outgoing'],
-            ['ufw', 'allow', $settings->sshPort . '/tcp', 'comment', 'CENX SSH'],
-            ['ufw', 'allow', '80/tcp', 'comment', 'CENX HTTP ACME'],
+            ['ufw', 'allow', $settings->sshPort . '/tcp', 'comment', 'TX9 SSH'],
+            ['ufw', 'allow', '80/tcp', 'comment', 'TX9 HTTP ACME'],
         ];
-        foreach (self::rule($settings->adminNets, 'tcp', '443', 'CENX Webinterface') as $rule) {
+        foreach (self::rule($settings->adminNets, 'tcp', '443', 'TX9 Webinterface') as $rule) {
             $commands[] = $rule;
         }
         $sip = (string) $settings->sipPort;
         $tls = (string) $settings->sipTlsPort;
         foreach ([['udp', $sip], ['tcp', $sip], ['tcp', $tls]] as [$proto, $port]) {
-            foreach (self::rule($settings->sipNets, $proto, $port, 'CENX SIP') as $rule) {
+            foreach (self::rule($settings->sipNets, $proto, $port, 'TX9 SIP') as $rule) {
                 $commands[] = $rule;
             }
         }
         // Sprache kommt von Telefonen und Providern mit wechselnden Adressen: immer offen.
-        $commands[] = ['ufw', 'allow', $settings->rtpStart . ':' . $settings->rtpEnd . '/udp', 'comment', 'CENX RTP'];
+        $commands[] = ['ufw', 'allow', $settings->rtpStart . ':' . $settings->rtpEnd . '/udp', 'comment', 'TX9 RTP'];
         // Videokonferenzen: Medien der Jitsi-Videobridge, ebenfalls von überall
         if ($jitsiPort !== null && $jitsiPort >= 1024 && $jitsiPort <= 65535) {
-            $commands[] = ['ufw', 'allow', $jitsiPort . '/udp', 'comment', 'CENX Jitsi'];
+            $commands[] = ['ufw', 'allow', $jitsiPort . '/udp', 'comment', 'TX9 Jitsi'];
         }
         $commands[] = ['ufw', '--force', 'enable'];
 

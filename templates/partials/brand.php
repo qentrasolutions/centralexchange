@@ -9,5 +9,5 @@ $logoVersion ??= null;
 <?php if ($logoVersion !== null) : ?>
     <img class="brand-logo" src="/branding/logo?v=<?= e($logoVersion) ?>" alt="">
 <?php else : ?>
-    <span class="brand-mark" aria-hidden="true">CENX</span>
+    <span class="brand-mark" aria-hidden="true">TX9</span>
 <?php endif; ?>

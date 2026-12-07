@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration\Backup;
+namespace Tx9\Tests\Integration\Backup;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Backup\Process;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Tests\Integration\DatabaseTestCase;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Backup\Process;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Tests\Integration\DatabaseTestCase;
 
 /**
  * Seite Backup und Wiederherstellung im Admin-Webinterface.
@@ -37,7 +37,7 @@ final class BackupWebTest extends DatabaseTestCase
         $users->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
         $users->create('tel', 'tel@example.at', 'Toni Telefonie', 'geheim-123', Role::TelephonyAdmin);
 
-        $this->root = sys_get_temp_dir() . '/cenx-web-' . bin2hex(random_bytes(4));
+        $this->root = sys_get_temp_dir() . '/tx9-web-' . bin2hex(random_bytes(4));
         mkdir($this->root . '/backups', 0777, true);
         $this->session = new ArraySession();
         $this->kernel = new Kernel(
@@ -90,23 +90,23 @@ final class BackupWebTest extends DatabaseTestCase
         self::assertStringContainsString('nur Systemadministratoren', $this->get('/backup')->body);
         self::assertStringNotContainsString('Jetzt sichern', $this->get('/backup')->body);
         self::assertSame(403, $this->post('/backup/run')->status);
-        self::assertSame(403, $this->get('/backup/download', [], ['name' => 'cenx-backup-20261201-023000.tar.gz'])->status);
+        self::assertSame(403, $this->get('/backup/download', [], ['name' => 'tx9-backup-20261201-023000.tar.gz'])->status);
         self::assertSame(0, (int) $this->pdo()->query('SELECT COUNT(*) FROM backup_jobs')->fetchColumn());
     }
 
     public function testDownloadOnlyServesBackupFiles(): void
     {
-        file_put_contents($this->root . '/backups/cenx-backup-20261201-023000.tar.gz', 'ARCHIV');
+        file_put_contents($this->root . '/backups/tx9-backup-20261201-023000.tar.gz', 'ARCHIV');
         file_put_contents($this->root . '/geheim.txt', 'nein');
         $this->login('admin');
 
-        $response = $this->get('/backup/download', [], ['name' => 'cenx-backup-20261201-023000.tar.gz']);
+        $response = $this->get('/backup/download', [], ['name' => 'tx9-backup-20261201-023000.tar.gz']);
         self::assertSame(200, $response->status);
-        self::assertSame($this->root . '/backups/cenx-backup-20261201-023000.tar.gz', $response->file());
-        self::assertStringContainsString('attachment; filename="cenx-backup-20261201-023000.tar.gz"', (string) $response->header('Content-Disposition'));
+        self::assertSame($this->root . '/backups/tx9-backup-20261201-023000.tar.gz', $response->file());
+        self::assertStringContainsString('attachment; filename="tx9-backup-20261201-023000.tar.gz"', (string) $response->header('Content-Disposition'));
 
         self::assertSame(404, $this->get('/backup/download', [], ['name' => '../geheim.txt'])->status);
-        self::assertSame(404, $this->get('/backup/download', [], ['name' => 'cenx-backup-20261201-023001.tar.gz'])->status);
+        self::assertSame(404, $this->get('/backup/download', [], ['name' => 'tx9-backup-20261201-023001.tar.gz'])->status);
     }
 
     public function testScheduleIsValidatedAndSaved(): void
@@ -136,7 +136,7 @@ final class BackupWebTest extends DatabaseTestCase
         $this->login('admin');
         $target = [
             'type' => 'webdav', 'name' => 'Nextcloud', 'enabled' => '1', 'keep_count' => '7', 'verify_tls' => '1',
-            'url' => 'https://cloud.example.at/remote.php/dav/files/anna/CENX/', 'username' => 'anna', 'password' => 'Pa55-wort',
+            'url' => 'https://cloud.example.at/remote.php/dav/files/anna/TX9/', 'username' => 'anna', 'password' => 'Pa55-wort',
         ];
 
         $refused = $this->post('/backup/targets/save', $target);
@@ -155,13 +155,13 @@ final class BackupWebTest extends DatabaseTestCase
         $form = $this->get('/backup/targets/edit', [], ['id' => (string) $row['id']])->body;
         self::assertStringContainsString('cloud.example.at', $form);
         self::assertStringNotContainsString('Pa55-wort', $form);
-        self::assertStringContainsString('https://cloud.example.at/remote.php/dav/files/anna/CENX/', $this->get('/backup')->body);
+        self::assertStringContainsString('https://cloud.example.at/remote.php/dav/files/anna/TX9/', $this->get('/backup')->body);
 
         // Bearbeiten ohne Passwort behält das gespeicherte
         $this->post('/backup/targets/save', ['id' => (string) $row['id'], 'password' => ''] + $target);
-        $repo = new \Cenx\Backup\Target\TargetRepository(
+        $repo = new \Tx9\Backup\Target\TargetRepository(
             $this->pdo(),
-            new \Cenx\Backup\SecretField(new \Cenx\Security\SecretBox(self::APP_KEY)),
+            new \Tx9\Backup\SecretField(new \Tx9\Security\SecretBox(self::APP_KEY)),
             sys_get_temp_dir(),
         );
         self::assertSame('Pa55-wort', $repo->all()[0]['config']['password']);
@@ -182,30 +182,30 @@ final class BackupWebTest extends DatabaseTestCase
 
         file_put_contents($this->root . '/kein.tmp', 'PK zip');
         $files['archive']['tmp_name'] = $this->root . '/kein.tmp';
-        self::assertStringContainsString('keine CENX-Sicherung', $this->post('/backup/upload', ['confirm' => '1'], true, $files)->body);
+        self::assertStringContainsString('keine TX9-Sicherung', $this->post('/backup/upload', ['confirm' => '1'], true, $files)->body);
 
         $files['archive']['tmp_name'] = $file;
         $response = $this->post('/backup/upload', ['confirm' => '1'], true, $files);
         self::assertSame('/backup?notice=restore', $response->header('Location'));
         $job = $this->pdo()->query('SELECT type, archive FROM backup_jobs')->fetch();
         self::assertSame('restore', $job['type']);
-        self::assertMatchesRegularExpression('/^cenx-upload-\d{8}-\d{6}\.tar\.gz$/', $job['archive']);
+        self::assertMatchesRegularExpression('/^tx9-upload-\d{8}-\d{6}\.tar\.gz$/', $job['archive']);
         self::assertFileExists($this->root . '/backups/' . $job['archive']);
     }
 
     public function testRestoreOfLocalArchiveNeedsConfirmationAndPassphrase(): void
     {
-        file_put_contents($this->root . '/backups/cenx-backup-20261201-023000.tar.gz.enc', 'CENXENC1');
+        file_put_contents($this->root . '/backups/tx9-backup-20261201-023000.tar.gz.enc', 'TX9ENC1');
         $this->login('admin');
 
-        $page = $this->get('/backup/restore', [], ['name' => 'cenx-backup-20261201-023000.tar.gz.enc']);
+        $page = $this->get('/backup/restore', [], ['name' => 'tx9-backup-20261201-023000.tar.gz.enc']);
         self::assertStringContainsString('Passphrase der Sicherung', $page->body);
 
-        $missing = $this->post('/backup/restore', ['name' => 'cenx-backup-20261201-023000.tar.gz.enc', 'confirm' => '1']);
+        $missing = $this->post('/backup/restore', ['name' => 'tx9-backup-20261201-023000.tar.gz.enc', 'confirm' => '1']);
         self::assertStringContainsString('Passphrase angeben', $missing->body);
 
         $this->post('/backup/restore', [
-            'name' => 'cenx-backup-20261201-023000.tar.gz.enc', 'confirm' => '1', 'passphrase' => 'lange-passphrase-1',
+            'name' => 'tx9-backup-20261201-023000.tar.gz.enc', 'confirm' => '1', 'passphrase' => 'lange-passphrase-1',
         ]);
         $sealed = (string) $this->pdo()->query('SELECT passphrase FROM backup_jobs')->fetchColumn();
         self::assertStringStartsWith('sb1:', $sealed);

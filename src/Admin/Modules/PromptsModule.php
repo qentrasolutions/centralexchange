@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Asterisk\FeatureGenerator;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\AudioFile;
-use Cenx\Telephony\Destination;
-use Cenx\Telephony\FeatureCodes;
-use Cenx\Telephony\PromptInbox;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Asterisk\FeatureGenerator;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\AudioFile;
+use Tx9\Telephony\Destination;
+use Tx9\Telephony\FeatureCodes;
+use Tx9\Telephony\PromptInbox;
 use InvalidArgumentException;
 use PDO;
 

@@ -1,6 +1,6 @@
-# CENX
+# TX9
 
-CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser verwaltet und bedient wird. Sie läuft auf einem Linux-Server mit LAMP-Stack; Gespräche vermittelt eine dahinterliegende SIP-Engine (Asterisk). Grundlage ist das Lastenheft *CENX – IP-Telefonanlage mit Webinterface*; Anforderungs-IDs wie `F-UI-04` beziehen sich darauf.
+TX9 ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser verwaltet und bedient wird. Sie läuft auf einem Linux-Server mit LAMP-Stack; Gespräche vermittelt eine dahinterliegende SIP-Engine (Asterisk). Grundlage ist das Lastenheft *TX9 – IP-Telefonanlage mit Webinterface*; Anforderungs-IDs wie `F-UI-04` beziehen sich darauf.
 
 ![Dashboard des Admin-Webinterface](docs/dashboard.png)
 
@@ -28,7 +28,7 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Benutzerkonten mit Rolle, Nebenstelle, Profilbild und Firmendaten (Firma, Abteilung, Position, Standort, Telefon) | fertig |
 | Benutzer-Webclient `/app` (Lastenheft 5.12), Ausbaustufe 1: Browser-Telefon (WebRTC), Präsenz, Team, Anrufliste, Kontakte, Voicemail, Warteschlangen, Umleitungen | fertig, mit echtem Asterisk 20 und zwei Browsern getestet |
 | Auto-Provisioning der Tischtelefone: eigener Zugang je Telefon, zeitlich begrenzter Erstzugang, Hersteller-Dienste Yealink YMCS/RPS, Snom SRAPS und Grandstream GDMS, unbekannte Telefone mit „Hinzufügen“, Konfiguration neu laden und Neustart per Knopfdruck, Passwort der Telefon-Weboberfläche | fertig, Hersteller-Dienste noch nicht mit echten Konten getestet |
-| Smartphones per QR-Code verbinden (Webclient > Einstellungen): eigener Zugang und SIP-Endpunkt je Smartphone, Einmal-Adresse 15 Minuten gültig, Fernkonfiguration für Linphone (XML) und Format `cenx-mobile/1` (JSON) für die spätere App, Smartphone klingelt mit; Liste mit „Sperren“ unter Telefone. Telefonbuch (Nebenstellen, Firmen- und persönliche Kontakte) per CardDAV unter `/carddav/`, nur lesend, Anmeldung mit dem Zugang des Smartphones (Digest oder Basic); Linphone bekommt es als Kontaktverzeichnis mitgeliefert. Ohne Zertifikat melden sich Smartphones über TCP an (bleibt im Hintergrund verbunden). Linphone bekommt den Hintergrunddienst eingeschaltet (`keep_service_alive`, Start nach Neustart), weil Asterisk keine Push-Nachrichten senden kann; sonst beendet Android die App, und das Smartphone erscheint abgemeldet. Mit Zertifikat melden sich Smartphones über TLS an, und Gespräche sind Pflicht-verschlüsselt (SRTP, Schlüssel per SDES über TLS, AES-256 bevorzugt); Linphone prüft das Zertifikat samt Namen | fertig; Abruf, Wählplan und Sperren getestet, Linphone auf echtem Gerät steht aus |
+| Smartphones per QR-Code verbinden (Webclient > Einstellungen): eigener Zugang und SIP-Endpunkt je Smartphone, Einmal-Adresse 15 Minuten gültig, Fernkonfiguration für Linphone (XML) und Format `tx9-mobile/1` (JSON) für die spätere App, Smartphone klingelt mit; Liste mit „Sperren“ unter Telefone. Telefonbuch (Nebenstellen, Firmen- und persönliche Kontakte) per CardDAV unter `/carddav/`, nur lesend, Anmeldung mit dem Zugang des Smartphones (Digest oder Basic); Linphone bekommt es als Kontaktverzeichnis mitgeliefert. Ohne Zertifikat melden sich Smartphones über TCP an (bleibt im Hintergrund verbunden). Linphone bekommt den Hintergrunddienst eingeschaltet (`keep_service_alive`, Start nach Neustart), weil Asterisk keine Push-Nachrichten senden kann; sonst beendet Android die App, und das Smartphone erscheint abgemeldet. Mit Zertifikat melden sich Smartphones über TLS an, und Gespräche sind Pflicht-verschlüsselt (SRTP, Schlüssel per SDES über TLS, AES-256 bevorzugt); Linphone prüft das Zertifikat samt Namen | fertig; Abruf, Wählplan und Sperren getestet, Linphone auf echtem Gerät steht aus |
 | Telefonbuch: Firmentelefonbuch und persönliches Telefonbuch je Konto, am Tischtelefon (Yealink, Snom, Grandstream), im Webclient und über `/app/api/contacts` für die spätere App; Recht „Firmentelefonbuch bearbeiten“ je Konto | fertig |
 | Videokonferenzen mit Jitsi Meet (bis 12 Personen): Meetings im Webclient, Einladungslinks für Gäste, Firmenlogo im Meeting, Installation per `install.sh`, Einstellungen > Videokonferenzen | fertig; Webclient, Gastseite und Token getestet, Einrichtung von Jitsi auf echtem Server steht aus |
 | Filter in der Team-Ansicht des Webclients wie bei 3CX: Alle, Favoriten, nach Abteilung gruppiert oder genau eine Abteilung (mit Anzahl). Abteilungen sind die Gruppen (Admin > Gruppen, beim 3CX-Import aus den 3CX-Gruppen übernommen) und das Feld „Abteilung“ im Benutzerkonto; die Wahl merkt sich der Browser | fertig |
@@ -38,12 +38,12 @@ CENX ist eine selbst betriebene IP-Telefonanlage, die vollständig im Browser ve
 | Let's-Encrypt-Zertifikat, NAT, Firewall (ufw) und fail2ban im Webinterface (NF-SEC-01, NF-SEC-05, NF-SEC-06, S-03) | fertig |
 | SIP-Ports einstellbar (Einstellungen > Netzwerk): SIP über UDP/TCP (Standard 5060) und TLS (Standard 5061); gelten für Asterisk, Server-Firewall (ufw), fail2ban, Provisionierung der Tischtelefone und Smartphones, Zugangsdaten und Firewall-Prüfung | fertig, Konfiguration mit Unit-Tests geprüft |
 | Gesprächsverschlüsselung: SIP über TLS 1.2 nur mit ECDHE und AEAD (AES-GCM, ChaCha20-Poly1305). SRTP ist Pflicht für Smartphones und für Tischtelefone, deren Telefone alle über TLS laufen (Yealink, Snom, Grandstream werden passend provisioniert); Browser nutzen DTLS-SRTP. Ohne Zertifikat bleibt alles unverschlüsselt, weil SDES-Schlüssel sonst lesbar wären. Ende-zu-Ende (ZRTP) geht über eine Anlage nicht, weil Asterisk die Medien selbst verarbeitet (Aufnahme, Konferenz, Halten) | fertig, Konfiguration mit Unit-Tests geprüft, Linphone am echten Gerät steht aus |
-| Firewall-Prüfung (Einstellungen > Firewall-Prüfung): öffentliche Adresse und NAT-Verhalten per STUN, DNS, Ports 80/443, SIP und SIP-TLS (die eingestellten Ports, Standard 5060/5061), RTP-Bereich und WebSocket von außen, SIP-ALG-Erkennung. Prüfungen von außen über eine Gegenstelle `bin/cenx-firewall-probe` auf einem fremden Rechner; ohne sie „nicht geprüft“ statt falschem OK | fertig, mit nachgestellten Diensten und Gegenstelle getestet |
+| Firewall-Prüfung (Einstellungen > Firewall-Prüfung): öffentliche Adresse und NAT-Verhalten per STUN, DNS, Ports 80/443, SIP und SIP-TLS (die eingestellten Ports, Standard 5060/5061), RTP-Bereich und WebSocket von außen, SIP-ALG-Erkennung. Prüfungen von außen über eine Gegenstelle `bin/tx9-firewall-probe` auf einem fremden Rechner; ohne sie „nicht geprüft“ statt falschem OK | fertig, mit nachgestellten Diensten und Gegenstelle getestet |
 | E-Mail-Versand (Einstellungen > E-Mail): eigener SMTP-Client mit STARTTLS/SSL und Anmeldung, Testnachricht mit Serverantwort, Warteschlange mit Wiederholungen. Sprachnachrichten als WAV-Anhang an die Adresse der Nebenstelle, verpasste Anrufe je Nebenstelle, Systembenachrichtigungen aus dem Ereignisprotokoll (fehlgeschlagene Sicherung, ablaufendes Zertifikat …) an die Administratoren | fertig, Sprachnachricht per E-Mail mit echtem Asterisk 20 getestet |
 | Fax (Fax): Faxboxen mit Absenderkennung und Kopfzeile als Ziel eingehender Regeln oder mit interner Nummer, Empfang mit ReceiveFax (T.38, Rückfall auf G.711), Zustellung als PDF per E-Mail und im Webclient, Versand aus dem Webclient per PDF-Upload und per Mail-to-Fax, Faxjournal mit Status, Wiederholversuchen, erneut senden und abbrechen, Mitglieder je Box als Berechtigung, T.38 je SIP-Trunk. Details unter [Fax](#fax) | fertig; Senden und Empfangen über G.711 und T.38 mit echtem Asterisk 20 (Schleife über einen SIP-Trunk) getestet, echte Faxgeräte und Anbieter stehen aus |
-| Knotenverbund (M-KNO, B-SW-01/02): mehrere CENX-Anlagen als Knoten mit eigenem Nummernbereich, gegenseitiges Finden und Melden der erreichbaren Nummern (Asterisk sieht Änderungen ohne Neuladen), Abgleich von Firmentelefonbuch, Funktionscodes und Sperrliste ohne Datenbank-Cluster, lokaler Weiterbetrieb bei Trennung und selbstständiges Wiederfinden, Ausweich-Knoten für Tischtelefone und Linphone. Details unter [Knotenverbund](#knotenverbund) | fertig, mit drei Knoten und zwei echten Asterisk 20 getestet; Ausweich-Einstellungen an echten Tischtelefonen stehen aus |
+| Knotenverbund (M-KNO, B-SW-01/02): mehrere TX9-Anlagen als Knoten mit eigenem Nummernbereich, gegenseitiges Finden und Melden der erreichbaren Nummern (Asterisk sieht Änderungen ohne Neuladen), Abgleich von Firmentelefonbuch, Funktionscodes und Sperrliste ohne Datenbank-Cluster, lokaler Weiterbetrieb bei Trennung und selbstständiges Wiederfinden, Ausweich-Knoten für Tischtelefone und Linphone. Details unter [Knotenverbund](#knotenverbund) | fertig, mit drei Knoten und zwei echten Asterisk 20 getestet; Ausweich-Einstellungen an echten Tischtelefonen stehen aus |
 | Backup und Wiederherstellung (F-ADM-05): Export der ganzen Anlage, Zeitplan, Verschlüsselung, Cloud- und Netzwerkziele | fertig |
-| Umstieg von 3CX (Backup > Aus 3CX übernehmen): 3CX-v18-Sicherung (ZIP) hochladen oder mit `bin/cenx import:3cx` einlesen, Vorschau mit Auswahl je Eintrag, Übernahme von Nebenstellen, Gruppen, Klingelgruppen (Paging als Durchsage-Gruppe), Warteschlangen, Sprachmenüs mit Ansagen, Mailbox-Begrüßungen, SIP-Trunks, Durchwahlen mit Bürozeiten-Ziel, ausgehenden Regeln, Telefonen (Yealink, Snom, Grandstream) und Kontakten; Bericht über alles, was nicht übertragbar ist. Siehe [docs/import-3cx.md](docs/import-3cx.md) | fertig; mit einer echten 3CX-18-Sicherung geprüft, Sprachmenü-Tasten und Warteschlangen nur mit nachgebauten Daten |
+| Umstieg von 3CX (Backup > Aus 3CX übernehmen): 3CX-v18-Sicherung (ZIP) hochladen oder mit `bin/tx9 import:3cx` einlesen, Vorschau mit Auswahl je Eintrag, Übernahme von Nebenstellen, Gruppen, Klingelgruppen (Paging als Durchsage-Gruppe), Warteschlangen, Sprachmenüs mit Ansagen, Mailbox-Begrüßungen, SIP-Trunks, Durchwahlen mit Bürozeiten-Ziel, ausgehenden Regeln, Telefonen (Yealink, Snom, Grandstream) und Kontakten; Bericht über alles, was nicht übertragbar ist. Siehe [docs/import-3cx.md](docs/import-3cx.md) | fertig; mit einer echten 3CX-18-Sicherung geprüft, Sprachmenü-Tasten und Warteschlangen nur mit nachgebauten Daten |
 | Zwei Designs zum Umschalten: klassisch (bisher) und modern (schwarze Kopfleiste, kräftige Schrift, kantige Flächen); Wahl je Konto über die Kopfleiste, Mein Konto oder das Statusmenü im Webclient, gilt für Admin-Webinterface, Webclient (hell/dunkel) und Anmeldung. Umgesetzt als Theme-Schicht `modern-*.css`, die nur unter `<html data-design="modern">` greift | fertig |
 | Farbschemen ohne CSS (Einstellungen > Farben): fertige Schemen Feldgrau, Oliv, Sand, Marine, Anthrazit, eigene Farben per Farbwähler mit Vorschau und Kontrastprüfung (WCAG AA); Nachtmodus je Browser (Mond in der Kopfleiste, Mein Konto, Statusmenü im Webclient) mit den Schemen Nacht gedämpft, Marine Nacht und Nachtsicht Rotlicht. Gilt für Admin-Webinterface, Anmeldung und Webclient in beiden Designs; ausgeliefert als erzeugtes `/theme.css` | fertig |
 | Mehrsprachigkeit (F-ADM-08): Deutsch und Englisch, weitere Sprachen per Sprachdatei | fertig für alle Seiten; Protokolle des Backup-Dienstes bleiben deutsch |
@@ -57,10 +57,10 @@ flowchart LR
         W[Benutzer-Webclient /app<br/>inkl. WebRTC]
     end
     subgraph Server["Linux-Server (Debian/Ubuntu LTS)"]
-        AP[Apache 2.4 + PHP 8.2+<br/>CENX]
+        AP[Apache 2.4 + PHP 8.2+<br/>TX9]
         DB[(MariaDB<br/>Konfiguration, Benutzer, CDR)]
         AST[Asterisk 20 LTS<br/>SIP, RTP, Voicemail]
-        CFG[/erzeugte Dateien<br/>/etc/asterisk/cenx/]
+        CFG[/erzeugte Dateien<br/>/etc/asterisk/tx9/]
     end
     T[SIP-Provider]
     P[Tischtelefone, Apps]
@@ -79,7 +79,7 @@ flowchart LR
 Die Aufteilung folgt RB-02 bis RB-04 des Lastenhefts:
 
 - **Die Datenbank ist die einzige Quelle der Wahrheit.** Nebenstellen, Trunks und Durchwahlen liegen in MariaDB. Konfigurationsdateien für Asterisk werden im Regelbetrieb nicht von Hand bearbeitet.
-- **Das Webinterface erzeugt daraus die Asterisk-Dateien** (`pjsip.conf`, `extensions.conf`, `voicemail.conf`) in `/etc/asterisk/cenx/` und stößt über AMI ein Reload an. Die feste Grundkonfiguration unter `deploy/asterisk/` bindet sie per `#include` ein.
+- **Das Webinterface erzeugt daraus die Asterisk-Dateien** (`pjsip.conf`, `extensions.conf`, `voicemail.conf`) in `/etc/asterisk/tx9/` und stößt über AMI ein Reload an. Die feste Grundkonfiguration unter `deploy/asterisk/` bindet sie per `#include` ein.
 - **Gespräche laufen nur über Asterisk.** Fällt Apache oder PHP aus, telefoniert die Anlage weiter (NF-VER-03).
 - **Live-Status** (Registrierungen, laufende Gespräche) holt das Webinterface über die Schnittstelle `PbxEngine`. Bis die Asterisk-Anbindung steht, liefert `NullEngine` ehrlich „nicht verbunden“.
 
@@ -88,7 +88,7 @@ Die Aufteilung folgt RB-02 bis RB-04 des Lastenhefts:
 | Entscheidung | Begründung |
 | --- | --- |
 | **Asterisk** als SIP-Engine (statt FreeSWITCH) | In Ubuntu 24.04 LTS als Paket enthalten (Asterisk 20 LTS), AMI ist gut dokumentiert, `cdr_adaptive_odbc` schreibt Gesprächsdaten direkt in die Anwendungsdatenbank. Große Community im DACH-Raum. |
-| **Erzeugte Konfigurationsdateien statt PJSIP Realtime** | Ursprünglich waren Realtime-Views geplant. Dateien haben im Test überzeugt: Asterisk telefoniert weiter, auch wenn die Datenbank ausfällt (NF-VER-03), die erzeugte Konfiguration ist mit `bin/cenx asterisk:show` lesbar, der Generator ist eine reine Funktion und vollständig unit-getestet, und es braucht kein ODBC für die Konfiguration. Jeder Wert wird vor dem Schreiben geprüft, damit kein Name Optionen einschleusen kann. |
+| **Erzeugte Konfigurationsdateien statt PJSIP Realtime** | Ursprünglich waren Realtime-Views geplant. Dateien haben im Test überzeugt: Asterisk telefoniert weiter, auch wenn die Datenbank ausfällt (NF-VER-03), die erzeugte Konfiguration ist mit `bin/tx9 asterisk:show` lesbar, der Generator ist eine reine Funktion und vollständig unit-getestet, und es braucht kein ODBC für die Konfiguration. Jeder Wert wird vor dem Schreiben geprüft, damit kein Name Optionen einschleusen kann. |
 | **PHP 8.2+ ohne Framework**, Composer für Autoload, Entwicklungswerkzeuge und eine einzige Laufzeitbibliothek (`bacon/bacon-qr-code` für den QR-Code beim zweiten Faktor) | Möglichst wenige Abhängigkeiten, die gepflegt oder sicherheitsgeprüft werden müssen; leicht auf jedem LAMP-Server installierbar. Router, Session, CSRF und Templates sind klein und vollständig getestet. Wächst der Umfang stark, ist ein späterer Umstieg auf Symfony-Komponenten möglich. |
 | **Eigene Tabellen statt Asterisk-Originaltabellen** | Das Schema bildet die Fachsicht ab (Nebenstelle, Trunk, Durchwahl). Ausnahme ist `cdr`, das bewusst dem Asterisk-Standard folgt. |
 | **Eine Benutzertabelle für Admin und Webclient** | Rollen aus Lastenheft Abschnitt 3 (`system_admin`, `telephony_admin`, `supervisor`, `reception`, `user`). Nur die ersten drei dürfen ins Admin-Webinterface. |
@@ -146,12 +146,12 @@ Nächste Ausbaustufen: Echtzeitdienst über WebSocket, Dateien im Chat, Audio- u
 Video-Meetings bis 12 Personen laufen über [Jitsi Meet](https://jitsi.org/jitsi-meet/), das `install.sh` auf demselben Server mitinstalliert. Einwahl per Telefon und reine Telefonkonferenzen bleiben bei Asterisk.
 
 - **Webclient > Meet:** Meetings anlegen oder sofort starten, beitreten (Jitsi läuft eingebettet im Webclient weiter, auch beim Wechsel in andere Ansichten), Einladungslink kopieren, Link erneuern, löschen.
-- **Gäste** öffnen den Einladungslink `https://<cenx>/meet/<code>`, geben ihren Namen ein und sind im Meeting, ohne Konto. Wer mit einem CENX-Konto angemeldet ist, kommt über denselben Link als Moderator hinein.
-- **Zugang nur mit Token:** Jitsi ist auf Token-Anmeldung (`jitsi-meet-tokens`) gestellt. CENX stellt für jeden Beitritt ein HS256-Token aus, das nur für den einen Raum gilt (`Cenx\Meet\MeetingToken`). Konten sind Moderatoren, Gäste nicht. Aufnahme, Streaming und Wählen nach außen sind im Token abgeschaltet.
-- **Firmenlogo:** Jitsi zeigt dasselbe Logo wie Webinterface und Webclient (Einstellungen > Allgemein). CENX liefert es per dynamischem Branding (`/meet/branding`); läuft Jitsi auf demselben Server, holt Jitsi Logo und Branding über `127.0.0.1`, ganz ohne zusätzliche Einstellung. Die Gastseite und der eingebettete Raum zeigen das Logo zusätzlich in der Kopfzeile.
-- **Einstellungen > Videokonferenzen** (Systemadministratoren): an/aus, Adresse des Jitsi-Servers, Teilnehmer je Meeting (Standard 12), Gäste erlaubt, Logo an/aus, App-ID und Token-Geheimnis (verschlüsselt mit `app_key` gespeichert, nie im Protokoll), Medien-Port der Videobridge. Beim Speichern trägt `cenx-system jitsi-apply` die Werte in Prosody (Token-Pflicht, `muc_max_occupants`), Videobridge (Port) und die Jitsi-Oberfläche ein und öffnet den Port in der Server-Firewall, wenn CENX sie verwaltet. Alle Änderungen stehen in markierten Abschnitten („CENX begin/end“), der Rest der Jitsi-Konfiguration bleibt unberührt.
+- **Gäste** öffnen den Einladungslink `https://<tx9>/meet/<code>`, geben ihren Namen ein und sind im Meeting, ohne Konto. Wer mit einem TX9-Konto angemeldet ist, kommt über denselben Link als Moderator hinein.
+- **Zugang nur mit Token:** Jitsi ist auf Token-Anmeldung (`jitsi-meet-tokens`) gestellt. TX9 stellt für jeden Beitritt ein HS256-Token aus, das nur für den einen Raum gilt (`Tx9\Meet\MeetingToken`). Konten sind Moderatoren, Gäste nicht. Aufnahme, Streaming und Wählen nach außen sind im Token abgeschaltet.
+- **Firmenlogo:** Jitsi zeigt dasselbe Logo wie Webinterface und Webclient (Einstellungen > Allgemein). TX9 liefert es per dynamischem Branding (`/meet/branding`); läuft Jitsi auf demselben Server, holt Jitsi Logo und Branding über `127.0.0.1`, ganz ohne zusätzliche Einstellung. Die Gastseite und der eingebettete Raum zeigen das Logo zusätzlich in der Kopfzeile.
+- **Einstellungen > Videokonferenzen** (Systemadministratoren): an/aus, Adresse des Jitsi-Servers, Teilnehmer je Meeting (Standard 12), Gäste erlaubt, Logo an/aus, App-ID und Token-Geheimnis (verschlüsselt mit `app_key` gespeichert, nie im Protokoll), Medien-Port der Videobridge. Beim Speichern trägt `tx9-system jitsi-apply` die Werte in Prosody (Token-Pflicht, `muc_max_occupants`), Videobridge (Port) und die Jitsi-Oberfläche ein und öffnet den Port in der Server-Firewall, wenn TX9 sie verwaltet. Alle Änderungen stehen in markierten Abschnitten („TX9 begin/end“), der Rest der Jitsi-Konfiguration bleibt unberührt.
 
-Installation: `install.sh` fragt nach einem eigenen Namen für Jitsi (z. B. `meet.firma.at`, braucht einen DNS-Eintrag auf den Server). Ohne Rückfrage: `sudo CENX_JITSI=meet.firma.at ./install.sh` bzw. `--no-jitsi`. Jitsi richtet sich als zweite Apache-Site ein (kein nginx), zunächst mit selbst signiertem Zertifikat; **Einstellungen > Zertifikat** holt danach ein Let's-Encrypt-Zertifikat für beide Namen und setzt es auch bei Jitsi ein. Zusätzlich weiterzuleiten: UDP 20500 (Medien der Videobridge, liegt bewusst außerhalb des RTP-Bereichs von Asterisk). Ein eigener Jitsi-Server geht ebenso: dort `jitsi-meet-tokens` mit derselben App-ID und demselben Geheimnis einrichten und in der `config.js` `dynamicBrandingUrl: 'https://<cenx>/meet/branding'` setzen.
+Installation: `install.sh` fragt nach einem eigenen Namen für Jitsi (z. B. `meet.firma.at`, braucht einen DNS-Eintrag auf den Server). Ohne Rückfrage: `sudo TX9_JITSI=meet.firma.at ./install.sh` bzw. `--no-jitsi`. Jitsi richtet sich als zweite Apache-Site ein (kein nginx), zunächst mit selbst signiertem Zertifikat; **Einstellungen > Zertifikat** holt danach ein Let's-Encrypt-Zertifikat für beide Namen und setzt es auch bei Jitsi ein. Zusätzlich weiterzuleiten: UDP 20500 (Medien der Videobridge, liegt bewusst außerhalb des RTP-Bereichs von Asterisk). Ein eigener Jitsi-Server geht ebenso: dort `jitsi-meet-tokens` mit derselben App-ID und demselben Geheimnis einrichten und in der `config.js` `dynamicBrandingUrl: 'https://<tx9>/meet/branding'` setzen.
 
 ## Zwei-Faktor-Anmeldung
 
@@ -216,8 +216,8 @@ Die Berechtigung prüft der Wählplan selbst (Stufe als Endpunkt-Variable, erlau
 Unter **Nebenstellen → bearbeiten → „Follow Me“** oder im Webclient unter **Einstellungen** trägt man bis zu sechs Ziele mit eigener Klingeldauer ein: interne Nebenstellen oder externe Nummern (mit Amtsholung oder als `+43…`). Zuerst klingeln immer die eigenen Geräte; danach die Ziele der Reihe nach, oder alles gleichzeitig. Interne Ziele klingeln direkt auf ihren Geräten (ohne deren Umleitung oder Mailbox). Externe Ziele wählen mit der Berechtigung und Rufnummer der Nebenstelle; mit „Externe Ziele nehmen mit Taste 1 an“ muss der Angerufene 1 drücken, sonst klingelt es beim nächsten Ziel weiter, damit keine Handy-Mailbox den Anruf annimmt. Nimmt niemand ab, gilt wie sonst „Bei Nichtmelden“ bzw. die Mailbox. „Sofort umleiten“ und „Nicht stören“ haben Vorrang. Mit `*21` schaltet man Follow Me am Telefon vorübergehend aus und wieder ein; Speichern im Webclient schaltet es wieder ein.
 
 ```bash
-bin/cenx asterisk:show extensions.conf   # erzeugte Datei ansehen
-bin/cenx asterisk:apply                  # schreiben und Asterisk neu laden (nur bei Änderungen)
+bin/tx9 asterisk:show extensions.conf   # erzeugte Datei ansehen
+bin/tx9 asterisk:apply                  # schreiben und Asterisk neu laden (nur bei Änderungen)
 ```
 
 ## Ansagen aufnehmen und verwenden
@@ -228,7 +228,7 @@ Alle Ansagen liegen in einer Bibliothek unter **Sprachmenü (IVR) → Ansagen un
 | --- | --- |
 | Datei hochladen | „Neu anlegen“, Namen vergeben, WAV, MP3, OGG oder FLAC wählen (höchstens 15 MB). sox wandelt in 8 kHz, 16 bit, mono um. |
 | Im Browser aufnehmen | „Neu anlegen“, „Aufnahme starten“, sprechen, „Aufnahme beenden“, anhören, „Speichern“. Braucht Mikrofon und HTTPS; der Browser liefert schon das Telefonformat. |
-| Per Telefon | Zuerst unter **Nebenstellen → bearbeiten → „Ansagen per Telefon aufnehmen“** freischalten. Dann `*77` wählen (Funktionscode, einstellbar), nach dem Piepton sprechen, mit `#` beenden. Die Aufnahme wird vorgespielt: `1` oder Auflegen speichert, `2` nimmt neu auf. `*77` + Nr. (z. B. `*775`) ersetzt die Ansage Nr. 5. Neue Aufnahmen übernimmt CENX jede Minute per Cron (`bin/cenx prompts:import`) oder sofort über „Jetzt übernehmen“. |
+| Per Telefon | Zuerst unter **Nebenstellen → bearbeiten → „Ansagen per Telefon aufnehmen“** freischalten. Dann `*77` wählen (Funktionscode, einstellbar), nach dem Piepton sprechen, mit `#` beenden. Die Aufnahme wird vorgespielt: `1` oder Auflegen speichert, `2` nimmt neu auf. `*77` + Nr. (z. B. `*775`) ersetzt die Ansage Nr. 5. Neue Aufnahmen übernimmt TX9 jede Minute per Cron (`bin/tx9 prompts:import`) oder sofort über „Jetzt übernehmen“. |
 
 Verwendung:
 
@@ -245,7 +245,7 @@ Eine Ansage, die noch verwendet wird, lässt sich nicht löschen.
 
 ## Benutzerkonten
 
-Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Cenx\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Mit **Firmentelefonbuch bearbeiten** darf ein Konto ohne Admin-Rolle im Webclient Einträge im Firmentelefonbuch anlegen, ändern und löschen (jede Änderung steht im Revisionsprotokoll). Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
+Unter **Benutzerkonten** legt ein Systemadministrator Konten an: Benutzername, E-Mail, Rolle, Passwort (mindestens 10 Zeichen), zugeordnete Nebenstelle und das Profil mit Bild (JPEG, PNG, GIF, WebP; wird auf 256 × 256 Pixel zugeschnitten und ohne Metadaten gespeichert), Vor- und Nachname, Firma, Abteilung, Position, Standort, Telefon geschäftlich und mobil. Dieselben Konten melden sich am Benutzer-Webclient an; `Tx9\Auth\UserProfile` liefert die Profildaten ohne Passwort und zweiten Faktor. Mit **Firmentelefonbuch bearbeiten** darf ein Konto ohne Admin-Rolle im Webclient Einträge im Firmentelefonbuch anlegen, ändern und löschen (jede Änderung steht im Revisionsprotokoll). Das eigene Konto und der letzte aktive Systemadministrator können nicht gelöscht, deaktiviert oder herabgestuft werden.
 
 ## Telefonbuch
 
@@ -255,7 +255,7 @@ Tischtelefone bekommen bei der Provisionierung beide Telefonbücher. „Persönl
 
 | Hersteller | Firmentelefonbuch | Persönliches Telefonbuch |
 | --- | --- | --- |
-| Yealink | Fernes Telefonbuch „CENX“ (`phonebook-yealink.xml`) | zweites fernes Telefonbuch „Persönlich“ (`phonebook-yealink-<mac>.xml`) |
+| Yealink | Fernes Telefonbuch „TX9“ (`phonebook-yealink.xml`) | zweites fernes Telefonbuch „Persönlich“ (`phonebook-yealink-<mac>.xml`) |
 | Snom | gemeinsam in `phonebook-snom-<mac>.xml` (Snom kennt nur ein Telefonbuch) | |
 | Grandstream | gemeinsam in `pb-<mac>/phonebook.xml` (Phonebook-XML-Download, P331) | |
 
@@ -263,14 +263,14 @@ Webclient und spätere App lesen und schreiben über dieselbe Schnittstelle: `GE
 
 ### Auto-Provisioning der Tischtelefone
 
-Jedes Telefon holt seine Konfiguration unter `https://<host>/provision/` mit **eigenem Zugang** (HTTP Basic: Benutzername ist die MAC-Adresse, das Passwort erzeugt CENX). Damit bekommt es nur seine eigene Konfiguration, sein persönliches Telefonbuch und das Firmentelefonbuch; Abrufe fremder Dateien werden abgelehnt und im Ereignisprotokoll vermerkt.
+Jedes Telefon holt seine Konfiguration unter `https://<host>/provision/` mit **eigenem Zugang** (HTTP Basic: Benutzername ist die MAC-Adresse, das Passwort erzeugt TX9). Damit bekommt es nur seine eigene Konfiguration, sein persönliches Telefonbuch und das Firmentelefonbuch; Abrufe fremder Dateien werden abgelehnt und im Ereignisprotokoll vermerkt.
 
 Neue Telefone kommen auf zwei Wegen zu ihrem Zugang (**Telefone → Provisionierung**):
 
-- **Hersteller-Dienst (Zero-Touch):** Mit hinterlegtem API-Zugang trägt CENX jedes angelegte Telefon beim Dienst des Herstellers ein. Yealink YMCS/RPS bekommt Adresse und Zugang je Telefon, Snom SRAPS die Einstellung `setting_server` mit Zugang. Grandstream GDMS bekommt das Gerät mit Seriennummer in den Standort; den Konfigurationsserver setzt man in GDMS einmal im Standort auf die Adresse mit Erstzugang.
+- **Hersteller-Dienst (Zero-Touch):** Mit hinterlegtem API-Zugang trägt TX9 jedes angelegte Telefon beim Dienst des Herstellers ein. Yealink YMCS/RPS bekommt Adresse und Zugang je Telefon, Snom SRAPS die Einstellung `setting_server` mit Zugang. Grandstream GDMS bekommt das Gerät mit Seriennummer in den Standort; den Konfigurationsserver setzt man in GDMS einmal im Standort auf die Adresse mit Erstzugang.
 - **Erstzugang:** der gemeinsame Zugang für DHCP-Option 66 oder die Eingabe am Telefon. Er gilt nur, solange er geöffnet ist (24 Stunden, verlängerbar), und nur für angelegte Telefone, die sich noch nie mit eigenem Zugang gemeldet haben. Die ausgelieferte Konfiguration enthält den eigenen Zugang (Yealink `static.auto_provision.server.*`, Snom `setting_server`, Grandstream P237/P1360/P1361), danach wechselt das Telefon von selbst. Bestehende Anlagen öffnen ihn nach dem Update für 14 Tage, damit bereits eingerichtete Telefone umsteigen.
 
-Telefone, die eine Konfiguration abrufen wollen, aber nicht angelegt sind, erscheinen unter **Telefone** als „Unbekannte Telefone“ mit Hersteller, Modell (aus der Kennung) und Adresse und lassen sich mit einem Klick übernehmen. **Konfiguration neu laden** und **Telefon neu starten** schicken ein SIP NOTIFY `check-sync` an das angemeldete Telefon (auch für alle Telefone auf einmal). Ein unter Provisionierung eingetragenes Passwort setzt CENX auf allen Telefonen für die Weboberfläche (Benutzer `admin`).
+Telefone, die eine Konfiguration abrufen wollen, aber nicht angelegt sind, erscheinen unter **Telefone** als „Unbekannte Telefone“ mit Hersteller, Modell (aus der Kennung) und Adresse und lassen sich mit einem Klick übernehmen. **Konfiguration neu laden** und **Telefon neu starten** schicken ein SIP NOTIFY `check-sync` an das angemeldete Telefon (auch für alle Telefone auf einmal). Ein unter Provisionierung eingetragenes Passwort setzt TX9 auf allen Telefonen für die Weboberfläche (Benutzer `admin`).
 
 ## Fax
 
@@ -279,10 +279,10 @@ Faxe laufen über `res_fax` mit spandsp (im Paket `asterisk-modules`). Verwaltun
 | Teil | Umsetzung |
 | --- | --- |
 | Faxbox | Name, optionale interne Nummer (z. B. Faxgerät am Analogadapter), Absenderkennung (CSID/TSI), Kopfzeile, E-Mail-Empfänger, Rufnummer und Berechtigungsstufe beim Senden, Senderecht. Mitglieder sind Nebenstellen: Ihre Konten sehen die Faxe der Box im Webclient und dürfen (wenn erlaubt) daraus senden. |
-| Empfang | Eine eingehende Regel bekommt als Ziel „Faxbox“. Asterisk nimmt mit `ReceiveFax` an; bietet der Trunk T.38 an, läuft das Fax über UDPTL, sonst als Audio über G.711 (Option `f`). Das TIFF liegt in `/var/spool/asterisk/cenx-fax/in`, daneben eine Ergebnisdatei. `bin/cenx fax:run` (minütlich per Cron) wandelt es mit `tiff2pdf` in ein PDF im Faxarchiv `/var/lib/cenx/fax`, trägt es ins Faxjournal ein und mailt es an die Adressen der Box (und auf Wunsch an die Mitglieder). Im Webclient zählt ein Abzeichen die ungelesenen Faxe. |
-| Versand | Im Webclient PDF hochladen (höchstens 20 MB, 100 Seiten) und Nummer eingeben. Ghostscript rechnet es auf A4 in Feinauflösung (TIFF G4, 204×196 dpi) um; das Archiv bekommt genau das gesendete Dokument als PDF. `fax:run` startet den Anruf per AMI über `Local/<auftrag>-<nummer>@cenx-faxdial-<box>`: Der Anruf geht wie bei einer Nebenstelle durch die ausgehenden Regeln, Berechtigungen, Sperren und Trunks; nach der Annahme sendet `SendFax` aus `cenx-faxout-<box>`. Höchstens „Gleichzeitige Sendungen“ laufen parallel. |
-| Wiederholung | Bei besetzt, keiner Annahme, Abbruch oder Übertragungsfehler plant der Dienst einen neuen Versuch nach der eingestellten Zeit (Standard 3 Versuche im Abstand von 10 Minuten). Danach steht das Fax als fehlgeschlagen im Journal, mit Grund; Ereignis CENX-7103. Fehlgeschlagene oder abgebrochene Faxe lassen sich im Journal und im Webclient erneut senden. |
-| Mail-to-Fax | Optional (Fax > Einstellungen). Der Mailserver übergibt E-Mails an `<faxnummer>@<faxdomain>` an `bin/cenx fax:mail <empfänger>`; die PDF-Anhänge gehen als ein Fax hinaus. Absender muss ein Konto sein, dessen Nebenstelle Mitglied einer Box mit Senderecht ist; `[Name der Box]` im Betreff wählt die Box. Empfohlen: Kennwort im Betreff. Der Absender bekommt einen Sendebericht per E-Mail. |
+| Empfang | Eine eingehende Regel bekommt als Ziel „Faxbox“. Asterisk nimmt mit `ReceiveFax` an; bietet der Trunk T.38 an, läuft das Fax über UDPTL, sonst als Audio über G.711 (Option `f`). Das TIFF liegt in `/var/spool/asterisk/tx9-fax/in`, daneben eine Ergebnisdatei. `bin/tx9 fax:run` (minütlich per Cron) wandelt es mit `tiff2pdf` in ein PDF im Faxarchiv `/var/lib/tx9/fax`, trägt es ins Faxjournal ein und mailt es an die Adressen der Box (und auf Wunsch an die Mitglieder). Im Webclient zählt ein Abzeichen die ungelesenen Faxe. |
+| Versand | Im Webclient PDF hochladen (höchstens 20 MB, 100 Seiten) und Nummer eingeben. Ghostscript rechnet es auf A4 in Feinauflösung (TIFF G4, 204×196 dpi) um; das Archiv bekommt genau das gesendete Dokument als PDF. `fax:run` startet den Anruf per AMI über `Local/<auftrag>-<nummer>@tx9-faxdial-<box>`: Der Anruf geht wie bei einer Nebenstelle durch die ausgehenden Regeln, Berechtigungen, Sperren und Trunks; nach der Annahme sendet `SendFax` aus `tx9-faxout-<box>`. Höchstens „Gleichzeitige Sendungen“ laufen parallel. |
+| Wiederholung | Bei besetzt, keiner Annahme, Abbruch oder Übertragungsfehler plant der Dienst einen neuen Versuch nach der eingestellten Zeit (Standard 3 Versuche im Abstand von 10 Minuten). Danach steht das Fax als fehlgeschlagen im Journal, mit Grund; Ereignis TX9-7103. Fehlgeschlagene oder abgebrochene Faxe lassen sich im Journal und im Webclient erneut senden. |
+| Mail-to-Fax | Optional (Fax > Einstellungen). Der Mailserver übergibt E-Mails an `<faxnummer>@<faxdomain>` an `bin/tx9 fax:mail <empfänger>`; die PDF-Anhänge gehen als ein Fax hinaus. Absender muss ein Konto sein, dessen Nebenstelle Mitglied einer Box mit Senderecht ist; `[Name der Box]` im Betreff wählt die Box. Empfohlen: Kennwort im Betreff. Der Absender bekommt einen Sendebericht per E-Mail. |
 | T.38 | Je SIP-Trunk unter **SIP-Trunks** (`t38_udptl`, Redundanz, NAT). Ohne T.38 muss A-law oder µ-law unter den Codecs stehen. ECM und höchste Rate unter Fax > Einstellungen. |
 | Aufbewahrung | Standard 365 Tage, danach löscht `fax:run` Eintrag und PDF; 0 = behalten. |
 
@@ -290,27 +290,27 @@ Mail-to-Fax mit Postfix, z. B. für `fax.example.at` (nur aus dem eigenen Netz a
 
 ```
 # /etc/postfix/master.cf
-cenxfax   unix  -       n       n       -       2       pipe
-  flags=R user=www-data argv=/usr/bin/php /opt/cenx/bin/cenx fax:mail ${recipient}
+tx9fax   unix  -       n       n       -       2       pipe
+  flags=R user=www-data argv=/usr/bin/php /opt/tx9/bin/tx9 fax:mail ${recipient}
 # /etc/postfix/transport (danach postmap)
-fax.example.at   cenxfax:
+fax.example.at   tx9fax:
 ```
 
-Von der Kommandozeile: `bin/cenx fax:send <box-id> <nummer> <pdf>…` stellt ein Fax in die Warteschlange.
+Von der Kommandozeile: `bin/tx9 fax:send <box-id> <nummer> <pdf>…` stellt ein Fax in die Warteschlange.
 
 ## Knotenverbund
 
-Mehrere CENX-Anlagen arbeiten als Verbund (Lastenheft M-KNO, Ausfallsicherheit B-SW-01/02). Jeder Knoten ist eine vollständige Telefonanlage mit eigener Datenbank und eigenem Nummernbereich; es gibt keinen Datenbank-Cluster und keinen zentralen Server. Einstellungen unter **Knotenverbund** (nur Systemadministratoren), Testanleitung in [docs/knotenverbund-test.md](docs/knotenverbund-test.md).
+Mehrere TX9-Anlagen arbeiten als Verbund (Lastenheft M-KNO, Ausfallsicherheit B-SW-01/02). Jeder Knoten ist eine vollständige Telefonanlage mit eigener Datenbank und eigenem Nummernbereich; es gibt keinen Datenbank-Cluster und keinen zentralen Server. Einstellungen unter **Knotenverbund** (nur Systemadministratoren), Testanleitung in [docs/knotenverbund-test.md](docs/knotenverbund-test.md).
 
 | Teil | Umsetzung |
 | --- | --- |
-| Finden | Ein Nachbar wird unter **Standortverbindungen** mit „CENX-Knoten im Verbund“ eingetragen; eine Richtung reicht. Die Knoten melden sich alle 10 Sekunden (einstellbar) per HTTPS `POST /mesh/v1/hello` und geben dabei weiter, welche Knoten sie über welchen Weg erreichen (Pfadvektor, höchstens 8 Sprünge, Kosten je Verbindung). So finden sich auch Knoten, die keine direkte Verbindung haben. |
+| Finden | Ein Nachbar wird unter **Standortverbindungen** mit „TX9-Knoten im Verbund“ eingetragen; eine Richtung reicht. Die Knoten melden sich alle 10 Sekunden (einstellbar) per HTTPS `POST /mesh/v1/hello` und geben dabei weiter, welche Knoten sie über welchen Weg erreichen (Pfadvektor, höchstens 8 Sprünge, Kosten je Verbindung). So finden sich auch Knoten, die keine direkte Verbindung haben. |
 | Sicherheit | Alle Meldungen sind mit dem gemeinsamen Verbundschlüssel verschlüsselt und signiert (libsodium secretbox), mit Zeitfenster von 5 Minuten und Schutz gegen Wiederholung. Das SIP-Passwort zwischen den Knoten wird aus demselben Schlüssel abgeleitet. |
-| Wege in Asterisk | Der Dienst schreibt je Nummernbereich den nächsten Knoten in die Asterisk-Datenbank (Familie `cenxroute`, per AMI). Der Wählplan `cenx-mesh` sucht den längsten passenden Bereich und wählt über den SIP-Endpunkt `cenx-node-<kennung>`; ein Kopffeld `X-CENX-Hops` verhindert Schleifen. Neue oder weggefallene Knoten brauchen kein Neuladen; nur neue direkte SIP-Verbindungen erzeugen die Konfiguration einmal neu. |
-| Ausfall | Ein Knoten gilt als nicht erreichbar, wenn er 30 Sekunden (einstellbar) nicht antwortet oder sein SIP-Endpunkt nicht mehr erreichbar ist (qualify). Anrufe dorthin hören sofort eine Ansage (wählbar) statt zu warten. Interne Gespräche und die eigenen Trunks laufen auf jedem Knoten weiter. Kommen die Knoten wieder zusammen, gelten die Wege ohne Eingriff wieder. Ereignisse CENX-7001 (erreichbar), CENX-7002 (nicht erreichbar), CENX-7003 (Konflikt), CENX-7004 (abgeglichen), CENX-7006 (Asterisk nicht erreichbar). |
+| Wege in Asterisk | Der Dienst schreibt je Nummernbereich den nächsten Knoten in die Asterisk-Datenbank (Familie `tx9route`, per AMI). Der Wählplan `tx9-mesh` sucht den längsten passenden Bereich und wählt über den SIP-Endpunkt `tx9-node-<kennung>`; ein Kopffeld `X-TX9-Hops` verhindert Schleifen. Neue oder weggefallene Knoten brauchen kein Neuladen; nur neue direkte SIP-Verbindungen erzeugen die Konfiguration einmal neu. |
+| Ausfall | Ein Knoten gilt als nicht erreichbar, wenn er 30 Sekunden (einstellbar) nicht antwortet oder sein SIP-Endpunkt nicht mehr erreichbar ist (qualify). Anrufe dorthin hören sofort eine Ansage (wählbar) statt zu warten. Interne Gespräche und die eigenen Trunks laufen auf jedem Knoten weiter. Kommen die Knoten wieder zusammen, gelten die Wege ohne Eingriff wieder. Ereignisse TX9-7001 (erreichbar), TX9-7002 (nicht erreichbar), TX9-7003 (Konflikt), TX9-7004 (abgeglichen), TX9-7006 (Asterisk nicht erreichbar). |
 | Gemeinsame Daten | Firmentelefonbuch, Funktionscodes und Sperrliste (je abwählbar). Jede Änderung bekommt Zeitstempel und Ursprungsknoten; Knoten vergleichen eine Prüfsumme und holen bei Abweichung die neueren Einträge (`POST /mesh/v1/pull`). Nach einer Trennung gilt je Eintrag die jüngste Änderung; wurde ein Eintrag auf beiden Seiten geändert, steht das im Ereignisprotokoll. |
 | Ausweich-Knoten | Je Knoten wählbar. Er bekommt die Zugangsdaten der Tischtelefone und Smartphones dieses Knotens und legt dafür Gast-Endpunkte an. Tischtelefone bekommen ihn als zweiten SIP-Server (Yealink Server 2 mit Fallback, Snom Identität 2 als Failover, Grandstream zweiter Proxy), Linphone im QR-Code als zweites Konto. Fällt der Knoten aus, melden sich die Geräte beim Ausweich-Knoten an; der meldet ihre Nummern dann selbst im Verbund, bis der Ursprungsknoten zurück ist. Notrufe gehen über die Trunks des Ausweich-Knotens. |
-| Dienst | `bin/cenx mesh:run` startet minütlich per Cron (`/etc/cron.d/cenx-telephony`) und läuft fast eine Minute; Protokoll `/var/log/cenx-mesh.log`. `bin/cenx mesh:status` zeigt die Knoten. |
+| Dienst | `bin/tx9 mesh:run` startet minütlich per Cron (`/etc/cron.d/tx9-telephony`) und läuft fast eine Minute; Protokoll `/var/log/tx9-mesh.log`. `bin/tx9 mesh:status` zeigt die Knoten. |
 
 Grenzen: Gruppen, Nebenstellen und Trunks bleiben je Knoten. Als Zeitpunkt einer Änderung gilt der Moment, in dem der Dienst sie bemerkt. Linphone wählt ausgehend über das Standardkonto. Die Knoten brauchen verschiedene IP-Adressen und Uhren, die höchstens 5 Minuten auseinanderliegen.
 
@@ -322,23 +322,23 @@ Unter **Backup und Wiederherstellung** (nur Systemadministratoren) wird die ganz
 | --- | --- |
 | Datenbank: Benutzer, Nebenstellen, Trunks, Durchwahlen, Einstellungen, Revisions- und Ereignisprotokoll, Anrufliste (abwählbar) | ersetzt; danach Schema-Update, falls die Sicherung älter ist |
 | Voicemails und Mailbox-Ansagen, Gesprächsaufzeichnungen (je abwählbar) | ersetzt |
-| `/etc/asterisk` (Grund- und erzeugte Konfiguration), `/etc/cenx` (Zertifikat) | nicht zurückgespielt: die Grundkonfiguration enthält die Zugangsdaten dieses Servers, die erzeugten Dateien entstehen neu aus der Datenbank |
+| `/etc/asterisk` (Grund- und erzeugte Konfiguration), `/etc/tx9` (Zertifikat) | nicht zurückgespielt: die Grundkonfiguration enthält die Zugangsdaten dieses Servers, die erzeugten Dateien entstehen neu aus der Datenbank |
 | `app_key` | zweite Faktoren und gespeicherte Passwörter werden auf den Schlüssel dieses Servers umgeschlüsselt; Wiederherstellungscodes müssen neu erzeugt werden |
 
 - **Zeitplan:** täglich oder wöchentlich zu einer Uhrzeit (Zeitzone des Servers). War der Server zur geplanten Zeit aus, wird die Sicherung einmal nachgeholt. Auf dem Server bleiben die neuesten *n* Sicherungen (Standard 7).
-- **Speicherziele:** S3-kompatibler Cloudspeicher (AWS, Hetzner, Wasabi, IONOS, MinIO …), WebDAV/Nextcloud, SFTP, Windows-Freigabe oder NAS per SMB 2/3 und ein eingehängtes Verzeichnis (z. B. NFS per `/etc/fstab`, erlaubt unter `/mnt`, `/media`, `/srv`, `/backup`, `/var/backups`). Mehrere Ziele gleichzeitig sind möglich, jedes mit eigener Aufbewahrung. Gelöscht werden dort nur Dateien `cenx-backup-*`. Zugangsdaten liegen mit dem `app_key` verschlüsselt in der Datenbank; „Testen“ prüft die Verbindung sofort. Bei SFTP wird der Host-Schlüssel beim Speichern abgerufen (optional gegen einen angegebenen SHA256-Fingerabdruck geprüft) und danach bei jeder Verbindung verlangt.
+- **Speicherziele:** S3-kompatibler Cloudspeicher (AWS, Hetzner, Wasabi, IONOS, MinIO …), WebDAV/Nextcloud, SFTP, Windows-Freigabe oder NAS per SMB 2/3 und ein eingehängtes Verzeichnis (z. B. NFS per `/etc/fstab`, erlaubt unter `/mnt`, `/media`, `/srv`, `/backup`, `/var/backups`). Mehrere Ziele gleichzeitig sind möglich, jedes mit eigener Aufbewahrung. Gelöscht werden dort nur Dateien `tx9-backup-*`. Zugangsdaten liegen mit dem `app_key` verschlüsselt in der Datenbank; „Testen“ prüft die Verbindung sofort. Bei SFTP wird der Host-Schlüssel beim Speichern abgerufen (optional gegen einen angegebenen SHA256-Fingerabdruck geprüft) und danach bei jeder Verbindung verlangt.
 - **Verschlüsselung:** mit einer Passphrase (Argon2id, XChaCha20-Poly1305 von libsodium, blockweise authentisiert). Pflicht, sobald ein Speicherziel eingerichtet ist, weil Sicherungen alle SIP-Passwörter enthalten. Die Passphrase getrennt vom Server aufbewahren.
 - **Einspielen:** eine Sicherung vom Server auswählen oder hochladen. Vorher entsteht automatisch eine Sicherheitskopie des aktuellen Stands; danach werden die Asterisk-Dateien neu erzeugt und alle Anmeldungen beendet. Archive werden vor dem Entpacken geprüft (keine Verknüpfungen, keine Pfade außerhalb, Prüfsumme der Datenbank).
-- **Backup-Dienst:** Sichern und Einspielen braucht Zugriff auf Voicemails und `/etc/asterisk`, den der Webserver nicht hat. `install.sh` richtet deshalb `/etc/cron.d/cenx-backup` ein, das `bin/cenx backup:worker` minütlich als root startet; das Webinterface legt nur Aufträge an. Protokoll: `/var/log/cenx-backup.log`.
+- **Backup-Dienst:** Sichern und Einspielen braucht Zugriff auf Voicemails und `/etc/asterisk`, den der Webserver nicht hat. `install.sh` richtet deshalb `/etc/cron.d/tx9-backup` ein, das `bin/tx9 backup:worker` minütlich als root startet; das Webinterface legt nur Aufträge an. Protokoll: `/var/log/tx9-backup.log`.
 
 Umzug auf einen neuen Server oder Wiederherstellung nach einem Totalausfall:
 
 ```bash
 sudo ./install.sh                                   # neuer Server, Web-Installer nicht nötig
-sudo /opt/cenx/bin/cenx backup:restore /pfad/cenx-backup-20261201-023000.tar.gz.enc
+sudo /opt/tx9/bin/tx9 backup:restore /pfad/tx9-backup-20261201-023000.tar.gz.enc
 ```
 
-Weitere Befehle: `sudo bin/cenx backup:create [--no-upload]` (sofort sichern), `bin/cenx backup:list`.
+Weitere Befehle: `sudo bin/tx9 backup:create [--no-upload]` (sofort sichern), `bin/tx9 backup:list`.
 
 ## Zertifikat, NAT und Firewall
 
@@ -348,44 +348,44 @@ Unter **Einstellungen > Zertifikat** und **Einstellungen > Netzwerk und Server-F
 
 | Funktion | Umsetzung |
 | --- | --- |
-| Zertifikat | Domain (eine Subdomain wie `tel.firma.at` genügt) eintragen, „Zertifikat anfordern“. certbot holt es per HTTP-Prüfung (Port 80), CENX setzt es für Apache, SIP über TLS (Port 5061) und WebRTC ein. Die Seite zeigt Aussteller, Ablaufdatum und ob der DNS-Eintrag zur öffentlichen Adresse passt. |
+| Zertifikat | Domain (eine Subdomain wie `tel.firma.at` genügt) eintragen, „Zertifikat anfordern“. certbot holt es per HTTP-Prüfung (Port 80), TX9 setzt es für Apache, SIP über TLS (Port 5061) und WebRTC ein. Die Seite zeigt Aussteller, Ablaufdatum und ob der DNS-Eintrag zur öffentlichen Adresse passt. |
 | Erneuerung | `certbot.timer` prüft zweimal täglich; der Deploy-Hook setzt ein erneuertes Zertifikat automatisch ein und startet Asterisk neu, sobald kein Gespräch läuft. |
 | NAT | Öffentliche IP oder Hostname und lokale Netze; daraus werden `external_media_address`, `external_signaling_address` und `local_net` der Transports. RTP-Portbereich frei wählbar. |
 | WebRTC | Apache nimmt `wss://<domain>/ws` an und reicht an den nur lokal erreichbaren HTTP-Server von Asterisk weiter. |
-| Server-Firewall | Auf Wunsch verwaltet CENX die ufw des Servers komplett: nur SSH, 80, 443, SIP und RTP offen, Webinterface und SIP optional nur aus bestimmten Netzen. CENX verhindert, dass man die eigene Adresse aussperrt. |
+| Server-Firewall | Auf Wunsch verwaltet TX9 die ufw des Servers komplett: nur SSH, 80, 443, SIP und RTP offen, Webinterface und SIP optional nur aus bestimmten Netzen. TX9 verhindert, dass man die eigene Adresse aussperrt. |
 | fail2ban | Sperrt Adressen nach fehlgeschlagenen SIP-Anmeldungen (Fehlversuche, Sperrdauer, Ausnahmen einstellbar). SSH schützt die von Ubuntu eingeschaltete Jail `sshd`. |
 
-Das Webinterface läuft als `www-data` und darf nichts als root. Für Zertifikat und Firewall gibt es den Helfer `bin/cenx-system` (installiert als `/usr/local/sbin/cenx-system`), den `www-data` über sudo nur mit drei festen Befehlen ohne Argumente aufrufen darf (`/etc/sudoers.d/cenx`). Alle Werte liest der Helfer selbst aus der Datenbank und prüft sie erneut.
+Das Webinterface läuft als `www-data` und darf nichts als root. Für Zertifikat und Firewall gibt es den Helfer `bin/tx9-system` (installiert als `/usr/local/sbin/tx9-system`), den `www-data` über sudo nur mit drei festen Befehlen ohne Argumente aufrufen darf (`/etc/sudoers.d/tx9`). Alle Werte liest der Helfer selbst aus der Datenbank und prüft sie erneut.
 
 ```bash
-sudo cenx-system status              # Firewall, fail2ban, Erneuerungs-Timer als JSON
-sudo cenx-system network-apply       # Firewall und fail2ban nach den Einstellungen
-sudo cenx-system certificate-issue   # Zertifikat für die eingetragene Domain holen
+sudo tx9-system status              # Firewall, fail2ban, Erneuerungs-Timer als JSON
+sudo tx9-system network-apply       # Firewall und fail2ban nach den Einstellungen
+sudo tx9-system certificate-issue   # Zertifikat für die eingetragene Domain holen
 ```
 
 Geprüft auf Ubuntu 24.04 mit Asterisk 20.6: `install.sh`, NAT-Angaben und RTP-Bereich landen nach dem Speichern ohne Neustart in Asterisk, TLS auf 5061 und WebSocket über Apache (`/ws`, Antwort 101) funktionieren, ufw-Regeln und fail2ban-Jail werden angelegt, der fail2ban-Filter erkennt fehlgeschlagene SIP-Registrierungen, der Deploy-Hook tauscht das Zertifikat in Apache und Asterisk. Die Ausstellung bei Let's Encrypt selbst braucht eine echte Domain und ist daher nur bis zum Aufruf von certbot getestet.
 
 ## Sprachen
 
-CENX ist auf **Deutsch** und **Englisch** verfügbar (F-ADM-08). Deutsch ist die Quellsprache: Jeder Text steht im Code als `t('Deutscher Text')`, Platzhalter als `{name}`:
+TX9 ist auf **Deutsch** und **Englisch** verfügbar (F-ADM-08). Deutsch ist die Quellsprache: Jeder Text steht im Code als `t('Deutscher Text')`, Platzhalter als `{name}`:
 
 ```php
 t('Nebenstelle {number} gibt es schon.', ['number' => $number])
 ```
 
-Die Übersetzungen liegen in `lang/<code>.php` als Array deutsch => übersetzt; größere Bereiche dürfen eigene Dateien unter `lang/<code>/*.php` haben (z. B. `lang/en/backup.php`), die automatisch dazugeladen werden. Fehlt ein Eintrag, erscheint der deutsche Text. Ein Test (`tests/Unit/I18n/CatalogTest.php`) sammelt alle `t('…')` aus `src/` und `templates/` und schlägt fehl, wenn eine Sprachdatei einen Text nicht übersetzt oder Platzhalter verliert. JavaScript bekommt die Texte der aktuellen Sprache über das Layout und übersetzt mit `window.cenxT('Text', {name: …})`.
+Die Übersetzungen liegen in `lang/<code>.php` als Array deutsch => übersetzt; größere Bereiche dürfen eigene Dateien unter `lang/<code>/*.php` haben (z. B. `lang/en/backup.php`), die automatisch dazugeladen werden. Fehlt ein Eintrag, erscheint der deutsche Text. Ein Test (`tests/Unit/I18n/CatalogTest.php`) sammelt alle `t('…')` aus `src/` und `templates/` und schlägt fehl, wenn eine Sprachdatei einen Text nicht übersetzt oder Platzhalter verliert. JavaScript bekommt die Texte der aktuellen Sprache über das Layout und übersetzt mit `window.tx9T('Text', {name: …})`.
 
 Welche Sprache gilt: ausdrücklich gewählt (Auswahl in der Kopfleiste oder `?lang=en`, gemerkt in Sitzung und Cookie), sonst die Standardsprache der Anlage (die Sprache, in der der Web-Installer durchlaufen wurde), sonst die Browsersprache, sonst Deutsch.
 
-`install.sh` fragt die Sprache im Terminal ab; ohne Terminal gilt `CENX_LANG=en`, `--lang=en` oder `$LANG`. Der ausgegebene Link öffnet den Web-Installer in derselben Sprache. Die Texte des Skripts liegen in `lang/install/<code>.sh`.
+`install.sh` fragt die Sprache im Terminal ab; ohne Terminal gilt `TX9_LANG=en`, `--lang=en` oder `$LANG`. Der ausgegebene Link öffnet den Web-Installer in derselben Sprache. Die Texte des Skripts liegen in `lang/install/<code>.sh`.
 
 **Neue Sprache hinzufügen:** `lang/en.php` nach z. B. `lang/fr.php` kopieren, `'@name' => 'Français'` setzen und die Werte übersetzen; für das Installationsskript ebenso `lang/install/en.sh` nach `lang/install/fr.sh`. Die Sprache erscheint danach automatisch in allen Auswahllisten.
 
 ## Projektstruktur
 
 ```
-bin/cenx                      Kommandozeile: Migration, Konten anlegen
-bin/cenx-system               Privilegierter Helfer (root, über sudo): Zertifikat, Firewall, fail2ban
+bin/tx9                      Kommandozeile: Migration, Konten anlegen
+bin/tx9-system               Privilegierter Helfer (root, über sudo): Zertifikat, Firewall, fail2ban
 config/config.example.php   Vorlage für config/config.php (nicht im Repository)
 database/migrations/        SQL-Migrationen, in Dateinamen-Reihenfolge
 install.sh                  Installation auf frischem Ubuntu 24.04
@@ -423,7 +423,7 @@ tests/Unit, tests/Integration
 
 ## Installation
 
-CENX wird mit einem Befehl auf einem frischen **Ubuntu 24.04 LTS** installiert (Server oder VM, mindestens 2 vCPU, 4 GB RAM). Asterisk muss nicht separat installiert werden.
+TX9 wird mit einem Befehl auf einem frischen **Ubuntu 24.04 LTS** installiert (Server oder VM, mindestens 2 vCPU, 4 GB RAM). Asterisk muss nicht separat installiert werden.
 
 ```bash
 git clone https://github.com/qentrasolutions/centralexchange.git
@@ -431,7 +431,7 @@ cd centralexchange
 sudo ./install.sh
 ```
 
-Das Skript installiert Apache, PHP, MariaDB und Asterisk aus den Paketquellen, legt Datenbank, AMI-Zugang und Anwendungsschlüssel mit Zufallspasswörtern an, richtet Asterisk mit der Grundkonfiguration aus `deploy/asterisk/` und Apache mit HTTPS ein. Zu Beginn fragt es nach der Sprache (Deutsch oder Englisch, ohne Rückfrage: `sudo CENX_LANG=en ./install.sh`). Am Ende gibt es einen Link mit Einrichtungs-Token aus:
+Das Skript installiert Apache, PHP, MariaDB und Asterisk aus den Paketquellen, legt Datenbank, AMI-Zugang und Anwendungsschlüssel mit Zufallspasswörtern an, richtet Asterisk mit der Grundkonfiguration aus `deploy/asterisk/` und Apache mit HTTPS ein. Zu Beginn fragt es nach der Sprache (Deutsch oder Englisch, ohne Rückfrage: `sudo TX9_LANG=en ./install.sh`). Am Ende gibt es einen Link mit Einrichtungs-Token aus:
 
 ```
 https://<server-ip>/install?token=…&lang=de
@@ -447,7 +447,21 @@ Dort führt der **Web-Installer** durch den Rest:
 
 ![Web-Installer](docs/installer.png)
 
-Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Das Installationsprotokoll liegt unter `/var/log/cenx-install.log`.
+Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Das Installationsprotokoll liegt unter `/var/log/tx9-install.log`.
+
+### Update von CENX auf TX9
+
+Das Produkt hieß früher CENX. Bestehende Anlagen werden wie jedes Update mit `sudo ./install.sh` aus einem aktuellen Checkout umgestellt:
+
+- Anwendung (`/opt/cenx` → `/opt/tx9`), Konfiguration und Zertifikat (`/etc/cenx` → `/etc/tx9`), Daten (`/var/lib/cenx`, Aufzeichnungen, Ansagen-, Fax- und Mail-Warteschlangen) und `/etc/asterisk/cenx` werden verschoben; unter dem alten Pfad bleibt ein Verweis.
+- Cron-Jobs, Apache-Site, PHP-Einstellungen, sudo-Regel, Logrotate, fail2ban-Jail und Systemhelfer laufen danach unter `tx9`; Protokolle unter `/var/log/tx9-*.log`.
+- Datenbank, Datenbankbenutzer, Zugangsdaten und die Jitsi-App-ID bleiben, wie sie sind. Die Datenbank-Migration `0019_rename_tx9` passt alte Anrufdatensätze, Ereigniskennungen und den Absendernamen an.
+- Nicht stören, Rufumleitungen, Follow Me, Status und angemeldete Warteschlangen-Agenten werden in der Asterisk-Datenbank übernommen.
+- Die Let's-Encrypt-Zertifikatsreihe `cenx` läuft weiter und wird erst bei einer neuen Domain als `tx9` neu angelegt.
+- Sicherungen aus der Zeit vor der Umbenennung (`cenx-backup-…`, auch verschlüsselt) lassen sich weiter einspielen und werden in den Zielen gefunden und aufgeräumt.
+- Knotenverbund: Alle Knoten zeitnah aktualisieren. Neue Knoten verstehen Meldungen älterer, umgekehrt nicht; bis dahin arbeiten die Knoten getrennt weiter.
+- Die Firewall-Gegenstelle (`bin/tx9-firewall-probe`, früher `bin/cenx-firewall-probe`) versteht alte und neue Server; die alte Gegenstelle funktioniert mit neuen Servern weiter. `CENX_PROBE_TOKEN` gilt weiter.
+- Die früheren Optionen `CENX_DIR`, `CENX_LANG`, `CENX_JITSI` und `CENX_SKIP_APT` gelten weiter.
 
 Freizugebende bzw. im Router weiterzuleitende Ports: 80/tcp (Let's Encrypt), 443/tcp (Webinterface, WebRTC, Jitsi), 5060/udp+tcp (SIP), 5061/tcp (SIP über TLS), 10000–20000/udp (Sprache), mit Jitsi zusätzlich 20500/udp (Video).
 
@@ -460,9 +474,9 @@ Voraussetzungen: PHP 8.2+ mit `pdo_mysql`, `mbstring` und `sodium`, Composer, Ma
 ```bash
 composer install
 cp config/config.example.php config/config.php     # Datenbankzugang eintragen
-bin/cenx key:generate                                  # Ausgabe als app_key in config/config.php eintragen
-bin/cenx migrate
-bin/cenx user:create admin admin@example.at system_admin   # zeigt das Passwort einmalig an
+bin/tx9 key:generate                                  # Ausgabe als app_key in config/config.php eintragen
+bin/tx9 migrate
+bin/tx9 user:create admin admin@example.at system_admin   # zeigt das Passwort einmalig an
 php -S 127.0.0.1:8080 -t public public/index.php           # nur Entwicklung
 ```
 
@@ -473,7 +487,7 @@ vendor/bin/phpcs      # PSR-12
 vendor/bin/phpunit    # Unit-Tests
 
 # Integrationstests gegen eine leere Test-Datenbank (wird dabei komplett geleert!)
-CENX_TEST_DSN="mysql:host=127.0.0.1;dbname=cenx_test" CENX_TEST_USER=cenx CENX_TEST_PASSWORD=… vendor/bin/phpunit
+TX9_TEST_DSN="mysql:host=127.0.0.1;dbname=tx9_test" TX9_TEST_USER=tx9 TX9_TEST_PASSWORD=… vendor/bin/phpunit
 ```
 
 Die GitHub-Action in `.github/workflows/ci.yml` führt beides mit PHP 8.2 und 8.3 gegen MariaDB 11.4 aus.

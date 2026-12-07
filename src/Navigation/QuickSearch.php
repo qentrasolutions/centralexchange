@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Navigation;
+namespace Tx9\Navigation;
 
-use Cenx\Admin\Module;
+use Tx9\Admin\Module;
 use Throwable;
 
 /**

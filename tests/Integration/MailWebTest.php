@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Mail\MailException;
-use Cenx\Mail\Mailer;
-use Cenx\Mail\MailNotifier;
-use Cenx\Mail\MailQueue;
-use Cenx\Mail\MailSettings;
-use Cenx\Mail\MailTransport;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Mail\MailException;
+use Tx9\Mail\Mailer;
+use Tx9\Mail\MailNotifier;
+use Tx9\Mail\MailQueue;
+use Tx9\Mail\MailSettings;
+use Tx9\Mail\MailTransport;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
 use DateTimeImmutable;
 
 /**
@@ -40,14 +40,14 @@ final class MailWebTest extends DatabaseTestCase
         $this->pdo()->exec("UPDATE settings SET value = 'optional' WHERE name = 'two_factor_mode'");
         $this->pdo()->exec(
             "UPDATE settings SET value = CASE name WHEN 'mail_enabled' THEN '0' WHEN 'mail_port' THEN '587'"
-            . " WHEN 'mail_encryption' THEN 'starttls' WHEN 'mail_verify_tls' THEN '1' WHEN 'mail_from_name' THEN 'CENX'"
+            . " WHEN 'mail_encryption' THEN 'starttls' WHEN 'mail_verify_tls' THEN '1' WHEN 'mail_from_name' THEN 'TX9'"
             . " WHEN 'mail_voicemail' THEN '1' WHEN 'mail_missed_calls' THEN '1' WHEN 'mail_event_level' THEN 'warning'"
             . " ELSE '' END WHERE name LIKE 'mail\\_%'",
         );
         $users = new UserRepository($this->pdo());
         $users->create('admin', 'admin@example.at', 'Sabine Admin', 'geheim-123', Role::SystemAdmin);
         $users->create('tel', 'tel@example.at', 'Tom Telefonie', 'geheim-123', Role::TelephonyAdmin);
-        $this->dir = sys_get_temp_dir() . '/cenx-mail-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-mail-' . bin2hex(random_bytes(4));
         mkdir($this->dir . '/asterisk', 0777, true);
         mkdir($this->dir . '/spool');
         $this->session = new ArraySession();
@@ -95,7 +95,7 @@ final class MailWebTest extends DatabaseTestCase
         // Sprachnachrichten per E-Mail in voicemail.conf
         $voicemail = (string) file_get_contents($this->dir . '/asterisk/voicemail.conf');
         self::assertStringContainsString("[general](+)\nserveremail=pbx@example.at\n", $voicemail);
-        self::assertStringContainsString('cenx-sendmail -t --spool=' . $this->dir . '/spool', $voicemail);
+        self::assertStringContainsString('tx9-sendmail -t --spool=' . $this->dir . '/spool', $voicemail);
         self::assertStringContainsString('100 => 4711,Anna Berger,anna@example.at,,', $voicemail);
 
         // Leeres Passwortfeld lässt das Passwort stehen; Sprachnachrichten abschalten
@@ -142,14 +142,14 @@ final class MailWebTest extends DatabaseTestCase
     {
         $this->configure(['mail_admin_recipients' => "it@example.at\nchef@example.at"]);
         $events = new EventLog($this->pdo());
-        $events->record(Severity::Error, 'Backup', 'CENX-5002', 'Alt, vor dem ersten Lauf');
+        $events->record(Severity::Error, 'Backup', 'TX9-5002', 'Alt, vor dem ersten Lauf');
         $notifier = $this->notifier();
 
         // Erster Lauf: keine alte Historie verschicken
         self::assertSame(0, $notifier->mailEvents());
-        $events->record(Severity::Info, 'Backup', 'CENX-5001', 'Sicherung erstellt.');
-        $events->record(Severity::Error, 'Backup', 'CENX-5002', 'Sicherung fehlgeschlagen: Platte voll');
-        $events->record(Severity::Error, Mailer::EVENT_SOURCE, 'CENX-6002', 'E-Mail nicht zustellbar');
+        $events->record(Severity::Info, 'Backup', 'TX9-5001', 'Sicherung erstellt.');
+        $events->record(Severity::Error, 'Backup', 'TX9-5002', 'Sicherung fehlgeschlagen: Platte voll');
+        $events->record(Severity::Error, Mailer::EVENT_SOURCE, 'TX9-6002', 'E-Mail nicht zustellbar');
         self::assertSame(1, $notifier->mailEvents());
         self::assertSame(0, $notifier->mailEvents(), 'nichts doppelt');
 
@@ -231,7 +231,7 @@ final class MailWebTest extends DatabaseTestCase
                 'mail_enabled' => '1',
                 'mail_host' => 'smtp.example.at',
                 'mail_from' => 'pbx@example.at',
-                'mail_from_name' => 'CENX',
+                'mail_from_name' => 'TX9',
             ] as $name => $value
         ) {
             $settings->set($name, $value);

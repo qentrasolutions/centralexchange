@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Fax;
+namespace Tx9\Fax;
 
 use RuntimeException;
 

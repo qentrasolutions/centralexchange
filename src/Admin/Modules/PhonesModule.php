@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Auth\User;
-use Cenx\Controller\PhoneProvisioningController;
-use Cenx\Http\Request;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Provisioning\Provisioning;
-use Cenx\Provisioning\Redirect\Redirector;
-use Cenx\Telephony\MobileDevices;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Auth\User;
+use Tx9\Controller\PhoneProvisioningController;
+use Tx9\Http\Request;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Provisioning\Provisioning;
+use Tx9\Provisioning\Redirect\Redirector;
+use Tx9\Telephony\MobileDevices;
 use InvalidArgumentException;
 use PDO;
 
@@ -330,7 +330,7 @@ final class PhonesModule extends Module
         if ($sent === 0) {
             throw new InvalidArgumentException($failed !== ''
                 ? t('Telefon nicht erreicht: {error}', ['error' => $failed])
-                : t('Kein Telefon mit Nebenstelle: Ohne Anmeldung erreicht CENX das Telefon nicht.'));
+                : t('Kein Telefon mit Nebenstelle: Ohne Anmeldung erreicht TX9 das Telefon nicht.'));
         }
 
         return $reboot

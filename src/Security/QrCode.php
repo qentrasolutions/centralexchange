@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Security;
+namespace Tx9\Security;
 
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;

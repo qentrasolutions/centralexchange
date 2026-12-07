@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Settings\SettingsRepository;
-use Cenx\View\ColorScheme;
-use Cenx\View\UiTheme;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Settings\SettingsRepository;
+use Tx9\View\ColorScheme;
+use Tx9\View\UiTheme;
 
 /**
  * Einstellungen > Farben: Schemen für Tag und Nacht, /theme.css für alle
@@ -92,7 +92,7 @@ final class ColorSchemeWebTest extends DatabaseTestCase
         self::assertSame(303, $saved->status, $saved->body);
         self::assertSame('/settings/colors?saved=1', $saved->header('Location'));
         $css = $this->get('/theme.css')->body;
-        self::assertStringContainsString('--cenx-brand: #556b2f;', $css);
+        self::assertStringContainsString('--tx9-brand: #556b2f;', $css);
         self::assertStringContainsString('--wc-text: #e5594b;', $css);
         $after = $this->themeVersion();
         self::assertNotSame($before, $after);
@@ -111,7 +111,7 @@ final class ColorSchemeWebTest extends DatabaseTestCase
         self::assertSame('custom', $stored['day']['preset']);
         self::assertSame('#1a1a1a', $stored['day']['colors']['text']);
         self::assertSame('nacht', $stored['night']['preset']);
-        self::assertStringContainsString('--cenx-topbar-bg: #223344;', $this->get('/theme.css')->body);
+        self::assertStringContainsString('--tx9-topbar-bg: #223344;', $this->get('/theme.css')->body);
         // Schlecht lesbare Kombination wird angezeigt, aber nicht verhindert
         self::assertStringContainsString('zu schwach', $this->get('/settings/colors')->body);
 
@@ -156,7 +156,7 @@ final class ColorSchemeWebTest extends DatabaseTestCase
         self::assertSame(303, $response->status);
         self::assertSame('/extensions', $response->header('Location'));
         $cookie = (string) $response->header('Set-Cookie');
-        self::assertStringStartsWith('cenx_theme=dark;', $cookie);
+        self::assertStringStartsWith('tx9_theme=dark;', $cookie);
         self::assertStringNotContainsString('HttpOnly', $cookie);
 
         $page = $this->get('/extensions', [UiTheme::COOKIE => 'dark']);
@@ -165,7 +165,7 @@ final class ColorSchemeWebTest extends DatabaseTestCase
 
         $junk = $this->post('/account/theme', ['theme' => '"><x', 'return' => 'https://evil.example/']);
         self::assertSame('/account', $junk->header('Location'));
-        self::assertStringStartsWith('cenx_theme=light;', (string) $junk->header('Set-Cookie'));
+        self::assertStringStartsWith('tx9_theme=light;', (string) $junk->header('Set-Cookie'));
         $page = $this->get('/', [UiTheme::COOKIE => '"><script>']);
         self::assertStringContainsString('data-theme="light"', $page->body);
         self::assertStringNotContainsString('"><script>', $page->body);

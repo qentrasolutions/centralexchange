@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Fax;
+namespace Tx9\Tests\Unit\Fax;
 
-use Cenx\Fax\FaxService;
-use Cenx\Fax\FaxSettings;
-use Cenx\Fax\GhostscriptConverter;
-use Cenx\Fax\MailToFax;
-use Cenx\Fax\MimeMessage;
-use Cenx\Fax\TiffInfo;
+use Tx9\Fax\FaxService;
+use Tx9\Fax\FaxSettings;
+use Tx9\Fax\GhostscriptConverter;
+use Tx9\Fax\MailToFax;
+use Tx9\Fax\MimeMessage;
+use Tx9\Fax\TiffInfo;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -92,7 +92,7 @@ final class FaxHelpersTest extends TestCase
         if (!is_executable('/usr/bin/gs') || !is_executable('/usr/bin/tiff2pdf')) {
             self::markTestSkipped('Ghostscript oder tiff2pdf fehlt.');
         }
-        $dir = sys_get_temp_dir() . '/cenx-gs-' . bin2hex(random_bytes(4));
+        $dir = sys_get_temp_dir() . '/tx9-gs-' . bin2hex(random_bytes(4));
         mkdir($dir);
         try {
             file_put_contents($dir . '/a.ps', "%!PS\n/Helvetica findfont 20 scalefont setfont\n"

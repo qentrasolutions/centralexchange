@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Certificate\CertificateInfo;
-use Cenx\Certificate\Domain;
+use Tx9\Certificate\CertificateInfo;
+use Tx9\Certificate\Domain;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;

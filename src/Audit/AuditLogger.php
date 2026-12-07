@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Audit;
+namespace Tx9\Audit;
 
 use PDO;
 

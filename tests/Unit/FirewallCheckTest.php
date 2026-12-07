@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Network\Cidr;
-use Cenx\Network\Firewall\CheckResult;
-use Cenx\Network\Firewall\CheckSettings;
-use Cenx\Network\Firewall\CheckStatus;
-use Cenx\Network\Firewall\Evaluator;
-use Cenx\Network\Firewall\Facts;
-use Cenx\Network\Firewall\ProbeClient;
-use Cenx\Network\Firewall\SipAlg;
-use Cenx\Network\Firewall\Stun;
-use Cenx\Security\SecretBox;
+use Tx9\Network\Cidr;
+use Tx9\Network\Firewall\CheckResult;
+use Tx9\Network\Firewall\CheckSettings;
+use Tx9\Network\Firewall\CheckStatus;
+use Tx9\Network\Firewall\Evaluator;
+use Tx9\Network\Firewall\Facts;
+use Tx9\Network\Firewall\ProbeClient;
+use Tx9\Network\Firewall\SipAlg;
+use Tx9\Network\Firewall\Stun;
+use Tx9\Security\SecretBox;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -64,7 +64,7 @@ final class FirewallCheckTest extends TestCase
         self::assertStringContainsString('192.168.1.18', $changes[0]['sent']);
         self::assertStringContainsString('80.123.84.158', $changes[0]['received']);
 
-        $reply = "SIP/2.0 486 Busy Here\r\nX-Cenx-Echo: " . base64_encode($rewritten) . "\r\n\r\n";
+        $reply = "SIP/2.0 486 Busy Here\r\nX-Tx9-Echo: " . base64_encode($rewritten) . "\r\n\r\n";
         self::assertSame($rewritten, SipAlg::echoFrom($reply));
         self::assertNull(SipAlg::echoFrom("SIP/2.0 486 Busy Here\r\n\r\n"));
     }
@@ -72,7 +72,7 @@ final class FirewallCheckTest extends TestCase
     public function testProbeAnswersMustBeSignedWithTheKey(): void
     {
         $body = (string) json_encode(['nonce' => 'n1', 'results' => []]);
-        $good = ['HTTP/1.1 200 OK', 'X-Cenx-Signature: ' . ProbeClient::sign($body, 'schluessel-1234567')];
+        $good = ['HTTP/1.1 200 OK', 'X-Tx9-Signature: ' . ProbeClient::sign($body, 'schluessel-1234567')];
         self::assertSame(['nonce' => 'n1', 'results' => []], ProbeClient::verify($body, $good, 'schluessel-1234567', 'n1'));
 
         try {

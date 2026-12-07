@@ -2,7 +2,7 @@
 /**
  * @var string $active
  */
-$tabs = array_map(t(...), \Cenx\Navigation\AdminNavigation::settingsTabs());
+$tabs = array_map(t(...), \Tx9\Navigation\AdminNavigation::settingsTabs());
 ?>
 <nav class="tabs" aria-label="<?= e(t('Bereiche der Einstellungen')) ?>">
     <?php foreach ($tabs as $path => $label) : ?>

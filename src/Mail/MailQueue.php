@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mail;
+namespace Tx9\Mail;
 
 use Throwable;
 
@@ -10,8 +10,8 @@ use Throwable;
  * Warteschlange für ausgehende E-Mails als Verzeichnis (Spool).
  *
  * Hinein schreiben zwei Seiten: Asterisk legt Sprachnachrichten über
- * bin/cenx-sendmail ab (fertige Nachricht samt Anhang), CENX selbst
- * Systembenachrichtigungen. bin/cenx mail:run verschickt minütlich alles
+ * bin/tx9-sendmail ab (fertige Nachricht samt Anhang), TX9 selbst
+ * Systembenachrichtigungen. bin/tx9 mail:run verschickt minütlich alles
  * über SMTP. Empfänger stehen wie bei „sendmail -t“ in To/Cc/Bcc.
  *
  * Schlägt der Versand fehl, wird es mit wachsendem Abstand erneut versucht
@@ -244,7 +244,7 @@ final class MailQueue
     private static function recipientsOf(string $raw): array
     {
         try {
-            return self::prepare($raw, 'cenx@localhost.localdomain', '')['recipients'];
+            return self::prepare($raw, 'tx9@localhost.localdomain', '')['recipients'];
         } catch (Throwable) {
             return [];
         }

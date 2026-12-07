@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Import;
+namespace Tx9\Tests\Unit\Import;
 
-use Cenx\Import\ThreeCx\BackupReader;
-use Cenx\Import\ThreeCx\Importer;
+use Tx9\Import\ThreeCx\BackupReader;
+use Tx9\Import\ThreeCx\Importer;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +15,7 @@ final class ThreeCxBackupReaderTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir() . '/cenx-3cx-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-3cx-' . bin2hex(random_bytes(4));
         mkdir($this->dir . '/audio', 0700, true);
     }
 

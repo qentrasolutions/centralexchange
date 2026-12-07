@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning;
+namespace Tx9\Provisioning;
 
-use Cenx\Mesh\MeshSettings;
-use Cenx\Network\NetworkSettings;
-use Cenx\Admin\Modules\ContactsModule;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Asterisk\PagingGenerator;
-use Cenx\Telephony\FeatureCodes;
-use Cenx\Telephony\Paging;
-use Cenx\Telephony\SecretGenerator;
+use Tx9\Mesh\MeshSettings;
+use Tx9\Network\NetworkSettings;
+use Tx9\Admin\Modules\ContactsModule;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Asterisk\PagingGenerator;
+use Tx9\Telephony\FeatureCodes;
+use Tx9\Telephony\Paging;
+use Tx9\Telephony\SecretGenerator;
 use PDO;
 
 /**
@@ -71,7 +71,7 @@ final class Provisioning
         $username = $this->settings->get('provisioning_username');
         $password = $this->settings->get('provisioning_password');
         if ($username === '' || $password === '') {
-            $username = 'cenx' . strtolower(substr(SecretGenerator::generate(16), 0, 8));
+            $username = 'tx9' . strtolower(substr(SecretGenerator::generate(16), 0, 8));
             $password = SecretGenerator::generate(20);
             $this->settings->set('provisioning_username', $username);
             $this->settings->set('provisioning_password', $password);
@@ -152,7 +152,7 @@ final class Provisioning
     }
 
     /**
-     * Passwort, das CENX den Telefonen für ihre Weboberfläche setzt (leer: nicht ändern).
+     * Passwort, das TX9 den Telefonen für ihre Weboberfläche setzt (leer: nicht ändern).
      */
     public function adminPassword(): string
     {
@@ -622,7 +622,7 @@ final class Provisioning
 
     private function warn(string $message): void
     {
-        $this->events->record(Severity::Warning, t('Provisionierung'), 'CENX-5011', $message);
+        $this->events->record(Severity::Warning, t('Provisionierung'), 'TX9-5011', $message);
     }
 
     private static function formatMac(string $mac): string
@@ -634,7 +634,7 @@ final class Provisioning
     {
         return new Response('Unauthorized', 401, [
             'Content-Type' => 'text/plain; charset=utf-8',
-            'WWW-Authenticate' => 'Basic realm="CENX Provisioning"',
+            'WWW-Authenticate' => 'Basic realm="TX9 Provisioning"',
         ]);
     }
 

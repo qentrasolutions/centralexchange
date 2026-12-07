@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mesh;
+namespace Tx9\Mesh;
 
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\FeatureCodes;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\FeatureCodes;
 use InvalidArgumentException;
 use PDO;
 

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Http\Request;
-use Cenx\Telephony\FeatureCodes;
-use Cenx\Telephony\InternalNumbers;
-use Cenx\Telephony\Paging;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Http\Request;
+use Tx9\Telephony\FeatureCodes;
+use Tx9\Telephony\InternalNumbers;
+use Tx9\Telephony\Paging;
 use InvalidArgumentException;
 
 /**

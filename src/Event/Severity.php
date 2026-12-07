@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Event;
+namespace Tx9\Event;
 
 enum Severity: string
 {

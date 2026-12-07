@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Http\Session;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Http\Session;
 use InvalidArgumentException;
 
 /**

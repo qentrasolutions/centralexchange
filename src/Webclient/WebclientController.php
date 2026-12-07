@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Fax\FaxJobs;
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\AuthService;
-use Cenx\Auth\LoginResult;
-use Cenx\Auth\User;
-use Cenx\Auth\UserProfile;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Network\NetworkSettings;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Settings\SettingsRepository;
-use Cenx\Telephony\FeatureCodes;
-use Cenx\Telephony\FollowMe;
-use Cenx\Telephony\SpyMode;
-use Cenx\Telephony\Supervision;
-use Cenx\View\View;
+use Tx9\Fax\FaxJobs;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\AuthService;
+use Tx9\Auth\LoginResult;
+use Tx9\Auth\User;
+use Tx9\Auth\UserProfile;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Network\NetworkSettings;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Settings\SettingsRepository;
+use Tx9\Telephony\FeatureCodes;
+use Tx9\Telephony\FollowMe;
+use Tx9\Telephony\SpyMode;
+use Tx9\Telephony\Supervision;
+use Tx9\View\View;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PDO;
@@ -188,7 +188,7 @@ final class WebclientController
      */
     public function manifest(Request $request): Response
     {
-        $name = (string) ($this->config['app_name'] ?? 'CENX');
+        $name = (string) ($this->config['app_name'] ?? 'TX9');
 
         return new Response((string) json_encode([
             'name' => $name . ' ' . t('Webclient'),
@@ -407,7 +407,7 @@ final class WebclientController
         try {
             $this->engine->originate(
                 'PJSIP/' . ConfigGenerator::endpointName($ext),
-                'cenx-internal',
+                'tx9-internal',
                 $number,
                 sprintf('"%s" <%s>', str_replace('"', '', $number), $number),
             );
@@ -500,7 +500,7 @@ final class WebclientController
         try {
             $this->configurator->apply();
         } catch (Throwable $e) {
-            error_log('[CENX] Firmentelefonbuch übernehmen: ' . $e->getMessage());
+            error_log('[TX9] Firmentelefonbuch übernehmen: ' . $e->getMessage());
 
             return t('Gespeichert, aber Asterisk konnte nicht neu geladen werden.');
         }
@@ -609,7 +609,7 @@ final class WebclientController
         $live = $this->engine->queues();
         $queues = [];
         foreach ($stmt->fetchAll() as $row) {
-            $state = $live['cenx-queue-' . (int) $row['id']] ?? null;
+            $state = $live['tx9-queue-' . (int) $row['id']] ?? null;
             $agent = null;
             foreach ($state['agents'] ?? [] as $candidate) {
                 if ($candidate['name'] === $number) {
@@ -642,12 +642,12 @@ final class WebclientController
             return self::error(t('Warteschlange nicht gefunden.'), 404);
         }
         $number = (string) $ext['number'];
-        $name = 'cenx-queue-' . (int) $queue['id'];
-        $interface = "Local/{$number}@cenx-agent/n";
+        $name = 'tx9-queue-' . (int) $queue['id'];
+        $interface = "Local/{$number}@tx9-agent/n";
         $login = $request->input('login') === '1';
         try {
             if ($login) {
-                $this->engine->queueLogin($name, $interface, $number, "hint:{$number}@cenx-local");
+                $this->engine->queueLogin($name, $interface, $number, "hint:{$number}@tx9-local");
             } else {
                 $this->engine->queueLogout($name, $interface);
             }
@@ -717,7 +717,7 @@ final class WebclientController
         try {
             $this->configurator->apply();
         } catch (Throwable $e) {
-            error_log('[CENX] Umleitung übernehmen: ' . $e->getMessage());
+            error_log('[TX9] Umleitung übernehmen: ' . $e->getMessage());
             $warning = t('Gespeichert, aber Asterisk konnte nicht neu geladen werden.');
         }
         $ext = $this->extension($user) ?? $ext;
@@ -776,14 +776,14 @@ final class WebclientController
 
         $warning = null;
         try {
-            $this->engine->databaseDelete('cenx/fmoff', $number);
+            $this->engine->databaseDelete('tx9/fmoff', $number);
         } catch (Throwable) {
             // nicht per Telefon ausgeschaltet oder Asterisk nicht erreichbar
         }
         try {
             $this->configurator->apply();
         } catch (Throwable $e) {
-            error_log('[CENX] Follow Me übernehmen: ' . $e->getMessage());
+            error_log('[TX9] Follow Me übernehmen: ' . $e->getMessage());
             $warning = t('Gespeichert, aber Asterisk konnte nicht neu geladen werden.');
         }
 
@@ -802,7 +802,7 @@ final class WebclientController
         $paused = false;
         if ((int) ($ext['followme_enabled'] ?? 0) === 1) {
             try {
-                $paused = $this->engine->databaseGet('cenx/fmoff', (string) $ext['number']) !== null;
+                $paused = $this->engine->databaseGet('tx9/fmoff', (string) $ext['number']) !== null;
             } catch (Throwable) {
                 $paused = false;
             }

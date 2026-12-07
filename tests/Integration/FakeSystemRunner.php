@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\System\SystemCommand;
-use Cenx\System\SystemResult;
-use Cenx\System\SystemRunner;
+use Tx9\System\SystemCommand;
+use Tx9\System\SystemResult;
+use Tx9\System\SystemRunner;
 
 /**
- * Ersatz für sudo + bin/cenx-system: merkt sich die Aufrufe, liefert vorgegebene Ergebnisse.
+ * Ersatz für sudo + bin/tx9-system: merkt sich die Aufrufe, liefert vorgegebene Ergebnisse.
  */
 final class FakeSystemRunner implements SystemRunner
 {

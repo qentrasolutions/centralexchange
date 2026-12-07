@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Database\ConnectionFactory;
-use Cenx\Database\Migrator;
-use Cenx\I18n\Translator;
+use Tx9\Database\ConnectionFactory;
+use Tx9\Database\Migrator;
+use Tx9\I18n\Translator;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Basis für Tests gegen eine echte MariaDB/MySQL. Läuft nur, wenn
- * CENX_TEST_DSN gesetzt ist; die Datenbank wird dabei komplett geleert.
+ * TX9_TEST_DSN gesetzt ist; die Datenbank wird dabei komplett geleert.
  *
- *   CENX_TEST_DSN="mysql:host=127.0.0.1;dbname=cenx_test" CENX_TEST_USER=cenx CENX_TEST_PASSWORD=… vendor/bin/phpunit
+ *   TX9_TEST_DSN="mysql:host=127.0.0.1;dbname=tx9_test" TX9_TEST_USER=tx9 TX9_TEST_PASSWORD=… vendor/bin/phpunit
  */
 abstract class DatabaseTestCase extends TestCase
 {
@@ -22,15 +22,15 @@ abstract class DatabaseTestCase extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        $dsn = getenv('CENX_TEST_DSN');
+        $dsn = getenv('TX9_TEST_DSN');
         if ($dsn === false || $dsn === '') {
             return;
         }
 
         self::$pdo = ConnectionFactory::create([
             'dsn' => $dsn,
-            'user' => getenv('CENX_TEST_USER') ?: 'root',
-            'password' => getenv('CENX_TEST_PASSWORD') ?: '',
+            'user' => getenv('TX9_TEST_USER') ?: 'root',
+            'password' => getenv('TX9_TEST_PASSWORD') ?: '',
         ]);
         self::resetSchema(self::$pdo);
         (new Migrator(self::$pdo, dirname(__DIR__, 2) . '/database/migrations'))->migrate();
@@ -39,7 +39,7 @@ abstract class DatabaseTestCase extends TestCase
     protected function setUp(): void
     {
         if (self::$pdo === null) {
-            self::markTestSkipped('CENX_TEST_DSN ist nicht gesetzt.');
+            self::markTestSkipped('TX9_TEST_DSN ist nicht gesetzt.');
         }
         $tables = [
             'fax_jobs', 'fax_boxes', 'chat_conversations', 'paging_groups', 'conference_rooms', 'parking_lots', 'call_restrictions', 'login_attempts', 'audit_log', 'event_log', 'meetings', 'ivr_options', 'ring_group_members', 'queue_members',

@@ -2,13 +2,13 @@
 /**
  * Liste eines Verwaltungsbereichs (F-ADM-01).
  *
- * @var \Cenx\View\View $view
- * @var \Cenx\Admin\Module $module
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Admin\Module $module
  * @var list<array<string, mixed>> $rows
  * @var string $search
  * @var bool $canEdit
  * @var bool $canCreate
- * @var \Cenx\Auth\User $user
+ * @var \Tx9\Auth\User $user
  * @var string|null $notice
  * @var string|null $error
  * @var callable(): string $csrfToken

@@ -2,7 +2,7 @@
 /**
  * Backup und Wiederherstellung > Aus 3CX übernehmen.
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array<string, mixed>|null $snapshot
  * @var array<string, mixed>|null $plan
  * @var array<string, mixed>|null $result
@@ -12,8 +12,8 @@
  * @var callable(): string $csrfToken
  */
 
-use Cenx\Controller\ThreeCxImportController;
-use Cenx\Import\ThreeCx\Importer;
+use Tx9\Controller\ThreeCxImportController;
+use Tx9\Import\ThreeCx\Importer;
 
 $pills = [Importer::NEW => 'ok', Importer::EXISTS => 'info', Importer::UNSUPPORTED => 'unknown'];
 ?>
@@ -67,7 +67,7 @@ $pills = [Importer::NEW => 'ok', Importer::EXISTS => 'info', Importer::UNSUPPORT
         </ul>
         <h3><?= e(t('Nächste Schritte')) ?></h3>
         <ol class="import-3cx__list">
-            <li><?= e(t('Telefone auf CENX umstellen: unter Telefone die Provisionierungsadresse ablesen und am Telefon bzw. beim Hersteller-Dienst eintragen.')) ?></li>
+            <li><?= e(t('Telefone auf TX9 umstellen: unter Telefone die Provisionierungsadresse ablesen und am Telefon bzw. beim Hersteller-Dienst eintragen.')) ?></li>
             <li><?= e(t('SIP-Trunk erst umstellen, wenn 3CX abgeschaltet ist; beide Anlagen gleichzeitig an einem Anschluss stören sich.')) ?></li>
             <li><?= e(t('Zeitpläne, Durchwahlen und ausgehende Regeln mit einem Testanruf prüfen.')) ?></li>
         </ol>
@@ -78,10 +78,10 @@ $pills = [Importer::NEW => 'ok', Importer::EXISTS => 'info', Importer::UNSUPPORT
     <section class="card">
         <h2><?= e(t('3CX-Sicherung hochladen')) ?></h2>
         <p class="muted">
-            <?= e(t('In 3CX (Version 18) unter Sicherung eine Sicherung erstellen und herunterladen. Die ZIP-Datei hier hochladen. Danach zeigt CENX, was übernommen werden kann; erst mit „Ausgewählte übernehmen“ wird etwas angelegt.')) ?>
+            <?= e(t('In 3CX (Version 18) unter Sicherung eine Sicherung erstellen und herunterladen. Die ZIP-Datei hier hochladen. Danach zeigt TX9, was übernommen werden kann; erst mit „Ausgewählte übernehmen“ wird etwas angelegt.')) ?>
         </p>
         <p class="muted">
-            <?= e(t('Übernommen werden Nebenstellen, Gruppen, Klingelgruppen, Warteschlangen, Sprachmenüs mit Ansagen, SIP-Trunks, eingehende und ausgehende Regeln, Telefone und Kontakte. Vorhandenes in CENX bleibt unverändert.')) ?>
+            <?= e(t('Übernommen werden Nebenstellen, Gruppen, Klingelgruppen, Warteschlangen, Sprachmenüs mit Ansagen, SIP-Trunks, eingehende und ausgehende Regeln, Telefone und Kontakte. Vorhandenes in TX9 bleibt unverändert.')) ?>
         </p>
         <form method="post" action="/backup/import-3cx/upload" enctype="multipart/form-data" class="form">
             <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
@@ -91,7 +91,7 @@ $pills = [Importer::NEW => 'ok', Importer::EXISTS => 'info', Importer::UNSUPPORT
                 <p class="field__hint">
                     <?= t('Höchstens {limit}. Größere Sicherungen auf dem Server mit {command} einlesen.', [
                         'limit' => e($uploadLimit),
-                        'command' => '<code>bin/cenx import:3cx &lt;datei&gt;</code>',
+                        'command' => '<code>bin/tx9 import:3cx &lt;datei&gt;</code>',
                     ]) ?>
                 </p>
             </div>
@@ -124,7 +124,7 @@ $pills = [Importer::NEW => 'ok', Importer::EXISTS => 'info', Importer::UNSUPPORT
         <?php foreach ($plan['settings'] as $name => $change) : ?>
             <?php if ($name === 'extension_length') : ?>
                 <p class="alert alert--warning">
-                    <?= e(t('Die Nebenstellen in 3CX haben {to} Ziffern. Mit der Übernahme wird die Länge der Kurzwahl in CENX von {from} auf {to} gestellt.', $change)) ?>
+                    <?= e(t('Die Nebenstellen in 3CX haben {to} Ziffern. Mit der Übernahme wird die Länge der Kurzwahl in TX9 von {from} auf {to} gestellt.', $change)) ?>
                 </p>
             <?php endif; ?>
         <?php endforeach; ?>
@@ -198,7 +198,7 @@ $pills = [Importer::NEW => 'ok', Importer::EXISTS => 'info', Importer::UNSUPPORT
 
         <section class="card">
             <h2><?= e(t('Nicht übertragbar')) ?></h2>
-            <p class="muted"><?= e(t('Diese Teile der 3CX-Sicherung übernimmt CENX nicht. Sie stehen auch im Bericht.')) ?></p>
+            <p class="muted"><?= e(t('Diese Teile der 3CX-Sicherung übernimmt TX9 nicht. Sie stehen auch im Bericht.')) ?></p>
             <dl class="infolist infolist--left">
                 <?php foreach ($plan['report'] as $row) : ?>
                     <dt><?= e($row['area']) ?></dt>

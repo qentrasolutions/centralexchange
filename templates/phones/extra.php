@@ -50,9 +50,9 @@ $revokedCount = count(array_filter($mobileDevices, static fn (array $d): bool =>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($discoveries as $d) : ?>
-                    <?php $vendorName = \Cenx\Admin\Modules\PhonesModule::vendors()[$d['vendor']] ?? ''; ?>
+                    <?php $vendorName = \Tx9\Admin\Modules\PhonesModule::vendors()[$d['vendor']] ?? ''; ?>
                     <tr>
-                        <td><code><?= e(\Cenx\Admin\Modules\PhonesModule::formatMac((string) $d['mac'])) ?></code></td>
+                        <td><code><?= e(\Tx9\Admin\Modules\PhonesModule::formatMac((string) $d['mac'])) ?></code></td>
                         <td title="<?= e((string) $d['user_agent']) ?>"><?= e(trim($vendorName . ' ' . $d['model'])) ?></td>
                         <td><?= e((string) $d['ip']) ?></td>
                         <td><?= e((string) $d['last_seen_at']) ?> UTC</td>

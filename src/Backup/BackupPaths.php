@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
 /**
  * Verzeichnisse für die Sicherung, aus config/config.php ('backup' => [...]);
@@ -22,7 +22,7 @@ final class BackupPaths
         public readonly string $asteriskUser = 'asterisk',
         public readonly string $varDir = '',
         /** Weitere Verzeichnisse, die nur zur Ansicht gesichert werden (Zertifikate, Systemhelfer). */
-        public readonly array $extraDirs = ['/etc/cenx'],
+        public readonly array $extraDirs = ['/etc/tx9'],
     ) {
     }
 
@@ -42,7 +42,7 @@ final class BackupPaths
             (string) ($backup['web_group'] ?? 'www-data'),
             (string) ($backup['asterisk_user'] ?? 'asterisk'),
             $varDir,
-            array_values(array_map('strval', (array) ($backup['extra_dirs'] ?? ['/etc/cenx']))),
+            array_values(array_map('strval', (array) ($backup['extra_dirs'] ?? ['/etc/tx9']))),
         );
     }
 

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PbxData;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PbxData;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -66,10 +66,10 @@ final class DefaultMusicOnHoldTest extends TestCase
         $files = self::generate(['default_moh_id' => '7']);
 
         // Telefon, Webclient und Trunk: Halten-Taste
-        self::assertSame(3, substr_count($files['pjsip.conf'], "moh_suggest=cenx-moh-7\n"));
-        self::assertStringContainsString("musicclass=cenx-moh-7\n", $files['queues.conf']);
-        self::assertStringContainsString("parkedmusicclass = cenx-moh-7\n", $files['res_parking.conf']);
-        self::assertStringContainsString('[cenx-moh-7]', $files['musiconhold.conf']);
+        self::assertSame(3, substr_count($files['pjsip.conf'], "moh_suggest=tx9-moh-7\n"));
+        self::assertStringContainsString("musicclass=tx9-moh-7\n", $files['queues.conf']);
+        self::assertStringContainsString("parkedmusicclass = tx9-moh-7\n", $files['res_parking.conf']);
+        self::assertStringContainsString('[tx9-moh-7]', $files['musiconhold.conf']);
     }
 
     public function testOwnSelectionWinsOverDefault(): void
@@ -80,8 +80,8 @@ final class DefaultMusicOnHoldTest extends TestCase
             ['music_prompt_id' => 8] + self::LOT,
         );
 
-        self::assertStringContainsString("musicclass=cenx-moh-8\n", $files['queues.conf']);
-        self::assertStringContainsString("parkedmusicclass = cenx-moh-8\n", $files['res_parking.conf']);
+        self::assertStringContainsString("musicclass=tx9-moh-8\n", $files['queues.conf']);
+        self::assertStringContainsString("parkedmusicclass = tx9-moh-8\n", $files['res_parking.conf']);
     }
 
     public function testDeletedOrWrongKindFallsBackToAsterisk(): void

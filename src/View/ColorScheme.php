@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\View;
+namespace Tx9\View;
 
-use Cenx\Settings\SettingsRepository;
+use Tx9\Settings\SettingsRepository;
 use InvalidArgumentException;
 
 /**
@@ -13,7 +13,7 @@ use InvalidArgumentException;
  * Ein Schema besteht aus wenigen Grundfarben (Akzent, Kopfleiste, Hintergrund,
  * Flächen, Schrift …), die ein Administrator ohne CSS-Kenntnisse per Farbwähler
  * setzt. Daraus entstehen alle CSS-Variablen von Admin-Webinterface, Anmeldung
- * und Webclient (--cenx-* und --wc-*), ausgeliefert als /theme.css.
+ * und Webclient (--tx9-* und --wc-*), ausgeliefert als /theme.css.
  *
  * Es gibt zwei Schemen: eines für den Tag (hell) und eines für den Nachtmodus
  * (dunkel). Welches gilt, entscheidet jeder Browser selbst (UiTheme).
@@ -401,7 +401,7 @@ final class ColorScheme
      */
     public static function render(array $choice): string
     {
-        $css = "/* CENX – Farbschema, erzeugt aus Einstellungen > Farben. Nicht von Hand ändern. */\n";
+        $css = "/* TX9 – Farbschema, erzeugt aus Einstellungen > Farben. Nicht von Hand ändern. */\n";
 
         // Tag: nur wenn ein Schema gewählt ist, sonst bleiben die Farben der Designs
         if ($choice[self::DAY]['preset'] !== self::STANDARD) {
@@ -515,54 +515,54 @@ final class ColorScheme
     {
         return [
             // Admin-Webinterface und Anmeldung
-            'cenx-brand' => $d['accent'],
-            'cenx-brand-dark' => $d['accent_strong'],
-            'cenx-on-brand' => $d['on_accent'],
-            'cenx-accent' => $d['accent'],
-            'cenx-accent-dark' => $d['accent_strong'],
-            'cenx-accent-bg' => $d['accent_bg'],
-            'cenx-bg' => $d['bg'],
-            'cenx-surface' => $d['surface'],
-            'cenx-surface-2' => $d['surface_2'],
-            'cenx-border' => $d['border'],
-            'cenx-line' => $d['line'],
-            'cenx-field-border' => $d['field_border'],
-            'cenx-text' => $d['text'],
-            'cenx-muted' => $d['muted'],
-            'cenx-subtle' => $d['muted'],
-            'cenx-ink' => $d['ink'],
-            'cenx-ink-text' => $d['ink_text'],
-            'cenx-ink-strong' => $d['ink'],
-            'cenx-strong' => $d['text'],
-            'cenx-nav-text' => $d['text'],
-            'cenx-label' => $d['text'],
-            'cenx-gauge-track' => $d['line'],
-            'cenx-row-hover' => $d['surface_2'],
-            'cenx-highlight-bg' => self::mix($d['surface'], $d['warning'], 0.06),
-            'cenx-on-error' => self::readableOn($d['error']),
-            'cenx-ok' => $d['ok'],
-            'cenx-ok-bg' => $d['ok_bg'],
-            'cenx-warning' => $d['warning'],
-            'cenx-warning-bg' => $d['warning_bg'],
-            'cenx-error' => $d['error'],
-            'cenx-error-bg' => $d['error_bg'],
-            'cenx-info' => $d['info'],
-            'cenx-info-bg' => $d['info_bg'],
-            'cenx-unknown' => $d['muted'],
-            'cenx-unknown-bg' => $d['unknown_bg'],
-            'cenx-chrome' => $d['chrome'],
-            'cenx-chrome-2' => $d['chrome_2'],
-            'cenx-chrome-line' => $d['chrome_line'],
-            'cenx-chrome-text' => $d['chrome_muted'],
-            'cenx-chrome-strong' => $d['chrome_text'],
-            'cenx-chrome-accent' => $d['chrome_accent'],
-            'cenx-topbar-bg' => $d['chrome'],
-            'cenx-topbar-text' => $d['chrome_muted'],
-            'cenx-topbar-strong' => $d['chrome_text'],
-            'cenx-topbar-hover' => $d['chrome_2'],
-            'cenx-topbar-line' => $d['chrome_line'],
-            'cenx-brand-mark' => $d['chrome_accent'],
-            'cenx-brand-mark-text' => self::readableOn($d['chrome_accent']),
+            'tx9-brand' => $d['accent'],
+            'tx9-brand-dark' => $d['accent_strong'],
+            'tx9-on-brand' => $d['on_accent'],
+            'tx9-accent' => $d['accent'],
+            'tx9-accent-dark' => $d['accent_strong'],
+            'tx9-accent-bg' => $d['accent_bg'],
+            'tx9-bg' => $d['bg'],
+            'tx9-surface' => $d['surface'],
+            'tx9-surface-2' => $d['surface_2'],
+            'tx9-border' => $d['border'],
+            'tx9-line' => $d['line'],
+            'tx9-field-border' => $d['field_border'],
+            'tx9-text' => $d['text'],
+            'tx9-muted' => $d['muted'],
+            'tx9-subtle' => $d['muted'],
+            'tx9-ink' => $d['ink'],
+            'tx9-ink-text' => $d['ink_text'],
+            'tx9-ink-strong' => $d['ink'],
+            'tx9-strong' => $d['text'],
+            'tx9-nav-text' => $d['text'],
+            'tx9-label' => $d['text'],
+            'tx9-gauge-track' => $d['line'],
+            'tx9-row-hover' => $d['surface_2'],
+            'tx9-highlight-bg' => self::mix($d['surface'], $d['warning'], 0.06),
+            'tx9-on-error' => self::readableOn($d['error']),
+            'tx9-ok' => $d['ok'],
+            'tx9-ok-bg' => $d['ok_bg'],
+            'tx9-warning' => $d['warning'],
+            'tx9-warning-bg' => $d['warning_bg'],
+            'tx9-error' => $d['error'],
+            'tx9-error-bg' => $d['error_bg'],
+            'tx9-info' => $d['info'],
+            'tx9-info-bg' => $d['info_bg'],
+            'tx9-unknown' => $d['muted'],
+            'tx9-unknown-bg' => $d['unknown_bg'],
+            'tx9-chrome' => $d['chrome'],
+            'tx9-chrome-2' => $d['chrome_2'],
+            'tx9-chrome-line' => $d['chrome_line'],
+            'tx9-chrome-text' => $d['chrome_muted'],
+            'tx9-chrome-strong' => $d['chrome_text'],
+            'tx9-chrome-accent' => $d['chrome_accent'],
+            'tx9-topbar-bg' => $d['chrome'],
+            'tx9-topbar-text' => $d['chrome_muted'],
+            'tx9-topbar-strong' => $d['chrome_text'],
+            'tx9-topbar-hover' => $d['chrome_2'],
+            'tx9-topbar-line' => $d['chrome_line'],
+            'tx9-brand-mark' => $d['chrome_accent'],
+            'tx9-brand-mark-text' => self::readableOn($d['chrome_accent']),
             // Webclient
             'wc-brand' => $d['accent'],
             'wc-brand-strong' => $d['accent_strong'],

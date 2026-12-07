@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Mesh;
+namespace Tx9\Tests\Unit\Mesh;
 
-use Cenx\Mesh\Envelope;
-use Cenx\Mesh\MeshSettings;
+use Tx9\Mesh\Envelope;
+use Tx9\Mesh\MeshSettings;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

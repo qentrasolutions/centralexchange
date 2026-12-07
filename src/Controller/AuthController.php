@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Auth\AuthService;
-use Cenx\Auth\LoginResult;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\View\View;
+use Tx9\Auth\AuthService;
+use Tx9\Auth\LoginResult;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\View\View;
 
 final class AuthController
 {

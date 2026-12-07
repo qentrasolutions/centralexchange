@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
 use DateTimeImmutable;
 use DateTimeZone;
@@ -14,17 +14,20 @@ use DateTimeZone;
  */
 final class ArchiveName
 {
-    public const BACKUP_PATTERN = '/^cenx-backup-(\d{8})-(\d{6})(?:-\d+)?\.tar\.gz(?:\.enc)?$/';
-    public const UPLOAD_PATTERN = '/^cenx-upload-(\d{8})-(\d{6})(?:-\d+)?\.tar\.gz(?:\.enc)?$/';
+    /** Neue Sicherungen heißen tx9-…, ältere aus der Zeit vor der Umbenennung cenx-…; beide gelten. */
+    public const BACKUP_PATTERN = '/^(?:tx9|cenx)-backup-(\d{8})-(\d{6})(?:-\d+)?\.tar\.gz(?:\.enc)?$/';
+    public const UPLOAD_PATTERN = '/^(?:tx9|cenx)-upload-(\d{8})-(\d{6})(?:-\d+)?\.tar\.gz(?:\.enc)?$/';
+    /** Namensanfänge, unter denen Sicherungen in Zielen gesucht werden */
+    public const PREFIXES = ['tx9', 'cenx'];
 
     public static function forBackup(DateTimeImmutable $now, bool $encrypted, int $suffix = 0): string
     {
-        return self::build('cenx-backup', $now, $encrypted, $suffix);
+        return self::build('tx9-backup', $now, $encrypted, $suffix);
     }
 
     public static function forUpload(DateTimeImmutable $now, bool $encrypted, int $suffix = 0): string
     {
-        return self::build('cenx-upload', $now, $encrypted, $suffix);
+        return self::build('tx9-upload', $now, $encrypted, $suffix);
     }
 
     public static function isBackup(string $name): bool
@@ -53,10 +56,16 @@ final class ArchiveName
     public static function expired(array $names, int $keep): array
     {
         $backups = array_values(array_filter($names, self::isBackup(...)));
-        // Name enthält Datum und Uhrzeit in fester Breite: absteigend sortiert = neueste zuerst.
-        rsort($backups, SORT_STRING);
+        // Ohne Namensanfang (tx9-/cenx-) enthält der Rest Datum und Uhrzeit in fester
+        // Breite: absteigend sortiert = neueste zuerst.
+        usort($backups, static fn (string $a, string $b): int => strcmp(self::sortKey($b), self::sortKey($a)));
 
         return array_slice($backups, max(0, $keep));
+    }
+
+    private static function sortKey(string $name): string
+    {
+        return (string) preg_replace('/^(?:tx9|cenx)-backup-/', '', $name);
     }
 
     private static function build(string $prefix, DateTimeImmutable $now, bool $encrypted, int $suffix): string

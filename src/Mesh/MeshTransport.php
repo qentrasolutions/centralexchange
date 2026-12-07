@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mesh;
+namespace Tx9\Mesh;
 
 /**
  * Überträgt Meldungen an andere Knoten (HTTP POST). Tests reichen eine

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
 /**
  * Alles aus der Datenbank, was über Nebenstellen, Trunks und Durchwahlen
@@ -57,7 +57,7 @@ final class PbxData
         public readonly array $parkingLots = [],
         public readonly array $conferenceRooms = [],
         public readonly array $pagingGroups = [],
-        public readonly ?\Cenx\Mesh\MeshSettings $mesh = null,
+        public readonly ?\Tx9\Mesh\MeshSettings $mesh = null,
         public readonly array $meshNodes = [],
         public readonly array $meshGuests = [],
         public readonly array $faxBoxes = [],

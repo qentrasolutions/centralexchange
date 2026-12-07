@@ -50,7 +50,7 @@
     <ol class="steps">
         <li>
             <strong><?= e(t('Datei hochladen:')) ?></strong>
-            <?= e(t('„Neu anlegen“, Namen vergeben und eine WAV-, MP3-, OGG- oder FLAC-Datei auswählen. CENX wandelt sie automatisch in das Telefonformat um.')) ?>
+            <?= e(t('„Neu anlegen“, Namen vergeben und eine WAV-, MP3-, OGG- oder FLAC-Datei auswählen. TX9 wandelt sie automatisch in das Telefonformat um.')) ?>
         </li>
         <li>
             <strong><?= e(t('Im Browser aufnehmen:')) ?></strong>

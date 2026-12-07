@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
 /**
  * Ergebnis einer einzelnen Prüfung, z. B. „5060/UDP von außen“.

@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Meet\JitsiSettings;
-use Cenx\Network\NetworkSettings;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
-use Cenx\System\SystemCommand;
-use Cenx\System\SystemRunner;
-use Cenx\View\View;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Meet\JitsiSettings;
+use Tx9\Network\NetworkSettings;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
+use Tx9\System\SystemCommand;
+use Tx9\System\SystemRunner;
+use Tx9\View\View;
 use InvalidArgumentException;
 use Throwable;
 
@@ -23,7 +23,7 @@ use Throwable;
  * Einstellungen > Videokonferenzen: Jitsi Meet für Meetings bis 12 Personen.
  *
  * Läuft Jitsi auf demselben Server (install.sh), übernimmt der Helper
- * bin/cenx-system die Werte in Prosody, Videobridge und Weboberfläche. Für
+ * bin/tx9-system die Werte in Prosody, Videobridge und Weboberfläche. Für
  * einen eigenen Jitsi-Server genügen Adresse, App-ID und Token-Geheimnis.
  */
 final class MeetingSettingsController
@@ -160,7 +160,7 @@ final class MeetingSettingsController
 
     /**
      * Ist Jitsi auf diesem Server installiert (local, null = unbekannt), und
-     * nimmt Prosody die Tokens von CENX an (tokenProblems, null = nicht geprüft)?
+     * nimmt Prosody die Tokens von TX9 an (tokenProblems, null = nicht geprüft)?
      *
      * @return array{local: bool|null, tokenProblems: list<string>|null}
      */

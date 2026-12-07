@@ -10,7 +10,7 @@ $value = is_array($value) ? $value : [];
 <fieldset class="ivr-options">
     <legend><?= e(t('Tasten')) ?></legend>
     <p class="hint"><?= e(t('Nicht belegte Tasten führen zur Meldung „ungültige Eingabe“.')) ?></p>
-    <?php foreach (\Cenx\Admin\Modules\IvrModule::DIGITS as $digit) : ?>
+    <?php foreach (\Tx9\Admin\Modules\IvrModule::DIGITS as $digit) : ?>
         <?php $current = $value[$digit] ?? ['choice' => '', 'number' => '']; ?>
         <div class="ivr-options__row" data-destination>
             <span class="ivr-options__digit"><?= e($digit) ?></span>

@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
 
 /**
  * Durchstich durch das Admin-Webinterface: Login, Dashboard, API, Aktionen.
@@ -83,11 +83,11 @@ final class AdminWebTest extends DatabaseTestCase
         $this->login();
 
         $dashboard = $this->get('/', [], ['lang' => 'en']);
-        self::assertStringStartsWith('cenx_lang=en;', (string) $dashboard->header('Set-Cookie'));
+        self::assertStringStartsWith('tx9_lang=en;', (string) $dashboard->header('Set-Cookie'));
         self::assertStringContainsString('<html lang="en" data-theme="light">', $dashboard->body);
         self::assertStringContainsString('System status', $dashboard->body);
         self::assertStringContainsString('>Extensions<', $dashboard->body);
-        self::assertStringContainsString('id="cenx-i18n"', $dashboard->body);
+        self::assertStringContainsString('id="tx9-i18n"', $dashboard->body);
         self::assertStringNotContainsString('>Systemstatus<', $dashboard->body);
 
         // Die Wahl bleibt in der Sitzung
@@ -110,7 +110,7 @@ final class AdminWebTest extends DatabaseTestCase
             'INSERT INTO extensions (number, display_name, sip_username, sip_secret)'
             . " VALUES ('100', 'Empfang', 'e100', 'x')",
         );
-        (new EventLog($this->pdo()))->record(Severity::Error, 'Trunk', 'CENX-2001', 'Provider A nicht erreichbar');
+        (new EventLog($this->pdo()))->record(Severity::Error, 'Trunk', 'TX9-2001', 'Provider A nicht erreichbar');
         $this->login();
 
         $response = $this->get('/api/dashboard', ['HTTP_ACCEPT' => 'application/json']);
@@ -122,7 +122,7 @@ final class AdminWebTest extends DatabaseTestCase
         self::assertSame(15, $data['snapshot']['pbx']['calls']['max']);
         self::assertFalse($data['snapshot']['pbx']['engine_connected']);
         self::assertArrayNotHasKey('_cpu_sample', $data['snapshot']);
-        self::assertSame('CENX-2001', $data['events'][0]['event_code']);
+        self::assertSame('TX9-2001', $data['events'][0]['event_code']);
 
         $filtered = json_decode($this->get('/api/dashboard', [], ['severity' => 'info'])->body, true);
         self::assertSame([], $filtered['events']);
@@ -130,7 +130,7 @@ final class AdminWebTest extends DatabaseTestCase
 
     public function testEventMessagesAreEscaped(): void
     {
-        (new EventLog($this->pdo()))->record(Severity::Warning, 'Test', 'CENX-9999', '<script>alert(1)</script>');
+        (new EventLog($this->pdo()))->record(Severity::Warning, 'Test', 'TX9-9999', '<script>alert(1)</script>');
         $this->login();
 
         $body = $this->get('/')->body;
@@ -140,7 +140,7 @@ final class AdminWebTest extends DatabaseTestCase
 
     public function testClearingEventLogNeedsCsrfAndIsAudited(): void
     {
-        (new EventLog($this->pdo()))->record(Severity::Info, 'Test', 'CENX-0002', 'alt');
+        (new EventLog($this->pdo()))->record(Severity::Info, 'Test', 'TX9-0002', 'alt');
         $this->login();
 
         self::assertSame(400, $this->kernel->handle(new Request('POST', '/events/clear'))->status);

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
 
 /**
  * Benutzer-Webclient (Lastenheft 5.12) über die echte Kernel-Verdrahtung mit
@@ -44,7 +44,7 @@ final class WebclientWebTest extends DatabaseTestCase
         $insert->execute(['102', 'Ben Huber', $this->benId, '102-ghijkl', 'SecretBen12345678', '1234']);
         $insert->execute(['103', 'Empfang', null, '103-mnopqr', 'SecretEmpf1234567', '1234']);
 
-        $this->dir = sys_get_temp_dir() . '/cenx-wc-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/tx9-wc-' . bin2hex(random_bytes(4));
         foreach (['asterisk', 'sounds', 'recordings', 'var', 'voicemail/default/101/INBOX', 'voicemail/default/101/Old'] as $sub) {
             mkdir($this->dir . '/' . $sub, 0777, true);
         }
@@ -155,7 +155,7 @@ final class WebclientWebTest extends DatabaseTestCase
         // Status „Nicht stören“ geht sofort in die Datenbank von Asterisk
         $response = $this->post('/app/api/presence', ['status' => 'dnd', 'message' => 'Termin', 'minutes' => '30']);
         self::assertSame('dnd', $this->json($response)['presence']['status']);
-        self::assertSame('dnd', $this->engine->database['cenx-status/101'] ?? null);
+        self::assertSame('dnd', $this->engine->database['tx9-status/101'] ?? null);
 
         $this->post('/app/api/favorite', ['extension_id' => (string) $byNumber['102']['id'], 'favorite' => '1']);
         $team = $this->json($this->get('/app/api/team'));
@@ -168,12 +168,12 @@ final class WebclientWebTest extends DatabaseTestCase
         $this->pdo()->exec("UPDATE user_presence SET until_at = '2000-01-01 00:00:00' WHERE user_id = {$this->annaId}");
         $team = $this->json($this->get('/app/api/team'));
         self::assertSame('available', $team['presence']['status']);
-        self::assertArrayNotHasKey('cenx-status/101', $this->engine->database);
+        self::assertArrayNotHasKey('tx9-status/101', $this->engine->database);
 
         // Zurück auf verfügbar
         $this->post('/app/api/presence', ['status' => 'away']);
         $this->post('/app/api/presence', ['status' => 'available']);
-        self::assertArrayNotHasKey('cenx-status/101', $this->engine->database);
+        self::assertArrayNotHasKey('tx9-status/101', $this->engine->database);
         self::assertSame(422, $this->post('/app/api/presence', ['status' => 'urlaub'])->status);
     }
 
@@ -194,9 +194,9 @@ final class WebclientWebTest extends DatabaseTestCase
         $cdr->execute(['2026-12-01 09:00:00', '"Anna" <101>', '101', '102', 'PJSIP/101-abcdef-web-0001',
             'PJSIP/102-ghijkl-web-0002', 42, 'ANSWERED', 'a.1', 'a.1']);
         // Eingehend von extern: Telefon und Browser klingeln, niemand hebt ab
-        $cdr->execute(['2026-12-01 10:00:00', '"Kunde" <0664111>', '0664111', '101', 'PJSIP/cenx-trunk-1-0003',
+        $cdr->execute(['2026-12-01 10:00:00', '"Kunde" <0664111>', '0664111', '101', 'PJSIP/tx9-trunk-1-0003',
             'PJSIP/101-abcdef-0004', 0, 'NO ANSWER', 'b.1', 'b.1']);
-        $cdr->execute(['2026-12-01 10:00:00', '"Kunde" <0664111>', '0664111', '101', 'PJSIP/cenx-trunk-1-0003',
+        $cdr->execute(['2026-12-01 10:00:00', '"Kunde" <0664111>', '0664111', '101', 'PJSIP/tx9-trunk-1-0003',
             'PJSIP/101-abcdef-web-0005', 0, 'NO ANSWER', 'b.1', 'b.1']);
         // Eingehend, am Tischtelefon angenommen
         $cdr->execute(['2026-12-01 11:00:00', '"Ben" <102>', '102', '101', 'PJSIP/102-ghijkl-0006',
@@ -366,9 +366,9 @@ final class WebclientWebTest extends DatabaseTestCase
         $this->post('/app/api/queues/login', ['queue_id' => (string) $queueId, 'login' => '1']);
         $this->post('/app/api/queues/login', ['queue_id' => (string) $queueId, 'login' => '0']);
         self::assertSame([
-            ['action' => 'QueueAdd', 'queue' => "cenx-queue-{$queueId}", 'interface' => 'Local/101@cenx-agent/n',
-                'member' => '101', 'state' => 'hint:101@cenx-local'],
-            ['action' => 'QueueRemove', 'queue' => "cenx-queue-{$queueId}", 'interface' => 'Local/101@cenx-agent/n'],
+            ['action' => 'QueueAdd', 'queue' => "tx9-queue-{$queueId}", 'interface' => 'Local/101@tx9-agent/n',
+                'member' => '101', 'state' => 'hint:101@tx9-local'],
+            ['action' => 'QueueRemove', 'queue' => "tx9-queue-{$queueId}", 'interface' => 'Local/101@tx9-agent/n'],
         ], $this->engine->actions);
         self::assertSame(404, $this->post('/app/api/queues/login', ['queue_id' => '999', 'login' => '1'])->status);
     }
@@ -390,10 +390,10 @@ final class WebclientWebTest extends DatabaseTestCase
         self::assertSame('06641234567', $row['forward_no_answer']);
         self::assertNull($row['forward_always']);
         self::assertSame(25, (int) $row['ring_timeout_seconds']);
-        self::assertSame('+436647654321', $this->engine->database['cenx-away/101'] ?? null);
+        self::assertSame('+436647654321', $this->engine->database['tx9-away/101'] ?? null);
         self::assertGreaterThan(0, $this->engine->reloads);
         self::assertStringContainsString(
-            'Dial(Local/06641234567@cenx-forward-101/n,,T)',
+            'Dial(Local/06641234567@tx9-forward-101/n,,T)',
             (string) file_get_contents($this->dir . '/asterisk/extensions.conf'),
         );
         self::assertSame(1, (int) $this->pdo()->query(
@@ -407,7 +407,7 @@ final class WebclientWebTest extends DatabaseTestCase
     public function testFollowMeIsSavedAppliedAndReenabled(): void
     {
         $this->login('anna', 'geheim-123');
-        $this->engine->database['cenx/fmoff/101'] = '1';
+        $this->engine->database['tx9/fmoff/101'] = '1';
         $response = $this->post('/app/api/followme', [
             'enabled' => '1',
             'strategy' => 'sequential',
@@ -423,10 +423,10 @@ final class WebclientWebTest extends DatabaseTestCase
             [['number' => '102', 'ring_seconds' => 15], ['number' => '06641234567', 'ring_seconds' => 20]],
             $result['entries'],
         );
-        self::assertArrayNotHasKey('cenx/fmoff/101', $this->engine->database);
+        self::assertArrayNotHasKey('tx9/fmoff/101', $this->engine->database);
         $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
         self::assertStringContainsString('Dial(PJSIP/102-ghijkl&PJSIP/102-ghijkl-web,15,t)', $dialplan);
-        self::assertStringContainsString('Dial(Local/06641234567@cenx-followme-101/n,20,t)', $dialplan);
+        self::assertStringContainsString('Dial(Local/06641234567@tx9-followme-101/n,20,t)', $dialplan);
         self::assertSame(1, (int) $this->pdo()->query(
             "SELECT COUNT(*) FROM audit_log WHERE action = 'webclient.followme'",
         )->fetchColumn());
@@ -475,7 +475,7 @@ final class WebclientWebTest extends DatabaseTestCase
         self::assertSame([[
             'action' => 'Originate',
             'channel' => 'PJSIP/101-abcdef',
-            'context' => 'cenx-internal',
+            'context' => 'tx9-internal',
             'exten' => '102',
             'callerid' => '"102" <102>',
         ]], $this->engine->actions);

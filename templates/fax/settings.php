@@ -2,9 +2,9 @@
 /**
  * Fax > Einstellungen: Wiederholungen, Übertragung, Aufbewahrung, Mail-to-Fax.
  *
- * @var \Cenx\View\View $view
- * @var \Cenx\Admin\Modules\FaxBoxesModule $module
- * @var \Cenx\Fax\FaxSettings $fax
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Admin\Modules\FaxBoxesModule $module
+ * @var \Tx9\Fax\FaxSettings $fax
  * @var array<string, string>|null $input nach einem Fehler
  * @var bool $canEdit
  * @var bool $mailReady
@@ -56,7 +56,7 @@ $checked = static fn (string $key, bool $current): string
             <div class="form__row">
                 <label><?= e(t('Höchste Übertragungsrate')) ?>
                     <select name="max_rate">
-                        <?php foreach (\Cenx\Fax\FaxSettings::RATES as $rate) : ?>
+                        <?php foreach (\Tx9\Fax\FaxSettings::RATES as $rate) : ?>
                             <option value="<?= e((string) $rate) ?>" <?= (int) $value('max_rate', (string) $fax->maxRate) === $rate ? 'selected' : '' ?>><?= e((string) $rate) ?> bit/s</option>
                         <?php endforeach; ?>
                     </select>
@@ -77,7 +77,7 @@ $checked = static fn (string $key, bool $current): string
 
         <section class="card">
             <h2><?= e(t('Mail-to-Fax')) ?></h2>
-            <p class="muted"><?= e(t('Eine E-Mail mit PDF-Anhang an <faxnummer>@<faxdomain> geht als Fax hinaus. Der Mailserver übergibt solche E-Mails an „bin/cenx fax:mail“ (Anleitung im README). Absender muss ein Benutzerkonto sein, das Mitglied einer Faxbox mit Senderecht ist; mit [Name der Box] im Betreff wird eine bestimmte Box gewählt.')) ?></p>
+            <p class="muted"><?= e(t('Eine E-Mail mit PDF-Anhang an <faxnummer>@<faxdomain> geht als Fax hinaus. Der Mailserver übergibt solche E-Mails an „bin/tx9 fax:mail“ (Anleitung im README). Absender muss ein Benutzerkonto sein, das Mitglied einer Faxbox mit Senderecht ist; mit [Name der Box] im Betreff wird eine bestimmte Box gewählt.')) ?></p>
             <label class="check">
                 <input type="checkbox" name="mail_enabled" value="1" <?= $checked('mail_enabled', $fax->mailToFax) ?>>
                 <span><?= e(t('Mail-to-Fax einschalten')) ?></span>

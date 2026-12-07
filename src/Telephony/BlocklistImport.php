@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
-use Cenx\Admin\Csv;
-use Cenx\Admin\Modules\BlockedNumbersModule;
+use Tx9\Admin\Csv;
+use Tx9\Admin\Modules\BlockedNumbersModule;
 use InvalidArgumentException;
 
 /**

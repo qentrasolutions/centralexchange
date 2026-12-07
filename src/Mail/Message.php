@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mail;
+namespace Tx9\Mail;
 
 use InvalidArgumentException;
 
@@ -76,7 +76,7 @@ final class Message
             'Message-ID' => '<' . bin2hex(random_bytes(12)) . '@' . $domain . '>',
             'MIME-Version' => '1.0',
             'Auto-Submitted' => 'auto-generated',
-            'X-Mailer' => 'CENX',
+            'X-Mailer' => 'TX9',
         ];
         $text = self::quotedPrintable($this->text);
 
@@ -85,7 +85,7 @@ final class Message
             $headers['Content-Transfer-Encoding'] = 'quoted-printable';
             $body = $text;
         } else {
-            $boundary = '=_cenx_' . bin2hex(random_bytes(12));
+            $boundary = '=_tx9_' . bin2hex(random_bytes(12));
             $headers['Content-Type'] = 'multipart/mixed; boundary="' . $boundary . '"';
             $body = "This is a multi-part message in MIME format.\r\n\r\n"
                 . "--{$boundary}\r\n"

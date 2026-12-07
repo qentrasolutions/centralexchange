@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Pbx;
+namespace Tx9\Pbx;
 
 /**
  * Schnittstelle zur SIP-Engine (RB-03/RB-04). Die erste echte Implementierung
@@ -94,7 +94,7 @@ interface PbxEngine
     public function parkedCalls(): array;
 
     /**
-     * Laufende Konferenzen mit Teilnehmern, nach Raumname (cenx-room-<id>).
+     * Laufende Konferenzen mit Teilnehmern, nach Raumname (tx9-room-<id>).
      *
      * @return array<string, array{locked: bool, participants: list<array{
      *     channel: string, number: string, name: string, moderator: bool, muted: bool, duration: int

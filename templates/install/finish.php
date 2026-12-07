@@ -15,7 +15,7 @@
     <?php if ($done) : ?>
         <p class="alert alert--ok">
             <?= e(t(
-                'CENX ist eingerichtet und Asterisk hat die Konfiguration übernommen. '
+                'TX9 ist eingerichtet und Asterisk hat die Konfiguration übernommen. '
                 . 'Der Einrichtungsassistent ist ab jetzt gesperrt.',
             )) ?>
         </p>

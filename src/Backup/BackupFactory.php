@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
-use Cenx\Asterisk\AsteriskFactory;
-use Cenx\Backup\Target\TargetRepository;
-use Cenx\Event\EventLog;
-use Cenx\Installer\InstallState;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Asterisk\AsteriskFactory;
+use Tx9\Backup\Target\TargetRepository;
+use Tx9\Event\EventLog;
+use Tx9\Installer\InstallState;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
 use PDO;
 
 /**
- * Verdrahtet die Backup-Dienste aus config/config.php für Webinterface und bin/cenx.
+ * Verdrahtet die Backup-Dienste aus config/config.php für Webinterface und bin/tx9.
  */
 final class BackupFactory
 {

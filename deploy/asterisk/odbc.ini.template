@@ -1,5 +1,5 @@
-[cenx]
-Description=CENX
+[tx9]
+Description=TX9
 Driver=MariaDB Unicode
 Server=@@DB_HOST@@
 Port=@@DB_PORT@@

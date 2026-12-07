@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning;
+namespace Tx9\Provisioning;
 
 /**
  * Zugangsdaten für ein per QR-Code verbundenes Smartphone, in zwei Formaten:
@@ -12,11 +12,11 @@ namespace Cenx\Provisioning;
  *    transient_provisioning sorgt dafür, dass Linphone die Einmal-Adresse nicht
  *    bei jedem Start erneut abruft. Ohne Push hält der Hintergrunddienst die
  *    Anmeldung aufrecht (keep_service_alive).
- *  - JSON (Format cenx-mobile/1) für die spätere CENX-App und andere Clients.
+ *  - JSON (Format tx9-mobile/1) für die spätere TX9-App und andere Clients.
  */
 final class MobileProvisioning
 {
-    public const JSON_FORMAT = 'cenx-mobile/1';
+    public const JSON_FORMAT = 'tx9-mobile/1';
 
     /** SRTP-Verfahren, die Asterisk (libsrtp2) und Linphone beide können */
     public const SRTP_SUITES = 'AES_256_CM_HMAC_SHA1_80, AES_CM_128_HMAC_SHA1_80';

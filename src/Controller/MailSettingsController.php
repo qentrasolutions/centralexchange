@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Mail\MailException;
-use Cenx\Mail\Mailer;
-use Cenx\Mail\MailQueue;
-use Cenx\Mail\MailSettings;
-use Cenx\Mail\MailTransport;
-use Cenx\Mail\Message;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
-use Cenx\View\View;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Mail\MailException;
+use Tx9\Mail\Mailer;
+use Tx9\Mail\MailQueue;
+use Tx9\Mail\MailSettings;
+use Tx9\Mail\MailTransport;
+use Tx9\Mail\Message;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
+use Tx9\View\View;
 use Closure;
 use InvalidArgumentException;
 use Throwable;
@@ -142,7 +142,7 @@ final class MailSettingsController
             return $this->show($request, $user, t('Ungültige E-Mail-Adresse: {value}', ['value' => $to]), status: 422);
         }
         $message = (new Message(
-            t('Testnachricht von {app}', ['app' => $mail->fromName !== '' ? $mail->fromName : 'CENX']),
+            t('Testnachricht von {app}', ['app' => $mail->fromName !== '' ? $mail->fromName : 'TX9']),
             t('Diese Testnachricht bestätigt, dass die Telefonanlage E-Mails über {host} verschicken kann.', [
                 'host' => $mail->host,
             ]) . "\n\n" . t('Gesendet von {user} am {time}.', [

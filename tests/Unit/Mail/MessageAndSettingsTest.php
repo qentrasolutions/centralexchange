@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Mail;
+namespace Tx9\Tests\Unit\Mail;
 
-use Cenx\Event\Severity;
-use Cenx\Mail\MailSettings;
-use Cenx\Mail\Message;
-use Cenx\Security\SecretBox;
+use Tx9\Event\Severity;
+use Tx9\Mail\MailSettings;
+use Tx9\Mail\Message;
+use Tx9\Security\SecretBox;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -44,7 +44,7 @@ final class MessageAndSettingsTest extends TestCase
         $raw = (new Message('Sprachnachricht', 'Text'))
             ->to('anna@example.at')
             ->attach('msg0001.wav', str_repeat("\x00\x01", 100), 'audio/wav')
-            ->render('pbx@example.at', 'CENX');
+            ->render('pbx@example.at', 'TX9');
 
         self::assertStringContainsString('Content-Type: multipart/mixed; boundary="', $raw);
         self::assertStringContainsString('Content-Type: audio/wav; name="msg0001.wav"', $raw);
@@ -63,7 +63,7 @@ final class MessageAndSettingsTest extends TestCase
             'username' => 'pbx@example.at',
             'password' => 'g€heim',
             'from_address' => 'pbx@example.at',
-            'from_name' => 'CENX Wien',
+            'from_name' => 'TX9 Wien',
             'voicemail' => '1',
             'missed_calls' => '',
             'admin_recipients' => "it@example.at, chef@example.at\nit@example.at",

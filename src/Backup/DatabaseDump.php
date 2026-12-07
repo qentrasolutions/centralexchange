@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
 use PDO;
 use RuntimeException;
@@ -18,7 +18,9 @@ use RuntimeException;
  */
 final class DatabaseDump
 {
-    public const HEADER = '-- CENX database dump';
+    public const HEADER = '-- TX9 database dump';
+    /** Kopfzeile von Sicherungen vor der Umbenennung (CENX) */
+    public const LEGACY_HEADER = '-- CENX database dump';
     private const ROWS_PER_INSERT = 200;
 
     public function __construct(private readonly PDO $pdo)
@@ -73,9 +75,9 @@ final class DatabaseDump
             throw new RuntimeException("Datei {$file} kann nicht gelesen werden.");
         }
         $first = (string) fgets($in);
-        if (!str_starts_with($first, self::HEADER)) {
+        if (!str_starts_with($first, self::HEADER) && !str_starts_with($first, self::LEGACY_HEADER)) {
             fclose($in);
-            throw new RuntimeException('database.sql ist keine CENX-Datenbanksicherung.');
+            throw new RuntimeException('database.sql ist keine TX9-Datenbanksicherung.');
         }
 
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');

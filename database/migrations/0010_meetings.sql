@@ -2,9 +2,9 @@
 -- reine Audiokonferenzen bleiben bei Asterisk).
 --
 -- Jitsi selbst speichert nichts: Räume entstehen beim ersten Betreten und
--- verschwinden, wenn der letzte geht. CENX merkt sich nur, welche Räume
+-- verschwinden, wenn der letzte geht. TX9 merkt sich nur, welche Räume
 -- jemand angelegt hat, damit es Einladungslinks für Gäste geben kann. Wer
--- hinein darf, entscheidet ein von CENX signiertes Token (JWT), das nur für
+-- hinein darf, entscheidet ein von TX9 signiertes Token (JWT), das nur für
 -- genau diesen Raum gilt.
 CREATE TABLE meetings (
     id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -24,7 +24,7 @@ CREATE TABLE meetings (
 INSERT INTO settings (name, value) VALUES
     ('jitsi_enabled', ''),               -- 1/0; leer = an, wenn install.sh Jitsi eingerichtet hat (config.php)
     ('jitsi_domain', ''),                -- z. B. meet.firma.at; leer = Wert aus config.php (install.sh)
-    ('jitsi_app_id', ''),                -- Aussteller der Tokens; leer = config.php bzw. „cenx“
+    ('jitsi_app_id', ''),                -- Aussteller der Tokens; leer = config.php bzw. „tx9“
     ('jitsi_app_secret', ''),            -- verschlüsselt mit app_key; leer = config.php
     ('jitsi_max_participants', '12'),
     ('jitsi_guests', '1'),               -- Einladungslinks für Personen ohne Konto

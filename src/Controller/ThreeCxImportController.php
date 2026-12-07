@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Import\ThreeCx\Importer;
-use Cenx\Import\ThreeCx\PendingImport;
-use Cenx\View\View;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Import\ThreeCx\Importer;
+use Tx9\Import\ThreeCx\PendingImport;
+use Tx9\View\View;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -64,7 +64,7 @@ final class ThreeCxImportController
             $tooLarge = in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
 
             return $this->show($request, $user, $tooLarge
-                ? t('Die Datei ist größer als erlaubt ({limit}). Auf dem Server mit bin/cenx import:3cx <datei> '
+                ? t('Die Datei ist größer als erlaubt ({limit}). Auf dem Server mit bin/tx9 import:3cx <datei> '
                     . 'einlesen.', [
                     'limit' => self::uploadLimit(),
                 ])

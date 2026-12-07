@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\I18n;
+namespace Tx9\Tests\Unit\I18n;
 
-use Cenx\I18n\Translator;
+use Tx9\I18n\Translator;
 use PHPUnit\Framework\TestCase;
 
 final class TranslatorTest extends TestCase

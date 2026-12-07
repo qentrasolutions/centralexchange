@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
 use PHPUnit\Framework\TestCase;
 
 final class CsrfTest extends TestCase

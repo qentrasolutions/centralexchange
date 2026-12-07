@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mesh;
+namespace Tx9\Mesh;
 
 /**
  * Wegewahl im Knotenverbund (M-KNO-05, M-KNO-06): Pfadvektor wie bei BGP.

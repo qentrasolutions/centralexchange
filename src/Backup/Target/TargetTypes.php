@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
 /**
  * Beschreibung der Zieltypen: Felder für das Formular und Prüfung der Eingaben.
@@ -29,7 +29,7 @@ final class TargetTypes
                     'region' => ['label' => t('Region'), 'kind' => 'text', 'placeholder' => 'eu-central-1'],
                     'bucket' => ['label' => t('Bucket'), 'kind' => 'text', 'required' => true],
                     'prefix' => [
-                        'label' => t('Ordner im Bucket'), 'kind' => 'text', 'placeholder' => 'cenx',
+                        'label' => t('Ordner im Bucket'), 'kind' => 'text', 'placeholder' => 'tx9',
                         'help' => t('optional'),
                     ],
                     'access_key' => ['label' => t('Access Key'), 'kind' => 'text', 'required' => true],
@@ -46,7 +46,7 @@ final class TargetTypes
                 'fields' => [
                     'url' => [
                         'label' => t('Adresse des Ordners'), 'kind' => 'text', 'required' => true,
-                        'placeholder' => 'https://cloud.example.at/remote.php/dav/files/benutzer/Backups/CENX/',
+                        'placeholder' => 'https://cloud.example.at/remote.php/dav/files/benutzer/Backups/TX9/',
                     ],
                     'username' => ['label' => t('Benutzername'), 'kind' => 'text'],
                     'password' => ['label' => t('Passwort'), 'kind' => 'secret'],
@@ -71,7 +71,7 @@ final class TargetTypes
                     'password' => ['label' => t('Passwort'), 'kind' => 'secret', 'required' => true],
                     'path' => [
                         'label' => t('Verzeichnis'), 'kind' => 'text', 'required' => true,
-                        'placeholder' => '/backup/cenx',
+                        'placeholder' => '/backup/tx9',
                     ],
                     'host_key' => [
                         'label' => t('Fingerabdruck des Host-Schlüssels (SHA256)'), 'kind' => 'text',
@@ -93,7 +93,7 @@ final class TargetTypes
                         'label' => t('Freigabe'), 'kind' => 'text', 'required' => true, 'placeholder' => 'backup',
                     ],
                     'directory' => [
-                        'label' => t('Verzeichnis in der Freigabe'), 'kind' => 'text', 'placeholder' => 'cenx',
+                        'label' => t('Verzeichnis in der Freigabe'), 'kind' => 'text', 'placeholder' => 'tx9',
                         'help' => t('optional'),
                     ],
                     'username' => ['label' => t('Benutzername'), 'kind' => 'text', 'required' => true],
@@ -110,7 +110,7 @@ final class TargetTypes
                 'fields' => [
                     'path' => [
                         'label' => t('Verzeichnis'), 'kind' => 'text', 'required' => true,
-                        'placeholder' => '/mnt/nas/cenx',
+                        'placeholder' => '/mnt/nas/tx9',
                     ],
                 ],
             ],

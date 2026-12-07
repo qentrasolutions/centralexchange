@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
-use Cenx\Backup\ArchiveName;
-use Cenx\Backup\Process;
+use Tx9\Backup\ArchiveName;
+use Tx9\Backup\Process;
 use RuntimeException;
 
 /**
@@ -136,7 +136,7 @@ final class SftpTarget implements BackupTarget
     public function delete(string $name): void
     {
         if (!ArchiveName::isBackup($name)) {
-            throw new RuntimeException(t('Nur Sicherungen von CENX werden gelöscht.'));
+            throw new RuntimeException(t('Nur Sicherungen von TX9 werden gelöscht.'));
         }
         $this->exec($this->baseUrl, [
             CURLOPT_NOBODY => true,

@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Provisioning;
+namespace Tx9\Tests\Unit\Provisioning;
 
-use Cenx\Provisioning\Provisioning;
-use Cenx\Provisioning\Redirect\GrandstreamGdms;
-use Cenx\Provisioning\Redirect\RedirectSettings;
-use Cenx\Provisioning\Redirect\SnomSraps;
-use Cenx\Provisioning\Redirect\YealinkYmcs;
-use Cenx\Security\SecretBox;
-use Cenx\Tests\Unit\Backup\RecordingHttpClient;
+use Tx9\Provisioning\Provisioning;
+use Tx9\Provisioning\Redirect\GrandstreamGdms;
+use Tx9\Provisioning\Redirect\RedirectSettings;
+use Tx9\Provisioning\Redirect\SnomSraps;
+use Tx9\Provisioning\Redirect\YealinkYmcs;
+use Tx9\Security\SecretBox;
+use Tx9\Tests\Unit\Backup\RecordingHttpClient;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 

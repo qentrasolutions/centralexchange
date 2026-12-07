@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Backup;
+namespace Tx9\Tests\Unit\Backup;
 
-use Cenx\Backup\Target\DirectoryTarget;
-use Cenx\Backup\Target\HttpClient;
-use Cenx\Backup\Target\S3Signer;
-use Cenx\Backup\Target\S3Target;
-use Cenx\Backup\Target\SftpTarget;
-use Cenx\Backup\Target\SmbTarget;
-use Cenx\Backup\Target\WebDavTarget;
+use Tx9\Backup\Target\DirectoryTarget;
+use Tx9\Backup\Target\HttpClient;
+use Tx9\Backup\Target\S3Signer;
+use Tx9\Backup\Target\S3Target;
+use Tx9\Backup\Target\SftpTarget;
+use Tx9\Backup\Target\SmbTarget;
+use Tx9\Backup\Target\WebDavTarget;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -58,16 +58,23 @@ final class TargetsTest extends TestCase
     {
         $http = new RecordingHttpClient([
             ['status' => 200, 'body' => '<ListBucketResult><IsTruncated>false</IsTruncated>'
-                . '<Contents><Key>cenx/cenx-backup-20261201-023000.tar.gz.enc</Key></Contents>'
-                . '<Contents><Key>cenx/sonstiges.txt</Key></Contents></ListBucketResult>'],
+                . '<Contents><Key>tx9/tx9-backup-20261201-023000.tar.gz.enc</Key></Contents>'
+                . '<Contents><Key>tx9/sonstiges.txt</Key></Contents></ListBucketResult>'],
+            // Sicherungen aus der Zeit vor der Umbenennung
+            ['status' => 200, 'body' => '<ListBucketResult><IsTruncated>false</IsTruncated>'
+                . '<Contents><Key>tx9/cenx-backup-20261101-023000.tar.gz</Key></Contents></ListBucketResult>'],
         ]);
-        $target = new S3Target('https://fsn1.your-objectstorage.com', 'fsn1', 'firma', '/cenx/', 'AK', 'SK', true, $http);
+        $target = new S3Target('https://fsn1.your-objectstorage.com', 'fsn1', 'firma', '/tx9/', 'AK', 'SK', true, $http);
 
-        self::assertSame(['cenx-backup-20261201-023000.tar.gz.enc'], $target->list());
+        self::assertSame(
+            ['tx9-backup-20261201-023000.tar.gz.enc', 'cenx-backup-20261101-023000.tar.gz'],
+            $target->list(),
+        );
+        self::assertStringEndsWith('prefix=tx9%2Fcenx-backup-', $http->requests[1]['url']);
         $request = $http->requests[0];
         self::assertSame('GET', $request['method']);
         self::assertSame(
-            'https://fsn1.your-objectstorage.com/firma/?list-type=2&prefix=cenx%2Fcenx-backup-',
+            'https://fsn1.your-objectstorage.com/firma/?list-type=2&prefix=tx9%2Ftx9-backup-',
             $request['url'],
         );
         self::assertStringStartsWith('AWS4-HMAC-SHA256 Credential=AK/', $request['headers']['Authorization']);
@@ -78,10 +85,10 @@ final class TargetsTest extends TestCase
     {
         [$names, $token] = S3Target::parseList(
             '<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>abc</NextContinuationToken>'
-            . '<Contents><Key>cenx-backup-20261201-023000.tar.gz</Key></Contents></ListBucketResult>',
+            . '<Contents><Key>tx9-backup-20261201-023000.tar.gz</Key></Contents></ListBucketResult>',
             '',
         );
-        self::assertSame(['cenx-backup-20261201-023000.tar.gz'], $names);
+        self::assertSame(['tx9-backup-20261201-023000.tar.gz'], $names);
         self::assertSame('abc', $token);
 
         $http = new RecordingHttpClient([['status' => 403, 'body' => '<Error><Code>AccessDenied</Code></Error>']]);
@@ -95,30 +102,30 @@ final class TargetsTest extends TestCase
         $xml = <<<'XML'
             <?xml version="1.0"?>
             <d:multistatus xmlns:d="DAV:">
-              <d:response><d:href>/remote.php/dav/files/anna/Backups/CENX/</d:href></d:response>
-              <d:response><d:href>/remote.php/dav/files/anna/Backups/CENX/cenx-backup-20261201-023000.tar.gz.enc</d:href></d:response>
-              <d:response><d:href>/remote.php/dav/files/anna/Backups/CENX/Notizen%20alt.txt</d:href></d:response>
+              <d:response><d:href>/remote.php/dav/files/anna/Backups/TX9/</d:href></d:response>
+              <d:response><d:href>/remote.php/dav/files/anna/Backups/TX9/tx9-backup-20261201-023000.tar.gz.enc</d:href></d:response>
+              <d:response><d:href>/remote.php/dav/files/anna/Backups/TX9/Notizen%20alt.txt</d:href></d:response>
             </d:multistatus>
             XML;
 
-        self::assertSame(['cenx-backup-20261201-023000.tar.gz.enc'], WebDavTarget::parseListing($xml));
+        self::assertSame(['tx9-backup-20261201-023000.tar.gz.enc'], WebDavTarget::parseListing($xml));
     }
 
     public function testWebDavCreatesMissingFolderAndUploads(): void
     {
-        $file = tempnam(sys_get_temp_dir(), 'cenx');
+        $file = tempnam(sys_get_temp_dir(), 'tx9');
         file_put_contents((string) $file, 'daten');
         $http = new RecordingHttpClient([
             ['status' => 404, 'body' => ''],
             ['status' => 201, 'body' => ''],
             ['status' => 201, 'body' => ''],
         ]);
-        $target = new WebDavTarget('https://cloud.example.at/dav/CENX', 'anna', 'app-pass', true, $http);
-        $target->upload((string) $file, 'cenx-backup-20261201-023000.tar.gz');
+        $target = new WebDavTarget('https://cloud.example.at/dav/TX9', 'anna', 'app-pass', true, $http);
+        $target->upload((string) $file, 'tx9-backup-20261201-023000.tar.gz');
         unlink((string) $file);
 
         self::assertSame(['PROPFIND', 'MKCOL', 'PUT'], array_column($http->requests, 'method'));
-        self::assertSame('https://cloud.example.at/dav/CENX/cenx-backup-20261201-023000.tar.gz', $http->requests[2]['url']);
+        self::assertSame('https://cloud.example.at/dav/TX9/tx9-backup-20261201-023000.tar.gz', $http->requests[2]['url']);
         self::assertSame(['anna', 'app-pass'], $http->requests[2]['auth']);
     }
 
@@ -132,27 +139,27 @@ final class TargetsTest extends TestCase
                 self::assertTrue(true);
             }
         }
-        new DirectoryTarget('/mnt/nas/cenx');
+        new DirectoryTarget('/mnt/nas/tx9');
         self::assertTrue(true);
     }
 
     public function testDirectoryTargetUploadListAndRetention(): void
     {
-        $root = sys_get_temp_dir() . '/cenx-dir-' . bin2hex(random_bytes(4));
+        $root = sys_get_temp_dir() . '/tx9-dir-' . bin2hex(random_bytes(4));
         mkdir($root . '/nas', 0700, true);
         $target = new DirectoryTarget($root . '/nas', [$root . '/']);
         $file = $root . '/archiv';
         file_put_contents($file, 'x');
         file_put_contents($root . '/nas/fremd.txt', 'bleibt');
 
-        $target->upload($file, 'cenx-backup-20261201-023000.tar.gz');
-        $target->upload($file, 'cenx-backup-20261202-023000.tar.gz');
+        $target->upload($file, 'tx9-backup-20261201-023000.tar.gz');
+        $target->upload($file, 'tx9-backup-20261202-023000.tar.gz');
         self::assertSame(
-            ['cenx-backup-20261201-023000.tar.gz', 'cenx-backup-20261202-023000.tar.gz'],
+            ['tx9-backup-20261201-023000.tar.gz', 'tx9-backup-20261202-023000.tar.gz'],
             $target->list(),
         );
-        $target->delete('cenx-backup-20261201-023000.tar.gz');
-        self::assertSame(['cenx-backup-20261202-023000.tar.gz'], $target->list());
+        $target->delete('tx9-backup-20261201-023000.tar.gz');
+        self::assertSame(['tx9-backup-20261202-023000.tar.gz'], $target->list());
         self::assertFileExists($root . '/nas/fremd.txt');
 
         try {
@@ -169,8 +176,8 @@ final class TargetsTest extends TestCase
         $cases = [
             static fn () => new SftpTarget('nas; rm -rf /', 22, 'u', 'p', '/backup'),
             static fn () => new SftpTarget('nas', 22, 'u', 'p', '/backup"; rm x'),
-            static fn () => new SmbTarget('nas', 'backup', 'cenx"; del *', 'u', 'p', '', '/tmp'),
-            static fn () => new SmbTarget('nas', 'backup', 'cenx', 'u', "p\nusername = x", '', '/tmp'),
+            static fn () => new SmbTarget('nas', 'backup', 'tx9"; del *', 'u', 'p', '', '/tmp'),
+            static fn () => new SmbTarget('nas', 'backup', 'tx9', 'u', "p\nusername = x", '', '/tmp'),
             static fn () => new S3Target('ftp://x', '', 'bucket', '', 'a', 'b'),
             static fn () => new WebDavTarget('file:///etc/passwd', '', ''),
         ];

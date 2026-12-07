@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\System;
+namespace Tx9\System;
 
-use Cenx\Network\NetworkSettings;
+use Tx9\Network\NetworkSettings;
 
 /**
- * Erzeugt /etc/fail2ban/jail.d/cenx.conf. Nutzt den mitgelieferten Filter
+ * Erzeugt /etc/fail2ban/jail.d/tx9.conf. Nutzt den mitgelieferten Filter
  * "asterisk" von fail2ban und sperrt Adressen nach zu vielen fehlgeschlagenen
  * SIP-Anmeldungen. SSH schützt die Jail "sshd", die Ubuntu bereits einschaltet;
- * sie bleibt unangetastet, damit ein Fehler dort nicht die SIP-Sperre mitreißt. Ist fail2ban in CENX ausgeschaltet,
+ * sie bleibt unangetastet, damit ein Fehler dort nicht die SIP-Sperre mitreißt. Ist fail2ban in TX9 ausgeschaltet,
  * entfernt der Helfer die Datei, dann gelten die Vorgaben der Distribution.
  */
 final class Fail2banConfig
@@ -21,7 +21,7 @@ final class Fail2banConfig
     public static function render(NetworkSettings $settings): string
     {
         $ignore = implode(' ', array_merge(['127.0.0.1/8', '::1'], array_map('strval', $settings->ignoreNets)));
-        return "# Automatisch erzeugt von CENX (Einstellungen > Netzwerk). Nicht von Hand ändern.\n\n"
+        return "# Automatisch erzeugt von TX9 (Einstellungen > Netzwerk). Nicht von Hand ändern.\n\n"
             . "[asterisk]\n"
             . "enabled = true\n"
             . "port = {$settings->sipPort},{$settings->sipTlsPort}\n"

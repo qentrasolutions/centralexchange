@@ -2,7 +2,7 @@
 /**
  * Einstellungen > Firewall-Prüfung.
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array<string, string> $input
  * @var bool $hasToken
  * @var bool $probeConfigured
@@ -10,11 +10,11 @@
  * @var string|null $error
  * @var string|null $notice
  * @var string|null $newToken
- * @var \Cenx\Network\Firewall\Report|null $report
+ * @var \Tx9\Network\Firewall\Report|null $report
  * @var callable(): string $csrfToken
  */
 
-use Cenx\Network\Firewall\CheckStatus;
+use Tx9\Network\Firewall\CheckStatus;
 
 $bannerClass = match ($report?->overall) {
     CheckStatus::Ok => 'ok',
@@ -34,7 +34,7 @@ $bannerClass = match ($report?->overall) {
 <?php if ($newToken !== null) : ?>
     <div class="alert alert--ok" role="status">
         <p><?= e(t('Gespeichert. Für die Gegenstelle wurde ein Schlüssel erzeugt. Er wird nur jetzt angezeigt:')) ?></p>
-        <pre class="output">CENX_PROBE_TOKEN='<?= e($newToken) ?>' php cenx-firewall-probe</pre>
+        <pre class="output">TX9_PROBE_TOKEN='<?= e($newToken) ?>' php tx9-firewall-probe</pre>
     </div>
 <?php endif; ?>
 
@@ -50,7 +50,7 @@ $bannerClass = match ($report?->overall) {
     </p>
     <?php if (!$probeConfigured) : ?>
         <p class="muted">
-            <?= e(t('Ohne Gegenstelle prüft CENX nur, was vom Server aus geht (öffentliche Adresse, NAT, DNS, lokale Dienste). Ob Ports von außen offen sind, kann man nur von außen feststellen; diese Punkte erscheinen dann als „nicht geprüft“.')) ?>
+            <?= e(t('Ohne Gegenstelle prüft TX9 nur, was vom Server aus geht (öffentliche Adresse, NAT, DNS, lokale Dienste). Ob Ports von außen offen sind, kann man nur von außen feststellen; diese Punkte erscheinen dann als „nicht geprüft“.')) ?>
         </p>
     <?php endif; ?>
     <form method="post" action="/settings/firewall-check/run" class="form" data-busy="<?= e(t('Prüfung läuft, bis zu einer Minute …')) ?>">
@@ -103,11 +103,11 @@ $bannerClass = match ($report?->overall) {
         <section class="card">
             <h2><?= e(t('Gegenstelle für die Prüfung von außen')) ?></h2>
             <p class="muted">
-                <?= e(t('Die Gegenstelle ist ein kleines Prüfskript, das auf einem Rechner außerhalb des eigenen Netzes läuft, z. B. auf einem günstigen Cloud-Server, einem Webhosting mit SSH oder einem Laptop am Handy-Hotspot. CENX schickt ihr eine signierte Anfrage, sie versucht von dort, die Ports der Anlage zu erreichen, und meldet das Ergebnis zurück. Sie prüft nur die Adresse, von der die Anfrage kommt, und kann deshalb nicht als Portscanner missbraucht werden.')) ?>
+                <?= e(t('Die Gegenstelle ist ein kleines Prüfskript, das auf einem Rechner außerhalb des eigenen Netzes läuft, z. B. auf einem günstigen Cloud-Server, einem Webhosting mit SSH oder einem Laptop am Handy-Hotspot. TX9 schickt ihr eine signierte Anfrage, sie versucht von dort, die Ports der Anlage zu erreichen, und meldet das Ergebnis zurück. Sie prüft nur die Adresse, von der die Anfrage kommt, und kann deshalb nicht als Portscanner missbraucht werden.')) ?>
             </p>
             <ol class="muted">
                 <li><a href="/settings/firewall-check/probe"><?= e(t('Prüfskript herunterladen')) ?></a> <?= e(t('und auf den fremden Rechner kopieren (braucht PHP 7.4 oder neuer).')) ?></li>
-                <li><?= e(t('Dort starten, mit dem Schlüssel von unten:')) ?> <code>CENX_PROBE_TOKEN='…' php cenx-firewall-probe</code></li>
+                <li><?= e(t('Dort starten, mit dem Schlüssel von unten:')) ?> <code>TX9_PROBE_TOKEN='…' php tx9-firewall-probe</code></li>
                 <li><?= e(t('In der Firewall des fremden Rechners 8099/TCP und 5060/UDP öffnen.')) ?></li>
                 <li><?= e(t('Adresse hier eintragen, speichern und die Prüfung starten.')) ?></li>
             </ol>

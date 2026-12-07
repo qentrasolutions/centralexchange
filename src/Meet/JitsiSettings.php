@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Meet;
+namespace Tx9\Meet;
 
-use Cenx\Certificate\Domain;
-use Cenx\Security\SecretBox;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Certificate\Domain;
+use Tx9\Security\SecretBox;
+use Tx9\Settings\SettingsRepository;
 use InvalidArgumentException;
 use Throwable;
 
@@ -17,7 +17,7 @@ use Throwable;
  * config/config.php, weil die Datenbank zu dem Zeitpunkt noch leer ist.
  * Was ein Administrator unter Einstellungen > Videokonferenzen einträgt,
  * hat Vorrang. Wie NetworkSettings wird jeder Wert beim Lesen neu geprüft,
- * denn auch der privilegierte Helfer bin/cenx-system liest ihn.
+ * denn auch der privilegierte Helfer bin/tx9-system liest ihn.
  */
 final class JitsiSettings
 {
@@ -25,10 +25,10 @@ final class JitsiSettings
     public const MAX_PARTICIPANTS = 100;
     public const DEFAULT_PARTICIPANTS = 12;
     public const DEFAULT_JVB_PORT = 20500;
-    public const DEFAULT_APP_ID = 'cenx';
+    public const DEFAULT_APP_ID = 'tx9';
     /** Kürzeste Länge des gemeinsamen Geheimnisses für HS256 */
     public const MIN_SECRET = 32;
-    /** Ports, die CENX selbst belegt. */
+    /** Ports, die TX9 selbst belegt. */
     private const RESERVED_PORTS = [22, 80, 443, 5038, 5060, 5061, 5222, 5280, 5347, 8088, 8089];
 
     public function __construct(

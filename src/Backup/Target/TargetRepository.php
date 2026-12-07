@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
-use Cenx\Backup\SecretField;
+use Tx9\Backup\SecretField;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;

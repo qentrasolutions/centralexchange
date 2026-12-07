@@ -4,7 +4,7 @@
  * Fertige Schemen zur Auswahl, Farbwähler je Grundfarbe, Vorschau und
  * Kontrastprüfung. admin.js aktualisiert Vorschau und Prüfung beim Ändern.
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array<string, array{preset: string, colors: array<string, string>, presets: array<string, array{label: string, hint: string, colors: array<string, string>, extra?: array<string, string>}>, report: list<array{label: string, fg: string, bg: string, ratio: float, ok: bool}>}> $modes
  * @var array<string, string> $labels
  * @var array<string, string> $hints
@@ -14,7 +14,7 @@
  * @var callable(): string $csrfToken
  */
 
-use Cenx\View\ColorScheme;
+use Tx9\View\ColorScheme;
 
 $titles = [
     ColorScheme::DAY => t('Tag (hell)'),

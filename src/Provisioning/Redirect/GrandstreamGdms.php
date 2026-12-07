@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Provisioning\Redirect;
+namespace Tx9\Provisioning\Redirect;
 
-use Cenx\Backup\Target\HttpClient;
+use Tx9\Backup\Target\HttpClient;
 use RuntimeException;
 
 /**
@@ -44,7 +44,7 @@ final class GrandstreamGdms implements RedirectService
         }
         $token = $this->token();
         $device = [
-            'deviceName' => 'CENX ' . strtoupper($mac),
+            'deviceName' => 'TX9 ' . strtoupper($mac),
             'mac' => strtoupper(implode(':', str_split($mac, 2))),
             'sn' => $serial,
         ];

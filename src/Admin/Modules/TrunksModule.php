@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\ConfigValue;
-use Cenx\Http\Request;
-use Cenx\Pbx\PbxEngine;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\ConfigValue;
+use Tx9\Http\Request;
+use Tx9\Pbx\PbxEngine;
 use InvalidArgumentException;
 use PDO;
 

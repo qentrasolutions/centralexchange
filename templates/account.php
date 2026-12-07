@@ -1,9 +1,9 @@
 <?php
 /**
- * @var \Cenx\View\View $view
- * @var \Cenx\Auth\User $user
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Auth\User $user
  * @var bool $enabled
- * @var \Cenx\Auth\TwoFactorMode $mode
+ * @var \Tx9\Auth\TwoFactorMode $mode
  * @var bool $mustEnroll
  * @var bool $canDisable
  * @var string|null $error
@@ -45,7 +45,7 @@
         <input type="hidden" name="return" value="/account">
         <fieldset class="radios">
             <legend class="visually-hidden"><?= e(t('Design')) ?></legend>
-            <?php foreach (\Cenx\View\UiDesign::options() as $value => $label) : ?>
+            <?php foreach (\Tx9\View\UiDesign::options() as $value => $label) : ?>
                 <label class="radio">
                     <input type="radio" name="design" value="<?= e($value) ?>"
                         <?= ($uiDesign ?? 'classic') === $value ? 'checked' : '' ?>>
@@ -73,7 +73,7 @@
         <fieldset class="radios">
             <legend class="visually-hidden"><?= e(t('Nachtmodus')) ?></legend>
             <div class="theme-choice">
-                <?php foreach (\Cenx\View\UiTheme::options() as $value => $label) : ?>
+                <?php foreach (\Tx9\View\UiTheme::options() as $value => $label) : ?>
                     <label class="radio">
                         <input type="radio" name="theme" value="<?= e($value) ?>"
                             <?= ($uiTheme ?? 'light') === $value ? 'checked' : '' ?>>
@@ -109,7 +109,7 @@
         <span class="pill pill--<?= $enabled ? 'ok' : 'unknown' ?>"><?= e($enabled ? t('aktiv') : t('nicht eingerichtet')) ?></span>
     </div>
 
-    <?php if ($mode === \Cenx\Auth\TwoFactorMode::Disabled) : ?>
+    <?php if ($mode === \Tx9\Auth\TwoFactorMode::Disabled) : ?>
         <p class="muted">
             <?= e(t('Der zweite Faktor ist anlagenweit ausgeschaltet. Ein eingerichteter Faktor bleibt gespeichert und wird wieder abgefragt, sobald er unter Einstellungen eingeschaltet wird.')) ?>
         </p>

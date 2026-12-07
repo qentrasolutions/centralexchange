@@ -1,10 +1,10 @@
 <?php
 /**
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var string $domain
  * @var string $email
- * @var \Cenx\Certificate\CertificateInfo|null $certificate
- * @var \Cenx\Network\DnsLookupResult $dns
+ * @var \Tx9\Certificate\CertificateInfo|null $certificate
+ * @var \Tx9\Network\DnsLookupResult $dns
  * @var string $publicIp
  * @var list<string> $expectedIps
  * @var bool|null $renewalTimer
@@ -25,9 +25,9 @@ $pill = match (true) {
 $resolved = $dns->addresses;
 $dnsMatches = $expectedIps === [] || array_intersect($expectedIps, $resolved) !== [];
 $dnsSource = match ($dns->source) {
-    \Cenx\Network\DnsLookupResult::SOURCE_AUTHORITATIVE => t('abgefragt beim zuständigen Nameserver {server}', ['server' => $dns->server]),
-    \Cenx\Network\DnsLookupResult::SOURCE_PUBLIC => t('abgefragt beim öffentlichen DNS-Server {server}', ['server' => $dns->server]),
-    \Cenx\Network\DnsLookupResult::SOURCE_LOCAL => t('Öffentliche DNS-Server nicht erreichbar (ausgehend UDP 53 gesperrt?), Ergebnis des DNS dieses Servers'),
+    \Tx9\Network\DnsLookupResult::SOURCE_AUTHORITATIVE => t('abgefragt beim zuständigen Nameserver {server}', ['server' => $dns->server]),
+    \Tx9\Network\DnsLookupResult::SOURCE_PUBLIC => t('abgefragt beim öffentlichen DNS-Server {server}', ['server' => $dns->server]),
+    \Tx9\Network\DnsLookupResult::SOURCE_LOCAL => t('Öffentliche DNS-Server nicht erreichbar (ausgehend UDP 53 gesperrt?), Ergebnis des DNS dieses Servers'),
     default => null,
 };
 ?>

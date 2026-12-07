@@ -1,0 +1,4 @@
+#!/bin/sh
+# TX9 – privilegierter Helfer (installiert von install.sh nach /usr/local/sbin).
+# www-data darf ihn über sudo nur mit den Befehlen aus /etc/sudoers.d/tx9 aufrufen.
+exec /usr/bin/php @@APP_DIR@@/bin/tx9-system "$@"

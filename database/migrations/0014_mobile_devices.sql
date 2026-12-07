@@ -1,4 +1,4 @@
--- Smartphones per QR-Code verbinden (Softphone-Apps wie Linphone, später die CENX-App).
+-- Smartphones per QR-Code verbinden (Softphone-Apps wie Linphone, später die TX9-App).
 --
 -- Der Webclient legt je Smartphone einen Eintrag mit eigenem SIP-Passwort an und
 -- zeigt einen QR-Code mit einer Einmal-Adresse. Die App ruft sie einmal ab und

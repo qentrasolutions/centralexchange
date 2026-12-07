@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Installer;
+namespace Tx9\Installer;
 
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\TwoFactorMode;
-use Cenx\Auth\UserRepository;
-use Cenx\Database\Migrator;
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Http\Session;
-use Cenx\Settings\SettingsRepository;
-use Cenx\I18n\Translator;
-use Cenx\Telephony\ExtensionNumber;
-use Cenx\Telephony\ExtensionService;
-use Cenx\Telephony\TrunkService;
-use Cenx\View\View;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\TwoFactorMode;
+use Tx9\Auth\UserRepository;
+use Tx9\Database\Migrator;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Http\Session;
+use Tx9\Settings\SettingsRepository;
+use Tx9\I18n\Translator;
+use Tx9\Telephony\ExtensionNumber;
+use Tx9\Telephony\ExtensionService;
+use Tx9\Telephony\TrunkService;
+use Tx9\View\View;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
@@ -304,7 +304,7 @@ final class InstallerController
         // Die Sprache der Einrichtung wird Standardsprache der Anlage (F-ADM-08)
         (new SettingsRepository($this->pdo))->set('default_language', $this->translator->locale());
         $this->state->complete();
-        (new EventLog($this->pdo))->record(Severity::Info, 'Installer', 'CENX-0002', 'Ersteinrichtung abgeschlossen.');
+        (new EventLog($this->pdo))->record(Severity::Info, 'Installer', 'TX9-0002', 'Ersteinrichtung abgeschlossen.');
 
         // Zugangsdaten noch einmal zeigen, dann ist der Installer weg.
         $response = $this->page('install/finish', [

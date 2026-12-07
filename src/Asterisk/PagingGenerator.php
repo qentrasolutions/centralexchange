@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Telephony\FeatureCodes;
-use Cenx\Telephony\Paging;
+use Tx9\Telephony\FeatureCodes;
+use Tx9\Telephony\Paging;
 
 /**
  * Durchsagen (Paging) und Gegensprechen (Intercom). Teil von ConfigGenerator,
  * reine Funktion.
  *
- *   cenx-autoanswer        Auto-Answer-Header je angerufenem Gerät (Page/Dial Option b):
+ *   tx9-autoanswer        Auto-Answer-Header je angerufenem Gerät (Page/Dial Option b):
  *                          Call-Info answer-after=0 (Yealink, Grandstream, Snom, Linphone),
  *                          Alert-Info info=alert-autoanswer (Snom, Yealink, ältere Geräte),
- *                          X-CENX-Autoanswer page|intercom (Webclient)
- *   cenx-page-<id>         Durchsage-Gruppe: Berechtigung prüfen, eigene Geräte auslassen,
+ *                          X-TX9-Autoanswer page|intercom (Webclient)
+ *   tx9-page-<id>         Durchsage-Gruppe: Berechtigung prüfen, eigene Geräte auslassen,
  *                          Page() an alle Geräte (Unicast) bzw. MulticastRTP + Browser/Apps
- *   cenx-intercom          Funktionscode (Standard *5) + Nummer: prüfen und weiter
- *   cenx-intercom-target   Ziel-Nebenstelle => Dial mit Auto-Answer, beide sprechen;
+ *   tx9-intercom          Funktionscode (Standard *5) + Nummer: prüfen und weiter
+ *   tx9-intercom-target   Ziel-Nebenstelle => Dial mit Auto-Answer, beide sprechen;
  *                          Nummer einer Durchsage-Gruppe => deren Durchsage
  *
  * Erweiterung für PTT-Sprechgruppen (Lastenheft M-PTT-02/03): dieselbe Tabelle mit
- * Strategie 'ptt'. members() liefert die Geräte, cenx-autoanswer holt sie ohne Klingeln
+ * Strategie 'ptt'. members() liefert die Geräte, tx9-autoanswer holt sie ohne Klingeln
  * herein; statt Page() gehen alle in einen ConfBridge-Raum (Profil mit startmuted=yes),
  * das Sprechrecht vergibt der Webclient über die vorhandene Konferenzsteuerung (Stumm
  * an/aus), priority wird die Vorrangstufe für die Übernahme des Sprechrechts.
@@ -40,26 +40,26 @@ final class PagingGenerator
     }
 
     /**
-     * Zeilen in cenx-internal: Gegensprechen per Funktionscode.
+     * Zeilen in tx9-internal: Gegensprechen per Funktionscode.
      */
     public function internalLines(): string
     {
         $code = $this->features->code(FeatureCodes::INTERCOM);
         $skip = strlen($code);
 
-        return "exten => _{$code}X.,1,Set(CENX_IC_TARGET=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n"
-            . " same => n,Goto(cenx-intercom,s,1)\n";
+        return "exten => _{$code}X.,1,Set(TX9_IC_TARGET=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n"
+            . " same => n,Goto(tx9-intercom,s,1)\n";
     }
 
     /**
-     * Zeilen in cenx-local: Nummern der Durchsage-Gruppen.
+     * Zeilen in tx9-local: Nummern der Durchsage-Gruppen.
      */
     public function localLines(): string
     {
         $out = '';
         foreach ($this->data->pagingGroups as $group) {
             $number = ConfigValue::number((string) $group['number']);
-            $out .= "exten => {$number},1,Goto(cenx-page-" . (int) $group['id'] . ",s,1)\n";
+            $out .= "exten => {$number},1,Goto(tx9-page-" . (int) $group['id'] . ",s,1)\n";
         }
 
         return $out;
@@ -80,12 +80,12 @@ final class PagingGenerator
      */
     public static function autoAnswerContext(): string
     {
-        $out = "[cenx-autoanswer]\n";
+        $out = "[tx9-autoanswer]\n";
         foreach (['s' => 'page', 'page' => 'page', 'intercom' => 'intercom'] as $exten => $kind) {
             $out .= "exten => {$exten},1,GotoIf(\$[\"\${CHANNEL(channeltype)}\" != \"PJSIP\"]?done)\n";
-            $out .= " same => n,Set(PJSIP_HEADER(add,Call-Info)=<sip:cenx>\\;answer-after=0)\n";
-            $out .= " same => n,Set(PJSIP_HEADER(add,Alert-Info)=<http://cenx>\\;info=alert-autoanswer\\;delay=0)\n";
-            $out .= " same => n,Set(PJSIP_HEADER(add,X-CENX-Autoanswer)={$kind})\n";
+            $out .= " same => n,Set(PJSIP_HEADER(add,Call-Info)=<sip:tx9>\\;answer-after=0)\n";
+            $out .= " same => n,Set(PJSIP_HEADER(add,Alert-Info)=<http://tx9>\\;info=alert-autoanswer\\;delay=0)\n";
+            $out .= " same => n,Set(PJSIP_HEADER(add,X-TX9-Autoanswer)={$kind})\n";
             $out .= " same => n(done),Return()\n";
         }
 
@@ -94,26 +94,26 @@ final class PagingGenerator
 
     private function intercomContexts(): string
     {
-        $own = '${FILTER(0123456789,${CENX_EXTENSION})}';
-        $out = "[cenx-intercom]\n";
-        $out .= "exten => s,1,GotoIf(\$[\"{$own}\" = \"\" | \"\${CENX_IC_TARGET}\" = \"\""
-            . " | \"\${CENX_IC_TARGET}\" = \"{$own}\"]?denied)\n";
-        $out .= " same => n,GotoIf(\$[!\${DIALPLAN_EXISTS(cenx-intercom-target,\${CENX_IC_TARGET},1)}]?denied)\n";
-        $out .= " same => n,Goto(cenx-intercom-target,\${CENX_IC_TARGET},1)\n";
+        $own = '${FILTER(0123456789,${TX9_EXTENSION})}';
+        $out = "[tx9-intercom]\n";
+        $out .= "exten => s,1,GotoIf(\$[\"{$own}\" = \"\" | \"\${TX9_IC_TARGET}\" = \"\""
+            . " | \"\${TX9_IC_TARGET}\" = \"{$own}\"]?denied)\n";
+        $out .= " same => n,GotoIf(\$[!\${DIALPLAN_EXISTS(tx9-intercom-target,\${TX9_IC_TARGET},1)}]?denied)\n";
+        $out .= " same => n,Goto(tx9-intercom-target,\${TX9_IC_TARGET},1)\n";
         $out .= " same => n(denied),Answer()\n same => n,Playback(access-denied)\n same => n,Hangup()\n\n";
 
-        $out .= "[cenx-intercom-target]\n";
+        $out .= "[tx9-intercom-target]\n";
         foreach ($this->extensionsById as $ext) {
             $number = ConfigValue::number((string) $ext['number']);
             $out .= "exten => {$number},1,NoOp(Gegensprechen mit {$number})\n";
             $out .= (int) ($ext['do_not_disturb'] ?? 0) === 1
                 ? " same => n,Busy(5)\n"
-                : ' same => n,Dial(' . ConfigGenerator::dialTarget($ext) . ",20,ib(cenx-autoanswer^intercom^1))\n"
+                : ' same => n,Dial(' . ConfigGenerator::dialTarget($ext) . ",20,ib(tx9-autoanswer^intercom^1))\n"
                     . " same => n,Hangup()\n";
         }
         foreach ($this->data->pagingGroups as $group) {
             $out .= 'exten => ' . ConfigValue::number((string) $group['number'])
-                . ',1,Goto(cenx-page-' . (int) $group['id'] . ",s,1)\n";
+                . ',1,Goto(tx9-page-' . (int) $group['id'] . ",s,1)\n";
         }
 
         return $out . "\n";
@@ -127,8 +127,8 @@ final class PagingGenerator
         $id = (int) $group['id'];
         $multicast = (string) $group['mode'] === Paging::MULTICAST
             && (string) ($group['multicast_address'] ?? '') !== '';
-        $own = '${FILTER(0123456789,${CENX_EXTENSION})}';
-        $out = "[cenx-page-{$id}] ; " . ConfigValue::text((string) $group['name']) . "\n";
+        $own = '${FILTER(0123456789,${TX9_EXTENSION})}';
+        $out = "[tx9-page-{$id}] ; " . ConfigValue::text((string) $group['name']) . "\n";
         $out .= 'exten => s,1,NoOp(Durchsage ' . ConfigValue::text((string) $group['name']) . ")\n";
 
         $senders = $this->numbers($group['senders'] ?? []);
@@ -141,9 +141,9 @@ final class PagingGenerator
         $out .= ' same => n,Set(TIMEOUT(absolute)=' . max(10, min(3600, (int) ($group['max_seconds'] ?? 120))) . ")\n";
 
         // Ziele einzeln sammeln, damit die eigenen Geräte des Sprechers nicht mitklingeln
-        $out .= " same => n,Set(CENX_PAGE=)\n";
+        $out .= " same => n,Set(TX9_PAGE=)\n";
         if ($multicast) {
-            $out .= ' same => n,Set(CENX_PAGE=&' . self::multicastTarget($group) . ")\n";
+            $out .= ' same => n,Set(TX9_PAGE=&' . self::multicastTarget($group) . ")\n";
         }
         foreach (array_map('intval', $group['members'] ?? []) as $extensionId) {
             $ext = $this->extensionsById[$extensionId] ?? null;
@@ -162,11 +162,11 @@ final class PagingGenerator
                 continue;
             }
             $number = ConfigValue::number((string) $ext['number']);
-            $out .= " same => n,ExecIf(\$[\"{$own}\" != \"{$number}\"]?Set(CENX_PAGE=\${CENX_PAGE}&"
+            $out .= " same => n,ExecIf(\$[\"{$own}\" != \"{$number}\"]?Set(TX9_PAGE=\${TX9_PAGE}&"
                 . implode('&', $devices) . "))\n";
         }
-        $out .= " same => n,GotoIf(\$[\"\${CENX_PAGE}\" = \"\"]?empty)\n";
-        $out .= ' same => n,Page(${CENX_PAGE:1},' . $this->pageOptions($group, $multicast) . ",20)\n";
+        $out .= " same => n,GotoIf(\$[\"\${TX9_PAGE}\" = \"\"]?empty)\n";
+        $out .= ' same => n,Page(${TX9_PAGE:1},' . $this->pageOptions($group, $multicast) . ",20)\n";
         $out .= " same => n,Hangup()\n";
         $out .= " same => n(empty),Congestion(3)\n\n";
 
@@ -210,7 +210,7 @@ final class PagingGenerator
             $options .= 'q';
         }
 
-        return $options . 'b(cenx-autoanswer^page^1)';
+        return $options . 'b(tx9-autoanswer^page^1)';
     }
 
     /**

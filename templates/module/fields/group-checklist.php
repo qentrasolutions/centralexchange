@@ -2,9 +2,9 @@
 /**
  * Gruppen zum Ankreuzen (z. B. Ausnahmen einer Anrufbeschränkung).
  *
- * @var \Cenx\Admin\Field $field
+ * @var \Tx9\Admin\Field $field
  * @var list<int>|null $value
- * @var \Cenx\Admin\Modules\CallRestrictionsModule|\Cenx\Admin\Modules\ExtensionsModule $module
+ * @var \Tx9\Admin\Modules\CallRestrictionsModule|\Tx9\Admin\Modules\ExtensionsModule $module
  */
 $selected = is_array($value) ? $value : [];
 $groupChoices = $module->groupChoices();

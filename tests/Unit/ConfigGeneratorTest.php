@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\NumberClass;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\NumberClass;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -87,7 +87,7 @@ final class ConfigGeneratorTest extends TestCase
         self::assertStringContainsString("[ext100-auth]\ntype=auth\nauth_type=userpass\nusername=ext100\npassword=GeheimGeheimGeheim1234\n", $pjsip);
         self::assertStringContainsString("[ext100]\ntype=aor\nmax_contacts=3\n", $pjsip);
         self::assertStringContainsString('callerid="Empfang" <100>', $pjsip);
-        self::assertStringContainsString('set_var=CENX_PERM=' . NumberClass::Mobile->level(), $pjsip);
+        self::assertStringContainsString('set_var=TX9_PERM=' . NumberClass::Mobile->level(), $pjsip);
         self::assertStringContainsString('mailboxes=100@default', $pjsip);
     }
 
@@ -112,8 +112,8 @@ final class ConfigGeneratorTest extends TestCase
     public function testMediaEncryptionIsRequiredOverTls(): void
     {
         $tls = [
-            'tls_cert_file' => '/etc/cenx/tls/fullchain.pem',
-            'tls_key_file' => '/etc/cenx/tls/privkey.pem',
+            'tls_cert_file' => '/etc/tx9/tls/fullchain.pem',
+            'tls_key_file' => '/etc/tx9/tls/privkey.pem',
         ];
         $mobile = ['mobile_devices' => [['id' => 7, 'secret' => 'MobilGeheim1234567890ab']]];
         $files = (new ConfigGenerator())->generate([
@@ -176,13 +176,13 @@ final class ConfigGeneratorTest extends TestCase
     public function testSipPortsFromSettings(): void
     {
         $default = (new ConfigGenerator())->generate([self::extension()], [], [], [])['transports.conf'];
-        self::assertStringContainsString("[cenx-udp]\ntype=transport\nallow_reload=yes\nprotocol=udp\nbind=0.0.0.0:5060\n", $default);
+        self::assertStringContainsString("[tx9-udp]\ntype=transport\nallow_reload=yes\nprotocol=udp\nbind=0.0.0.0:5060\n", $default);
 
         $files = (new ConfigGenerator())->generate([self::extension()], [], [], [
             'sip_port' => '5070',
             'sip_tls_port' => '5071',
-            'tls_cert_file' => '/etc/cenx/tls/fullchain.pem',
-            'tls_key_file' => '/etc/cenx/tls/privkey.pem',
+            'tls_cert_file' => '/etc/tx9/tls/fullchain.pem',
+            'tls_key_file' => '/etc/tx9/tls/privkey.pem',
         ]);
         $transports = $files['transports.conf'];
         self::assertStringContainsString("protocol=udp\nbind=0.0.0.0:5070\n", $transports);
@@ -209,11 +209,11 @@ final class ConfigGeneratorTest extends TestCase
     {
         $pjsip = $this->generate(trunks: [self::trunk()])['pjsip.conf'];
 
-        self::assertStringContainsString("[cenx-trunk-1-reg]\ntype=registration\n", $pjsip);
+        self::assertStringContainsString("[tx9-trunk-1-reg]\ntype=registration\n", $pjsip);
         self::assertStringContainsString('server_uri=sip:sip.provider.at:5060', $pjsip);
         self::assertStringContainsString('client_uri=sip:4312345@sip.provider.at:5060', $pjsip);
-        self::assertStringContainsString("[cenx-trunk-1-identify]\ntype=identify\nendpoint=cenx-trunk-1\nmatch=sip.provider.at\n", $pjsip);
-        self::assertStringContainsString('context=cenx-inbound', $pjsip);
+        self::assertStringContainsString("[tx9-trunk-1-identify]\ntype=identify\nendpoint=tx9-trunk-1\nmatch=sip.provider.at\n", $pjsip);
+        self::assertStringContainsString('context=tx9-inbound', $pjsip);
     }
 
     public function testIpTrunkHasNoRegistration(): void
@@ -231,20 +231,20 @@ final class ConfigGeneratorTest extends TestCase
             self::trunk(['id' => 3, 'is_emergency_trunk' => 1, 'host' => 'notruf.provider.at']),
         ])['extensions.conf'];
 
-        self::assertStringContainsString("exten => 100,1,Gosub(cenx-ext-100,s,1)\n", $plan);
-        self::assertStringContainsString("exten => 112,1,Goto(cenx-emergency,112,1)\n", $plan);
-        self::assertStringContainsString("exten => 0112,1,Goto(cenx-emergency,112,1)\n", $plan);
-        self::assertStringContainsString('exten => _0X.,1,Goto(cenx-outbound,${EXTEN:1},1)', $plan);
-        self::assertStringContainsString('exten => _00X.,1,Set(CENX_NEED=3)', $plan);
-        self::assertStringContainsString('exten => _0900X.,1,Set(CENX_NEED=4)', $plan);
-        self::assertStringContainsString('GotoIf($[0${CENX_PERM} < ${CENX_NEED}]?denied)', $plan);
-        self::assertStringContainsString('GotoIf($[${GROUP_COUNT(cenx-outbound)} > 15]?limit)', $plan);
+        self::assertStringContainsString("exten => 100,1,Gosub(tx9-ext-100,s,1)\n", $plan);
+        self::assertStringContainsString("exten => 112,1,Goto(tx9-emergency,112,1)\n", $plan);
+        self::assertStringContainsString("exten => 0112,1,Goto(tx9-emergency,112,1)\n", $plan);
+        self::assertStringContainsString('exten => _0X.,1,Goto(tx9-outbound,${EXTEN:1},1)', $plan);
+        self::assertStringContainsString('exten => _00X.,1,Set(TX9_NEED=3)', $plan);
+        self::assertStringContainsString('exten => _0900X.,1,Set(TX9_NEED=4)', $plan);
+        self::assertStringContainsString('GotoIf($[0${TX9_PERM} < ${TX9_NEED}]?denied)', $plan);
+        self::assertStringContainsString('GotoIf($[${GROUP_COUNT(tx9-outbound)} > 15]?limit)', $plan);
 
         // Normale Gespräche in Prioritätsreihenfolge, Notruf über den Notruf-Trunk zuerst
-        $route = substr($plan, (int) strpos($plan, '[cenx-route]'), (int) strpos($plan, '[cenx-emergency]') - (int) strpos($plan, '[cenx-route]'));
-        self::assertLessThan(strpos($route, 'cenx-trunk-3'), strpos($route, 'cenx-trunk-2'));
-        $emergency = substr($plan, (int) strpos($plan, '[cenx-emergency]'), (int) strpos($plan, '[cenx-inbound]') - (int) strpos($plan, '[cenx-emergency]'));
-        self::assertLessThan(strpos($emergency, 'cenx-trunk-2'), strpos($emergency, 'cenx-trunk-3'));
+        $route = substr($plan, (int) strpos($plan, '[tx9-route]'), (int) strpos($plan, '[tx9-emergency]') - (int) strpos($plan, '[tx9-route]'));
+        self::assertLessThan(strpos($route, 'tx9-trunk-3'), strpos($route, 'tx9-trunk-2'));
+        $emergency = substr($plan, (int) strpos($plan, '[tx9-emergency]'), (int) strpos($plan, '[tx9-inbound]') - (int) strpos($plan, '[tx9-emergency]'));
+        self::assertLessThan(strpos($emergency, 'tx9-trunk-2'), strpos($emergency, 'tx9-trunk-3'));
     }
 
     public function testWithoutTrunksOutboundCallsAreRejectedCleanly(): void
@@ -266,7 +266,7 @@ final class ConfigGeneratorTest extends TestCase
         )['extensions.conf'];
 
         foreach (['+4312345678', '4312345678', '012345678'] as $variant) {
-            self::assertStringContainsString("exten => {$variant},1,NoOp(Durchwahl Zentrale)\n same => n,Gosub(cenx-ext-100,s,1)", $plan);
+            self::assertStringContainsString("exten => {$variant},1,NoOp(Durchwahl Zentrale)\n same => n,Gosub(tx9-ext-100,s,1)", $plan);
         }
         self::assertStringContainsString("exten => 012345679,1,NoOp(Durchwahl Mailbox)\n same => n,Answer()\n same => n,VoiceMail(101@default,u)", $plan);
     }
@@ -278,11 +278,11 @@ final class ConfigGeneratorTest extends TestCase
             self::extension(['id' => 2, 'number' => '101', 'sip_username' => 'ext101', 'do_not_disturb' => 1, 'voicemail_enabled' => 0]),
         ])['extensions.conf'];
 
-        self::assertStringContainsString('Dial(Local/101@cenx-forward-100/n,,T) ; Umleitung bei besetzt', $plan);
-        self::assertStringContainsString('Dial(Local/00664123456@cenx-forward-100/n,,T) ; Umleitung bei Nichtmelden', $plan);
-        self::assertStringContainsString("[cenx-forward-100]\nexten => _X.,1,Set(CENX_PERM=2)", $plan);
+        self::assertStringContainsString('Dial(Local/101@tx9-forward-100/n,,T) ; Umleitung bei besetzt', $plan);
+        self::assertStringContainsString('Dial(Local/00664123456@tx9-forward-100/n,,T) ; Umleitung bei Nichtmelden', $plan);
+        self::assertStringContainsString("[tx9-forward-100]\nexten => _X.,1,Set(TX9_PERM=2)", $plan);
         // Nicht stören ohne Mailbox: besetzt
-        $ext101 = substr($plan, (int) strpos($plan, '[cenx-ext-101]'));
+        $ext101 = substr($plan, (int) strpos($plan, '[tx9-ext-101]'));
         self::assertStringContainsString(" same => n,Goto(busy)\n", $ext101);
         self::assertStringContainsString(' same => n,Busy(10)', $ext101);
     }
@@ -301,19 +301,19 @@ final class ConfigGeneratorTest extends TestCase
         self::assertStringNotContainsString('mailboxes=101@default', $files['pjsip.conf']);
     }
 
-    public function testVoicemailByEmailThroughCenxQueue(): void
+    public function testVoicemailByEmailThroughTx9Queue(): void
     {
         $settings = [
             'outbound_prefix' => '0',
             'voicemail_mail' => '1',
             'mail_from' => 'pbx@example.at',
             'mail_from_name' => 'Telefonanlage',
-            'mail_command' => '/usr/bin/php /opt/cenx/bin/cenx-sendmail -t --spool=/var/spool/cenx-mail',
+            'mail_command' => '/usr/bin/php /opt/tx9/bin/tx9-sendmail -t --spool=/var/spool/tx9-mail',
         ];
         $voicemail = (new ConfigGenerator())->generate([self::extension()], [], [], $settings)['voicemail.conf'];
 
         self::assertStringContainsString("[general](+)\nserveremail=pbx@example.at\nfromstring=Telefonanlage\n"
-            . "mailcmd=/usr/bin/php /opt/cenx/bin/cenx-sendmail -t --spool=/var/spool/cenx-mail\n", $voicemail);
+            . "mailcmd=/usr/bin/php /opt/tx9/bin/tx9-sendmail -t --spool=/var/spool/tx9-mail\n", $voicemail);
         self::assertStringContainsString('emailsubject=Neue Sprachnachricht von ${VM_CALLERID}', $voicemail);
         self::assertStringContainsString("100 => 4711,Empfang,empfang@example.at,,attach=yes|attachfmt=wav|delete=no\n", $voicemail);
         self::assertLessThan(strpos($voicemail, '[default]'), strpos($voicemail, '[general](+)'));
@@ -338,12 +338,12 @@ final class ConfigGeneratorTest extends TestCase
         $files = $this->generate();
         $transports = $files['transports.conf'];
 
-        self::assertStringContainsString("[cenx-udp]\ntype=transport\nallow_reload=yes\nprotocol=udp\nbind=0.0.0.0:5060\n\n", $transports);
-        self::assertStringContainsString("[cenx-tcp]\n", $transports);
-        self::assertStringContainsString("[cenx-ws]\n", $transports);
-        self::assertStringNotContainsString('[cenx-tls]', $transports);
+        self::assertStringContainsString("[tx9-udp]\ntype=transport\nallow_reload=yes\nprotocol=udp\nbind=0.0.0.0:5060\n\n", $transports);
+        self::assertStringContainsString("[tx9-tcp]\n", $transports);
+        self::assertStringContainsString("[tx9-ws]\n", $transports);
+        self::assertStringNotContainsString('[tx9-tls]', $transports);
         self::assertStringNotContainsString('external_', $transports);
-        self::assertStringNotContainsString('transport=cenx-udp', $files['pjsip.conf']);
+        self::assertStringNotContainsString('transport=tx9-udp', $files['pjsip.conf']);
         self::assertStringContainsString("rtpstart=10000\nrtpend=20000\n", $files['rtp.conf']);
         self::assertStringNotContainsString('stunaddr=', $files['rtp.conf']);
     }
@@ -355,8 +355,8 @@ final class ConfigGeneratorTest extends TestCase
             'nat_local_nets' => '192.168.0.0/16, 10.0.0.0/8',
             'rtp_port_start' => '16384',
             'rtp_port_end' => '16584',
-            'tls_cert_file' => '/etc/cenx/tls/fullchain.pem',
-            'tls_key_file' => '/etc/cenx/tls/privkey.pem',
+            'tls_cert_file' => '/etc/tx9/tls/fullchain.pem',
+            'tls_key_file' => '/etc/tx9/tls/privkey.pem',
         ]);
         $transports = $files['transports.conf'];
 
@@ -366,8 +366,8 @@ final class ConfigGeneratorTest extends TestCase
             $transports,
         );
         self::assertStringContainsString(
-            "[cenx-tls]\ntype=transport\nallow_reload=yes\nprotocol=tls\nbind=0.0.0.0:5061\n"
-            . "cert_file=/etc/cenx/tls/fullchain.pem\npriv_key_file=/etc/cenx/tls/privkey.pem\n",
+            "[tx9-tls]\ntype=transport\nallow_reload=yes\nprotocol=tls\nbind=0.0.0.0:5061\n"
+            . "cert_file=/etc/tx9/tls/fullchain.pem\npriv_key_file=/etc/tx9/tls/privkey.pem\n",
             $transports,
         );
         self::assertSame(3, substr_count($transports, 'external_media_address='), 'UDP, TCP und TLS');
@@ -402,17 +402,17 @@ final class ConfigGeneratorTest extends TestCase
         )['extensions.conf'];
 
         // Stammnummer allein: Ziel der Regel
-        self::assertStringContainsString("exten => +431234567,1,NoOp(Durchwahl Block)\n same => n,Gosub(cenx-ext-100,s,1)", $plan);
+        self::assertStringContainsString("exten => +431234567,1,NoOp(Durchwahl Block)\n same => n,Gosub(tx9-ext-100,s,1)", $plan);
         foreach (['+431234567' => 10, '431234567' => 9, '01234567' => 8] as $stem => $offset) {
             self::assertStringContainsString(
-                "exten => _{$stem}XX,1,NoOp(Durchwahlblock Block)\n same => n,Set(CENX_DW=1\${EXTEN:{$offset}})\n"
-                    . ' same => n,GotoIf($[${DIALPLAN_EXISTS(cenx-did-ext,${CENX_DW},1)}]?cenx-did-ext,${CENX_DW},1)'
-                    . "\n same => n,NoOp(Keine Nebenstelle fuer Durchwahl \${CENX_DW})\n same => n,Gosub(cenx-ext-100,s,1)",
+                "exten => _{$stem}XX,1,NoOp(Durchwahlblock Block)\n same => n,Set(TX9_DW=1\${EXTEN:{$offset}})\n"
+                    . ' same => n,GotoIf($[${DIALPLAN_EXISTS(tx9-did-ext,${TX9_DW},1)}]?tx9-did-ext,${TX9_DW},1)'
+                    . "\n same => n,NoOp(Keine Nebenstelle fuer Durchwahl \${TX9_DW})\n same => n,Gosub(tx9-ext-100,s,1)",
                 $plan,
             );
         }
-        self::assertStringContainsString("[cenx-did-ext]\nexten => 100,1,Gosub(cenx-ext-100,s,1)\n same => n,Hangup()\n"
-            . "exten => 120,1,Gosub(cenx-ext-120,s,1)\n", $plan);
+        self::assertStringContainsString("[tx9-did-ext]\nexten => 100,1,Gosub(tx9-ext-100,s,1)\n same => n,Hangup()\n"
+            . "exten => 120,1,Gosub(tx9-ext-120,s,1)\n", $plan);
     }
 
     public function testDidBlockCanRejectUnknownAndAcceptAnyLength(): void
@@ -423,7 +423,7 @@ final class ConfigGeneratorTest extends TestCase
         ]])['extensions.conf'];
 
         self::assertStringContainsString(
-            "exten => _431234567X.,1,NoOp(Durchwahlblock Block)\n same => n,Set(CENX_DW=\${EXTEN:9})\n",
+            "exten => _431234567X.,1,NoOp(Durchwahlblock Block)\n same => n,Set(TX9_DW=\${EXTEN:9})\n",
             $plan,
         );
         self::assertMatchesRegularExpression(
@@ -438,7 +438,7 @@ final class ConfigGeneratorTest extends TestCase
             ['number' => '+4312345678', 'description' => 'Zentrale', 'destination_type' => 'extension', 'destination_id' => 1],
         ])['extensions.conf'];
 
-        self::assertStringNotContainsString('cenx-did-ext', $plan);
+        self::assertStringNotContainsString('tx9-did-ext', $plan);
         self::assertStringNotContainsString('Durchwahlblock', $plan);
     }
 
@@ -456,15 +456,15 @@ final class ConfigGeneratorTest extends TestCase
         );
 
         self::assertStringContainsString("[ext100]\ntype=endpoint\n", $files['pjsip.conf']);
-        self::assertMatchesRegularExpression('/\[ext100\]\ntype=endpoint\n(.*\n)*?set_var=CENX_OUTBOUND_CID=\+431234567100\n/', $files['pjsip.conf']);
+        self::assertMatchesRegularExpression('/\[ext100\]\ntype=endpoint\n(.*\n)*?set_var=TX9_OUTBOUND_CID=\+431234567100\n/', $files['pjsip.conf']);
         // Falsche Länge: keine Durchwahl-ID; eigene Anrufer-ID geht vor
-        self::assertMatchesRegularExpression('/\[ext20\]\ntype=endpoint\n(.*\n)*?set_var=CENX_OUTBOUND_CID=\n/', $files['pjsip.conf']);
-        self::assertMatchesRegularExpression('/\[ext101\]\ntype=endpoint\n(.*\n)*?set_var=CENX_OUTBOUND_CID=\+4319999\n/', $files['pjsip.conf']);
-        self::assertStringContainsString("[cenx-forward-100]\nexten => _X.,1,Set(CENX_PERM=", $files['extensions.conf']);
-        self::assertStringContainsString("Set(CENX_OUTBOUND_CID=+431234567100)", $files['extensions.conf']);
+        self::assertMatchesRegularExpression('/\[ext20\]\ntype=endpoint\n(.*\n)*?set_var=TX9_OUTBOUND_CID=\n/', $files['pjsip.conf']);
+        self::assertMatchesRegularExpression('/\[ext101\]\ntype=endpoint\n(.*\n)*?set_var=TX9_OUTBOUND_CID=\+4319999\n/', $files['pjsip.conf']);
+        self::assertStringContainsString("[tx9-forward-100]\nexten => _X.,1,Set(TX9_PERM=", $files['extensions.conf']);
+        self::assertStringContainsString("Set(TX9_OUTBOUND_CID=+431234567100)", $files['extensions.conf']);
 
         $off = $this->generate(trunks: [self::trunk()], dids: [['block_caller_id' => 0] + $block])['pjsip.conf'];
-        self::assertStringContainsString("set_var=CENX_OUTBOUND_CID=\n", $off);
+        self::assertStringContainsString("set_var=TX9_OUTBOUND_CID=\n", $off);
     }
 
     public function testTrunkNumberFormats(): void
@@ -476,15 +476,15 @@ final class ConfigGeneratorTest extends TestCase
         ])['extensions.conf'];
 
         self::assertStringContainsString(
-            " same => n,Set(CENX_NUM=\${EXTEN})\n"
-                . ' same => n,ExecIf($["${CENX_NUM:0:2}" = "00"]?Set(CENX_NUM=+${CENX_NUM:2}))' . "\n"
-                . ' same => n,ExecIf($["${CENX_NUM:0:1}" = "0"]?Set(CENX_NUM=+43${CENX_NUM:1}))' . "\n"
-                . " same => n,Dial(PJSIP/\${CENX_NUM}@cenx-trunk-1,,T\${CENX_DIALOPT})\n",
+            " same => n,Set(TX9_NUM=\${EXTEN})\n"
+                . ' same => n,ExecIf($["${TX9_NUM:0:2}" = "00"]?Set(TX9_NUM=+${TX9_NUM:2}))' . "\n"
+                . ' same => n,ExecIf($["${TX9_NUM:0:1}" = "0"]?Set(TX9_NUM=+43${TX9_NUM:1}))' . "\n"
+                . " same => n,Dial(PJSIP/\${TX9_NUM}@tx9-trunk-1,,T\${TX9_DIALOPT})\n",
             $plan,
         );
-        self::assertStringContainsString('Set(CENX_NUM=0043${CENX_NUM:1})', $plan);
-        self::assertStringContainsString('Dial(PJSIP/${CENX_NUM}@cenx-trunk-2,,T${CENX_DIALOPT})', $plan);
-        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@cenx-trunk-3,,T${CENX_DIALOPT})', $plan);
+        self::assertStringContainsString('Set(TX9_NUM=0043${TX9_NUM:1})', $plan);
+        self::assertStringContainsString('Dial(PJSIP/${TX9_NUM}@tx9-trunk-2,,T${TX9_DIALOPT})', $plan);
+        self::assertStringContainsString('Dial(PJSIP/${EXTEN}@tx9-trunk-3,,T${TX9_DIALOPT})', $plan);
     }
 
     public function testTrunkRegistersFromUserViaProxyWithSrtp(): void

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mail;
+namespace Tx9\Mail;
 
-use Cenx\Event\EventLog;
-use Cenx\Event\Severity;
+use Tx9\Event\EventLog;
+use Tx9\Event\Severity;
 use Closure;
 
 /**
- * Versand für CENX: Nachrichten in die Warteschlange legen, sofort senden
+ * Versand für TX9: Nachrichten in die Warteschlange legen, sofort senden
  * (Testmail) und die Warteschlange abarbeiten.
  */
 final class Mailer
@@ -101,7 +101,7 @@ final class Mailer
                 $events->record(
                     Severity::Error,
                     self::EVENT_SOURCE,
-                    'CENX-6002',
+                    'TX9-6002',
                     'E-Mail an ' . ($to !== '' ? $to : '(unbekannt)') . ' nicht zustellbar: ' . $error,
                 );
             },

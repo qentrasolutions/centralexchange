@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\ConfigGenerator;
-use Cenx\Asterisk\PagingGenerator;
-use Cenx\Asterisk\PbxData;
-use Cenx\Provisioning\PhoneConfig;
-use Cenx\Telephony\FeatureCodes;
-use Cenx\Telephony\Paging;
+use Tx9\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\PagingGenerator;
+use Tx9\Asterisk\PbxData;
+use Tx9\Provisioning\PhoneConfig;
+use Tx9\Telephony\FeatureCodes;
+use Tx9\Telephony\Paging;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -73,18 +73,18 @@ final class PagingDialplanTest extends TestCase
     {
         $plan = self::dialplan([self::group()]);
 
-        self::assertStringContainsString("exten => 800,1,Goto(cenx-page-4,s,1)\n", self::context($plan, 'cenx-local'));
-        $page = self::context($plan, 'cenx-page-4');
+        self::assertStringContainsString("exten => 800,1,Goto(tx9-page-4,s,1)\n", self::context($plan, 'tx9-local'));
+        $page = self::context($plan, 'tx9-page-4');
         self::assertStringContainsString(" same => n,Set(TIMEOUT(absolute)=90)\n", $page);
         self::assertStringContainsString(
-            ' same => n,ExecIf($["${FILTER(0123456789,${CENX_EXTENSION})}" != "201"]'
-                . "?Set(CENX_PAGE=\${CENX_PAGE}&PJSIP/e201&PJSIP/e201-web))\n",
+            ' same => n,ExecIf($["${FILTER(0123456789,${TX9_EXTENSION})}" != "201"]'
+                . "?Set(TX9_PAGE=\${TX9_PAGE}&PJSIP/e201&PJSIP/e201-web))\n",
             $page,
         );
         self::assertStringContainsString('&PJSIP/e202&PJSIP/e202-web&PJSIP/e202-m7))', $page);
         self::assertStringNotContainsString('e203', $page, '„Nicht stören“ bekommt keine Durchsage');
         self::assertStringContainsString(
-            " same => n,Page(\${CENX_PAGE:1},isb(cenx-autoanswer^page^1),20)\n",
+            " same => n,Page(\${TX9_PAGE:1},isb(tx9-autoanswer^page^1),20)\n",
             $page,
         );
         self::assertStringContainsString(" same => n(empty),Congestion(3)\n", $page);
@@ -94,18 +94,18 @@ final class PagingDialplanTest extends TestCase
     {
         $page = self::context(
             self::dialplan([self::group(['duplex' => 1, 'tone' => 0, 'skip_busy' => 0])]),
-            'cenx-page-4',
+            'tx9-page-4',
         );
 
-        self::assertStringContainsString('Page(${CENX_PAGE:1},idqb(cenx-autoanswer^page^1),20)', $page);
+        self::assertStringContainsString('Page(${TX9_PAGE:1},idqb(tx9-autoanswer^page^1),20)', $page);
     }
 
     public function testOnlyListedSendersMayPage(): void
     {
-        $page = self::context(self::dialplan([self::group(['senders' => [2]])]), 'cenx-page-4');
+        $page = self::context(self::dialplan([self::group(['senders' => [2]])]), 'tx9-page-4');
 
         self::assertStringContainsString(
-            ' same => n,GotoIf($["${FILTER(0123456789,${CENX_EXTENSION})}" = "202"]?allowed)' . "\n"
+            ' same => n,GotoIf($["${FILTER(0123456789,${TX9_EXTENSION})}" = "202"]?allowed)' . "\n"
                 . " same => n,Answer()\n same => n,Playback(access-denied)\n",
             $page,
         );
@@ -117,19 +117,19 @@ final class PagingDialplanTest extends TestCase
             'mode' => Paging::MULTICAST, 'multicast_address' => '239.255.10.1', 'multicast_port' => 10000,
             'codec' => 'alaw', 'duplex' => 1,
         ]);
-        $page = self::context(self::dialplan([$group]), 'cenx-page-4');
+        $page = self::context(self::dialplan([$group]), 'tx9-page-4');
 
         self::assertStringContainsString(
-            " same => n,Set(CENX_PAGE=&MulticastRTP/basic/239.255.10.1:10000//c(alaw))\n",
+            " same => n,Set(TX9_PAGE=&MulticastRTP/basic/239.255.10.1:10000//c(alaw))\n",
             $page,
         );
-        self::assertStringContainsString('Set(CENX_PAGE=${CENX_PAGE}&PJSIP/e201-web))', $page);
-        self::assertStringContainsString('Set(CENX_PAGE=${CENX_PAGE}&PJSIP/e202-web&PJSIP/e202-m7))', $page);
+        self::assertStringContainsString('Set(TX9_PAGE=${TX9_PAGE}&PJSIP/e201-web))', $page);
+        self::assertStringContainsString('Set(TX9_PAGE=${TX9_PAGE}&PJSIP/e202-web&PJSIP/e202-m7))', $page);
         self::assertStringNotContainsString('&PJSIP/e201&', $page);
         // Kein s (Multicast hat keinen Gerätezustand) und kein d (nur eine Richtung)
-        self::assertStringContainsString('Page(${CENX_PAGE:1},ib(cenx-autoanswer^page^1),20)', $page);
+        self::assertStringContainsString('Page(${TX9_PAGE:1},ib(tx9-autoanswer^page^1),20)', $page);
 
-        $deskOnly = self::context(self::dialplan([['include_soft' => 0] + $group]), 'cenx-page-4');
+        $deskOnly = self::context(self::dialplan([['include_soft' => 0] + $group]), 'tx9-page-4');
         self::assertStringNotContainsString('PJSIP/', $deskOnly);
     }
 
@@ -138,35 +138,35 @@ final class PagingDialplanTest extends TestCase
         $plan = self::dialplan([self::group()]);
 
         self::assertStringContainsString(
-            "exten => _*55X.,1,Set(CENX_IC_TARGET=\${FILTER(0123456789,\${EXTEN:3})})\n"
-                . " same => n,Goto(cenx-intercom,s,1)\n",
-            self::context($plan, 'cenx-internal'),
+            "exten => _*55X.,1,Set(TX9_IC_TARGET=\${FILTER(0123456789,\${EXTEN:3})})\n"
+                . " same => n,Goto(tx9-intercom,s,1)\n",
+            self::context($plan, 'tx9-internal'),
         );
-        $intercom = self::context($plan, 'cenx-intercom');
-        self::assertStringContainsString('"${CENX_IC_TARGET}" = "${FILTER(0123456789,${CENX_EXTENSION})}"]?denied)', $intercom);
-        self::assertStringContainsString('DIALPLAN_EXISTS(cenx-intercom-target,${CENX_IC_TARGET},1)', $intercom);
+        $intercom = self::context($plan, 'tx9-intercom');
+        self::assertStringContainsString('"${TX9_IC_TARGET}" = "${FILTER(0123456789,${TX9_EXTENSION})}"]?denied)', $intercom);
+        self::assertStringContainsString('DIALPLAN_EXISTS(tx9-intercom-target,${TX9_IC_TARGET},1)', $intercom);
 
-        $targets = self::context($plan, 'cenx-intercom-target');
+        $targets = self::context($plan, 'tx9-intercom-target');
         self::assertStringContainsString(
             "exten => 201,1,NoOp(Gegensprechen mit 201)\n"
-                . " same => n,Dial(PJSIP/e201&PJSIP/e201-web,20,ib(cenx-autoanswer^intercom^1))\n",
+                . " same => n,Dial(PJSIP/e201&PJSIP/e201-web,20,ib(tx9-autoanswer^intercom^1))\n",
             $targets,
         );
         self::assertStringContainsString("exten => 203,1,NoOp(Gegensprechen mit 203)\n same => n,Busy(5)\n", $targets);
-        self::assertStringContainsString("exten => 800,1,Goto(cenx-page-4,s,1)\n", $targets);
+        self::assertStringContainsString("exten => 800,1,Goto(tx9-page-4,s,1)\n", $targets);
     }
 
     public function testIntercomCodeIsConfigurable(): void
     {
         $plan = self::dialplan([], ['feature_code_intercom' => '#7']);
 
-        self::assertStringContainsString('exten => _#7X.,1,Set(CENX_IC_TARGET=${FILTER(0123456789,${EXTEN:2})})', $plan);
+        self::assertStringContainsString('exten => _#7X.,1,Set(TX9_IC_TARGET=${FILTER(0123456789,${EXTEN:2})})', $plan);
         self::assertSame('*55', FeatureCodes::DEFAULTS[FeatureCodes::INTERCOM]);
     }
 
     public function testAutoAnswerHeadersOnlyOnPjsipChannels(): void
     {
-        $context = self::context(self::dialplan([]), 'cenx-autoanswer');
+        $context = self::context(self::dialplan([]), 'tx9-autoanswer');
 
         foreach (['s', 'page', 'intercom'] as $exten) {
             self::assertStringContainsString(
@@ -174,12 +174,12 @@ final class PagingDialplanTest extends TestCase
                 $context,
             );
         }
-        self::assertStringContainsString('Set(PJSIP_HEADER(add,Call-Info)=<sip:cenx>\;answer-after=0)', $context);
+        self::assertStringContainsString('Set(PJSIP_HEADER(add,Call-Info)=<sip:tx9>\;answer-after=0)', $context);
         self::assertStringContainsString(
-            'Set(PJSIP_HEADER(add,Alert-Info)=<http://cenx>\;info=alert-autoanswer\;delay=0)',
+            'Set(PJSIP_HEADER(add,Alert-Info)=<http://tx9>\;info=alert-autoanswer\;delay=0)',
             $context,
         );
-        self::assertStringContainsString('Set(PJSIP_HEADER(add,X-CENX-Autoanswer)=intercom)', $context);
+        self::assertStringContainsString('Set(PJSIP_HEADER(add,X-TX9-Autoanswer)=intercom)', $context);
     }
 
     public function testMulticastAddressValidation(): void

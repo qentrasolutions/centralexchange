@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\AuthService;
-use Cenx\Auth\TwoFactorService;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Http\Session;
-use Cenx\Security\QrCode;
-use Cenx\Security\Totp;
-use Cenx\View\View;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\AuthService;
+use Tx9\Auth\TwoFactorService;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Http\Session;
+use Tx9\Security\QrCode;
+use Tx9\Security\Totp;
+use Tx9\View\View;
 
 /**
  * Eigenes Konto: zweiten Faktor einrichten, Wiederherstellungscodes, abschalten.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network;
+namespace Tx9\Network;
 
 use InvalidArgumentException;
 

@@ -79,8 +79,8 @@ return [
     'Danach werden Faxe samt PDF gelöscht. 0 = nicht automatisch löschen.'
         => 'Afterwards faxes and their PDFs are deleted. 0 = never delete automatically.',
     'Mail-to-Fax' => 'Mail-to-fax',
-    'Eine E-Mail mit PDF-Anhang an <faxnummer>@<faxdomain> geht als Fax hinaus. Der Mailserver übergibt solche E-Mails an „bin/cenx fax:mail“ (Anleitung im README). Absender muss ein Benutzerkonto sein, das Mitglied einer Faxbox mit Senderecht ist; mit [Name der Box] im Betreff wird eine bestimmte Box gewählt.'
-        => 'An email with a PDF attachment to <faxnumber>@<faxdomain> is sent as a fax. The mail server hands such emails to "bin/cenx fax:mail" (see README). The sender must be a user account that is a member of a fax box allowed to send; [Box name] in the subject selects a specific box.',
+    'Eine E-Mail mit PDF-Anhang an <faxnummer>@<faxdomain> geht als Fax hinaus. Der Mailserver übergibt solche E-Mails an „bin/tx9 fax:mail“ (Anleitung im README). Absender muss ein Benutzerkonto sein, das Mitglied einer Faxbox mit Senderecht ist; mit [Name der Box] im Betreff wird eine bestimmte Box gewählt.'
+        => 'An email with a PDF attachment to <faxnumber>@<faxdomain> is sent as a fax. The mail server hands such emails to "bin/tx9 fax:mail" (see README). The sender must be a user account that is a member of a fax box allowed to send; [Box name] in the subject selects a specific box.',
     'Mail-to-Fax einschalten' => 'Enable mail-to-fax',
     'Kennwort im Betreff (empfohlen)' => 'Password in the subject (recommended)',
     'Absenderadressen lassen sich fälschen. Mit Kennwort geht nur eine E-Mail hinaus, deren Betreff es enthält.'

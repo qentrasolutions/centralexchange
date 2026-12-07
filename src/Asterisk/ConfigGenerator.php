@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Network\Cidr;
-use Cenx\Network\NetworkSettings;
-use Cenx\Telephony\ExtensionNumber;
-use Cenx\Telephony\FeatureCodes;
-use Cenx\Mail\MailSettings;
+use Tx9\Network\Cidr;
+use Tx9\Network\NetworkSettings;
+use Tx9\Telephony\ExtensionNumber;
+use Tx9\Telephony\FeatureCodes;
+use Tx9\Mail\MailSettings;
 use InvalidArgumentException;
 
 /**
@@ -19,12 +19,12 @@ use InvalidArgumentException;
  * Verzeichnis, das die Grundkonfiguration per #include einbindet.
  *
  * Kontexte im Wählplan:
- *   cenx-internal   Nebenstellen wählen hier (Kurzwahl, Notruf, Amtsholung)
- *   cenx-outbound   ordnet externe Nummern einer Berechtigungsstufe zu
- *   cenx-route      prüft Berechtigung, Sperren und Limit, wählt über Trunks mit Ausfallroute
- *   cenx-emergency  Notrufe, immer erlaubt, Notruf-Trunk zuerst (F-TEL-07)
- *   cenx-inbound    Anrufe von Trunks, Zuordnung der Durchwahlen (F-TEL-03)
- *   cenx-ext-<nr>   Klingeln, Umleitungen und Voicemail je Nebenstelle (F-TEL-05)
+ *   tx9-internal   Nebenstellen wählen hier (Kurzwahl, Notruf, Amtsholung)
+ *   tx9-outbound   ordnet externe Nummern einer Berechtigungsstufe zu
+ *   tx9-route      prüft Berechtigung, Sperren und Limit, wählt über Trunks mit Ausfallroute
+ *   tx9-emergency  Notrufe, immer erlaubt, Notruf-Trunk zuerst (F-TEL-07)
+ *   tx9-inbound    Anrufe von Trunks, Zuordnung der Durchwahlen (F-TEL-03)
+ *   tx9-ext-<nr>   Klingeln, Umleitungen und Voicemail je Nebenstelle (F-TEL-05)
  */
 final class ConfigGenerator
 {
@@ -63,7 +63,7 @@ final class ConfigGenerator
     /** @var list<array<string, mixed>> Durchwahlblöcke, deren Durchwahl als Anrufer-ID dient */
     private array $callerIdBlocks = [];
 
-    private const HEADER = "; Automatisch erzeugt von CENX. Nicht von Hand ändern:\n"
+    private const HEADER = "; Automatisch erzeugt von TX9. Nicht von Hand ändern:\n"
         . "; Änderungen gehen beim nächsten Übernehmen verloren.\n";
 
     /**
@@ -196,7 +196,7 @@ final class ConfigGenerator
 
     public static function trunkName(array $trunk): string
     {
-        return 'cenx-trunk-' . (int) $trunk['id'];
+        return 'tx9-trunk-' . (int) $trunk['id'];
     }
 
     // ------------------------------------------------------------------ PJSIP
@@ -219,7 +219,7 @@ final class ConfigGenerator
             // TLS an, Asterisk antwortet über den Transport, mit dem der Kontakt registriert ist.
             $endpoint = [
                 'type' => 'endpoint',
-                'context' => 'cenx-internal',
+                'context' => 'tx9-internal',
                 'disallow' => 'all',
                 'allow' => 'g722,alaw,ulaw',
                 'auth' => $name . '-auth',
@@ -238,18 +238,18 @@ final class ConfigGenerator
             $endpoint += $this->features->pickupOptions((int) ($ext['id'] ?? 0));
             $endpoint += $this->mohOptions();
             $setVars = [
-                'CENX_RECORD=' . ((int) ($ext['recording_enabled'] ?? 0) === 1 ? '1' : '0'),
-                'CENX_PROMPTREC=' . ((int) ($ext['may_record_prompts'] ?? 0) === 1 ? '1' : '0'),
-                'CENX_EXTENSION=' . $number,
-                'CENX_PERM=' . $permission->level(),
-                'CENX_OUTBOUND_CID=' . ($this->optionalNumber($ext['outbound_caller_id'] ?? null)
+                'TX9_RECORD=' . ((int) ($ext['recording_enabled'] ?? 0) === 1 ? '1' : '0'),
+                'TX9_PROMPTREC=' . ((int) ($ext['may_record_prompts'] ?? 0) === 1 ? '1' : '0'),
+                'TX9_EXTENSION=' . $number,
+                'TX9_PERM=' . $permission->level(),
+                'TX9_OUTBOUND_CID=' . ($this->optionalNumber($ext['outbound_caller_id'] ?? null)
                     ?: $this->blockCallerId($number)),
-                'CENX_CLIR=' . ((int) ($ext['caller_id_restricted'] ?? 0) === 1 ? '1' : '0'),
+                'TX9_CLIR=' . ((int) ($ext['caller_id_restricted'] ?? 0) === 1 ? '1' : '0'),
             ];
             $exempt = $this->restrictions->exemptVar((int) ($ext['id'] ?? 0));
             if ($exempt !== '') {
                 // Ausnahmen von zentralen Anrufbeschränkungen
-                $setVars[] = 'CENX_EXEMPT=' . $exempt;
+                $setVars[] = 'TX9_EXEMPT=' . $exempt;
             }
             $spy = SpyGenerator::setVar($ext);
             if ($spy !== null) {
@@ -288,8 +288,8 @@ final class ConfigGenerator
 
             $endpoint = [
                 'type' => 'endpoint',
-                'transport' => 'cenx-' . $transport,
-                'context' => 'cenx-inbound',
+                'transport' => 'tx9-' . $transport,
+                'context' => 'tx9-inbound',
                 'disallow' => 'all',
                 'allow' => ConfigValue::codecs((string) ($trunk['codecs'] ?? 'alaw')) ?: 'alaw',
                 'aors' => $name,
@@ -356,7 +356,7 @@ final class ConfigGenerator
                     : "{$host}:{$port}";
                 $registration = [
                     'type' => 'registration',
-                    'transport' => 'cenx-' . $transport,
+                    'transport' => 'tx9-' . $transport,
                     'outbound_auth' => $name . '-auth',
                     'server_uri' => $uri,
                     'client_uri' => "sip:{$aor}@{$domain}",
@@ -519,12 +519,12 @@ final class ConfigGenerator
         [$sipPort, $tlsPort] = NetworkSettings::sipPorts($settings);
         $base = ['type' => 'transport', 'allow_reload' => 'yes'];
         $out .= $this->transport(
-            'cenx-udp',
+            'tx9-udp',
             $base + ['protocol' => 'udp', 'bind' => '0.0.0.0:' . $sipPort] + $nat,
             $localNets
         );
         $out .= $this->transport(
-            'cenx-tcp',
+            'tx9-tcp',
             $base + ['protocol' => 'tcp', 'bind' => '0.0.0.0:' . $sipPort] + $nat,
             $localNets
         );
@@ -532,7 +532,7 @@ final class ConfigGenerator
         $cert = $settings['tls_cert_file'] ?? '';
         $key = $settings['tls_key_file'] ?? '';
         if ($cert !== '' && $key !== '') {
-            $out .= $this->transport('cenx-tls', $base + [
+            $out .= $this->transport('tx9-tls', $base + [
                 'protocol' => 'tls',
                 'bind' => '0.0.0.0:' . $tlsPort,
                 'cert_file' => $this->path($cert),
@@ -543,7 +543,7 @@ final class ConfigGenerator
                 'verify_server' => 'no',
             ] + $nat, $localNets);
         }
-        $out .= $this->transport('cenx-ws', $base + ['protocol' => 'ws', 'bind' => '0.0.0.0'], []);
+        $out .= $this->transport('tx9-ws', $base + ['protocol' => 'ws', 'bind' => '0.0.0.0'], []);
 
         return $out;
     }
@@ -618,22 +618,22 @@ final class ConfigGenerator
         $out = self::HEADER . "\n";
 
         // --- Interne Wahl
-        $out .= "[cenx-internal]\n";
+        $out .= "[tx9-internal]\n";
         foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
-            $out .= "exten => {$emergency},1,Goto(cenx-emergency,{$emergency},1)\n";
-            $out .= "exten => {$prefix}{$emergency},1,Goto(cenx-emergency,{$emergency},1)\n";
+            $out .= "exten => {$emergency},1,Goto(tx9-emergency,{$emergency},1)\n";
+            $out .= "exten => {$prefix}{$emergency},1,Goto(tx9-emergency,{$emergency},1)\n";
         }
         foreach ($extensions as $ext) {
             $number = ConfigValue::number((string) $ext['number']);
-            $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n";
+            $out .= "exten => {$number},1,Gosub(tx9-ext-{$number},s,1)\n";
             $out .= " same => n,Hangup()\n";
         }
         $voicemail = $this->features->code(FeatureCodes::VOICEMAIL);
-        $out .= "exten => {$voicemail},1,GotoIf(\$[\"\${CENX_EXTENSION}\" = \"\"]?nomailbox)\n";
-        $out .= " same => n,VoiceMailMain(\${CENX_EXTENSION}@default)\n";
+        $out .= "exten => {$voicemail},1,GotoIf(\$[\"\${TX9_EXTENSION}\" = \"\"]?nomailbox)\n";
+        $out .= " same => n,VoiceMailMain(\${TX9_EXTENSION}@default)\n";
         $out .= " same => n,Hangup()\n";
         $out .= " same => n(nomailbox),Congestion(3)\n";
-        $out .= "exten => _{$prefix}X.,1,Goto(cenx-outbound,\${EXTEN:1},1)\n";
+        $out .= "exten => _{$prefix}X.,1,Goto(tx9-outbound,\${EXTEN:1},1)\n";
         $out .= $this->features->internalLines();
         $out .= $this->spy->internalLines();
         $out .= FollowMeGenerator::toggleLines($this->features->code(FeatureCodes::FOLLOWME_TOGGLE));
@@ -645,26 +645,26 @@ final class ConfigGenerator
             . $this->paging->localLines() . $this->fax->localLines() . "\n";
 
         // --- Ausgehend: Einordnung
-        $out .= "[cenx-outbound]\n";
+        $out .= "[tx9-outbound]\n";
         foreach (NumberClass::austrianPatterns() as $pattern => $class) {
-            $out .= "exten => {$pattern},1,Set(CENX_NEED={$class->level()}) ; {$class->label()}\n";
-            $out .= " same => n,Goto(cenx-route,\${EXTEN},1)\n";
+            $out .= "exten => {$pattern},1,Set(TX9_NEED={$class->level()}) ; {$class->label()}\n";
+            $out .= " same => n,Goto(tx9-route,\${EXTEN},1)\n";
         }
         $out .= "\n";
 
         // --- Ausgehend: Berechtigung, Limit, Trunks
-        $out .= "[cenx-route]\n";
-        $out .= "exten => _X.,1,GotoIf(\$[0\${CENX_PERM} < \${CENX_NEED}]?denied)\n";
+        $out .= "[tx9-route]\n";
+        $out .= "exten => _X.,1,GotoIf(\$[0\${TX9_PERM} < \${TX9_NEED}]?denied)\n";
         $out .= $this->restrictions->routeLines();
         if ($maxCalls > 0) {
             // NF-SEC-05: Obergrenze gleichzeitiger externer Gespräche
-            $out .= " same => n,Set(GROUP()=cenx-outbound)\n";
-            $out .= " same => n,GotoIf(\$[\${GROUP_COUNT(cenx-outbound)} > {$maxCalls}]?limit)\n";
+            $out .= " same => n,Set(GROUP()=tx9-outbound)\n";
+            $out .= " same => n,GotoIf(\$[\${GROUP_COUNT(tx9-outbound)} > {$maxCalls}]?limit)\n";
         }
-        $out .= " same => n,ExecIf(\$[\"\${CENX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CENX_OUTBOUND_CID}))\n";
-        $out .= " same => n,ExecIf(\$[\"\${CENX_CLIR}\" = \"1\"]?Set(CALLERID(pres)=prohib))\n";
+        $out .= " same => n,ExecIf(\$[\"\${TX9_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${TX9_OUTBOUND_CID}))\n";
+        $out .= " same => n,ExecIf(\$[\"\${TX9_CLIR}\" = \"1\"]?Set(CALLERID(pres)=prohib))\n";
         if ($this->features->recordsAnything()) {
-            $out .= " same => n,ExecIf(\$[\"\${CENX_RECORD}\" = \"1\"]?Gosub(cenx-record,s,1))\n";
+            $out .= " same => n,ExecIf(\$[\"\${TX9_RECORD}\" = \"1\"]?Gosub(tx9-record,s,1))\n";
         }
         $out .= $this->rules === [] ? $this->dialTrunks($trunks) : $this->ruleRoutes($trunks);
         $out .= " same => n(denied),NoOp(Keine Berechtigung fuer \${EXTEN})\n";
@@ -678,15 +678,15 @@ final class ConfigGenerator
         $out .= $this->restrictions->blockedOutContext();
 
         // --- Notruf
-        $out .= "[cenx-emergency]\n";
+        $out .= "[tx9-emergency]\n";
         $out .= "exten => _X.,1,NoOp(NOTRUF \${EXTEN} von \${CALLERID(num)})\n";
-        $out .= " same => n,ExecIf(\$[\"\${CENX_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${CENX_OUTBOUND_CID}))\n";
+        $out .= " same => n,ExecIf(\$[\"\${TX9_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${TX9_OUTBOUND_CID}))\n";
         $out .= " same => n,Set(CALLERID(pres)=allowed)\n";
         $out .= $this->dialTrunks($this->emergencyFirst($trunks));
         $out .= "\n";
 
         // --- Eingehend
-        $out .= "[cenx-inbound]\n";
+        $out .= "[tx9-inbound]\n";
         $seen = [];
         $blocks = false;
         $trunksById = [];
@@ -716,7 +716,7 @@ final class ConfigGenerator
         }
         $out .= "exten => _X.,1,NoOp(Unbekannte Durchwahl \${EXTEN})\n";
         $out .= " same => n,Hangup(1)\n";
-        $out .= "exten => _+X.,1,Goto(cenx-inbound,\${EXTEN:1},1)\n";
+        $out .= "exten => _+X.,1,Goto(tx9-inbound,\${EXTEN:1},1)\n";
         $out .= "exten => s,1,NoOp(Anruf ohne Zielnummer)\n";
         $out .= " same => n,Hangup(1)\n\n";
         if ($blocks) {
@@ -749,15 +749,15 @@ final class ConfigGenerator
             $cid = $this->optionalNumber($trunk['caller_id_number'] ?? null);
             if ($cid !== '') {
                 // Standard-Anrufer-ID des Trunks, wenn die Nebenstelle keine eigene hat (F-TEL-06)
-                $out .= " same => n,ExecIf(\$[\"\${CENX_OUTBOUND_CID}\" = \"\"]?Set(CALLERID(num)={$cid}))\n";
+                $out .= " same => n,ExecIf(\$[\"\${TX9_OUTBOUND_CID}\" = \"\"]?Set(CALLERID(num)={$cid}))\n";
             }
             if ((int) ($trunk['record_calls'] ?? 0) === 1) {
-                $out .= " same => n,Gosub(cenx-record,s,1)\n";
+                $out .= " same => n,Gosub(tx9-record,s,1)\n";
             }
             $out .= self::numberFormatLines((string) ($trunk['dial_format'] ?? 'national'), $number);
-            $dial = ($trunk['dial_format'] ?? 'national') === 'national' ? $number : '${CENX_NUM}';
-            // CENX_DIALOPT: zusätzliche Dial-Optionen, z. B. Annahme mit Taste 1 bei Follow Me
-            $out .= " same => n,Dial(PJSIP/{$dial}@{$name},,T\${CENX_DIALOPT})\n";
+            $dial = ($trunk['dial_format'] ?? 'national') === 'national' ? $number : '${TX9_NUM}';
+            // TX9_DIALOPT: zusätzliche Dial-Optionen, z. B. Annahme mit Taste 1 bei Follow Me
+            $out .= " same => n,Dial(PJSIP/{$dial}@{$name},,T\${TX9_DIALOPT})\n";
             if ($i < $last) {
                 // Nur bei technischem Fehler auf den nächsten Trunk ausweichen, nicht bei besetzt
                 $out .= ' same => n,GotoIf($["${DIALSTATUS}" != "CHANUNAVAIL"'
@@ -771,21 +771,21 @@ final class ConfigGenerator
 
     /**
      * Rufnummernformat, das der Anbieter erwartet (Trunk-Einstellung): die
-     * gewählte Nummer (0664…, 0049…, +43…) wird nach CENX_NUM umgeschrieben.
+     * gewählte Nummer (0664…, 0049…, +43…) wird nach TX9_NUM umgeschrieben.
      * Kurze Nummern wie Notrufe bleiben, wie sie sind.
      */
     public static function numberFormatLines(string $format, string $number): string
     {
-        $c = '${CENX_NUM:0:1}';
-        $c2 = '${CENX_NUM:0:2}';
+        $c = '${TX9_NUM:0:1}';
+        $c2 = '${TX9_NUM:0:2}';
 
         return match ($format) {
-            'e164' => " same => n,Set(CENX_NUM={$number})\n"
-                . " same => n,ExecIf(\$[\"{$c2}\" = \"00\"]?Set(CENX_NUM=+\${CENX_NUM:2}))\n"
-                . " same => n,ExecIf(\$[\"{$c}\" = \"0\"]?Set(CENX_NUM=+43\${CENX_NUM:1}))\n",
-            'international' => " same => n,Set(CENX_NUM={$number})\n"
-                . " same => n,ExecIf(\$[\"{$c}\" = \"+\"]?Set(CENX_NUM=00\${CENX_NUM:1}))\n"
-                . " same => n,ExecIf(\$[\"{$c}\" = \"0\" & \"{$c2}\" != \"00\"]?Set(CENX_NUM=0043\${CENX_NUM:1}))\n",
+            'e164' => " same => n,Set(TX9_NUM={$number})\n"
+                . " same => n,ExecIf(\$[\"{$c2}\" = \"00\"]?Set(TX9_NUM=+\${TX9_NUM:2}))\n"
+                . " same => n,ExecIf(\$[\"{$c}\" = \"0\"]?Set(TX9_NUM=+43\${TX9_NUM:1}))\n",
+            'international' => " same => n,Set(TX9_NUM={$number})\n"
+                . " same => n,ExecIf(\$[\"{$c}\" = \"+\"]?Set(TX9_NUM=00\${TX9_NUM:1}))\n"
+                . " same => n,ExecIf(\$[\"{$c}\" = \"0\" & \"{$c2}\" != \"00\"]?Set(TX9_NUM=0043\${TX9_NUM:1}))\n",
             default => '',
         };
     }
@@ -856,11 +856,11 @@ final class ConfigGenerator
         $offset = strlen($stem);
         $description = ConfigValue::text((string) $did['description']);
         $out = "exten => _{$stem}{$block},1,NoOp(Durchwahlblock {$description})\n";
-        $out .= " same => n,Set(CENX_DW={$prefix}\${EXTEN:{$offset}})\n";
+        $out .= " same => n,Set(TX9_DW={$prefix}\${EXTEN:{$offset}})\n";
         $out .= FeatureGenerator::same($this->features->inboundPreamble($did, $trunksById));
-        $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(cenx-did-ext,\${CENX_DW},1)}]"
-            . "?cenx-did-ext,\${CENX_DW},1)\n";
-        $out .= " same => n,NoOp(Keine Nebenstelle fuer Durchwahl \${CENX_DW})\n";
+        $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(tx9-did-ext,\${TX9_DW},1)}]"
+            . "?tx9-did-ext,\${TX9_DW},1)\n";
+        $out .= " same => n,NoOp(Keine Nebenstelle fuer Durchwahl \${TX9_DW})\n";
         if (($did['block_unknown'] ?? 'destination') === 'reject') {
             return $out . " same => n,Hangup(1)\n";
         }
@@ -875,10 +875,10 @@ final class ConfigGenerator
      */
     private function blockExtensions(array $extensions): string
     {
-        $out = "[cenx-did-ext]\n";
+        $out = "[tx9-did-ext]\n";
         foreach ($extensions as $ext) {
             $number = ConfigValue::number((string) $ext['number']);
-            $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n";
+            $out .= "exten => {$number},1,Gosub(tx9-ext-{$number},s,1)\n";
             $out .= " same => n,Hangup()\n";
         }
 
@@ -916,7 +916,7 @@ final class ConfigGenerator
         foreach ($trunks as $trunk) {
             $byId[(int) $trunk['id']] = $trunk;
         }
-        $out = " same => n,Set(CENX_LEN=\${LEN(\${EXTEN})})\n";
+        $out = " same => n,Set(TX9_LEN=\${LEN(\${EXTEN})})\n";
         $bodies = '';
         foreach ($this->rules as $rule) {
             $id = (int) $rule['id'];
@@ -929,10 +929,10 @@ final class ConfigGenerator
                 $conditions[] = '${REGEX("^(' . implode('|', $prefixes) . ')" ${EXTEN})}';
             }
             if ((int) $rule['min_length'] > 0) {
-                $conditions[] = '${CENX_LEN} >= ' . (int) $rule['min_length'];
+                $conditions[] = '${TX9_LEN} >= ' . (int) $rule['min_length'];
             }
             if ((int) $rule['max_length'] > 0) {
-                $conditions[] = '${CENX_LEN} <= ' . (int) $rule['max_length'];
+                $conditions[] = '${TX9_LEN} <= ' . (int) $rule['max_length'];
             }
             $out .= ' same => n,GotoIf($[' . ($conditions === [] ? '1' : implode(' & ', $conditions)) . "]?rule{$id})"
                 . ' ; ' . ConfigValue::text((string) $rule['name']) . "\n";
@@ -945,12 +945,12 @@ final class ConfigGenerator
             }
             $prepend = preg_match('/^\+?[0-9]{0,15}$/', (string) $rule['prepend']) ? (string) $rule['prepend'] : '';
             $strip = max(0, (int) $rule['strip_digits']);
-            $bodies .= " same => n(rule{$id}),Set(CENX_DIAL={$prepend}\${EXTEN:{$strip}})\n";
+            $bodies .= " same => n(rule{$id}),Set(TX9_DIAL={$prepend}\${EXTEN:{$strip}})\n";
             $cid = $this->optionalNumber($rule['caller_id'] ?? null);
             if ($cid !== '') {
-                $bodies .= " same => n,Set(CENX_OUTBOUND_CID={$cid})\n same => n,Set(CALLERID(num)={$cid})\n";
+                $bodies .= " same => n,Set(TX9_OUTBOUND_CID={$cid})\n same => n,Set(CALLERID(num)={$cid})\n";
             }
-            $bodies .= $this->dialTrunks($ruleTrunks, '${CENX_DIAL}', "done{$id}");
+            $bodies .= $this->dialTrunks($ruleTrunks, '${TX9_DIAL}', "done{$id}");
         }
         $out .= " same => n,NoOp(Keine passende ausgehende Regel)\n same => n,Congestion(3)\n same => n,Hangup()\n";
 
@@ -973,33 +973,33 @@ final class ConfigGenerator
             }
             ConfigValue::number($target);
 
-            return "Dial(Local/{$target}@cenx-forward-{$number}/n,,T) ; {$label}";
+            return "Dial(Local/{$target}@tx9-forward-{$number}/n,,T) ; {$label}";
         };
         $always = $forward($ext['forward_always'] ?? null, 'Umleitung sofort');
         $busy = $forward($ext['forward_busy'] ?? null, 'Umleitung bei besetzt');
         $noAnswer = $forward($ext['forward_no_answer'] ?? null, 'Umleitung bei Nichtmelden');
         $unavailable = $forward($ext['forward_unavailable'] ?? null, 'Umleitung bei Nichterreichbarkeit');
 
-        $out = "[cenx-ext-{$number}] ; " . ConfigValue::text((string) $ext['display_name']) . "\n";
+        $out = "[tx9-ext-{$number}] ; " . ConfigValue::text((string) $ext['display_name']) . "\n";
         $out .= "exten => s,1,NoOp(Nebenstelle {$number})\n";
         if ((int) ($ext['do_not_disturb'] ?? 0) === 1) {
             $out .= " same => n,Goto(busy)\n";
         } else {
             // Status aus dem Webclient (F-WC-12, F-WC-13), gilt ohne Neuladen:
             // „Nicht stören“ wie besetzt, Abwesend/Mittag/Dienstreise zum eigenen Ziel, falls gesetzt.
-            $out .= " same => n,Set(CENX_STATUS=\${DB(cenx-status/{$number})})\n";
-            $out .= " same => n,GotoIf(\$[\"\${CENX_STATUS}\" = \"dnd\"]?busy)\n";
+            $out .= " same => n,Set(TX9_STATUS=\${DB(tx9-status/{$number})})\n";
+            $out .= " same => n,GotoIf(\$[\"\${TX9_STATUS}\" = \"dnd\"]?busy)\n";
             // Per Funktionscode am Telefon gesetzt: Nicht stören, Rufumleitung
-            $out .= " same => n,GotoIf(\$[\${DB_EXISTS(cenx/dnd/{$number})}]?busy)\n";
-            $out .= " same => n,GotoIf(\$[\${DB_EXISTS(cenx/cf/{$number})}]?phonefwd)\n";
-            $out .= " same => n,Set(CENX_AWAY=\${DB(cenx-away/{$number})})\n";
-            $out .= " same => n,GotoIf(\$[\"\${CENX_STATUS}\" != \"\" & \"\${CENX_AWAY}\" != \"\"]?away)\n";
+            $out .= " same => n,GotoIf(\$[\${DB_EXISTS(tx9/dnd/{$number})}]?busy)\n";
+            $out .= " same => n,GotoIf(\$[\${DB_EXISTS(tx9/cf/{$number})}]?phonefwd)\n";
+            $out .= " same => n,Set(TX9_AWAY=\${DB(tx9-away/{$number})})\n";
+            $out .= " same => n,GotoIf(\$[\"\${TX9_STATUS}\" != \"\" & \"\${TX9_AWAY}\" != \"\"]?away)\n";
         }
         if ((int) ($ext['do_not_disturb'] ?? 0) !== 1 && $always !== null) {
             $out .= " same => n,{$always}\n same => n,Return()\n";
         }
         if ((int) ($ext['recording_enabled'] ?? 0) === 1) {
-            $out .= " same => n,Gosub(cenx-record,s,1)\n";
+            $out .= " same => n,Gosub(tx9-record,s,1)\n";
         }
         if ($this->followMe->active($ext)) {
             $out .= $this->followMe->lines($ext, $timeout);
@@ -1014,24 +1014,24 @@ final class ConfigGenerator
         $out .= " same => n(unavailable),NoOp(Nicht erreichbar)\n";
         $out .= $this->fallback($unavailable, $mailbox, $number, 'u');
         if ((int) ($ext['do_not_disturb'] ?? 0) !== 1) {
-            $out .= " same => n(away),NoOp(Abwesend: \${CENX_STATUS})\n";
-            $out .= " same => n,Dial(Local/\${FILTER(0123456789+,\${CENX_AWAY})}@cenx-forward-{$number}/n,,T)\n";
+            $out .= " same => n(away),NoOp(Abwesend: \${TX9_STATUS})\n";
+            $out .= " same => n,Dial(Local/\${FILTER(0123456789+,\${TX9_AWAY})}@tx9-forward-{$number}/n,,T)\n";
             $out .= " same => n,Return()\n";
             $out .= " same => n(phonefwd),NoOp(Umleitung per Telefon)\n";
-            $out .= " same => n,Dial(Local/\${FILTER(0123456789,\${DB_RESULT})}@cenx-forward-{$number}/n,,T)\n";
+            $out .= " same => n,Dial(Local/\${FILTER(0123456789,\${DB_RESULT})}@tx9-forward-{$number}/n,,T)\n";
             $out .= " same => n,Return()\n";
         }
         $out .= "\n";
 
         // Umleitungen nach außen wählen mit der Berechtigung des Umleitenden.
-        $out .= "[cenx-forward-{$number}]\n";
-        $out .= "exten => _X.,1,Set(CENX_PERM={$permission->level()})\n";
+        $out .= "[tx9-forward-{$number}]\n";
+        $out .= "exten => _X.,1,Set(TX9_PERM={$permission->level()})\n";
         $cid = $this->optionalNumber($ext['outbound_caller_id'] ?? null) ?: $this->blockCallerId($number);
-        $out .= " same => n,Set(CENX_OUTBOUND_CID={$cid})\n";
+        $out .= " same => n,Set(TX9_OUTBOUND_CID={$cid})\n";
         if ($this->restrictions->hasOutbound()) {
-            $out .= " same => n,Set(CENX_EXEMPT=" . $this->restrictions->exemptVar((int) ($ext['id'] ?? 0)) . ")\n";
+            $out .= " same => n,Set(TX9_EXEMPT=" . $this->restrictions->exemptVar((int) ($ext['id'] ?? 0)) . ")\n";
         }
-        $out .= " same => n,Goto(cenx-internal,\${EXTEN},1)\n\n";
+        $out .= " same => n,Goto(tx9-internal,\${EXTEN},1)\n\n";
 
         return $out;
     }
@@ -1090,7 +1090,7 @@ final class ConfigGenerator
     }
 
     /**
-     * Versand über bin/cenx-sendmail in die Warteschlange von CENX; Absender
+     * Versand über bin/tx9-sendmail in die Warteschlange von TX9; Absender
      * und Texte aus Einstellungen > E-Mail bzw. der Standardsprache.
      *
      * @param array<string, string> $settings
@@ -1107,13 +1107,13 @@ final class ConfigGenerator
             $subject = 'New voicemail from ${VM_CALLERID}';
             $body = 'Hello ${VM_NAME},\n\nyou have a new voicemail (${VM_DUR}) from ${VM_CALLERID},'
                 . ' received ${VM_DATE} in mailbox ${VM_MAILBOX}.\n\nThe message is attached and can also'
-                . ' be played in the web client.\n\n' . ($name !== '' ? $name : 'CENX') . '\n';
+                . ' be played in the web client.\n\n' . ($name !== '' ? $name : 'TX9') . '\n';
             $date = '%Y-%m-%d %H:%M';
         } else {
             $subject = 'Neue Sprachnachricht von ${VM_CALLERID}';
             $body = 'Hallo ${VM_NAME},\n\nSie haben eine neue Sprachnachricht (${VM_DUR}) von ${VM_CALLERID}'
                 . ' erhalten, am ${VM_DATE} in der Mailbox ${VM_MAILBOX}.\n\nDie Nachricht ist angehängt und'
-                . ' auch im Webclient abrufbar.\n\n' . ($name !== '' ? $name : 'CENX') . '\n';
+                . ' auch im Webclient abrufbar.\n\n' . ($name !== '' ? $name : 'TX9') . '\n';
             $date = '%d.%m.%Y %H:%M';
         }
 

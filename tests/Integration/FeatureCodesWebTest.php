@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
 
 /**
  * Einstellungen > Funktionscodes und Fußzeile.
@@ -31,7 +31,7 @@ final class FeatureCodesWebTest extends DatabaseTestCase
         $users->create('admin', 'admin@example.at', 'Anna Admin', 'geheim-123', Role::SystemAdmin);
         $users->create('technik', 'technik@example.at', 'Tom Technik', 'geheim-123', Role::TelephonyAdmin);
 
-        $this->asteriskDir = sys_get_temp_dir() . '/cenx-fc-' . bin2hex(random_bytes(4));
+        $this->asteriskDir = sys_get_temp_dir() . '/tx9-fc-' . bin2hex(random_bytes(4));
         mkdir($this->asteriskDir, 0777, true);
         $this->session = new ArraySession();
         $this->kernel = new Kernel(
@@ -78,7 +78,7 @@ final class FeatureCodesWebTest extends DatabaseTestCase
         self::assertSame('*50', $stmt->fetchColumn());
         $plan = (string) file_get_contents($this->asteriskDir . '/extensions.conf');
         self::assertStringContainsString('exten => *50,1,GotoIf', $plan);
-        self::assertStringContainsString('exten => *66,1,Set(CENX_PROMPT_TARGET=0)', $plan);
+        self::assertStringContainsString('exten => *66,1,Set(TX9_PROMPT_TARGET=0)', $plan);
         self::assertStringNotContainsString('exten => *97,', $plan);
 
         $page = $this->kernel->handle(
@@ -121,7 +121,7 @@ final class FeatureCodesWebTest extends DatabaseTestCase
 
     public function testYealinkGetsConfiguredPickupCodes(): void
     {
-        $config = new \Cenx\Provisioning\PhoneConfig(
+        $config = new \Tx9\Provisioning\PhoneConfig(
             '001565000001',
             'pbx',
             'udp',

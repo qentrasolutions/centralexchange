@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Meet;
+namespace Tx9\Tests\Unit\Meet;
 
-use Cenx\Meet\JitsiSettings;
-use Cenx\Meet\Jwt;
-use Cenx\Meet\Meetings;
-use Cenx\Meet\MeetingToken;
-use Cenx\Network\NetworkSettings;
-use Cenx\Security\SecretBox;
-use Cenx\System\FirewallPlan;
+use Tx9\Meet\JitsiSettings;
+use Tx9\Meet\Jwt;
+use Tx9\Meet\Meetings;
+use Tx9\Meet\MeetingToken;
+use Tx9\Network\NetworkSettings;
+use Tx9\Security\SecretBox;
+use Tx9\System\FirewallPlan;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -44,17 +44,17 @@ final class JwtAndSettingsTest extends TestCase
 
     public function testMeetingTokenHasJitsiClaims(): void
     {
-        $settings = new JitsiSettings(true, 'meet.example.at', 'cenx', self::SECRET);
-        $claims = Jwt::decode(MeetingToken::issue($settings, 'Team-ABC', 'Anna', true, 'cenx-1', 'a@example.at', 1000), self::SECRET, 1000);
+        $settings = new JitsiSettings(true, 'meet.example.at', 'tx9', self::SECRET);
+        $claims = Jwt::decode(MeetingToken::issue($settings, 'Team-ABC', 'Anna', true, 'tx9-1', 'a@example.at', 1000), self::SECRET, 1000);
         self::assertIsArray($claims);
         self::assertSame('jitsi', $claims['aud']);
-        self::assertSame('cenx', $claims['iss']);
+        self::assertSame('tx9', $claims['iss']);
         self::assertSame('meet.example.at', $claims['sub']);
         self::assertSame('team-abc', $claims['room']);
         self::assertSame(1000 + MeetingToken::LIFETIME, $claims['exp']);
         // Uhr des Jitsi-Servers darf einige Minuten nachgehen
         self::assertSame(1000 - MeetingToken::CLOCK_SKEW, $claims['nbf']);
-        self::assertSame(['id' => 'cenx-1', 'name' => 'Anna', 'moderator' => 'true', 'email' => 'a@example.at'], $claims['context']['user']);
+        self::assertSame(['id' => 'tx9-1', 'name' => 'Anna', 'moderator' => 'true', 'email' => 'a@example.at'], $claims['context']['user']);
         self::assertFalse($claims['context']['features']['recording']);
     }
 
@@ -64,7 +64,7 @@ final class JwtAndSettingsTest extends TestCase
         $config = ['jitsi' => ['enabled' => true, 'domain' => 'meet.example.at', 'app_secret' => self::SECRET]];
         $fromConfig = JitsiSettings::fromSettings(['jitsi_enabled' => ''], $config, $box);
         self::assertTrue($fromConfig->isUsable());
-        self::assertSame('cenx', $fromConfig->appId);
+        self::assertSame('tx9', $fromConfig->appId);
         self::assertSame(JitsiSettings::DEFAULT_JVB_PORT, $fromConfig->jvbPort);
 
         // Gespeicherte Werte haben Vorrang, das Geheimnis liegt verschlüsselt
@@ -79,13 +79,13 @@ final class JwtAndSettingsTest extends TestCase
 
     public function testInputValidation(): void
     {
-        $current = new JitsiSettings(true, 'meet.example.at', 'cenx', self::SECRET);
+        $current = new JitsiSettings(true, 'meet.example.at', 'tx9', self::SECRET);
         $input = ['enabled' => '1', 'domain' => 'HTTPS://Meet.Example.at/', 'app_id' => '', 'app_secret' => '',
             'max_participants' => '12', 'guests' => '', 'branding' => '1', 'jvb_port' => '20500'];
         $s = JitsiSettings::fromInput($input, $current);
         self::assertSame('meet.example.at', $s->domain);
         self::assertSame(self::SECRET, $s->appSecret, 'leer = bisheriges Geheimnis');
-        self::assertSame('cenx', $s->appId);
+        self::assertSame('tx9', $s->appId);
         self::assertFalse($s->guests);
 
         foreach ([['max_participants' => '101'], ['jvb_port' => '443'], ['app_id' => 'a b'], ['max_participants' => 'x']] as $bad) {
@@ -113,8 +113,8 @@ final class JwtAndSettingsTest extends TestCase
     public function testFirewallOpensJitsiMediaPort(): void
     {
         $network = new NetworkSettings(firewallEnabled: true);
-        self::assertContains(['ufw', 'allow', '20500/udp', 'comment', 'CENX Jitsi'], FirewallPlan::commands($network, 20500));
-        self::assertNotContains(['ufw', 'allow', '20500/udp', 'comment', 'CENX Jitsi'], FirewallPlan::commands($network));
+        self::assertContains(['ufw', 'allow', '20500/udp', 'comment', 'TX9 Jitsi'], FirewallPlan::commands($network, 20500));
+        self::assertNotContains(['ufw', 'allow', '20500/udp', 'comment', 'TX9 Jitsi'], FirewallPlan::commands($network));
         self::assertSame(['ufw', '--force', 'enable'], array_slice(FirewallPlan::commands($network, 20500), -1)[0]);
     }
 }

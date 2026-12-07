@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Asterisk\ConfigGenerator;
+use Tx9\Asterisk\ConfigGenerator;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -44,7 +44,7 @@ final class WebclientDialplanTest extends TestCase
         self::assertStringContainsString("allow=opus,g722,alaw,ulaw\n", $pjsip);
         self::assertStringContainsString("[ext100-web-auth]\ntype=auth\nauth_type=userpass\nusername=ext100-web\n", $pjsip);
         // gleiche Berechtigungen wie das Tischtelefon
-        self::assertSame(2, substr_count($pjsip, 'set_var=CENX_EXTENSION=100'));
+        self::assertSame(2, substr_count($pjsip, 'set_var=TX9_EXTENSION=100'));
     }
 
     public function testPhoneAndBrowserRingTogetherAndShareOneHint(): void
@@ -59,10 +59,10 @@ final class WebclientDialplanTest extends TestCase
     {
         $dialplan = $this->generate()['extensions.conf'];
 
-        self::assertStringContainsString('Set(CENX_STATUS=${DB(cenx-status/100)})', $dialplan);
-        self::assertStringContainsString('GotoIf($["${CENX_STATUS}" = "dnd"]?busy)', $dialplan);
-        self::assertStringContainsString('Set(CENX_AWAY=${DB(cenx-away/100)})', $dialplan);
-        self::assertStringContainsString('Dial(Local/${FILTER(0123456789+,${CENX_AWAY})}@cenx-forward-100/n,,T)', $dialplan);
+        self::assertStringContainsString('Set(TX9_STATUS=${DB(tx9-status/100)})', $dialplan);
+        self::assertStringContainsString('GotoIf($["${TX9_STATUS}" = "dnd"]?busy)', $dialplan);
+        self::assertStringContainsString('Set(TX9_AWAY=${DB(tx9-away/100)})', $dialplan);
+        self::assertStringContainsString('Dial(Local/${FILTER(0123456789+,${TX9_AWAY})}@tx9-forward-100/n,,T)', $dialplan);
     }
 
     public function testQueueAgentsRingBothDevicesAndRespectDnd(): void
@@ -70,7 +70,7 @@ final class WebclientDialplanTest extends TestCase
         $dialplan = $this->generate()['extensions.conf'];
 
         self::assertStringContainsString(
-            "[cenx-agent]\nexten => 100,1,GotoIf(\$[\"\${DB(cenx-status/100)}\" = \"dnd\"]?busy)\n"
+            "[tx9-agent]\nexten => 100,1,GotoIf(\$[\"\${DB(tx9-status/100)}\" = \"dnd\"]?busy)\n"
             . " same => n,Dial(PJSIP/ext100&PJSIP/ext100-web,,t)\n",
             $dialplan,
         );

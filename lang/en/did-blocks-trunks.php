@@ -54,18 +54,18 @@ return [
         => 'Username and password are the SIP ID and SIP password from the sipgate account.',
     'Benutzername und Passwort stehen im easybell-Kundenportal unter den SIP-Zugangsdaten.'
         => 'Username and password are in the easybell customer portal under the SIP credentials.',
-    'Für TLS braucht CENX ein Zertifikat (Einstellungen > Zertifikat). Zugangsdaten stehen im '
+    'Für TLS braucht TX9 ein Zertifikat (Einstellungen > Zertifikat). Zugangsdaten stehen im '
         . 'easybell-Kundenportal.'
-        => 'TLS needs a certificate in CENX (Settings > Certificate). Credentials are in the easybell '
+        => 'TLS needs a certificate in TX9 (Settings > Certificate). Credentials are in the easybell '
         . 'customer portal.',
     'Zugangsnummer' => 'Access number',
     'Benutzername ist die Zugangsnummer, Passwort das Telefonie-Passwort aus dem Telekom-Brief. '
         . 'From-User ist die Stammnummer im Format +49….'
         => 'The username is the access number, the password is the telephony password from the Telekom letter. '
         . 'From user is the base number as +49….',
-    'Zugangsdaten und Stammnummer laut Swisscom-Datenblatt. Für TLS braucht CENX ein Zertifikat '
+    'Zugangsdaten und Stammnummer laut Swisscom-Datenblatt. Für TLS braucht TX9 ein Zertifikat '
         . '(Einstellungen > Zertifikat).'
-        => 'Credentials and base number as on the Swisscom data sheet. TLS needs a certificate in CENX '
+        => 'Credentials and base number as on the Swisscom data sheet. TLS needs a certificate in TX9 '
         . '(Settings > Certificate).',
     'Österreich' => 'Austria',
     'Deutschland' => 'Germany',

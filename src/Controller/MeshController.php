@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Asterisk\AsteriskConfigurator;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Mesh\MeshService;
-use Cenx\Mesh\MeshSettings;
-use Cenx\Settings\SettingsRepository;
-use Cenx\View\View;
+use Tx9\Asterisk\AsteriskConfigurator;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Mesh\MeshService;
+use Tx9\Mesh\MeshSettings;
+use Tx9\Settings\SettingsRepository;
+use Tx9\View\View;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;

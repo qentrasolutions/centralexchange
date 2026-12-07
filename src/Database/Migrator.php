@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Database;
+namespace Tx9\Database;
 
 use PDO;
 use RuntimeException;

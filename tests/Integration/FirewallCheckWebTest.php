@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
 
 /**
  * Einstellungen > Firewall-Prüfung.
@@ -34,7 +34,7 @@ final class FirewallCheckWebTest extends DatabaseTestCase
 
         $this->session = new ArraySession();
         $this->kernel = new Kernel(
-            ['app_key' => self::APP_KEY, 'acme_dir' => sys_get_temp_dir() . '/cenx-missing', 'tls_dir' => '/nonexistent'],
+            ['app_key' => self::APP_KEY, 'acme_dir' => sys_get_temp_dir() . '/tx9-missing', 'tls_dir' => '/nonexistent'],
             $this->pdo(),
             $this->session,
             new FakeEngine(),
@@ -79,7 +79,7 @@ final class FirewallCheckWebTest extends DatabaseTestCase
             'stun_servers' => '127.0.0.1:9',
         ]);
         self::assertSame(200, $page->status, $page->body);
-        self::assertSame(1, preg_match("/CENX_PROBE_TOKEN='([0-9a-f]{48})'/", $page->body, $m));
+        self::assertSame(1, preg_match("/TX9_PROBE_TOKEN='([0-9a-f]{48})'/", $page->body, $m));
 
         $stored = (string) $this->pdo()->query("SELECT value FROM settings WHERE name = 'firewall_probe_token'")->fetchColumn();
         self::assertNotSame('', $stored);
@@ -120,7 +120,7 @@ final class FirewallCheckWebTest extends DatabaseTestCase
 
         $script = $this->get('/settings/firewall-check/probe');
         self::assertSame(200, $script->status);
-        self::assertStringContainsString('CENX_PROBE_TOKEN', $script->body);
+        self::assertStringContainsString('TX9_PROBE_TOKEN', $script->body);
         self::assertStringContainsString('attachment', $script->header('Content-Disposition') ?? '');
     }
 

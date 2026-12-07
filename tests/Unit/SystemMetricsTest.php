@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Dashboard\SystemMetrics;
+use Tx9\Dashboard\SystemMetrics;
 use PHPUnit\Framework\TestCase;
 
 final class SystemMetricsTest extends TestCase
@@ -13,7 +13,7 @@ final class SystemMetricsTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->proc = sys_get_temp_dir() . '/cenx-proc-' . bin2hex(random_bytes(4));
+        $this->proc = sys_get_temp_dir() . '/tx9-proc-' . bin2hex(random_bytes(4));
         mkdir($this->proc);
         file_put_contents($this->proc . '/loadavg', "1.00 0.50 0.25 1/100 1234\n");
         file_put_contents($this->proc . '/cpuinfo', "processor\t: 0\nmodel\t: x\n\nprocessor\t: 1\nmodel\t: x\n");

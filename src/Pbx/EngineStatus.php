@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Pbx;
+namespace Tx9\Pbx;
 
 /**
  * Live-Zustand der SIP-Engine, so wie ihn das Dashboard braucht (F-UI-04).

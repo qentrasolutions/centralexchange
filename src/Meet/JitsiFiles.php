@@ -2,30 +2,33 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Meet;
+namespace Tx9\Meet;
 
 use InvalidArgumentException;
 
 /**
  * Passt die Konfigurationsdateien eines lokal installierten Jitsi Meet an
- * die Einstellungen von CENX an. Reine Funktionen ohne Dateizugriff, damit
- * sie vollständig testbar sind; geschrieben wird von bin/cenx-system.
+ * die Einstellungen von TX9 an. Reine Funktionen ohne Dateizugriff, damit
+ * sie vollständig testbar sind; geschrieben wird von bin/tx9-system.
  *
- * CENX ändert nur, was es braucht, und markiert eigene Abschnitte mit
- * „CENX begin/end“. Ein erneuter Aufruf ersetzt diese Abschnitte, statt
+ * TX9 ändert nur, was es braucht, und markiert eigene Abschnitte mit
+ * „TX9 begin/end“. Ein erneuter Aufruf ersetzt diese Abschnitte, statt
  * etwas doppelt einzufügen. Alles andere bleibt wie vom Jitsi-Paket angelegt.
  */
 final class JitsiFiles
 {
-    public const BEGIN = 'CENX begin (bin/cenx-system jitsi-apply, wird überschrieben)';
-    public const END = 'CENX end';
-    /** Auf dem Jitsi-Server zu CENX weitergeleitet (siehe apache()) */
-    public const BRANDING_PATH = 'cenx-branding';
-    public const LOGO_PATH = 'cenx-logo';
+    public const BEGIN = 'TX9 begin (bin/tx9-system jitsi-apply, wird überschrieben)';
+    public const END = 'TX9 end';
+    /** Markierungen aus der Zeit vor der Umbenennung: werden erkannt und ersetzt */
+    public const LEGACY_BEGIN = 'CENX begin (bin/cenx-system jitsi-apply, wird überschrieben)';
+    public const LEGACY_END = 'CENX end';
+    /** Auf dem Jitsi-Server zu TX9 weitergeleitet (siehe apache()) */
+    public const BRANDING_PATH = 'tx9-branding';
+    public const LOGO_PATH = 'tx9-logo';
 
     /**
      * Prosody (/etc/prosody/conf.avail/<domain>.cfg.lua): Anmeldung nur mit
-     * Token von CENX, höchstens N Personen je Raum.
+     * Token von TX9, höchstens N Personen je Raum.
      */
     public static function prosody(string $content, JitsiSettings $s): string
     {
@@ -57,15 +60,15 @@ final class JitsiFiles
     public const PROBLEM_PACKAGE = 'package';
     /** Prosody verlangt kein Token (z. B. „secure domain“ mit Benutzername und Passwort). */
     public const PROBLEM_AUTHENTICATION = 'authentication';
-    /** App-ID in Prosody passt nicht zu CENX. */
+    /** App-ID in Prosody passt nicht zu TX9. */
     public const PROBLEM_APP_ID = 'app_id';
-    /** Token-Geheimnis in Prosody passt nicht zu CENX. */
+    /** Token-Geheimnis in Prosody passt nicht zu TX9. */
     public const PROBLEM_SECRET = 'app_secret';
     /** Raum-Prüfung (token_verification) im Konferenz-Modul fehlt. */
     public const PROBLEM_VERIFICATION = 'token_verification';
 
     /**
-     * Prüft, ob Prosody die Tokens von CENX annimmt. Lehnt Prosody ein Token
+     * Prüft, ob Prosody die Tokens von TX9 annimmt. Lehnt Prosody ein Token
      * ab, zeigt Jitsi im Meeting „Authentifizierung benötigt“ mit Benutzername
      * und Passwort. Liefert die gefundenen Probleme (PROBLEM_*), leer = in Ordnung.
      *
@@ -156,7 +159,7 @@ final class JitsiFiles
     /**
      * Apache-Site von Jitsi (/etc/apache2/sites-available/<domain>.conf):
      * Let's Encrypt muss den Namen über HTTP prüfen können (statt alles auf
-     * HTTPS umzuleiten), und sobald das Zertifikat von CENX den Namen des
+     * HTTPS umzuleiten), und sobald das Zertifikat von TX9 den Namen des
      * Jitsi-Servers enthält, verwendet Jitsi dasselbe Zertifikat.
      */
     public static function apache(
@@ -170,12 +173,15 @@ final class JitsiFiles
                 throw new InvalidArgumentException('Ungültiger Pfad.');
             }
         }
-        // Eigene Abschnitte entfernen, damit sie unten frisch eingesetzt werden
-        $content = (string) preg_replace(
-            '/^[ \t]*# ' . preg_quote(self::BEGIN, '/') . '.*?# ' . preg_quote(self::END, '/') . '[ \t]*\n/sm',
-            '',
-            $content,
-        );
+        // Eigene Abschnitte (auch mit den Markierungen vor der Umbenennung) entfernen,
+        // damit sie unten frisch eingesetzt werden
+        foreach ([[self::BEGIN, self::END], [self::LEGACY_BEGIN, self::LEGACY_END]] as [$begin, $end]) {
+            $content = (string) preg_replace(
+                '/^[ \t]*# ' . preg_quote($begin, '/') . '.*?# ' . preg_quote($end, '/') . '[ \t]*\n/sm',
+                '',
+                $content,
+            );
+        }
         $acme = rtrim($acmeDir, '/') . '/.well-known/acme-challenge';
         $http = implode("\n", [
             '    # ' . self::BEGIN,
@@ -194,7 +200,7 @@ final class JitsiFiles
         ]) . "\n";
         $https = implode("\n", [
             '    # ' . self::BEGIN,
-            '    # Firmenlogo von CENX auf demselben Server (dynamisches Branding)',
+            '    # Firmenlogo von TX9 auf demselben Server (dynamisches Branding)',
             '    SSLProxyEngine on',
             '    SSLProxyVerify none',
             '    SSLProxyCheckPeerName off',
@@ -241,7 +247,7 @@ final class JitsiFiles
                 continue;
             }
             if (preg_match('/^\s*(--\s*)?(app_id|app_secret|allow_empty_token)\s*=/', $line)) {
-                continue; // alte (auch auskommentierte) Werte entfernen, CENX setzt sie neu
+                continue; // alte (auch auskommentierte) Werte entfernen, TX9 setzt sie neu
             }
             if (!$done && preg_match('/^(\s*)authentication\s*=\s*"[^"]*"(.*)$/', $line, $m)) {
                 $indent = $m[1] === '' ? '    ' : $m[1];
@@ -301,7 +307,7 @@ final class JitsiFiles
                     if (!$hasMax) {
                         $out[] = $indent . '"muc_max_occupants";';
                     }
-                    // Moderator ist, wem CENX das im Token bescheinigt (Konten), nicht wer zuerst kommt
+                    // Moderator ist, wem TX9 das im Token bescheinigt (Konten), nicht wer zuerst kommt
                     if (!$hasAffiliation) {
                         $out[] = $indent . '"token_affiliation";';
                     }
@@ -344,16 +350,20 @@ final class JitsiFiles
 
     private static function replaceBlock(string $content, string $comment, string $block): string
     {
-        $pattern = '/\n?' . preg_quote($comment . self::BEGIN, '/') . '.*?'
-            . preg_quote($comment . self::END, '/') . '\n?/s';
-        $content = rtrim((string) preg_replace($pattern, "\n", $content), "\n");
+        foreach ([[self::BEGIN, self::END], [self::LEGACY_BEGIN, self::LEGACY_END]] as [$begin, $end]) {
+            $pattern = '/\n?' . preg_quote($comment . $begin, '/') . '.*?'
+                . preg_quote($comment . $end, '/') . '\n?/s';
+            $content = (string) preg_replace($pattern, "\n", $content);
+        }
+        $content = rtrim($content, "\n");
 
         return $content . "\n\n" . $block . "\n";
     }
 
     private static function isMarker(string $line): bool
     {
-        return str_contains($line, self::BEGIN) || str_contains($line, '-- ' . self::END);
+        return str_contains($line, self::BEGIN) || str_contains($line, '-- ' . self::END)
+            || str_contains($line, self::LEGACY_BEGIN) || str_contains($line, '-- ' . self::LEGACY_END);
     }
 
     /**

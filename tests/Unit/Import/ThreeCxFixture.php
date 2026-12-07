@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Import;
+namespace Tx9\Tests\Unit\Import;
 
 use ZipArchive;
 

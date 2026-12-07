@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Pbx;
+namespace Tx9\Pbx;
 
 /**
  * Platzhalter, solange keine Engine angebunden ist. Das Dashboard zeigt dann

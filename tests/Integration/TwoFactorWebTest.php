@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Auth\Role;
-use Cenx\Auth\UserRepository;
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Kernel;
-use Cenx\Security\Totp;
+use Tx9\Auth\Role;
+use Tx9\Auth\UserRepository;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Kernel;
+use Tx9\Security\Totp;
 
 /**
  * Zwei-Faktor-Anmeldung von außen betrachtet: Einrichten, Anmelden,
@@ -165,7 +165,7 @@ final class TwoFactorWebTest extends DatabaseTestCase
     {
         $stmt = $this->pdo()->prepare('SELECT totp_secret FROM users WHERE username = ?');
         $stmt->execute([$username]);
-        $box = new \Cenx\Security\SecretBox(self::APP_KEY);
+        $box = new \Tx9\Security\SecretBox(self::APP_KEY);
         $secret = $box->decrypt((string) $stmt->fetchColumn());
 
         return Totp::code($secret, Totp::timestep(time()) + ($next ? 1 : 0));

@@ -2,23 +2,23 @@
 <?php
 
 /*
- * CENX – sendmail-Ersatz für Asterisk (voicemail.conf: mailcmd).
+ * TX9 – sendmail-Ersatz für Asterisk (voicemail.conf: mailcmd).
  *
  * Asterisk übergibt eine fertige Nachricht (mit der Sprachnachricht als
  * Anhang) auf der Standardeingabe. Dieses Skript legt sie nur in der
- * Warteschlange ab; verschickt wird sie von „bin/cenx mail:run“ (minütlich
+ * Warteschlange ab; verschickt wird sie von „bin/tx9 mail:run“ (minütlich
  * per Cron) über den SMTP-Server aus Einstellungen > E-Mail. So braucht
  * Asterisk weder Zugangsdaten noch Datenbank, und fällt der Mailserver kurz
  * aus, geht nichts verloren.
  *
- *   cenx-sendmail [-t] [--spool=/var/spool/cenx-mail] < nachricht
+ *   tx9-sendmail [-t] [--spool=/var/spool/tx9-mail] < nachricht
  *
  * Bewusst ohne Autoloader und ohne Abhängigkeiten.
  */
 
 declare(strict_types=1);
 
-$spool = '/var/spool/cenx-mail';
+$spool = '/var/spool/tx9-mail';
 foreach (array_slice($argv, 1) as $arg) {
     if (str_starts_with($arg, '--spool=')) {
         $spool = substr($arg, 8);
@@ -27,24 +27,24 @@ foreach (array_slice($argv, 1) as $arg) {
 
 $message = stream_get_contents(STDIN, 25 * 1024 * 1024 + 1);
 if ($message === false || trim($message) === '') {
-    fwrite(STDERR, "cenx-sendmail: keine Nachricht auf der Standardeingabe\n");
+    fwrite(STDERR, "tx9-sendmail: keine Nachricht auf der Standardeingabe\n");
     exit(1);
 }
 if (strlen($message) > 25 * 1024 * 1024) {
-    fwrite(STDERR, "cenx-sendmail: Nachricht größer als 25 MB\n");
+    fwrite(STDERR, "tx9-sendmail: Nachricht größer als 25 MB\n");
     exit(1);
 }
 
 umask(0007);
 if (!is_dir($spool)) {
-    fwrite(STDERR, "cenx-sendmail: Warteschlange {$spool} fehlt\n");
+    fwrite(STDERR, "tx9-sendmail: Warteschlange {$spool} fehlt\n");
     exit(75); // EX_TEMPFAIL
 }
 $name = sprintf('%d-%s.eml', time(), bin2hex(random_bytes(6)));
 $tmp = $spool . '/.' . $name . '.tmp';
 if (file_put_contents($tmp, $message) === false || !rename($tmp, $spool . '/' . $name)) {
     @unlink($tmp);
-    fwrite(STDERR, "cenx-sendmail: {$spool} ist nicht beschreibbar\n");
+    fwrite(STDERR, "tx9-sendmail: {$spool} ist nicht beschreibbar\n");
     exit(75);
 }
 exit(0);

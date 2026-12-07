@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit;
+namespace Tx9\Tests\Unit;
 
-use Cenx\Network\DnsLookupResult;
-use Cenx\Network\DnsResolver;
+use Tx9\Network\DnsLookupResult;
+use Tx9\Network\DnsResolver;
 use PHPUnit\Framework\TestCase;
 
 final class DnsResolverTest extends TestCase
@@ -74,14 +74,14 @@ final class DnsResolverTest extends TestCase
             '1.1.1.1' => [
                 'qentra.com/2' => [[2, 'ns1.example-dns.net']],
                 'ns1.example-dns.net/1' => [[1, '192.0.2.53']],
-                'cenx.qentra.com/1' => [[1, '203.0.113.99']], // veralteter Cache
+                'tx9.qentra.com/1' => [[1, '203.0.113.99']], // veralteter Cache
             ],
             '192.0.2.53' => [
-                'cenx.qentra.com/1' => [[1, '80.123.84.158']],
+                'tx9.qentra.com/1' => [[1, '80.123.84.158']],
             ],
         ], ['192.168.1.18']);
 
-        $result = $resolver->lookup('cenx.qentra.com');
+        $result = $resolver->lookup('tx9.qentra.com');
 
         self::assertSame(['80.123.84.158'], $result->addresses);
         self::assertSame(DnsLookupResult::SOURCE_AUTHORITATIVE, $result->source);
@@ -116,12 +116,12 @@ final class DnsResolverTest extends TestCase
             '1.1.1.1' => [
                 'qentra.com/2' => [[2, 'ns1.example-dns.net']],
                 'ns1.example-dns.net/1' => [[1, '192.0.2.53']],
-                'cenx.qentra.com/1' => [[1, '80.123.84.158']],
-                'cenx.qentra.com/28' => [[28, '2001:db8::1']],
+                'tx9.qentra.com/1' => [[1, '80.123.84.158']],
+                'tx9.qentra.com/28' => [[28, '2001:db8::1']],
             ],
         ], []);
 
-        $result = $resolver->lookup('cenx.qentra.com');
+        $result = $resolver->lookup('tx9.qentra.com');
 
         self::assertSame(['80.123.84.158', '2001:db8::1'], $result->addresses);
         self::assertSame(DnsLookupResult::SOURCE_PUBLIC, $result->source);
@@ -133,13 +133,13 @@ final class DnsResolverTest extends TestCase
         $log = [];
         $resolver = self::resolver([], ['192.168.1.18'], $log);
 
-        $result = $resolver->lookup('cenx.qentra.com');
+        $result = $resolver->lookup('tx9.qentra.com');
 
         self::assertSame(['192.168.1.18'], $result->addresses);
         self::assertSame(DnsLookupResult::SOURCE_LOCAL, $result->source);
         self::assertFalse($result->localDiffers());
         // Jeder gesperrte Server wird nur einmal versucht (kein langes Warten).
-        self::assertSame(['1.1.1.1 cenx.qentra.com/2', '8.8.8.8 cenx.qentra.com/1'], $log);
+        self::assertSame(['1.1.1.1 tx9.qentra.com/2', '8.8.8.8 tx9.qentra.com/1'], $log);
     }
 
     public function testNoRecord(): void

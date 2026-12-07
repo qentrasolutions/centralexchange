@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
-use Cenx\Asterisk\ConfigValue;
+use Tx9\Asterisk\ConfigValue;
 use InvalidArgumentException;
 use PDO;
 

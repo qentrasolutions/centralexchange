@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\View;
+namespace Tx9\View;
 
 use RuntimeException;
 

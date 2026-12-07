@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\TwoFactorMode;
-use Cenx\Auth\TwoFactorService;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\View\View;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\TwoFactorMode;
+use Tx9\Auth\TwoFactorService;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\View\View;
 
 /**
  * Einstellungen > Allgemein: Sicherheit und eigenes Logo.
@@ -41,7 +41,7 @@ final class SettingsController
             'canEdit' => $user->role === Role::SystemAdmin,
             'notice' => $notice,
             'error' => $error,
-            'logoMaxBytes' => \Cenx\Branding\Logo::MAX_BYTES,
+            'logoMaxBytes' => \Tx9\Branding\Logo::MAX_BYTES,
         ], 'layout'), $error === null ? 200 : 422);
     }
 

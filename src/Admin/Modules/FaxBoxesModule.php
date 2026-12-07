@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Fax\FaxSettings;
-use Cenx\Http\Request;
-use Cenx\Mail\MailSettings;
-use Cenx\Telephony\Destination;
-use Cenx\Telephony\InternalNumbers;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Fax\FaxSettings;
+use Tx9\Http\Request;
+use Tx9\Mail\MailSettings;
+use Tx9\Telephony\Destination;
+use Tx9\Telephony\InternalNumbers;
 use InvalidArgumentException;
 
 /**
@@ -193,7 +193,7 @@ final class FaxBoxesModule extends Module
         return $row;
     }
 
-    public function rowLinks(array $row, \Cenx\Auth\User $user): array
+    public function rowLinks(array $row, \Tx9\Auth\User $user): array
     {
         return [t('Faxjournal') => '/fax/journal?box=' . (int) $row['id']];
     }

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
 use InvalidArgumentException;
 use PDO;
 
 /**
  * Per Telefon aufgenommene Ansagen (Kennziffer *77). Asterisk legt sie als
- * <Ansage-Nr. oder 0>-<Nebenstelle>-<Unix-Zeit>.wav ab; CENX übernimmt sie
+ * <Ansage-Nr. oder 0>-<Nebenstelle>-<Unix-Zeit>.wav ab; TX9 übernimmt sie
  * in die Ansagen-Bibliothek und löscht die Datei. Nr. 0 legt eine neue
  * Ansage an, sonst wird die Audiodatei der bestehenden Ansage ersetzt.
  */

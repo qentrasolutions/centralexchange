@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Admin\Modules;
+namespace Tx9\Admin\Modules;
 
-use Cenx\Admin\Field;
-use Cenx\Admin\Module;
-use Cenx\Asterisk\CallRestrictions;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Telephony\CountryCodes;
-use Cenx\Telephony\RestrictionPresets;
+use Tx9\Admin\Field;
+use Tx9\Admin\Module;
+use Tx9\Asterisk\CallRestrictions;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Telephony\CountryCodes;
+use Tx9\Telephony\RestrictionPresets;
 use InvalidArgumentException;
 use PDO;
 

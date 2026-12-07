@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Controller;
+namespace Tx9\Controller;
 
-use Cenx\Admin\Csv;
-use Cenx\Admin\Modules\PromptsModule;
-use Cenx\Audit\AuditLogger;
-use Cenx\Auth\Role;
-use Cenx\Auth\User;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Reports\CallRecords;
-use Cenx\Settings\SettingsRepository;
-use Cenx\View\View;
+use Tx9\Admin\Csv;
+use Tx9\Admin\Modules\PromptsModule;
+use Tx9\Audit\AuditLogger;
+use Tx9\Auth\Role;
+use Tx9\Auth\User;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Reports\CallRecords;
+use Tx9\Settings\SettingsRepository;
+use Tx9\View\View;
 use PDO;
 
 /**
@@ -117,7 +117,7 @@ final class ReportsController
         $filter = CallRecords::filter($request->query(...), 30);
         $names = [];
         foreach ($this->pdo->query('SELECT id, name FROM queues')->fetchAll() as $q) {
-            $names['cenx-queue-' . $q['id']] = (string) $q['name'];
+            $names['tx9-queue-' . $q['id']] = (string) $q['name'];
         }
 
         return new Response($this->view->render('reports/reports', [
@@ -251,13 +251,13 @@ final class ReportsController
             'announcement' => $announcement,
             'retention_days' => $retention,
         ], $request->clientIp());
-        $this->modules->apply(new \Cenx\Admin\Modules\PromptsModule($this->pdo), t('Gespeichert.'));
+        $this->modules->apply(new \Tx9\Admin\Modules\PromptsModule($this->pdo), t('Gespeichert.'));
 
         return Response::redirect('/recordings');
     }
 
     /**
-     * Alte Aufzeichnungen löschen (bin/cenx recordings:cleanup, täglich per Cron).
+     * Alte Aufzeichnungen löschen (bin/tx9 recordings:cleanup, täglich per Cron).
      *
      * @return int Anzahl gelöschter Dateien
      */

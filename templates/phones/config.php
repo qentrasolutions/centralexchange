@@ -13,7 +13,7 @@
  */
 $id = (int) $phone['id'];
 ?>
-<h1 class="page-title"><?= e(t('Konfiguration')) ?>: <?= e(\Cenx\Admin\Modules\PhonesModule::formatMac((string) $phone['mac'])) ?></h1>
+<h1 class="page-title"><?= e(t('Konfiguration')) ?>: <?= e(\Tx9\Admin\Modules\PhonesModule::formatMac((string) $phone['mac'])) ?></h1>
 <p><a href="/phones">← <?= e(t('Telefone')) ?></a></p>
 
 <?php if ($notice !== null) : ?>

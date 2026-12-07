@@ -2,7 +2,7 @@
 /**
  * Gesprächsaufzeichnungen (F-CC-01, NF-DS-04).
  *
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array{from: string, to: string, q: string, direction: string, disposition: string} $filter
  * @var list<array<string, mixed>> $rows
  * @var int $total
@@ -18,7 +18,7 @@
  * @var string|null $error
  * @var callable(): string $csrfToken
  */
-use Cenx\Reports\CallRecords;
+use Tx9\Reports\CallRecords;
 
 ?>
 <h1 class="page-title"><?= e(t('Aufzeichnungen')) ?></h1>
@@ -55,7 +55,7 @@ use Cenx\Reports\CallRecords;
                     <td><?= e(date('d.m.Y H:i:s', strtotime((string) $row['calldate']) ?: 0)) ?></td>
                     <td><?= e(CallRecords::mask((string) $row['src'], $mask)) ?></td>
                     <td><?= e(CallRecords::mask((string) $row['dst'], $mask)) ?></td>
-                    <td><?= e(cenx_duration((int) $row['billsec'])) ?></td>
+                    <td><?= e(tx9_duration((int) $row['billsec'])) ?></td>
                     <td><audio controls preload="none" src="/recordings/file?id=<?= e($row['id']) ?>"></audio></td>
                     <td class="table__actions">
                         <a href="/recordings/file?id=<?= e($row['id']) ?>&amp;download=1"><?= e(t('Herunterladen')) ?></a>

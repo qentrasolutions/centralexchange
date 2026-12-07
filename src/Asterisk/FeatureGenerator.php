@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Telephony\BusinessHours;
-use Cenx\Telephony\Destination;
-use Cenx\Telephony\ExtensionNumber;
-use Cenx\Telephony\FeatureCodes;
+use Tx9\Telephony\BusinessHours;
+use Tx9\Telephony\Destination;
+use Tx9\Telephony\ExtensionNumber;
+use Tx9\Telephony\FeatureCodes;
 
 /**
  * Wählplan und Konfiguration für Gruppen, Klingelgruppen, Warteschlangen,
@@ -15,24 +15,24 @@ use Cenx\Telephony\FeatureCodes;
  * und Aufzeichnung. Teil von ConfigGenerator, reine Funktion.
  *
  * Kontexte:
- *   cenx-local          interne Ziele (Nebenstellen, Klingelgruppen, Schlangen, Menüs)
- *   cenx-rg-<id>        Klingelgruppe
- *   cenx-queue-<id>     Warteschlange
- *   cenx-ivr-<id>       Sprachmenü
- *   cenx-sched-<id>     setzt CENX_OPEN nach Zeitplan und Tag/Nacht-Umschaltung
- *   cenx-screen         Sperrliste und Namensanzeige für eingehende Anrufe
- *   cenx-record         Aufzeichnung starten (einmal je Gespräch)
- *   cenx-promptrec      Ansage per Telefon aufnehmen (Funktionscode, Standard *77)
+ *   tx9-local          interne Ziele (Nebenstellen, Klingelgruppen, Schlangen, Menüs)
+ *   tx9-rg-<id>        Klingelgruppe
+ *   tx9-queue-<id>     Warteschlange
+ *   tx9-ivr-<id>       Sprachmenü
+ *   tx9-sched-<id>     setzt TX9_OPEN nach Zeitplan und Tag/Nacht-Umschaltung
+ *   tx9-screen         Sperrliste und Namensanzeige für eingehende Anrufe
+ *   tx9-record         Aufzeichnung starten (einmal je Gespräch)
+ *   tx9-promptrec      Ansage per Telefon aufnehmen (Funktionscode, Standard *77)
  *
  * Alle Kennziffern kommen aus FeatureCodes (Einstellungen > Funktionscodes).
- *   cenx-from-site-<id> Anrufe von einem anderen Standort
+ *   tx9-from-site-<id> Anrufe von einem anderen Standort
  */
 final class FeatureGenerator
 {
-    public const DEFAULT_SOUNDS_DIR = '/var/lib/cenx/sounds';
-    public const DEFAULT_RECORDINGS_DIR = '/var/spool/asterisk/monitor/cenx';
-    /** Hier legt Asterisk per Telefon aufgenommene Ansagen ab, CENX übernimmt sie in die Datenbank. */
-    public const DEFAULT_PROMPT_INBOX_DIR = '/var/spool/asterisk/cenx-prompts';
+    public const DEFAULT_SOUNDS_DIR = '/var/lib/tx9/sounds';
+    public const DEFAULT_RECORDINGS_DIR = '/var/spool/asterisk/monitor/tx9';
+    /** Hier legt Asterisk per Telefon aufgenommene Ansagen ab, TX9 übernimmt sie in die Datenbank. */
+    public const DEFAULT_PROMPT_INBOX_DIR = '/var/spool/asterisk/tx9-prompts';
     /** @var array<string, array<int, true>> Typ => vorhandene IDs */
     private array $exists = [];
 
@@ -214,7 +214,7 @@ final class FeatureGenerator
         foreach ($this->data->groups as $group) {
             $members = array_map('intval', $group['members'] ?? []);
             if ((int) $group['pickup_enabled'] === 1 && in_array($extensionId, $members, true)) {
-                $groups[] = 'cenx-g' . (int) $group['id'];
+                $groups[] = 'tx9-g' . (int) $group['id'];
             }
         }
         if ($groups === []) {
@@ -231,7 +231,7 @@ final class FeatureGenerator
     {
         $out = '';
         foreach ($this->data->siteLinks as $site) {
-            $name = 'cenx-site-' . (int) $site['id'];
+            $name = 'tx9-site-' . (int) $site['id'];
             $host = ConfigValue::host((string) $site['host']);
             $port = (int) $site['port'];
             $transport = in_array($site['transport'], ['udp', 'tcp', 'tls'], true)
@@ -240,8 +240,8 @@ final class FeatureGenerator
             $hasOut = (string) $site['remote_username'] !== '' && (string) $site['remote_secret'] !== '';
             $endpoint = [
                 'type' => 'endpoint',
-                'transport' => 'cenx-' . $transport,
-                'context' => 'cenx-from-site-' . (int) $site['id'],
+                'transport' => 'tx9-' . $transport,
+                'context' => 'tx9-from-site-' . (int) $site['id'],
                 'disallow' => 'all',
                 'allow' => 'g722,alaw,ulaw',
                 'aors' => $name,
@@ -286,34 +286,34 @@ final class FeatureGenerator
     // ---------------------------------------------------------- Wählplan
 
     /**
-     * Zusätzliche Zeilen in cenx-internal: Kennziffern und andere Standorte.
+     * Zusätzliche Zeilen in tx9-internal: Kennziffern und andere Standorte.
      */
     public function internalLines(): string
     {
-        $out = "include => cenx-local\n";
+        $out = "include => tx9-local\n";
         $out .= "exten => {$this->code(FeatureCodes::PICKUP)},1,Pickup()\n same => n,Hangup()\n";
         $out .= $this->selfServiceLines();
         $code = $this->code(FeatureCodes::PROMPT_RECORD);
         $skip = strlen($code);
-        $out .= "exten => {$code},1,Set(CENX_PROMPT_TARGET=0)\n same => n,Goto(cenx-promptrec,s,1)\n";
-        $out .= "exten => _{$code}.,1,Set(CENX_PROMPT_TARGET=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
-        $out .= " same => n,Goto(cenx-promptrec,s,1)\n";
+        $out .= "exten => {$code},1,Set(TX9_PROMPT_TARGET=0)\n same => n,Goto(tx9-promptrec,s,1)\n";
+        $out .= "exten => _{$code}.,1,Set(TX9_PROMPT_TARGET=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
+        $out .= " same => n,Goto(tx9-promptrec,s,1)\n";
         $login = $this->code(FeatureCodes::QUEUE_LOGIN);
         $logout = $this->code(FeatureCodes::QUEUE_LOGOUT);
         foreach ($this->data->queues as $queue) {
             $number = ConfigValue::number((string) $queue['number']);
-            $name = 'cenx-queue-' . (int) $queue['id'];
+            $name = 'tx9-queue-' . (int) $queue['id'];
             // Agenten klingeln auf allen Geräten der Nebenstelle (Telefon und Webclient)
-            $out .= "exten => {$login}{$number},1,AddQueueMember({$name},Local/\${CENX_EXTENSION}@cenx-agent/n,,,"
-                . "\${CENX_EXTENSION},hint:\${CENX_EXTENSION}@cenx-local)\n";
+            $out .= "exten => {$login}{$number},1,AddQueueMember({$name},Local/\${TX9_EXTENSION}@tx9-agent/n,,,"
+                . "\${TX9_EXTENSION},hint:\${TX9_EXTENSION}@tx9-local)\n";
             $out .= " same => n,Playback(agent-loginok)\n same => n,Hangup()\n";
-            $out .= "exten => {$logout}{$number},1,RemoveQueueMember({$name},Local/\${CENX_EXTENSION}@cenx-agent/n)\n";
+            $out .= "exten => {$logout}{$number},1,RemoveQueueMember({$name},Local/\${TX9_EXTENSION}@tx9-agent/n)\n";
             $out .= " same => n,Playback(agent-loggedoff)\n same => n,Hangup()\n";
         }
         $dayNight = $this->code(FeatureCodes::DAY_NIGHT);
         foreach ($this->data->schedules as $schedule) {
             $id = (int) $schedule['id'];
-            $key = "cenx/sched{$id}";
+            $key = "tx9/sched{$id}";
             $out .= "exten => {$dayNight}{$id},1,Answer()\n";
             $out .= " same => n,GotoIf(\$[\${DB_EXISTS({$key})}]?off)\n";
             $out .= " same => n,Set(DB({$key})=night)\n";
@@ -324,7 +324,7 @@ final class FeatureGenerator
         foreach ($this->data->siteLinks as $site) {
             $pattern = $this->sitePattern($site);
             $strip = (int) $site['strip_prefix'] === 1 ? strlen((string) $site['dial_prefix']) : 0;
-            $endpoint = 'cenx-site-' . (int) $site['id'];
+            $endpoint = 'tx9-site-' . (int) $site['id'];
             $number = $strip > 0 ? "\${EXTEN:{$strip}}" : '${EXTEN}';
             $out .= "exten => {$pattern},1,NoOp(Standort " . ConfigValue::text((string) $site['name']) . ")\n";
             $out .= " same => n,Dial(PJSIP/{$number}@{$endpoint},,T)\n same => n,Congestion(3)\n";
@@ -349,7 +349,7 @@ final class FeatureGenerator
     /**
      * Heranholen von einer bestimmten Nebenstelle, Nicht stören und Rufumleitung
      * per Telefon. Nicht stören und Umleitung liegen in der Asterisk-Datenbank
-     * (cenx/dnd/<Nebenstelle>, cenx/cf/<Nebenstelle>) und wirken zusätzlich zu den
+     * (tx9/dnd/<Nebenstelle>, tx9/cf/<Nebenstelle>) und wirken zusätzlich zu den
      * Einstellungen der Nebenstelle im Webinterface.
      */
     private function selfServiceLines(): string
@@ -361,28 +361,28 @@ final class FeatureGenerator
             $endpoint = ConfigGenerator::endpointName($ext);
             $out .= "exten => {$pickup}{$number},1,PickupChan(PJSIP/{$endpoint},p)\n same => n,Hangup()\n";
         }
-        $own = '${FILTER(0123456789,${CENX_EXTENSION})}';
+        $own = '${FILTER(0123456789,${TX9_EXTENSION})}';
         $guard = " same => n,GotoIf(\$[\"{$own}\" = \"\"]?denied)\n";
         $denied = " same => n,Hangup()\n same => n(denied),Playback(access-denied)\n same => n,Hangup()\n";
 
         $on = $this->code(FeatureCodes::DND_ON);
         $out .= "exten => {$on},1,Answer()\n" . $guard;
-        $out .= " same => n,Set(DB(cenx/dnd/{$own})=1)\n same => n,Playback(beep)\n" . $denied;
+        $out .= " same => n,Set(DB(tx9/dnd/{$own})=1)\n same => n,Playback(beep)\n" . $denied;
         $off = $this->code(FeatureCodes::DND_OFF);
         $out .= "exten => {$off},1,Answer()\n" . $guard;
-        $out .= " same => n,NoOp(\${DB_DELETE(cenx/dnd/{$own})})\n";
+        $out .= " same => n,NoOp(\${DB_DELETE(tx9/dnd/{$own})})\n";
         $out .= " same => n,Playback(beep&beep)\n" . $denied;
 
         $forward = $this->code(FeatureCodes::FORWARD_ON);
         $skip = strlen($forward);
         $out .= "exten => _{$forward}X.,1,Answer()\n" . $guard;
-        $out .= " same => n,Set(DB(cenx/cf/{$own})=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
+        $out .= " same => n,Set(DB(tx9/cf/{$own})=\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
         $out .= " same => n,Playback(call-fwd-unconditional)\n";
         $out .= " same => n,SayDigits(\${FILTER(0123456789,\${EXTEN:{$skip}})})\n";
         $out .= $denied;
         $cancel = $this->code(FeatureCodes::FORWARD_OFF);
         $out .= "exten => {$cancel},1,Answer()\n" . $guard;
-        $out .= " same => n,NoOp(\${DB_DELETE(cenx/cf/{$own})})\n";
+        $out .= " same => n,NoOp(\${DB_DELETE(tx9/cf/{$own})})\n";
         $out .= " same => n,Playback(call-fwd-cancelled)\n" . $denied;
 
         return $out;
@@ -408,18 +408,18 @@ final class FeatureGenerator
      */
     public function localContext(array $extensions): string
     {
-        $out = "[cenx-local]\n";
+        $out = "[tx9-local]\n";
         foreach ($extensions as $ext) {
             $number = ConfigValue::number((string) $ext['number']);
             $target = ConfigGenerator::dialTarget($ext);
             // hint: Zustand über alle Geräte für Team-Ansicht, Präsenz und Warteschlangen
             $out .= "exten => {$number},hint,{$target}\n";
-            $out .= "exten => {$number},1,Gosub(cenx-ext-{$number},s,1)\n same => n,Hangup()\n";
+            $out .= "exten => {$number},1,Gosub(tx9-ext-{$number},s,1)\n same => n,Hangup()\n";
         }
         $targets = [
-            ['cenx-rg-', $this->data->ringGroups],
-            ['cenx-queue-', $this->data->queues],
-            ['cenx-ivr-', $this->data->ivrs],
+            ['tx9-rg-', $this->data->ringGroups],
+            ['tx9-queue-', $this->data->queues],
+            ['tx9-ivr-', $this->data->ivrs],
         ];
         foreach ($targets as [$context, $rows]) {
             foreach ($rows as $row) {
@@ -457,7 +457,7 @@ final class FeatureGenerator
     }
 
     /**
-     * Warteschlangen-Agenten (Local/<nr>@cenx-agent): klingeln auf allen Geräten
+     * Warteschlangen-Agenten (Local/<nr>@tx9-agent): klingeln auf allen Geräten
      * der Nebenstelle; bei „Nicht stören“ gilt der Agent als besetzt.
      */
     private function agentContext(): string
@@ -465,10 +465,10 @@ final class FeatureGenerator
         if ($this->extensionsById === []) {
             return '';
         }
-        $out = "[cenx-agent]\n";
+        $out = "[tx9-agent]\n";
         foreach ($this->extensionsById as $ext) {
             $number = ConfigValue::number((string) $ext['number']);
-            $out .= "exten => {$number},1,GotoIf(\$[\"\${DB(cenx-status/{$number})}\" = \"dnd\"]?busy)\n";
+            $out .= "exten => {$number},1,GotoIf(\$[\"\${DB(tx9-status/{$number})}\" = \"dnd\"]?busy)\n";
             $out .= (int) ($ext['do_not_disturb'] ?? 0) === 1
                 ? " same => n,Goto(busy)\n"
                 : ' same => n,Dial(' . ConfigGenerator::dialTarget($ext) . ",,t)\n same => n,Hangup()\n";
@@ -486,17 +486,17 @@ final class FeatureGenerator
                 ? (int) $this->settings['recording_announcement_id']
                 : null,
         );
-        $out = "[cenx-record]\n";
-        $out .= "exten => s,1,GotoIf(\$[\"\${CENX_RECORDING}\" = \"1\"]?done)\n";
-        $out .= " same => n,Set(__CENX_RECORDING=1)\n";
+        $out = "[tx9-record]\n";
+        $out .= "exten => s,1,GotoIf(\$[\"\${TX9_RECORDING}\" = \"1\"]?done)\n";
+        $out .= " same => n,Set(__TX9_RECORDING=1)\n";
         if ($announcement !== null) {
             // Hinweis an Anrufer von außen (NF-DS-04)
-            $out .= " same => n,ExecIf(\$[\"\${CENX_FROM_TRUNK}\" = \"1\"]?Answer())\n";
-            $out .= " same => n,ExecIf(\$[\"\${CENX_FROM_TRUNK}\" = \"1\"]?Playback({$announcement}))\n";
+            $out .= " same => n,ExecIf(\$[\"\${TX9_FROM_TRUNK}\" = \"1\"]?Answer())\n";
+            $out .= " same => n,ExecIf(\$[\"\${TX9_FROM_TRUNK}\" = \"1\"]?Playback({$announcement}))\n";
         }
-        $out .= " same => n,Set(CENX_RECFILE=\${STRFTIME(\${EPOCH},,%Y%m%d-%H%M%S)}-\${UNIQUEID}.wav)\n";
-        $out .= " same => n,MixMonitor({$dir}/\${CENX_RECFILE},b)\n";
-        $out .= " same => n,Set(CDR(userfield)=rec:\${CENX_RECFILE})\n";
+        $out .= " same => n,Set(TX9_RECFILE=\${STRFTIME(\${EPOCH},,%Y%m%d-%H%M%S)}-\${UNIQUEID}.wav)\n";
+        $out .= " same => n,MixMonitor({$dir}/\${TX9_RECFILE},b)\n";
+        $out .= " same => n,Set(CDR(userfield)=rec:\${TX9_RECFILE})\n";
         $out .= " same => n(done),Return()\n\n";
 
         return $out;
@@ -506,26 +506,26 @@ final class FeatureGenerator
      * Ansage per Telefon: Aufnahme nach dem Piepton, Ende mit #. Danach wird
      * sie vorgespielt; 2 nimmt neu auf, 1 oder Auflegen speichert. Erst beim
      * Auflegen bekommt die Datei ihren endgültigen Namen
-     * <Ansage-Nr. oder 0>-<Nebenstelle>-<Zeit>.wav, vorher holt CENX sie nicht ab.
-     * Nur Nebenstellen mit der Berechtigung "Ansagen aufnehmen" (CENX_PROMPTREC).
+     * <Ansage-Nr. oder 0>-<Nebenstelle>-<Zeit>.wav, vorher holt TX9 sie nicht ab.
+     * Nur Nebenstellen mit der Berechtigung "Ansagen aufnehmen" (TX9_PROMPTREC).
      */
     private function promptRecordContext(): string
     {
         $dir = $this->promptInboxDir();
-        $out = "[cenx-promptrec]\n";
-        $out .= "exten => s,1,GotoIf(\$[\"\${CENX_PROMPTREC}\" != \"1\" | \"\${CENX_EXTENSION}\" = \"\"]?denied)\n";
-        $out .= " same => n,Set(CENX_PROMPT_TARGET=\$[0\${CENX_PROMPT_TARGET} + 0])\n";
-        $out .= " same => n,Set(CENX_RECBASE={$dir}/\${CENX_PROMPT_TARGET}-\${FILTER(0123456789,\${CENX_EXTENSION})}"
+        $out = "[tx9-promptrec]\n";
+        $out .= "exten => s,1,GotoIf(\$[\"\${TX9_PROMPTREC}\" != \"1\" | \"\${TX9_EXTENSION}\" = \"\"]?denied)\n";
+        $out .= " same => n,Set(TX9_PROMPT_TARGET=\$[0\${TX9_PROMPT_TARGET} + 0])\n";
+        $out .= " same => n,Set(TX9_RECBASE={$dir}/\${TX9_PROMPT_TARGET}-\${FILTER(0123456789,\${TX9_EXTENSION})}"
             . "-\${EPOCH})\n";
         $out .= " same => n,Answer()\n same => n,Wait(1)\n";
-        $out .= " same => n(record),Record(\${CENX_RECBASE}.part.wav,0,300,k)\n";
-        $out .= " same => n,Playback(\${CENX_RECBASE}.part)\n";
-        $out .= " same => n,Read(CENX_CHOICE,beep,1,,1,6)\n";
-        $out .= " same => n,GotoIf(\$[\"\${CENX_CHOICE}\" = \"2\"]?record)\n";
+        $out .= " same => n(record),Record(\${TX9_RECBASE}.part.wav,0,300,k)\n";
+        $out .= " same => n,Playback(\${TX9_RECBASE}.part)\n";
+        $out .= " same => n,Read(TX9_CHOICE,beep,1,,1,6)\n";
+        $out .= " same => n,GotoIf(\$[\"\${TX9_CHOICE}\" = \"2\"]?record)\n";
         $out .= " same => n,Playback(auth-thankyou)\n same => n,Hangup()\n";
         $out .= " same => n(denied),Answer()\n same => n,Playback(access-denied)\n same => n,Hangup()\n";
-        $out .= "exten => h,1,GotoIf(\$[\"\${CENX_RECBASE}\" = \"\"]?done)\n";
-        $out .= " same => n,System(mv -f \${CENX_RECBASE}.part.wav \${CENX_RECBASE}.wav)\n";
+        $out .= "exten => h,1,GotoIf(\$[\"\${TX9_RECBASE}\" = \"\"]?done)\n";
+        $out .= " same => n,System(mv -f \${TX9_RECBASE}.part.wav \${TX9_RECBASE}.wav)\n";
         $out .= " same => n(done),NoOp()\n\n";
 
         return $out;
@@ -540,21 +540,21 @@ final class FeatureGenerator
 
     private function screenContext(): string
     {
-        $out = "[cenx-screen]\n";
+        $out = "[tx9-screen]\n";
         $out .= "exten => s,1,NoOp(Pruefung Anrufer \${CALLERID(num)})\n";
         if (in_array('anonymous', $this->data->blockedNumbers, true)) {
             $out .= " same => n,GotoIf(\$[\"\${CALLERID(num)}\" = \"\" | \"\${CALLERID(num)}\" = \"anonymous\""
                 . " | \"\${CALLERID(pres):0:7}\" = \"prohib_\"]?block)\n";
         }
         $out .= " same => n,GotoIf(\$[\"\${CALLERID(num)}\" = \"\"]?done)\n";
-        $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(cenx-blocked,\${CALLERID(num)},1)}]?block)\n";
+        $out .= " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(tx9-blocked,\${CALLERID(num)},1)}]?block)\n";
         $out .= (new CallRestrictions($this->data->restrictions))->screenLines();
-        $out .= " same => n,ExecIf(\$[\${DIALPLAN_EXISTS(cenx-cidname,\${CALLERID(num)},1)}]"
-            . "?Gosub(cenx-cidname,\${CALLERID(num)},1))\n";
+        $out .= " same => n,ExecIf(\$[\${DIALPLAN_EXISTS(tx9-cidname,\${CALLERID(num)},1)}]"
+            . "?Gosub(tx9-cidname,\${CALLERID(num)},1))\n";
         $out .= " same => n(done),Return()\n";
         $out .= " same => n(block),NoOp(Gesperrte Nummer)\n same => n,Hangup(21)\n\n";
 
-        $out .= "[cenx-blocked]\n";
+        $out .= "[tx9-blocked]\n";
         $seen = [];
         foreach ($this->data->blockedNumbers as $number) {
             foreach (self::numberVariants($number) as $variant) {
@@ -564,7 +564,7 @@ final class FeatureGenerator
                 }
             }
         }
-        $out .= "\n[cenx-cidname]\n";
+        $out .= "\n[tx9-cidname]\n";
         $seen = [];
         foreach ($this->data->contacts as $contact) {
             $name = self::safeName(
@@ -611,10 +611,10 @@ final class FeatureGenerator
     {
         $lines = [];
         if ($this->screens()) {
-            $lines[] = 'Gosub(cenx-screen,s,1)';
+            $lines[] = 'Gosub(tx9-screen,s,1)';
         }
         if (($this->settings['recording_announcement_id'] ?? '') !== '') {
-            $lines[] = 'Set(__CENX_FROM_TRUNK=1)';
+            $lines[] = 'Set(__TX9_FROM_TRUNK=1)';
         }
         $prefix = self::safeName((string) ($did['cid_name_prefix'] ?? ''));
         if ($prefix !== '') {
@@ -622,7 +622,7 @@ final class FeatureGenerator
         }
         $trunk = $trunksById[(int) ($did['trunk_id'] ?? 0)] ?? null;
         if ($trunk !== null && (int) ($trunk['record_calls'] ?? 0) === 1) {
-            $lines[] = 'Gosub(cenx-record,s,1)';
+            $lines[] = 'Gosub(tx9-record,s,1)';
         }
 
         return $lines;
@@ -649,8 +649,8 @@ final class FeatureGenerator
         if ($scheduleId === null || !$hasSchedule) {
             return [...$lines, ...$open];
         }
-        $lines[] = 'Gosub(cenx-sched-' . (int) $scheduleId . ',s,1)';
-        $lines[] = 'GotoIf($["${CENX_OPEN}" = "0"]?closed)';
+        $lines[] = 'Gosub(tx9-sched-' . (int) $scheduleId . ',s,1)';
+        $lines[] = 'GotoIf($["${TX9_OPEN}" = "0"]?closed)';
         array_push($lines, ...$open);
         $closed = [
             ...$this->announce($did['closed_prompt_id'] ?? null),
@@ -669,7 +669,7 @@ final class FeatureGenerator
         $id = (int) $group['id'];
         $seconds = max(5, min(300, (int) $group['ring_seconds']));
         $targets = $this->dialStrings($group['members'] ?? []);
-        $out = "[cenx-rg-{$id}] ; " . ConfigValue::text((string) $group['name']) . "\n";
+        $out = "[tx9-rg-{$id}] ; " . ConfigValue::text((string) $group['name']) . "\n";
         $out .= "exten => s,1,NoOp(Klingelgruppe {$id})\n";
         $prefix = self::safeName((string) ($group['cid_name_prefix'] ?? ''));
         if ($prefix !== '') {
@@ -688,10 +688,10 @@ final class FeatureGenerator
                     break;
                 case 'rotate':
                     $count = count($targets);
-                    $var = "CENX_RG{$id}";
-                    $out .= " same => n,Set(CENX_START=\$[0\${{$var}} % {$count}])\n";
-                    $out .= " same => n,Set(GLOBAL({$var})=\$[\${CENX_START} + 1])\n";
-                    $out .= " same => n,Goto(o\${CENX_START})\n";
+                    $var = "TX9_RG{$id}";
+                    $out .= " same => n,Set(TX9_START=\$[0\${{$var}} % {$count}])\n";
+                    $out .= " same => n,Set(GLOBAL({$var})=\$[\${TX9_START} + 1])\n";
+                    $out .= " same => n,Goto(o\${TX9_START})\n";
                     for ($start = 0; $start < $count; $start++) {
                         for ($i = 0; $i < $count; $i++) {
                             $label = $i === 0 ? "(o{$start})" : '';
@@ -735,10 +735,10 @@ final class FeatureGenerator
     {
         $id = (int) $queue['id'];
         $wait = max(10, (int) $queue['max_wait_seconds']);
-        $out = "[cenx-queue-{$id}] ; " . ConfigValue::text((string) $queue['name']) . "\n";
+        $out = "[tx9-queue-{$id}] ; " . ConfigValue::text((string) $queue['name']) . "\n";
         $out .= "exten => s,1,NoOp(Warteschlange {$id})\n same => n,Answer()\n";
         if ((int) ($queue['record_calls'] ?? 0) === 1) {
-            $out .= " same => n,Set(__CENX_FROM_TRUNK=1)\n same => n,Gosub(cenx-record,s,1)\n";
+            $out .= " same => n,Set(__TX9_FROM_TRUNK=1)\n same => n,Gosub(tx9-record,s,1)\n";
         }
         $join = $this->soundPath(
             ($queue['join_prompt_id'] ?? null) === null ? null : (int) $queue['join_prompt_id'],
@@ -746,7 +746,7 @@ final class FeatureGenerator
         if ($join !== null) {
             $out .= " same => n,Playback({$join})\n";
         }
-        $out .= " same => n,Queue(cenx-queue-{$id},t,,,{$wait})\n";
+        $out .= " same => n,Queue(tx9-queue-{$id},t,,,{$wait})\n";
         foreach ($this->destination(Destination::fromRow($queue, 'fallback')) as $line) {
             $out .= " same => n,{$line}\n";
         }
@@ -763,11 +763,11 @@ final class FeatureGenerator
         $timeout = max(1, min(30, (int) $ivr['timeout_seconds']));
         $repeat = max(0, min(5, (int) $ivr['repeat_count']));
         $prompt = $this->soundPath($ivr['prompt_id'] === null ? null : (int) $ivr['prompt_id']);
-        $out = "[cenx-ivr-{$id}] ; " . ConfigValue::text((string) $ivr['name']) . "\n";
+        $out = "[tx9-ivr-{$id}] ; " . ConfigValue::text((string) $ivr['name']) . "\n";
         if ((int) $ivr['direct_dial'] === 1) {
-            $out .= "include => cenx-local\n";
+            $out .= "include => tx9-local\n";
         }
-        $out .= "exten => s,1,Answer()\n same => n,Set(CENX_TRIES=0)\n";
+        $out .= "exten => s,1,Answer()\n same => n,Set(TX9_TRIES=0)\n";
         $out .= " same => n(start),Set(TIMEOUT(digit)=3)\n";
         $out .= $prompt !== null ? " same => n,Background({$prompt})\n" : " same => n,NoOp(Keine Ansage)\n";
         $out .= " same => n,WaitExten({$timeout})\n";
@@ -785,8 +785,8 @@ final class FeatureGenerator
         $fallback = $this->destination(Destination::fromRow($ivr, 'timeout'));
         foreach (['t' => null, 'i' => 'Playback(option-is-invalid)'] as $exten => $first) {
             $out .= "exten => {$exten},1," . ($first ?? 'NoOp(Keine Eingabe)') . "\n";
-            $out .= " same => n,Set(CENX_TRIES=\$[\${CENX_TRIES} + 1])\n";
-            $out .= " same => n,GotoIf(\$[\${CENX_TRIES} <= {$repeat}]?s,start)\n";
+            $out .= " same => n,Set(TX9_TRIES=\$[\${TX9_TRIES} + 1])\n";
+            $out .= " same => n,GotoIf(\$[\${TX9_TRIES} <= {$repeat}]?s,start)\n";
             foreach ($fallback as $line) {
                 $out .= " same => n,{$line}\n";
             }
@@ -801,24 +801,24 @@ final class FeatureGenerator
     private function schedule(array $schedule): string
     {
         $id = (int) $schedule['id'];
-        $key = "cenx/sched{$id}";
-        $out = "[cenx-sched-{$id}] ; " . ConfigValue::text((string) $schedule['name']) . "\n";
-        $out .= "exten => s,1,Set(CENX_MODE=)\n";
-        $out .= " same => n,ExecIf(\$[\${DB_EXISTS({$key})}]?Set(CENX_MODE=\${DB_RESULT}))\n";
-        $out .= " same => n,GotoIf(\$[\"\${CENX_MODE}\" = \"day\"]?open)\n";
-        $out .= " same => n,GotoIf(\$[\"\${CENX_MODE}\" = \"night\"]?closed)\n";
+        $key = "tx9/sched{$id}";
+        $out = "[tx9-sched-{$id}] ; " . ConfigValue::text((string) $schedule['name']) . "\n";
+        $out .= "exten => s,1,Set(TX9_MODE=)\n";
+        $out .= " same => n,ExecIf(\$[\${DB_EXISTS({$key})}]?Set(TX9_MODE=\${DB_RESULT}))\n";
+        $out .= " same => n,GotoIf(\$[\"\${TX9_MODE}\" = \"day\"]?open)\n";
+        $out .= " same => n,GotoIf(\$[\"\${TX9_MODE}\" = \"night\"]?closed)\n";
         $days = BusinessHours::closedDays(
             (int) $schedule['austrian_holidays'] === 1,
             (string) $schedule['closed_dates'],
             $this->data->year,
         );
         if ($days !== []) {
-            $out .= " same => n,Set(CENX_TODAY=\${STRFTIME(\${EPOCH},,%Y-%m-%d)})\n";
+            $out .= " same => n,Set(TX9_TODAY=\${STRFTIME(\${EPOCH},,%Y-%m-%d)})\n";
             foreach (array_chunk($days, 20) as $chunk) {
                 $out .= " same => n,GotoIf(\$[\${REGEX(\"^(" . implode(
                     '|',
                     $chunk,
-                ) . ")\$\" \${CENX_TODAY})}]?closed)\n";
+                ) . ")\$\" \${TX9_TODAY})}]?closed)\n";
             }
         }
         foreach (BusinessHours::decode((string) $schedule['hours']) as $day => $ranges) {
@@ -826,8 +826,8 @@ final class FeatureGenerator
                 $out .= " same => n,GotoIfTime({$from}-{$to}," . BusinessHours::DAYS[$day] . ",*,*?open)\n";
             }
         }
-        $out .= " same => n(closed),Set(CENX_OPEN=0)\n same => n,Return()\n";
-        $out .= " same => n(open),Set(CENX_OPEN=1)\n same => n,Return()\n\n";
+        $out .= " same => n(closed),Set(TX9_OPEN=0)\n same => n,Return()\n";
+        $out .= " same => n(open),Set(TX9_OPEN=1)\n same => n,Return()\n\n";
 
         return $out;
     }
@@ -843,14 +843,14 @@ final class FeatureGenerator
         $id = (int) $site['id'];
         $prefix = $this->settings['outbound_prefix'] ?? '';
         $prefix = preg_match('/^[0-9]$/', $prefix) ? $prefix : '0';
-        $out = "[cenx-from-site-{$id}]\ninclude => cenx-local\n";
+        $out = "[tx9-from-site-{$id}]\ninclude => tx9-local\n";
         foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
-            $out .= "exten => {$emergency},1,Goto(cenx-emergency,{$emergency},1)\n";
+            $out .= "exten => {$emergency},1,Goto(tx9-emergency,{$emergency},1)\n";
         }
         if ((int) $site['allow_outbound'] === 1) {
-            $out .= "exten => _{$prefix}X.,1,Set(CENX_PERM=2)\n";
-            $out .= " same => n,Set(CENX_OUTBOUND_CID=)\n";
-            $out .= " same => n,Goto(cenx-outbound,\${EXTEN:1},1)\n";
+            $out .= "exten => _{$prefix}X.,1,Set(TX9_PERM=2)\n";
+            $out .= " same => n,Set(TX9_OUTBOUND_CID=)\n";
+            $out .= " same => n,Goto(tx9-outbound,\${EXTEN:1},1)\n";
         }
         $out .= "exten => i,1,Congestion(3)\n\n";
 
@@ -871,7 +871,7 @@ final class FeatureGenerator
             )
                 ? $queue['strategy'] : 'rrmemory';
             $moh = $this->mohClass($queue['moh_prompt_id'] ?? null) ?? $this->defaultMohClass() ?? 'default';
-            $out .= "[cenx-queue-{$id}] ; " . ConfigValue::text((string) $queue['name']) . "\n";
+            $out .= "[tx9-queue-{$id}] ; " . ConfigValue::text((string) $queue['name']) . "\n";
             $out .= "strategy={$strategy}\n";
             $out .= 'timeout=' . max(5, (int) $queue['agent_ring_seconds']) . "\n";
             $out .= "retry=5\n";
@@ -895,7 +895,7 @@ final class FeatureGenerator
                     continue;
                 }
                 $member = ConfigValue::number((string) $ext['number']);
-                $out .= "member => Local/{$member}@cenx-agent/n,{$penalty},{$member},hint:{$member}@cenx-local\n";
+                $out .= "member => Local/{$member}@tx9-agent/n,{$penalty},{$member},hint:{$member}@tx9-local\n";
             }
             $out .= "\n";
         }
@@ -914,7 +914,7 @@ final class FeatureGenerator
         }
         $prompt = $this->data->prompts[(int) $promptId] ?? null;
 
-        return $prompt !== null && $prompt['kind'] === 'moh' ? 'cenx-moh-' . (int) $promptId : null;
+        return $prompt !== null && $prompt['kind'] === 'moh' ? 'tx9-moh-' . (int) $promptId : null;
     }
 
     /**
@@ -934,7 +934,7 @@ final class FeatureGenerator
             if ($prompt['kind'] !== 'moh') {
                 continue;
             }
-            $out .= "[cenx-moh-{$id}]\nmode=files\ndirectory=" . $this->soundsDir() . "/moh-{$id}\n\n";
+            $out .= "[tx9-moh-{$id}]\nmode=files\ndirectory=" . $this->soundsDir() . "/moh-{$id}\n\n";
         }
 
         return $out;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Telephony;
+namespace Tx9\Telephony;
 
 use InvalidArgumentException;
 
@@ -60,7 +60,7 @@ final class AudioFile
         if (!in_array($extension, ['wav', 'mp3', 'ogg', 'flac', 'aiff', 'au'], true)) {
             throw new InvalidArgumentException(t('Unterstützt werden WAV, MP3, OGG und FLAC.'));
         }
-        $target = tempnam(sys_get_temp_dir(), 'cenx-audio') . '.wav';
+        $target = tempnam(sys_get_temp_dir(), 'tx9-audio') . '.wav';
         $command = [
             $this->sox,
             '-t',

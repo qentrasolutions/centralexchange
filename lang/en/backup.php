@@ -156,10 +156,10 @@ return [
     'Bitte bestätigen, dass der aktuelle Stand ersetzt wird.' => 'Please confirm that the current state will be replaced.',
     'Die Sicherung ist verschlüsselt: Passphrase angeben.' => 'The backup is encrypted: enter the passphrase.',
     'Bitte eine Sicherungsdatei auswählen.' => 'Please choose a backup file.',
-    'Die Datei ist größer als erlaubt ({limit}). Große Sicherungen mit bin/cenx backup:restore auf dem Server einspielen.'
-        => 'The file is larger than allowed ({limit}). Restore large backups on the server with bin/cenx backup:restore.',
+    'Die Datei ist größer als erlaubt ({limit}). Große Sicherungen mit bin/tx9 backup:restore auf dem Server einspielen.'
+        => 'The file is larger than allowed ({limit}). Restore large backups on the server with bin/tx9 backup:restore.',
     'Hochladen fehlgeschlagen (Fehler {code}).' => 'Upload failed (error {code}).',
-    'Die Datei ist keine CENX-Sicherung (.tar.gz, .tar.gz.enc).' => 'The file is not a CENX backup (.tar.gz, .tar.gz.enc).',
+    'Die Datei ist keine TX9-Sicherung (.tar.gz, .tar.gz.enc).' => 'The file is not a TX9 backup (.tar.gz, .tar.gz.enc).',
     'Datei konnte nicht gespeichert werden.' => 'The file could not be saved.',
     'Aufbewahrung auf dem Server: 1 bis 365 Sicherungen.' => 'Retention on the server: 1 to 365 backups.',
     'Solange Speicherziele eingerichtet sind, bleibt die Verschlüsselung Pflicht.' => 'As long as storage targets are configured, encryption stays mandatory.',
@@ -198,7 +198,7 @@ return [
     'Pfad darf nur Buchstaben, Ziffern, Leerzeichen und . _ - / ~ enthalten.' => 'The path may only contain letters, digits, spaces and . _ - / ~.',
     'Server {host}:{port} nicht erreichbar oder kein SSH-Dienst.' => 'Server {host}:{port} is not reachable or has no SSH service.',
     'Kein Host-Schlüssel des Servers passt zum angegebenen Fingerabdruck.' => 'None of the server\'s host keys matches the given fingerprint.',
-    'Nur Sicherungen von CENX werden gelöscht.' => 'Only CENX backups are deleted.',
+    'Nur Sicherungen von TX9 werden gelöscht.' => 'Only TX9 backups are deleted.',
     'Host-Schlüssel des Servers unbekannt. Ziel bitte erneut speichern.' => 'Host key of the server is unknown. Please save the target again.',
     ' (Benutzername oder Passwort falsch)' => ' (username or password incorrect)',
     ' (Verzeichnis nicht gefunden)' => ' (directory not found)',

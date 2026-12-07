@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup;
+namespace Tx9\Backup;
 
-use Cenx\Settings\SettingsRepository;
+use Tx9\Settings\SettingsRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 

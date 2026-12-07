@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<ruleset name="CENX">
+<ruleset name="TX9">
     <description>PSR-12 (NF-BED-04)</description>
     <file>src</file>
     <file>tests</file>

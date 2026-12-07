@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Fax;
+namespace Tx9\Fax;
 
-use Cenx\System\Process;
+use Tx9\System\Process;
 
 /**
  * Umwandlung mit Ghostscript (PDF → TIFF G4, 204×196 dpi, A4) und tiff2pdf

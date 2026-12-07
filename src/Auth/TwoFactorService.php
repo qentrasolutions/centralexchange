@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Auth;
+namespace Tx9\Auth;
 
-use Cenx\Security\SecretBox;
-use Cenx\Security\Totp;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Security\SecretBox;
+use Tx9\Security\Totp;
+use Tx9\Settings\SettingsRepository;
 use PDO;
 
 /**

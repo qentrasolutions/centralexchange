@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
 /**
  * AWS Signature Version 4 für S3 und S3-kompatible Speicher

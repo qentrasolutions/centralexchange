@@ -4,14 +4,14 @@
  *
  * @var array<string, string> $input
  * @var bool $hasPassword
- * @var \Cenx\Mail\MailSettings $current
+ * @var \Tx9\Mail\MailSettings $current
  * @var array{queued: int, failed: int, last_error: string} $queue
  * @var string $testTo
  * @var bool $canEdit
  * @var string|null $error
  * @var string|null $output
  * @var string|null $notice
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var callable(): string $csrfToken
  */
 $encryptions = [

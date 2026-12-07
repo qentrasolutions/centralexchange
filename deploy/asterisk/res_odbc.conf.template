@@ -1,8 +1,8 @@
-; CENX – ODBC-Verbindung für Gesprächsdatensätze (F-REP-01)
+; TX9 – ODBC-Verbindung für Gesprächsdatensätze (F-REP-01)
 
-[cenx]
+[tx9]
 enabled=yes
-dsn=cenx
+dsn=tx9
 username=@@DB_USER@@
 password=@@DB_PASSWORD@@
 pre-connect=yes

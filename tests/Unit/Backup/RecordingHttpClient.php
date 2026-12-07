@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\Backup;
+namespace Tx9\Tests\Unit\Backup;
 
-use Cenx\Backup\Target\HttpClient;
+use Tx9\Backup\Target\HttpClient;
 
 /**
  * Zeichnet Anfragen auf und liefert vorbereitete Antworten.

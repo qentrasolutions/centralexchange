@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Asterisk;
+namespace Tx9\Asterisk;
 
-use Cenx\Event\EventLog;
-use Cenx\Pbx\NullEngine;
-use Cenx\Pbx\PbxEngine;
-use Cenx\Settings\SettingsRepository;
+use Tx9\Event\EventLog;
+use Tx9\Pbx\NullEngine;
+use Tx9\Pbx\PbxEngine;
+use Tx9\Settings\SettingsRepository;
 use PDO;
 
 /**
@@ -16,9 +16,9 @@ use PDO;
  */
 final class AsteriskFactory
 {
-    public const DEFAULT_CONFIG_DIR = '/etc/asterisk/cenx';
-    /** Zertifikat für Apache und Asterisk, gepflegt vom Helfer bin/cenx-system */
-    public const DEFAULT_TLS_DIR = '/etc/cenx/tls';
+    public const DEFAULT_CONFIG_DIR = '/etc/asterisk/tx9';
+    /** Zertifikat für Apache und Asterisk, gepflegt vom Helfer bin/tx9-system */
+    public const DEFAULT_TLS_DIR = '/etc/tx9/tls';
 
     /**
      * @param array<string, mixed> $config
@@ -33,7 +33,7 @@ final class AsteriskFactory
         return new AsteriskEngine(new AmiClient(
             (string) ($ami['host'] ?? '127.0.0.1'),
             (int) ($ami['port'] ?? 5038),
-            (string) ($ami['username'] ?? 'cenx'),
+            (string) ($ami['username'] ?? 'tx9'),
             (string) $ami['secret'],
         ));
     }
@@ -60,7 +60,7 @@ final class AsteriskFactory
     }
 
     /** Faxarchiv: empfangene und gesendete Faxe als PDF */
-    public const DEFAULT_FAX_ARCHIVE = '/var/lib/cenx/fax';
+    public const DEFAULT_FAX_ARCHIVE = '/var/lib/tx9/fax';
 
     /**
      * Austausch mit Asterisk: in/ (empfangene TIFF) und out/ (zu sendende TIFF, Ergebnisse).
@@ -81,7 +81,7 @@ final class AsteriskFactory
     }
 
     /** Warteschlange für ausgehende E-Mails (Sprachnachrichten, Benachrichtigungen) */
-    public const DEFAULT_MAIL_SPOOL = '/var/spool/cenx-mail';
+    public const DEFAULT_MAIL_SPOOL = '/var/spool/tx9-mail';
 
     /**
      * @param array<string, mixed> $config
@@ -93,14 +93,14 @@ final class AsteriskFactory
 
     /**
      * Aufruf für mailcmd in voicemail.conf: Asterisk übergibt die fertige
-     * Nachricht an bin/cenx-sendmail, das sie in die Warteschlange legt.
+     * Nachricht an bin/tx9-sendmail, das sie in die Warteschlange legt.
      *
      * @param array<string, mixed> $config
      */
     public static function mailCommand(array $config): string
     {
         $php = (string) ($config['php_binary'] ?? '/usr/bin/php');
-        $script = dirname(__DIR__, 2) . '/bin/cenx-sendmail';
+        $script = dirname(__DIR__, 2) . '/bin/tx9-sendmail';
         $spool = self::mailSpool($config);
         foreach ([$php, $script, $spool] as $part) {
             // Landet ungequotet in einer Shell-Zeile von Asterisk

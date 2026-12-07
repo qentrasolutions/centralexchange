@@ -1,6 +1,6 @@
 <?php
 /**
- * @var \Cenx\View\View $view
+ * @var \Tx9\View\View $view
  * @var array<string, string> $input
  * @var bool $canEdit
  * @var string|null $error
@@ -86,14 +86,14 @@ $ufwLabel = match ($status['ufw'] ?? null) {
                 <span class="pill pill--<?= e($ufwLabel[0]) ?>">ufw <?= e($ufwLabel[1]) ?></span>
             </div>
             <p class="muted">
-                <?= e(t('Gemeint ist ausschließlich die Firewall direkt auf dem Server, auf dem CENX läuft (ufw unter Linux). Router, Hardware-Firewalls oder Firewalls beim Provider werden hier nicht verwaltet; dort müssen die Ports bei Bedarf selbst freigegeben werden.')) ?>
+                <?= e(t('Gemeint ist ausschließlich die Firewall direkt auf dem Server, auf dem TX9 läuft (ufw unter Linux). Router, Hardware-Firewalls oder Firewalls beim Provider werden hier nicht verwaltet; dort müssen die Ports bei Bedarf selbst freigegeben werden.')) ?>
             </p>
             <label class="check">
                 <input type="checkbox" name="firewall_enabled" value="1" <?= $input['firewall_enabled'] === '1' ? 'checked' : '' ?>>
-                <span><?= e(t('Server-Firewall (ufw) von CENX verwalten lassen')) ?></span>
+                <span><?= e(t('Server-Firewall (ufw) von TX9 verwalten lassen')) ?></span>
             </label>
             <p class="muted">
-                <?= e(t('CENX setzt die Firewall dann bei jedem Speichern komplett neu auf und lässt nur die Ports der Telefonanlage zu. Eigene ufw-Regeln gehen dabei verloren. SSH und Port 80 (für Let\'s Encrypt) bleiben immer offen.')) ?>
+                <?= e(t('TX9 setzt die Firewall dann bei jedem Speichern komplett neu auf und lässt nur die Ports der Telefonanlage zu. Eigene ufw-Regeln gehen dabei verloren. SSH und Port 80 (für Let\'s Encrypt) bleiben immer offen.')) ?>
             </p>
             <div class="form__row">
                 <label><?= e(t('SSH-Port')) ?>

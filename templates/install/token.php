@@ -1,14 +1,14 @@
 <?php
 /**
- * @var \Cenx\View\View $view
- * @var \Cenx\I18n\Translator $translator
+ * @var \Tx9\View\View $view
+ * @var \Tx9\I18n\Translator $translator
  * @var string $token
  * @var string|null $error
  * @var callable(): string $csrfToken
  */
 ?>
 <section class="card">
-    <h1 class="page-title"><?= e(t('Willkommen bei CENX')) ?></h1>
+    <h1 class="page-title"><?= e(t('Willkommen bei TX9')) ?></h1>
     <div class="form form--narrow">
         <label>
             <span><?= e(t('Sprache der Einrichtung und Standardsprache der Anlage')) ?></span>

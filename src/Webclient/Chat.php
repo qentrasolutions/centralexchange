@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Webclient;
+namespace Tx9\Webclient;
 
-use Cenx\Auth\UserProfile;
+use Tx9\Auth\UserProfile;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;

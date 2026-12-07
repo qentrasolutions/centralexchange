@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Backup\Target;
+namespace Tx9\Backup\Target;
 
-use Cenx\Backup\ArchiveName;
+use Tx9\Backup\ArchiveName;
 use RuntimeException;
 use SimpleXMLElement;
 
@@ -61,17 +61,20 @@ final class S3Target implements BackupTarget
     public function list(): array
     {
         $names = [];
-        $token = null;
-        do {
-            $query = ['list-type' => '2', 'prefix' => $this->prefix . 'cenx-backup-'];
-            if ($token !== null) {
-                $query['continuation-token'] = $token;
-            }
-            $response = $this->send('GET', '', $query, S3Signer::EMPTY_HASH);
-            $this->expect($response, [200], 'Auflisten');
-            [$page, $token] = self::parseList($response['body'], $this->prefix);
-            array_push($names, ...$page);
-        } while ($token !== null);
+        // Auch Sicherungen aus der Zeit vor der Umbenennung (cenx-backup-…)
+        foreach (ArchiveName::PREFIXES as $prefix) {
+            $token = null;
+            do {
+                $query = ['list-type' => '2', 'prefix' => $this->prefix . $prefix . '-backup-'];
+                if ($token !== null) {
+                    $query['continuation-token'] = $token;
+                }
+                $response = $this->send('GET', '', $query, S3Signer::EMPTY_HASH);
+                $this->expect($response, [200], 'Auflisten');
+                [$page, $token] = self::parseList($response['body'], $this->prefix);
+                array_push($names, ...$page);
+            } while ($token !== null);
+        }
 
         return $names;
     }

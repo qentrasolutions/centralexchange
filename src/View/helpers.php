@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Cenx\View\View;
+use Tx9\View\View;
 
 if (!function_exists('e')) {
     function e(mixed $value): string
@@ -24,7 +24,7 @@ if (!function_exists('format_bytes')) {
             $i++;
         }
 
-        $german = (\Cenx\I18n\Translator::current()?->locale() ?? 'de') === 'de';
+        $german = (\Tx9\I18n\Translator::current()?->locale() ?? 'de') === 'de';
 
         return number_format($bytes, $i === 0 ? 0 : 1, $german ? ',' : '.', $german ? '.' : ',') . ' ' . $units[$i];
     }
@@ -38,7 +38,7 @@ if (!function_exists('t')) {
      */
     function t(string $text, array $params = []): string
     {
-        $translator = \Cenx\I18n\Translator::current();
+        $translator = \Tx9\I18n\Translator::current();
         if ($translator !== null) {
             return $translator->translate($text, $params);
         }
@@ -51,11 +51,11 @@ if (!function_exists('t')) {
     }
 }
 
-if (!function_exists('cenx_duration')) {
+if (!function_exists('tx9_duration')) {
     /**
      * Dauer in Sekunden als m:ss bzw. h:mm:ss.
      */
-    function cenx_duration(int $seconds): string
+    function tx9_duration(int $seconds): string
     {
         $seconds = max(0, $seconds);
         $h = intdiv($seconds, 3600);
@@ -66,11 +66,11 @@ if (!function_exists('cenx_duration')) {
     }
 }
 
-if (!function_exists('cenx_disposition')) {
+if (!function_exists('tx9_disposition')) {
     /**
      * Ergebnis eines Anrufs aus dem CDR, lesbar.
      */
-    function cenx_disposition(string $disposition): string
+    function tx9_disposition(string $disposition): string
     {
         return match ($disposition) {
             'ANSWERED' => t('angenommen'),

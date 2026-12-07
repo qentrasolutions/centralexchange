@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Fax;
+namespace Tx9\Fax;
 
 use InvalidArgumentException;
 
 /**
  * Einstellungen der Faxfunktion (Fax > Einstellungen), gespeichert in der
  * Tabelle settings. Übertragungsoptionen fließen in den Wählplan ein,
- * Wiederholungen und Aufbewahrung nutzt „bin/cenx fax:run“.
+ * Wiederholungen und Aufbewahrung nutzt „bin/tx9 fax:run“.
  */
 final class FaxSettings
 {

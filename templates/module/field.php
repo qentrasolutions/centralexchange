@@ -1,10 +1,10 @@
 <?php
 /**
- * Ein Formularfeld (siehe Cenx\Admin\Field).
+ * Ein Formularfeld (siehe Tx9\Admin\Field).
  *
- * @var \Cenx\View\View $view
- * @var \Cenx\Admin\Field $field
- * @var \Cenx\Admin\Module $module
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Admin\Field $field
+ * @var \Tx9\Admin\Module $module
  * @var array<string, mixed> $values
  * @var array<string, mixed>|null $row
  * @var array<string, array<string, string>> $destinations

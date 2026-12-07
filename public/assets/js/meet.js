@@ -1,5 +1,5 @@
 /*
- * CENX Videokonferenzen: bettet Jitsi Meet über dessen IFrame-API ein.
+ * TX9 Videokonferenzen: bettet Jitsi Meet über dessen IFrame-API ein.
  *
  * Wird vom Webclient (Ansicht „Meet“) und von der Einladungsseite für Gäste
  * (/meet/<code>) genutzt. Das Skript der IFrame-API kommt vom Jitsi-Server
@@ -86,10 +86,10 @@
         });
     }
 
-    window.CenxMeet = { open: open };
+    window.Tx9Meet = { open: open };
 
     // Einladungsseite für Gäste: Daten liegen als JSON in der Seite.
-    var config = document.getElementById('cenx-meet');
+    var config = document.getElementById('tx9-meet');
     var frame = document.querySelector('[data-meet-frame]');
     if (!config || !frame) {
         return;

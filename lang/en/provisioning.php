@@ -5,16 +5,16 @@
 return [
     'Das Passwort der Telefone hat 6 bis 32 Zeichen: Buchstaben, Ziffern und ! # % + , . = @ _ -'
         => 'The phone password has 6 to 32 characters: letters, digits and ! # % + , . = @ _ -',
-    'Ohne app_key in der Konfiguration kann CENX keine Zugänge verschlüsselt speichern.'
-        => 'Without an app_key in the configuration, CENX cannot store credentials encrypted.',
+    'Ohne app_key in der Konfiguration kann TX9 keine Zugänge verschlüsselt speichern.'
+        => 'Without an app_key in the configuration, TX9 cannot store credentials encrypted.',
     'Gespeichert. Telefone übernehmen das beim nächsten Abruf der Konfiguration.'
         => 'Saved. Phones apply this the next time they fetch their configuration.',
     'Erstzugang geöffnet bis {time} UTC.' => 'Enrollment access open until {time} UTC.',
     'Erstzugang geschlossen.' => 'Enrollment access closed.',
     'Neuer Erstzugang erzeugt. Der alte gilt nicht mehr.'
         => 'New enrollment access created. The old one no longer works.',
-    'Kein Telefon mit Nebenstelle: Ohne Anmeldung erreicht CENX das Telefon nicht.'
-        => 'No phone with an extension: CENX cannot reach a phone that is not registered.',
+    'Kein Telefon mit Nebenstelle: Ohne Anmeldung erreicht TX9 das Telefon nicht.'
+        => 'No phone with an extension: TX9 cannot reach a phone that is not registered.',
     'Telefon nicht erreicht: {error}' => 'Phone not reached: {error}',
     'Neustart an {count} Telefon(e) geschickt.' => 'Restart sent to {count} phone(s).',
     'Aufforderung zum Neuladen an {count} Telefon(e) geschickt. '
@@ -125,16 +125,16 @@ return [
     'Für 24 Stunden öffnen' => 'Open for 24 hours',
     'Neuen Erstzugang erzeugen' => 'Create new enrollment access',
     'Passwort der Telefon-Weboberfläche' => 'Phone web interface password',
-    'CENX setzt dieses Passwort für den Benutzer „admin“ auf allen Telefonen. Leer lassen, um das Passwort '
+    'TX9 setzt dieses Passwort für den Benutzer „admin“ auf allen Telefonen. Leer lassen, um das Passwort '
         . 'der Telefone nicht zu ändern.'
-        => 'CENX sets this password for the user "admin" on all phones. Leave empty to keep the phones\' '
+        => 'TX9 sets this password for the user "admin" on all phones. Leave empty to keep the phones\' '
         . 'password unchanged.',
     'Neues zufälliges Passwort erzeugen' => 'Generate a new random password',
     'Hersteller-Dienste (Zero-Touch)' => 'Vendor services (zero touch)',
     'Fabrikneue Telefone fragen beim ersten Start den Dienst ihres Herstellers, wo sie ihre Konfiguration '
-        . 'bekommen. Ist ein Dienst eingerichtet, trägt CENX jedes neue Telefon dort mit seinem eigenen Zugang ein.'
+        . 'bekommen. Ist ein Dienst eingerichtet, trägt TX9 jedes neue Telefon dort mit seinem eigenen Zugang ein.'
         => 'Factory-new phones ask their vendor\'s service at first start where to get their configuration. If a '
-        . 'service is set up, CENX registers every new phone there with its own credentials.',
+        . 'service is set up, TX9 registers every new phone there with its own credentials.',
     'Im Yealink-Management-Portal (YMCS) unter API eine Client-ID und ein Secret anlegen.'
         => 'Create a client ID and secret under API in the Yealink management portal (YMCS).',
     'Client-ID' => 'Client ID',

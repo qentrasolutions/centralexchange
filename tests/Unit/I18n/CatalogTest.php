@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Unit\I18n;
+namespace Tx9\Tests\Unit\I18n;
 
-use Cenx\Backup\Schedule;
-use Cenx\I18n\Translator;
-use Cenx\Installer\InstallerController;
-use Cenx\Navigation\AdminNavigation;
-use Cenx\View\ColorScheme;
-use Cenx\View\UiDesign;
-use Cenx\View\UiTheme;
+use Tx9\Backup\Schedule;
+use Tx9\I18n\Translator;
+use Tx9\Installer\InstallerController;
+use Tx9\Navigation\AdminNavigation;
+use Tx9\View\ColorScheme;
+use Tx9\View\UiDesign;
+use Tx9\View\UiTheme;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -26,7 +26,7 @@ final class CatalogTest extends TestCase
         $root = dirname(__DIR__, 3);
         $texts = self::collect([$root . '/src', $root . '/templates']);
         foreach (glob($root . '/public/assets/js/*.js') ?: [] as $script) {
-            // Im JavaScript heißt die Übersetzungsfunktion ebenfalls t('…') (window.cenxT)
+            // Im JavaScript heißt die Übersetzungsfunktion ebenfalls t('…') (window.tx9T)
             preg_match_all("/\\bt\\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($script), $m);
             foreach ($m[1] as $text) {
                 $texts[stripslashes($text)] = basename($script);
@@ -95,7 +95,7 @@ final class CatalogTest extends TestCase
 
     public function testExtractorReadsConcatenatedLiterals(): void
     {
-        $file = tempnam(sys_get_temp_dir(), 'cenx-i18n');
+        $file = tempnam(sys_get_temp_dir(), 'tx9-i18n');
         file_put_contents($file, "<?php t('Eins'); t(\n 'Zwei, '\n . 'drei', ['a' => 1]); t(\$dynamisch); \$x->t('nicht');");
         $texts = self::extract($file);
         unlink($file);

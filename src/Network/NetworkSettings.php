@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network;
+namespace Tx9\Network;
 
-use Cenx\Asterisk\ConfigValue;
-use Cenx\Network\Firewall\CheckSettings;
-use Cenx\Network\Firewall\Stun;
+use Tx9\Asterisk\ConfigValue;
+use Tx9\Network\Firewall\CheckSettings;
+use Tx9\Network\Firewall\Stun;
 use InvalidArgumentException;
 
 /**
  * NAT-, RTP- und Firewall-Einstellungen (S-03, NF-SEC-05).
  *
  * Wird sowohl vom Webinterface (als www-data) als auch vom privilegierten
- * Helfer bin/cenx-system (als root) gelesen. Deshalb validiert fromSettings()
+ * Helfer bin/tx9-system (als root) gelesen. Deshalb validiert fromSettings()
  * jeden Wert erneut: Was in der Datenbank steht, gilt als nicht vertrauenswürdig.
  */
 final class NetworkSettings
@@ -22,7 +22,7 @@ final class NetworkSettings
     public const RTP_MAX = 65535;
     public const SIP_PORT = 5060;
     public const SIP_TLS_PORT = 5061;
-    /** Ports, die CENX selbst belegt und die nicht im RTP-Bereich liegen dürfen. */
+    /** Ports, die TX9 selbst belegt und die nicht im RTP-Bereich liegen dürfen. */
     private const RESERVED_PORTS = [5038, 8088];
     /** Ports anderer Dienste auf dem Server, die SIP nicht belegen darf */
     private const BUSY_PORTS = [
@@ -147,7 +147,7 @@ final class NetworkSettings
      * STUN-Server (host:port), über den Asterisk und der Browser beim
      * WebRTC-Verbindungsaufbau (ICE) ihre öffentliche Adresse erfahren.
      *
-     * Steht CENX hinter NAT (öffentliche Adresse eingetragen), bietet Asterisk
+     * Steht TX9 hinter NAT (öffentliche Adresse eingetragen), bietet Asterisk
      * sonst nur die interne Adresse an (z. B. 192.168.1.18). Ein Smartphone im
      * Mobilfunknetz erreicht diese nicht: Das Gespräch kommt über den WebSocket
      * zustande, aber es fließt kein Ton. Deshalb gilt dann ohne eigene Angabe

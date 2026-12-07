@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Network\Firewall;
+namespace Tx9\Network\Firewall;
 
 /**
  * Bewertet die gesammelten Rohdaten Port für Port.
@@ -81,7 +81,7 @@ final class Evaluator
 
     private static function nat(Facts $f): CheckResult
     {
-        $label = t('NAT und öffentliche Adresse in CENX');
+        $label = t('NAT und öffentliche Adresse in TX9');
         $public = $f->publicIp();
         if ($public === null) {
             $detail = t('Ohne Antwort eines STUN-Servers nicht feststellbar.');
@@ -114,7 +114,7 @@ final class Evaluator
         $detail = t('Intern {local}, öffentlich {public}', ['local' => $f->localIp ?? '?', 'public' => $public]);
         if ($f->configuredExternal === '') {
             return new CheckResult('nat', $label, CheckStatus::Error, $detail, t(
-                'Der Server steht hinter NAT, aber in CENX ist keine öffentliche Adresse eingetragen. Unter '
+                'Der Server steht hinter NAT, aber in TX9 ist keine öffentliche Adresse eingetragen. Unter '
                 . 'Einstellungen > Netzwerk {ip} eintragen, sonst hören externe Telefone und Provider einander nicht.',
                 ['ip' => $public],
             ));
@@ -134,7 +134,7 @@ final class Evaluator
             ));
         }
 
-        return new CheckResult('nat', $label, CheckStatus::Ok, $detail . ' – ' . t('in CENX richtig eingetragen'));
+        return new CheckResult('nat', $label, CheckStatus::Ok, $detail . ' – ' . t('in TX9 richtig eingetragen'));
     }
 
     private static function natMapping(Facts $f): CheckResult
@@ -215,7 +215,7 @@ final class Evaluator
         $public = $f->publicIp();
         if ($public !== null && $f->probeSeenIp !== null && $f->probeSeenIp !== $public) {
             return new CheckResult('probe', $label, CheckStatus::Warning, $detail, t(
-                'Die Gegenstelle sah CENX unter {seen}, STUN unter {public}. Gibt es mehrere Internetanschlüsse?',
+                'Die Gegenstelle sah TX9 unter {seen}, STUN unter {public}. Gibt es mehrere Internetanschlüsse?',
                 ['seen' => $f->probeSeenIp, 'public' => $public],
             ));
         }
@@ -245,7 +245,7 @@ final class Evaluator
 
             return new CheckResult('http', $label, CheckStatus::Warning, $detail, t(
                 'Ob die Antwort von diesem Server kommt, lässt sich nicht bestätigen: Die Kennung unter '
-                . '/.well-known/acme-challenge/cenx-id fehlt. install.sh erneut ausführen.',
+                . '/.well-known/acme-challenge/tx9-id fehlt. install.sh erneut ausführen.',
             ));
         }
         if (trim($r->body) !== $f->marker) {
@@ -447,7 +447,7 @@ final class Evaluator
         $suffix = $r->response !== '' ? ' ' . t('SIP-Antwort: {response}', ['response' => $r->response]) : '';
         if ($f->tlsFingerprint === null) {
             return new CheckResult($id, $label, CheckStatus::Warning, t('TLS-Verbindung steht.') . $suffix, t(
-                'Ob es dieser Server ist, lässt sich nicht bestätigen: Das Zertifikat unter /etc/cenx/tls '
+                'Ob es dieser Server ist, lässt sich nicht bestätigen: Das Zertifikat unter /etc/tx9/tls '
                 . 'ist nicht lesbar.',
             ));
         }
@@ -546,7 +546,7 @@ final class Evaluator
     }
 
     /**
-     * @param list<\Cenx\Network\Cidr> $nets
+     * @param list<\Tx9\Network\Cidr> $nets
      */
     private static function inNets(string $ip, array $nets): bool
     {

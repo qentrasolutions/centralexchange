@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Mesh;
+namespace Tx9\Mesh;
 
 use RuntimeException;
 
@@ -18,7 +18,9 @@ use RuntimeException;
  */
 final class Envelope
 {
-    public const MAGIC = 'CENX-MESH/1 ';
+    public const MAGIC = 'TX9-MESH/1 ';
+    /** Kennung von Knoten mit älterem Stand (vor der Umbenennung), wird weiter angenommen */
+    public const LEGACY_MAGIC = 'CENX-MESH/1 ';
     public const MAX_SKEW = 300;
 
     /**
@@ -39,10 +41,14 @@ final class Envelope
      */
     public static function open(string $message, string $key, ?int $now = null, int $maxSkew = self::MAX_SKEW): array
     {
-        if (!str_starts_with($message, self::MAGIC)) {
-            throw new RuntimeException('Keine Meldung eines CENX-Knotens.');
+        if (str_starts_with($message, self::MAGIC)) {
+            $body = substr($message, strlen(self::MAGIC));
+        } elseif (str_starts_with($message, self::LEGACY_MAGIC)) {
+            $body = substr($message, strlen(self::LEGACY_MAGIC));
+        } else {
+            throw new RuntimeException('Keine Meldung eines TX9-Knotens.');
         }
-        $raw = base64_decode(substr($message, strlen(self::MAGIC)), true);
+        $raw = base64_decode($body, true);
         if ($raw === false || strlen($raw) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
             throw new RuntimeException('Meldung beschädigt.');
         }

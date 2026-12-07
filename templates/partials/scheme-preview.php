@@ -17,7 +17,7 @@ $s = static fn (string $key): string => ' stroke="' . e($d[$key]) . '" data-stro
     <!-- Kopfleiste -->
     <rect x="0" y="0" width="360" height="30"<?= $f('chrome') ?>/>
     <rect x="9" y="8" width="14" height="14"<?= $f('chrome_accent') ?>/>
-    <text x="30" y="20" font-size="11" font-weight="700"<?= $f('chrome_text') ?>>CENX</text>
+    <text x="30" y="20" font-size="11" font-weight="700"<?= $f('chrome_text') ?>>TX9</text>
     <circle cx="300" cy="15" r="5" fill="none" stroke-width="1.5"<?= $s('chrome_muted') ?>/>
     <circle cx="318" cy="15" r="5" fill="none" stroke-width="1.5"<?= $s('chrome_muted') ?>/>
     <text x="352" y="19" font-size="9" text-anchor="end"<?= $f('chrome_text') ?>><?= e(t('Admin')) ?></text>

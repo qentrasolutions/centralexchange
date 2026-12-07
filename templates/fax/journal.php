@@ -2,8 +2,8 @@
 /**
  * Faxjournal: empfangene und gesendete Faxe aller Boxen.
  *
- * @var \Cenx\View\View $view
- * @var \Cenx\Admin\Modules\FaxBoxesModule $module
+ * @var \Tx9\View\View $view
+ * @var \Tx9\Admin\Modules\FaxBoxesModule $module
  * @var list<array<string, mixed>> $rows wie FaxJobs::present()
  * @var array<int|string, string> $boxes ID => Name
  * @var array{direction: string, status: string, box: int} $filter
@@ -12,7 +12,7 @@
  * @var string|null $error
  * @var callable(): string $csrfToken
  */
-use Cenx\Fax\FaxJobs;
+use Tx9\Fax\FaxJobs;
 
 $pills = [
     'received' => 'ok', 'sent' => 'ok', 'failed' => 'error', 'cancelled' => 'unknown',

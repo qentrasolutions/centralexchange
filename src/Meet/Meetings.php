@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Meet;
+namespace Tx9\Meet;
 
 use InvalidArgumentException;
 use PDO;
@@ -14,7 +14,7 @@ use PDO;
  *     guest_code: string, created_at: string, last_used_at: string|null}
  *
  * Der Raumname enthält einen Zufallsteil, damit niemand fremde Räume errät;
- * betreten kann ihn ohnehin nur, wer ein Token von CENX hat.
+ * betreten kann ihn ohnehin nur, wer ein Token von TX9 hat.
  */
 final class Meetings
 {

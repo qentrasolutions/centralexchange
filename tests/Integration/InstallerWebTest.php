@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Cenx\Tests\Integration;
+namespace Tx9\Tests\Integration;
 
-use Cenx\Dashboard\SystemMetrics;
-use Cenx\Http\ArraySession;
-use Cenx\Http\Csrf;
-use Cenx\Http\Request;
-use Cenx\Http\Response;
-use Cenx\Installer\InstallState;
-use Cenx\Kernel;
+use Tx9\Dashboard\SystemMetrics;
+use Tx9\Http\ArraySession;
+use Tx9\Http\Csrf;
+use Tx9\Http\Request;
+use Tx9\Http\Response;
+use Tx9\Installer\InstallState;
+use Tx9\Kernel;
 
 /**
  * Web-Installer von außen: Token, Systemprüfung, Admin, Nebenstellen,
@@ -29,8 +29,8 @@ final class InstallerWebTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->pdo()->exec('DELETE FROM user_recovery_codes');
-        $this->varDir = sys_get_temp_dir() . '/cenx-var-' . bin2hex(random_bytes(4));
-        $this->asteriskDir = sys_get_temp_dir() . '/cenx-ast-' . bin2hex(random_bytes(4));
+        $this->varDir = sys_get_temp_dir() . '/tx9-var-' . bin2hex(random_bytes(4));
+        $this->asteriskDir = sys_get_temp_dir() . '/tx9-ast-' . bin2hex(random_bytes(4));
         mkdir($this->asteriskDir);
         $this->token = (new InstallState($this->varDir))->createToken();
         $this->engine = new FakeEngine();
@@ -108,7 +108,7 @@ final class InstallerWebTest extends DatabaseTestCase
         self::assertStringContainsString('Fertig', $finish->body);
         self::assertMatchesRegularExpression('/<code>110-[a-z0-9]{6}<\/code>/', $finish->body);
         self::assertFileExists($this->asteriskDir . '/pjsip.conf');
-        self::assertStringContainsString('[cenx-trunk-', (string) file_get_contents($this->asteriskDir . '/pjsip.conf'));
+        self::assertStringContainsString('[tx9-trunk-', (string) file_get_contents($this->asteriskDir . '/pjsip.conf'));
         self::assertSame(1, $this->engine->reloads);
 
         // Danach ist der Installer weg und die normale Anmeldung da
@@ -127,7 +127,7 @@ final class InstallerWebTest extends DatabaseTestCase
         self::assertStringContainsString('<html lang="en">', $page->body);
         self::assertStringContainsString('Setup token', $page->body);
         self::assertStringContainsString('value="' . $this->token . '"', $page->body);
-        self::assertStringStartsWith('cenx_lang=en;', (string) $page->header('Set-Cookie'));
+        self::assertStringStartsWith('tx9_lang=en;', (string) $page->header('Set-Cookie'));
 
         // Die Wahl bleibt in der Sitzung, auch Fehlermeldungen kommen auf Englisch
         $this->post('/install/token', ['token' => $this->token]);
