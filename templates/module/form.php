@@ -11,7 +11,7 @@
  * @var string $title
  * @var callable(): string $csrfToken
  * @var array<string, array<string, string>> $destinations
- * @var list<array{id: int, number: string, display_name: string}> $extensionChoices
+ * @var list<array<string, mixed>> $extensionChoices Nebenstellen (Module::extensionChoices)
  */
 $sections = [];
 foreach ($module->fields() as $field) {

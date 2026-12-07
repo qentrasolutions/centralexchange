@@ -57,4 +57,14 @@ return [
     'Durchsagen und Gegensprechen automatisch annehmen' => 'Answer paging and intercom automatically',
     'Durchsage von {name}' => 'Announcement from {name}',
     'Gegensprechen mit {name}' => 'Intercom with {name}',
+    // Nebenstellen-Auswahl (Mitglieder-Listen)
+    '{count} von {total} ausgewählt' => '{count} of {total} selected',
+    'Nummer oder Name suchen' => 'Search number or name',
+    'Nebenstellen durchsuchen' => 'Search extensions',
+    'Nach Abteilung oder Gruppe filtern' => 'Filter by department or group',
+    'Alle Abteilungen und Gruppen' => 'All departments and groups',
+    'Nur ausgewählte' => 'Selected only',
+    'Alle angezeigten Nebenstellen auswählen' => 'Select all extensions shown',
+    'Auswahl der angezeigten Nebenstellen aufheben' => 'Clear the selection of the extensions shown',
+    'Keine Nebenstelle passt zur Suche.' => 'No extension matches the search.',
 ];
