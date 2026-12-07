@@ -258,12 +258,12 @@ form.topbar__item, .topbar__design { margin: 0; }
 .login__brand h1 { font-size: 1.4rem; }
 .login__subtitle { color: var(--tx9-muted); margin: 0.5rem 0 1.5rem; }
 
-/* Schmale Bildschirme (F-UI-11) */
-@media (max-width: 1200px) {
+/* Schmale Bildschirme (F-UI-11). Nur screen: A4 im Druck ist schmaler als 760px und würde sonst Tabellenspalten ausblenden. */
+@media screen and (max-width: 1200px) {
     .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .quicklinks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
     .tiles { grid-template-columns: 1fr; }
     .quicklinks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .sidebar { position: fixed; top: var(--tx9-topbar-height); bottom: 0; left: 0; z-index: 9; }
@@ -417,7 +417,7 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
     color: var(--tx9-topbar-text, var(--tx9-muted));
 }
 .topbar__link:hover { background: var(--tx9-topbar-hover, var(--tx9-bg)); color: var(--tx9-topbar-strong, var(--tx9-text)); }
-@media (max-width: 760px) { .topbar__links { display: none; } }
+@media screen and (max-width: 760px) { .topbar__links { display: none; } }
 .branding-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .branding-preview__bar {
     display: flex; align-items: center; gap: 0.6rem; height: 3.5rem; padding: 0 1rem; border-radius: 6px;
@@ -486,11 +486,24 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
 .barchart__bar.h-95 { height: 95%; }
 .barchart__bar.h-100 { height: 100%; }
 
+/* Nur im Druck sichtbar, z. B. der gewählte Filter als Text statt des Formulars */
+.print-only { display: none; }
+.filter-summary { margin: 0 0 0.5rem; }
+
 @media print {
-    .topbar, .sidebar, .no-print, .tabs, .filter .button { display: none !important; }
-    .shell { display: block; }
+    .topbar, .sidebar, .no-print, .tabs, form.filter, .pager .button { display: none !important; }
+    .print-only { display: block !important; }
+    .shell, .content { display: block; min-height: 0; height: auto; overflow: visible; }
     .content { padding: 0; }
-    .card { border: 0; box-shadow: none; break-inside: avoid; }
+    /* Karten dürfen umbrechen: eine Karte mit langer Tabelle passt nie auf eine Seite und
+       würde mit break-inside: avoid samt Inhalt auf Seite 2 rutschen (Überschrift allein auf Seite 1). */
+    .card { border: 0; box-shadow: none; padding: 0; break-inside: auto; }
+    .tiles .card, .stat, .barchart { break-inside: avoid; }
+    .page-title, .card h2 { break-after: avoid; }
+    .table-scroll { overflow: visible; }
+    .table thead { display: table-header-group; }
+    .table tr { break-inside: avoid; }
+    .table td:first-child { white-space: nowrap; }
     .barchart__bar, .legend { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
