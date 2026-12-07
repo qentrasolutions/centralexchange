@@ -446,10 +446,17 @@ migrate_legacy_astdb
 
 # ---------------------------------------------------------------------------
 say "$(msg step_apache)"
-render deploy/apache/tx9.conf.template /etc/apache2/sites-available/tx9.conf APP_DIR "$TX9_DIR"
+# Als erste Site laden (000-…): Apache nimmt für Anfragen ohne passenden ServerName
+# (IP-Adresse, eigener Name der Anlage) die zuerst geladene Site. Eine Jitsi-Site
+# (<domain>.conf) würde sonst vor "tx9.conf" einsortiert und alles übernehmen.
+if [ -f /etc/apache2/sites-available/tx9.conf ]; then
+    a2dissite -q tx9 >>"$LOG" 2>&1 || true
+    rm -f /etc/apache2/sites-available/tx9.conf
+fi
+render deploy/apache/tx9.conf.template /etc/apache2/sites-available/000-tx9.conf APP_DIR "$TX9_DIR"
 a2enmod -q ssl rewrite headers proxy proxy_http proxy_wstunnel >>"$LOG" 2>&1
 a2dissite -q 000-default >>"$LOG" 2>&1 || true
-a2ensite -q tx9 >>"$LOG" 2>&1
+a2ensite -q 000-tx9 >>"$LOG" 2>&1
 apache2ctl configtest >>"$LOG" 2>&1 || die "$(msg apache_broken "$LOG")"
 svc enable apache2 || true
 svc restart apache2 || svc start apache2
