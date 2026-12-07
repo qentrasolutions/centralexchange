@@ -312,6 +312,7 @@ return [
         => 'The SVG contains scripts or external content and was not accepted.',
     'Provisionierung' => 'Provisioning',
     'Abruf mit falschem Zugang von {ip}' => 'Request with wrong credentials from {ip}',
+    'Telefonbuch-Abruf mit falschem Schlüssel von {ip}' => 'Phone book request with wrong key from {ip}',
     'Eine interne Nummer hat 2 bis 6 Ziffern und beginnt nicht mit 0.'
         => 'An internal number has 2 to 6 digits and does not start with 0.',
     '{number} ist eine Notrufnummer.' => '{number} is an emergency number.',

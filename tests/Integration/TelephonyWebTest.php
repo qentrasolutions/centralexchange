@@ -366,7 +366,12 @@ final class TelephonyWebTest extends DatabaseTestCase
         // Die Konfiguration verweist auf die Telefonbücher dieses Telefons
         self::assertStringContainsString('phonebook-yealink-001565aabbcc.xml', $this->get('/provision/001565aabbcc.cfg', $auth)->body);
         self::assertStringContainsString('phonebook-snom-000413aabbcc.xml', $this->get('/provision/snom000413aabbcc.xml', $as('000413aabbcc'))->body);
-        self::assertStringContainsString('/provision/pb-000b82aabbcc<', $this->get('/provision/cfg000b82aabbcc.xml', $as('000b82aabbcc'))->body);
+        $gsToken = \Tx9\Provisioning\Provisioning::phonebookToken('000b82aabbcc', 'pw-000b82aabbcc');
+        self::assertStringContainsString('/provision/t/000b82aabbcc/' . $gsToken . '/pb-000b82aabbcc<', $this->get('/provision/cfg000b82aabbcc.xml', $as('000b82aabbcc'))->body);
+
+        $gsBook = $this->get('/provision/t/000b82aabbcc/' . $gsToken . '/pb-000b82aabbcc/phonebook.xml');
+        self::assertSame(200, $gsBook->status);
+        self::assertStringContainsString('Oma', $gsBook->body);
 
         $company = $this->get('/provision/phonebook-yealink.xml', $auth)->body;
         self::assertStringContainsString('Max Muster (Muster GmbH)', $company);

@@ -12,6 +12,7 @@ use Tx9\Http\Csrf;
 use Tx9\Http\Request;
 use Tx9\Http\Response;
 use Tx9\Kernel;
+use Tx9\Provisioning\Provisioning;
 use Tx9\Tests\Unit\Backup\RecordingHttpClient;
 
 /**
@@ -77,7 +78,11 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertSame(20, strlen($secret));
         self::assertStringContainsString('static.auto_provision.server.username = 001565aabbcc', $config->body);
         self::assertStringContainsString('static.auto_provision.server.password = ' . $secret, $config->body);
-        self::assertStringContainsString('https://001565aabbcc:' . $secret . '@pbx.example.at/provision/phonebook-yealink.xml', $config->body);
+        // Telefonbücher mit Schlüssel im Pfad (Yealink V81 nutzt user:pass@ in der URL nicht)
+        $pbToken = Provisioning::phonebookToken('001565aabbcc', $secret);
+        $pbBase = '/provision/t/001565aabbcc/' . $pbToken . '/';
+        self::assertStringContainsString('https://pbx.example.at' . $pbBase . 'phonebook-yealink.xml', $config->body);
+        self::assertStringNotContainsString(':' . $secret . '@', $config->body);
         // Telefonbücher erscheinen unter der Taste „Verzeichnis“
         self::assertStringContainsString('directory_setting.remote_phone_book.enable = 1', $config->body);
         self::assertStringContainsString('directory_setting.url = https://pbx.example.at/provision/favorite_setting.xml', $config->body);
@@ -98,6 +103,12 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertNotNull($this->pdo()->query("SELECT enrolled_at FROM phones WHERE mac = '001565aabbcc'")->fetchColumn());
         self::assertSame(403, $this->get('/provision/001565aabbcc.cfg', $shared)->status);
         self::assertSame(200, $this->get('/provision/phonebook-yealink.xml', $own)->status);
+        // Schlüssel im Pfad: Telefonbücher ja, Konfiguration und fremde Telefonbücher nein
+        self::assertSame(200, $this->get($pbBase . 'phonebook-yealink.xml')->status);
+        self::assertSame(200, $this->get($pbBase . 'phonebook-yealink-001565aabbcc.xml')->status);
+        self::assertSame(403, $this->get($pbBase . '001565aabbcc.cfg')->status);
+        self::assertSame(403, $this->get($pbBase . 'phonebook-yealink-001565ccddee.xml')->status);
+        self::assertSame(403, $this->get('/provision/t/001565aabbcc/' . str_repeat('0', 32) . '/phonebook-yealink.xml')->status);
 
         // Mit dem Zugang eines Telefons gibt es keine fremde Konfiguration
         $this->addPhone('001565ccddee');
