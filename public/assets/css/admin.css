@@ -269,10 +269,15 @@ form.topbar__item, .topbar__design { margin: 0; }
 /* Schmale Bildschirme (F-UI-11). Nur screen: A4 im Druck ist schmaler als 760px und würde sonst Tabellenspalten ausblenden. */
 @media screen and (max-width: 1200px) {
     .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tile--third, .tile--half { grid-column: span 1; }
+    .tile--two-thirds, .tile--full { grid-column: 1 / -1; }
     .quicklinks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media screen and (max-width: 760px) {
     .tiles { grid-template-columns: 1fr; }
+    .dashboard { grid-template-columns: minmax(0, 1fr); }
+    .dashboard > .tile { grid-column: 1 / -1; }
     .health__stat { padding: 0.4rem 0.5rem; }
     .health__value { font-size: 1.3rem; }
     .quicklinks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -455,9 +460,50 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
     border: 1px solid var(--tx9-border); border-radius: 8px; background: var(--tx9-surface);
 }
 
-/* Telefone erreichbar und Knotenverbund (Dashboard) */
-.tiles--health { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1rem; }
-@media (max-width: 1100px) { .tiles--health { grid-template-columns: minmax(0, 1fr); } }
+/* Dashboard: Kacheln je Konto anordnen, ein-/ausblenden, Breite im Raster aus sechs Spalten */
+.dashboard-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.dashboard-head .page-title { margin-bottom: 0; }
+.dashboard-head__edit { display: inline-flex; align-items: center; gap: 0.4rem; }
+.dashboard-head__edit .icon { width: 1.1rem; height: 1.1rem; }
+.dashboard-head__edit[aria-pressed="true"] { border-color: var(--tx9-brand); color: var(--tx9-brand); }
+.dashboard { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.dashboard > .tile { margin-bottom: 0; min-width: 0; align-self: stretch; }
+.dashboard > [hidden] { display: none !important; }
+.tile--third { grid-column: span 2; }
+.tile--half { grid-column: span 3; }
+.tile--two-thirds { grid-column: span 4; }
+.tile--full { grid-column: 1 / -1; }
+.tile--bare { background: none; border: 0; padding: 0; box-shadow: none; }
+.tile--bare .quicklinks { margin: 0; }
+.dashboard-editor__tiles {
+    border: 0; padding: 0; margin: 0.75rem 0 0;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem 1rem;
+}
+.dashboard-editor__tiles legend { font-weight: 600; margin-bottom: 0.4rem; padding: 0; }
+.dashboard-editor__tile { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; cursor: pointer; }
+.dashboard-editor__tile input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--tx9-brand); }
+.dashboard.is-editing > .tile { outline: 2px dashed var(--tx9-border); outline-offset: 3px; }
+.dashboard.is-editing > .tile--bare { padding: 0.5rem; }
+.dashboard > .tile.is-dragging { outline: 2px solid var(--tx9-brand); opacity: 0.65; }
+.dashboard.is-dragging, .dashboard.is-dragging * { cursor: grabbing !important; user-select: none; }
+.tiletools {
+    display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;
+    margin: -0.25rem 0 0.75rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--tx9-border);
+}
+.tiletools[hidden] { display: none; }
+.tiletools button, .tiletools select {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+    min-width: 2.25rem; height: 2.25rem; padding: 0 0.5rem; font: inherit; font-size: 0.85rem;
+    color: var(--tx9-text); background: var(--tx9-surface); border: 1px solid var(--tx9-border); border-radius: 6px; cursor: pointer;
+}
+.tiletools button:hover, .tiletools select:hover { border-color: var(--tx9-brand); }
+.tiletools button:focus-visible, .tiletools select:focus-visible { outline: 2px solid var(--tx9-brand); outline-offset: 1px; }
+.tiletools .icon { width: 1.1rem; height: 1.1rem; }
+.tiletools__grip { cursor: grab !important; touch-action: none; margin-right: auto; min-width: 2.75rem !important; }
+.tiletools__size { margin: 0; }
+.tiletools__size select { padding-right: 0.25rem; }
+
+/* Telefone erreichbar, Knotenverbund und Verschlüsselung (Dashboard) */
 .health .card__head { align-items: baseline; margin-bottom: 0.75rem; }
 .health .card__head h2 { margin-bottom: 0; }
 .health__more { font-size: 0.85rem; white-space: nowrap; }
@@ -502,6 +548,23 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
 .health__main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .health__main small { color: var(--tx9-muted); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .health__since { color: var(--tx9-muted); font-size: 0.8rem; white-space: nowrap; }
+
+.health__stats--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.health__value small { font-size: 0.55em; font-weight: 600; color: var(--tx9-muted); }
+.tlstable { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-bottom: 0.5rem; }
+.tlstable th, .tlstable td { padding: 0.45rem 0.5rem 0.45rem 0; text-align: left; border-top: 1px solid var(--tx9-bg); vertical-align: middle; }
+.tlstable thead th { font-size: 0.78rem; font-weight: 600; color: var(--tx9-muted); border-top: 0; }
+.tlstable tbody th { font-weight: 600; }
+.tlstable tbody th small { display: block; font-weight: 400; font-size: 0.75rem; color: var(--tx9-muted); }
+.tlstable__num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 0 !important; }
+.tlsmeter { display: flex; align-items: center; gap: 0.5rem; min-width: 6rem; }
+.tlsmeter__bar { flex: 1; height: 0.5rem; min-width: 3rem; display: block; }
+.tlsmeter__track { fill: var(--tx9-unknown-bg); }
+.tlsmeter__fill { fill: var(--tx9-unknown); }
+.tlsmeter--ok .tlsmeter__fill { fill: var(--tx9-ok); }
+.tlsmeter--warning .tlsmeter__fill { fill: var(--tx9-warning); }
+.tlsmeter--error .tlsmeter__fill { fill: var(--tx9-error); }
+.tlsmeter__text { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
 
 .health__list--nodes { max-height: none; overflow: visible; }
 .health__node { padding: 0.6rem 0; border-top: 1px solid var(--tx9-bg); }
