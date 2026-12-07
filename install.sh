@@ -452,8 +452,9 @@ migrate_legacy_astdb
 if [ "${TX9_G729:-0}" = "1" ] \
     || [ -n "$(find /usr/lib -name codec_g729.so -path '*asterisk/modules*' -print -quit 2>/dev/null)" ]; then
     say "$(msg step_g729)"
-    TX9_SKIP_APT="${TX9_SKIP_APT:-0}" "$TX9_DIR/bin/tx9-install-g729" >>"$LOG" 2>&1 \
-        || warn "$(msg g729_failed "$LOG")"
+    # Über bash aufrufen: hängt nicht davon ab, dass das Skript ausführbar ausgecheckt ist
+    TX9_SKIP_APT="${TX9_SKIP_APT:-0}" bash "$TX9_DIR/bin/tx9-install-g729" >>"$LOG" 2>&1 \
+        || warn "$(msg g729_failed "$LOG, /var/log/tx9-g729-build.log")"
 fi
 
 # ---------------------------------------------------------------------------

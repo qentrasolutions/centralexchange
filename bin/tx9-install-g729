@@ -9,7 +9,7 @@
 # Danach kann Asterisk G.729 umkodieren (z. B. Smartphone G.729 <-> Trunk G.711).
 # Einstellungen > Codecs zeigt G.729 dann als verfügbar.
 #
-# Aufruf:  sudo /opt/tx9/bin/tx9-install-g729
+# Aufruf:  sudo bash /opt/tx9/bin/tx9-install-g729
 # Optionen über Umgebungsvariablen:
 #   TX9_G72X_REF=<commit|tag>   Stand von asterisk-g72x (Standard: geprüfter Commit unten)
 #   TX9_SKIP_APT=1              Build-Pakete nicht installieren (schon vorhanden)
@@ -23,19 +23,22 @@ REPO="https://github.com/arkadijs/asterisk-g72x.git"
 # Mit Asterisk 20.6 (Ubuntu 24.04) gebaut und geladen
 REF="${TX9_G72X_REF:-5106838f3aabf8fe09fa3780a8e9d3ed4c2a0063}"
 
-say() { printf '%s\n' "$*"; }
-die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
+# Ausgaben mit Präfix, damit sie im Installationsprotokoll leicht zu finden sind
+say() { printf 'G.729: %s\n' "$*"; }
+die() { printf 'G.729: Fehler: %s\n' "$*" >&2; exit 1; }
+BUILD_LOG="/var/log/tx9-g729-build.log"
 
 [ "$(id -u)" -eq 0 ] || die "Bitte mit sudo bzw. als root aufrufen."
 command -v asterisk >/dev/null 2>&1 || die "Asterisk ist nicht installiert."
+: >"$BUILD_LOG"
 
 if [ "${TX9_SKIP_APT:-0}" != "1" ]; then
     say "Build-Pakete installieren (asterisk-dev, libbcg729-dev, autotools) …"
     export DEBIAN_FRONTEND=noninteractive
     apt-get install -y -q --no-install-recommends \
-        build-essential autoconf automake libtool git ca-certificates \
-        asterisk-dev libbcg729-dev >/dev/null \
-        || die "Pakete konnten nicht installiert werden (libbcg729-dev oder asterisk-dev fehlt im Paketarchiv?)."
+        build-essential autoconf automake libtool pkg-config git ca-certificates \
+        asterisk-dev libbcg729-dev >>"$BUILD_LOG" 2>&1 \
+        || die "Pakete konnten nicht installiert werden (libbcg729-dev oder asterisk-dev fehlt im Paketarchiv?), siehe $BUILD_LOG."
 fi
 
 # Modulverzeichnis von Asterisk (Debian/Ubuntu: /usr/lib/<arch>/asterisk/modules)
@@ -52,7 +55,8 @@ trap 'rm -rf "$WORK"' EXIT
 say "asterisk-g72x holen ($REF) …"
 git -C "$WORK" init -q src
 git -C "$WORK/src" remote add origin "$REPO"
-git -C "$WORK/src" fetch -q --depth 1 origin "$REF" || die "asterisk-g72x konnte nicht geladen werden."
+git -C "$WORK/src" fetch -q --depth 1 origin "$REF" >>"$BUILD_LOG" 2>&1 \
+    || die "asterisk-g72x konnte nicht von GitHub geladen werden (Internetzugang?), siehe $BUILD_LOG."
 git -C "$WORK/src" checkout -q FETCH_HEAD
 
 say "codec_g729 mit bcg729 bauen …"
@@ -61,7 +65,7 @@ say "codec_g729 mit bcg729 bauen …"
     ./autogen.sh
     ./configure --with-bcg729 --with-asterisk-includes=/usr/include
     make
-) >"$WORK/build.log" 2>&1 || { tail -n 30 "$WORK/build.log" >&2; die "Bauen fehlgeschlagen."; }
+) >>"$BUILD_LOG" 2>&1 || { tail -n 30 "$BUILD_LOG" >&2; die "Bauen fehlgeschlagen, ganzes Protokoll: $BUILD_LOG"; }
 
 SO="$(find "$WORK/src" -name 'codec_g729.so' -path '*/.libs/*' -print -quit)"
 [ -n "$SO" ] || die "codec_g729.so wurde nicht erzeugt."

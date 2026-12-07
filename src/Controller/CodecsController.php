@@ -54,7 +54,7 @@ final class CodecsController
             'modules' => $modules,
             'matrix' => $this->matrix($codecs, $modules),
             'overrides' => $this->overrides(),
-            'g729Command' => dirname(__DIR__, 2) . '/bin/tx9-install-g729',
+            'g729Command' => 'bash ' . dirname(__DIR__, 2) . '/bin/tx9-install-g729',
             'canEdit' => $user->role === Role::SystemAdmin,
             'error' => $error,
             'notice' => $request->query('saved') === '1'
