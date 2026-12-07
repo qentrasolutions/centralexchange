@@ -31,7 +31,7 @@ final class QuickSearchTest extends TestCase
         $search = new QuickSearch([]);
 
         $results = $search->search('neben');
-        self::assertSame('Nebenstellen', $results[0]['label']);
+        self::assertSame('Benutzer und Nebenstellen', $results[0]['label']);
         self::assertSame('/extensions', $results[0]['url']);
         self::assertSame('Seiten', $results[0]['group']);
 
@@ -69,7 +69,7 @@ final class QuickSearchTest extends TestCase
         self::assertSame('101', $results[0]['label']);
         self::assertSame('Anna 1', $results[0]['detail']);
         self::assertSame('/extensions/edit?id=1', $results[0]['url']);
-        self::assertSame('extension', $results[0]['icon']);
+        self::assertSame('user', $results[0]['icon']);
         self::assertSame('Testbereich', $results[0]['group']);
     }
 
@@ -96,8 +96,8 @@ final class QuickSearchTest extends TestCase
         Translator::setCurrent($translator);
 
         $search = new QuickSearch([]);
-        self::assertSame('Extensions', $search->search('exten')[0]['label']);
-        self::assertSame('Extensions', $search->search('nebenst')[0]['label']);
+        self::assertSame('Users and extensions', $search->search('exten')[0]['label']);
+        self::assertSame('Users and extensions', $search->search('nebenst')[0]['label']);
         self::assertSame('Pages', $search->search('exten')[0]['group']);
     }
 

@@ -8,7 +8,7 @@ $hash = $row['avatar_hash'] ?? null;
 ?>
 <div class="avatar-field">
     <?php if ($row !== null && $hash !== null && $hash !== '') : ?>
-        <img class="avatar" src="/users/avatar?id=<?= e($row['id']) ?>&amp;v=<?= e(substr((string) $hash, 0, 12)) ?>"
+        <img class="avatar" src="/users/avatar?id=<?= e($row['avatar_user_id'] ?? $row['id']) ?>&amp;v=<?= e(substr((string) $hash, 0, 12)) ?>"
              alt="<?= e(t('Profilbild')) ?>" width="96" height="96" data-avatar-preview>
     <?php else : ?>
         <img class="avatar" alt="" width="96" height="96" data-avatar-preview hidden>

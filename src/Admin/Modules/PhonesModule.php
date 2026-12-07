@@ -635,11 +635,21 @@ final class PhonesModule extends Module
 
     public function prefill(Request $request): array
     {
+        $values = [];
+        // „Tischtelefon hinzufügen“ beim Benutzer
+        $extension = $request->query('extension_id');
+        if (ctype_digit($extension)) {
+            $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM extensions WHERE id = ?');
+            $stmt->execute([(int) $extension]);
+            if ((int) $stmt->fetchColumn() === 1) {
+                $values['extension_id'] = $extension;
+            }
+        }
         $mac = strtolower((string) preg_replace('/[^0-9A-Fa-f]/', '', $request->query('mac')));
         if (strlen($mac) !== 12) {
-            return [];
+            return $values;
         }
-        $values = ['mac' => self::formatMac($mac)];
+        $values['mac'] = self::formatMac($mac);
         if (array_key_exists($request->query('vendor'), self::vendors())) {
             $values['vendor'] = $request->query('vendor');
         }

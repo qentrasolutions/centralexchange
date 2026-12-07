@@ -86,7 +86,7 @@ final class AdminWebTest extends DatabaseTestCase
         self::assertStringStartsWith('tx9_lang=en;', (string) $dashboard->header('Set-Cookie'));
         self::assertStringContainsString('<html lang="en" data-theme="light">', $dashboard->body);
         self::assertStringContainsString('System status', $dashboard->body);
-        self::assertStringContainsString('>Extensions<', $dashboard->body);
+        self::assertStringContainsString('>Users and extensions<', $dashboard->body);
         self::assertStringContainsString('id="tx9-i18n"', $dashboard->body);
         self::assertStringNotContainsString('>Systemstatus<', $dashboard->body);
 

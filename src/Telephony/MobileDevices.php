@@ -172,6 +172,25 @@ final class MobileDevices
     }
 
     /**
+     * Smartphones einer Nebenstelle (verbunden oder wartend, ohne gesperrte) mit Konto.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function forExtension(int $extensionId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT d.*, u.username FROM mobile_devices d LEFT JOIN users u ON u.id = d.user_id'
+                . ' WHERE d.extension_id = ? AND d.revoked_at IS NULL ORDER BY d.created_at, d.id',
+        );
+        $stmt->execute([$extensionId]);
+
+        return array_map(
+            static fn (array $row): array => self::publicRow($row) + ['username' => (string) ($row['username'] ?? '')],
+            $stmt->fetchAll(),
+        );
+    }
+
+    /**
      * Alle verbundenen und gesperrten Geräte für das Admin-Webinterface.
      *
      * @return list<array<string, mixed>>

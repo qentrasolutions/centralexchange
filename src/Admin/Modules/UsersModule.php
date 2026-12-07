@@ -33,7 +33,31 @@ final class UsersModule extends Module
 
     public function title(): string
     {
-        return t('Benutzerkonten');
+        return t('Anmeldekonten');
+    }
+
+    public function tabs(): array
+    {
+        return ExtensionsModule::listTabs();
+    }
+
+    public function rowLinks(array $row, User $user): array
+    {
+        return $row['extension_id'] !== null
+            ? [t('Als Benutzer öffnen') => '/extensions/edit?id=' . (int) $row['extension_id']]
+            : [];
+    }
+
+    public function formNotice(?array $row): string
+    {
+        if ($row === null || $row['extension_id'] === '') {
+            return '';
+        }
+
+        return t(
+            'Dieses Konto gehört zu einer Nebenstelle. Unter Benutzer lassen sich Konto und Nebenstelle gemeinsam '
+                . 'bearbeiten.',
+        );
     }
 
     public function singular(): string
@@ -54,8 +78,9 @@ final class UsersModule extends Module
     public function description(): string
     {
         return t(
-            'Konten für das Admin-Webinterface und den Benutzer-Webclient, mit Rolle, Nebenstelle, Profilbild und '
-                . 'Firmendaten. Die Rolle bestimmt, wer das Admin-Webinterface öffnen darf.',
+            'Alle Konten für das Admin-Webinterface und den Benutzer-Webclient, auch solche ohne Nebenstelle (z. B. '
+                . 'reine Administratoren). Konten mit Nebenstelle lassen sich auch unter Benutzer bearbeiten. Die '
+                . 'Rolle bestimmt, wer das Admin-Webinterface öffnen darf.',
         );
     }
 
@@ -185,7 +210,8 @@ final class UsersModule extends Module
         $sql = 'SELECT u.id, u.username, u.display_name, u.email, u.role, u.is_active, u.first_name, u.last_name,'
             . ' u.department, u.avatar_hash,'
             . ' (SELECT GROUP_CONCAT(e.number ORDER BY e.number SEPARATOR \', \') FROM extensions e'
-            . ' WHERE e.user_id = u.id) AS extension FROM users u';
+            . ' WHERE e.user_id = u.id) AS extension,'
+            . ' (SELECT MIN(e.id) FROM extensions e WHERE e.user_id = u.id) AS extension_id FROM users u';
         $params = [];
         $search = trim($search);
         if ($search !== '') {
@@ -263,7 +289,7 @@ final class UsersModule extends Module
                 );
             }
             if ($values['role'] !== Role::SystemAdmin->value || (int) $values['is_active'] !== 1) {
-                $this->assertOtherSystemAdmin((int) $existing['id']);
+                self::assertOtherSystemAdmin($this->pdo, (int) $existing['id']);
             }
         }
 
@@ -308,22 +334,22 @@ final class UsersModule extends Module
         if ($this->actor !== null && $this->actor->id === $id) {
             throw new InvalidArgumentException(t('Das eigene Konto kann nicht gelöscht werden.'));
         }
-        $this->assertOtherSystemAdmin($id);
+        self::assertOtherSystemAdmin($this->pdo, $id);
     }
 
     /**
      * Es muss immer ein aktiver Systemadministrator übrig bleiben.
      */
-    private function assertOtherSystemAdmin(int $id): void
+    public static function assertOtherSystemAdmin(PDO $pdo, int $id): void
     {
-        $stmt = $this->pdo->prepare(
+        $stmt = $pdo->prepare(
             "SELECT role = 'system_admin' AND is_active = 1 FROM users WHERE id = ?",
         );
         $stmt->execute([$id]);
         if ((int) $stmt->fetchColumn() !== 1) {
             return;
         }
-        $stmt = $this->pdo->prepare(
+        $stmt = $pdo->prepare(
             "SELECT COUNT(*) FROM users WHERE role = 'system_admin' AND is_active = 1 AND id <> ?",
         );
         $stmt->execute([$id]);
