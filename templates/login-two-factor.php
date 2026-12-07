@@ -16,10 +16,10 @@ $back = str_starts_with($action, '/app/') ? '/app/login' : '/login';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e(t('Bestätigung')) ?> · <?= e($appName) ?></title>
     <?= $view->partial('partials/favicon') ?>
-    <link rel="stylesheet" href="/assets/css/admin.css">
-    <link rel="stylesheet" href="/assets/css/modern-admin.css">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/admin.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/modern-admin.css')) ?>">
     <?= $view->partial('partials/theme-css') ?>
-    <script src="/assets/js/admin.js" defer></script>
+    <script src="<?= e(asset('/assets/js/admin.js')) ?>" defer></script>
 </head>
 <body class="login">
 <main class="login__card">

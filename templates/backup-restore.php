@@ -6,7 +6,7 @@
  * @var callable(): string $csrfToken
  */
 ?>
-<link rel="stylesheet" href="/assets/css/backup.css">
+<link rel="stylesheet" href="<?= e(asset('/assets/css/backup.css')) ?>">
 <h1 class="page-title"><?= e(t('Sicherung einspielen')) ?></h1>
 
 <?php if ($error !== null) : ?>

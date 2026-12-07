@@ -17,8 +17,8 @@ use Tx9\Import\ThreeCx\Importer;
 
 $pills = [Importer::NEW => 'ok', Importer::EXISTS => 'info', Importer::UNSUPPORTED => 'unknown'];
 ?>
-<link rel="stylesheet" href="/assets/css/import-3cx.css">
-<script src="/assets/js/import-3cx.js" defer></script>
+<link rel="stylesheet" href="<?= e(asset('/assets/css/import-3cx.css')) ?>">
+<script src="<?= e(asset('/assets/js/import-3cx.js')) ?>" defer></script>
 <h1 class="page-title"><?= e(t('Aus 3CX übernehmen')) ?></h1>
 <p><a href="/backup">← <?= e(t('Backup und Wiederherstellung')) ?></a></p>
 
