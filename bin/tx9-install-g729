@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# TX9 – G.729-Codec für Asterisk nachinstallieren (codec_g729.so)
+#
+# Die G.729-Patente sind abgelaufen, das Modul gehört aber nicht zu den
+# Asterisk-Paketen von Ubuntu und Debian. Dieses Skript baut es aus
+# asterisk-g72x (https://github.com/arkadijs/asterisk-g72x) mit der freien
+# Bibliothek bcg729 aus dem Paketarchiv und lädt es in Asterisk.
+#
+# Danach kann Asterisk G.729 umkodieren (z. B. Smartphone G.729 <-> Trunk G.711).
+# Einstellungen > Codecs zeigt G.729 dann als verfügbar.
+#
+# Aufruf:  sudo /opt/tx9/bin/tx9-install-g729
+# Optionen über Umgebungsvariablen:
+#   TX9_G72X_REF=<commit|tag>   Stand von asterisk-g72x (Standard: geprüfter Commit unten)
+#   TX9_SKIP_APT=1              Build-Pakete nicht installieren (schon vorhanden)
+#
+# Bei einem Asterisk-Update der Distribution muss das Modul neu gebaut werden
+# (das Skript einfach noch einmal aufrufen); install.sh mit --g729 tut das selbst.
+
+set -Eeuo pipefail
+
+REPO="https://github.com/arkadijs/asterisk-g72x.git"
+# Mit Asterisk 20.6 (Ubuntu 24.04) gebaut und geladen
+REF="${TX9_G72X_REF:-5106838f3aabf8fe09fa3780a8e9d3ed4c2a0063}"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "Bitte mit sudo bzw. als root aufrufen."
+command -v asterisk >/dev/null 2>&1 || die "Asterisk ist nicht installiert."
+
+if [ "${TX9_SKIP_APT:-0}" != "1" ]; then
+    say "Build-Pakete installieren (asterisk-dev, libbcg729-dev, autotools) …"
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get install -y -q --no-install-recommends \
+        build-essential autoconf automake libtool git ca-certificates \
+        asterisk-dev libbcg729-dev >/dev/null \
+        || die "Pakete konnten nicht installiert werden (libbcg729-dev oder asterisk-dev fehlt im Paketarchiv?)."
+fi
+
+# Modulverzeichnis von Asterisk (Debian/Ubuntu: /usr/lib/<arch>/asterisk/modules)
+MODDIR="$(asterisk -rx 'core show settings' 2>/dev/null | awk -F': *' '/Module directory/ {print $2}' | tr -d '[:space:]' || true)"
+if [ -z "$MODDIR" ] || [ ! -d "$MODDIR" ]; then
+    ALAW="$(find /usr/lib -name codec_alaw.so -path '*asterisk/modules*' -print -quit 2>/dev/null || true)"
+    MODDIR="${ALAW%/*}"
+fi
+[ -n "$MODDIR" ] && [ -d "$MODDIR" ] || die "Modulverzeichnis von Asterisk nicht gefunden."
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+say "asterisk-g72x holen ($REF) …"
+git -C "$WORK" init -q src
+git -C "$WORK/src" remote add origin "$REPO"
+git -C "$WORK/src" fetch -q --depth 1 origin "$REF" || die "asterisk-g72x konnte nicht geladen werden."
+git -C "$WORK/src" checkout -q FETCH_HEAD
+
+say "codec_g729 mit bcg729 bauen …"
+(
+    cd "$WORK/src"
+    ./autogen.sh
+    ./configure --with-bcg729 --with-asterisk-includes=/usr/include
+    make
+) >"$WORK/build.log" 2>&1 || { tail -n 30 "$WORK/build.log" >&2; die "Bauen fehlgeschlagen."; }
+
+SO="$(find "$WORK/src" -name 'codec_g729.so' -path '*/.libs/*' -print -quit)"
+[ -n "$SO" ] || die "codec_g729.so wurde nicht erzeugt."
+install -m 0644 "$SO" "$MODDIR/codec_g729.so"
+say "Installiert: $MODDIR/codec_g729.so"
+
+if asterisk -rx 'core show version' >/dev/null 2>&1; then
+    asterisk -rx 'module unload codec_g729.so' >/dev/null 2>&1 || true
+    asterisk -rx 'module load codec_g729.so' >/dev/null 2>&1 || true
+    if asterisk -rx 'module show like codec_g729' 2>/dev/null | grep -q 'codec_g729'; then
+        say "G.729 ist geladen:"
+        asterisk -rx 'core show translation paths g729' 2>/dev/null | head -n 6 || true
+    else
+        die "Modul installiert, aber Asterisk lädt es nicht (siehe /var/log/asterisk/messages)."
+    fi
+else
+    say "Asterisk läuft gerade nicht; das Modul wird beim nächsten Start geladen."
+fi

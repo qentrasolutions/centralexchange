@@ -12,6 +12,7 @@ use Tx9\Settings\SettingsRepository;
 use Tx9\Telephony\Destination;
 use Tx9\Telephony\ExtensionNumber;
 use Tx9\Telephony\FeatureCodes;
+use Tx9\Telephony\Codecs;
 use Tx9\Telephony\FollowMe;
 use Tx9\Telephony\InternalNumbers;
 use Tx9\Telephony\SecretGenerator;
@@ -106,6 +107,12 @@ final class ExtensionsModule extends Module
         $forward = t('Umleitungen');
         $followMe = t('Follow Me');
         $spy = t('Mithören, Flüstern, Aufschalten');
+        $codecSection = t('Codecs');
+        $codecHint = fn (string $type): string => t(
+            'Leer = Vorgabe aus Einstellungen > Codecs ({codecs}). Kürzel in Reihenfolge, z. B. g729,alaw. '
+                . 'Möglich: opus, g722, alaw, ulaw, g729, gsm, ilbc.',
+            ['codecs' => Codecs::labels($this->codecDefaults()->forType($type))],
+        );
 
         return $this->fields = [
             new Field('number', t('Nummer'), required: true, max: 6, section: $general, hint: t('Interne Kurzwahl')),
@@ -231,6 +238,24 @@ final class ExtensionsModule extends Module
                 hint: t('Verhindert, dass die Mailbox eines Handys den Anruf annimmt.')
             ),
             new Field('followme', t('Follow-Me-Ziele'), 'custom', section: $followMe, partial: 'followme'),
+            new Field(
+                'codecs',
+                t('Tischtelefon'),
+                max: 100,
+                section: $codecSection,
+                nullable: true,
+                placeholder: implode(',', $this->codecDefaults()->forType(Codecs::DESK)),
+                hint: $codecHint(Codecs::DESK),
+            ),
+            new Field(
+                'mobile_codecs',
+                t('Smartphone-App'),
+                max: 100,
+                section: $codecSection,
+                nullable: true,
+                placeholder: implode(',', $this->codecDefaults()->forType(Codecs::MOBILE)),
+                hint: $codecHint(Codecs::MOBILE),
+            ),
             new Field(
                 'spy_mode',
                 t('Darf bei anderen'),
@@ -365,6 +390,11 @@ final class ExtensionsModule extends Module
         if ($values['user_id'] !== null) {
             $values['user_id'] = (int) $values['user_id'];
         }
+        foreach (['codecs', 'mobile_codecs'] as $column) {
+            if ($values[$column] !== null) {
+                $values[$column] = implode(',', Codecs::parse((string) $values[$column], allowEmpty: true)) ?: null;
+            }
+        }
         if ($existing === null) {
             // Zufälliger Benutzername statt der Kurzwahl: SIP-Scanner probieren zuerst 100, 101 …
             $values['sip_username'] = $number . '-' . strtolower(substr(SecretGenerator::generate(16), 0, 6));
@@ -372,6 +402,14 @@ final class ExtensionsModule extends Module
         }
 
         return $values;
+    }
+
+    private ?Codecs $codecDefaults = null;
+
+    /** Codec-Vorgaben der Anlage, als Platzhalter und Hinweis im Formular */
+    private function codecDefaults(): Codecs
+    {
+        return $this->codecDefaults ??= Codecs::fromSettings((new SettingsRepository($this->pdo))->all());
     }
 
     // ----------------------------------------------- Follow Me und Gruppen

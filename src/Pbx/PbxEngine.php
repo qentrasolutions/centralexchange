@@ -106,4 +106,12 @@ interface PbxEngine
      * Steuert eine Konferenz: mute, unmute, kick (je Teilnehmer-Kanal), lock, unlock (ganzer Raum).
      */
     public function conferenceAction(string $room, string $action, string $channel = ''): void;
+
+    /**
+     * Welche dieser Module Asterisk geladen hat (z. B. codec_g729).
+     *
+     * @param list<string> $modules Modulnamen ohne .so
+     * @return array<string, bool>|null Name => geladen; null, wenn Asterisk nicht erreichbar ist
+     */
+    public function modulesLoaded(array $modules): ?array;
 }

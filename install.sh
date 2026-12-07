@@ -18,6 +18,8 @@
 #                      (auch: --jitsi=meet.firma.at; --no-jitsi = nicht fragen). Der Name
 #                      braucht einen DNS-Eintrag auf diesen Server. Ohne Angabe wird im
 #                      Terminal gefragt.
+#   TX9_G729=1          G.729-Codec für Asterisk mitbauen (auch: --g729), siehe bin/tx9-install-g729.
+#                      War er schon installiert, wird er bei jedem Update neu gebaut.
 #   Die früheren Namen CENX_DIR, CENX_SKIP_APT, CENX_LANG und CENX_JITSI gelten weiter.
 #
 # Update einer Installation aus der Zeit vor der Umbenennung (CENX): install.sh
@@ -52,6 +54,7 @@ for arg in "$@"; do
         --lang=*) TX9_LANG="${arg#--lang=}" ;;
         --jitsi=*) TX9_JITSI="${arg#--jitsi=}" ;;
         --no-jitsi) TX9_JITSI="-" ;;
+        --g729) TX9_G729=1 ;;
     esac
 done
 available_langs() {
@@ -443,6 +446,15 @@ for _ in $(seq 1 20); do
 done
 asterisk -rx 'core show version' >/dev/null 2>&1 || warn "$(msg asterisk_not_ready)"
 migrate_legacy_astdb
+
+# G.729 (codec_g729.so aus asterisk-g72x mit bcg729): auf Wunsch, und neu bauen, wenn es
+# schon installiert war, denn nach einem Asterisk-Update passt das alte Modul nicht mehr
+if [ "${TX9_G729:-0}" = "1" ] \
+    || [ -n "$(find /usr/lib -name codec_g729.so -path '*asterisk/modules*' -print -quit 2>/dev/null)" ]; then
+    say "$(msg step_g729)"
+    TX9_SKIP_APT="${TX9_SKIP_APT:-0}" "$TX9_DIR/bin/tx9-install-g729" >>"$LOG" 2>&1 \
+        || warn "$(msg g729_failed "$LOG")"
+fi
 
 # ---------------------------------------------------------------------------
 say "$(msg step_apache)"

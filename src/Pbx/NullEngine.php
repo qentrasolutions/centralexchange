@@ -102,4 +102,9 @@ final class NullEngine implements PbxEngine
     {
         throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
     }
+
+    public function modulesLoaded(array $modules): ?array
+    {
+        return null;
+    }
 }

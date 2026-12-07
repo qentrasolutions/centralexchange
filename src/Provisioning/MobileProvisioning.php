@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tx9\Provisioning;
 
+use Tx9\Telephony\Codecs;
+
 /**
  * Zugangsdaten für ein per QR-Code verbundenes Smartphone, in zwei Formaten:
  *
@@ -114,6 +116,8 @@ final class MobileProvisioning
             ];
         }
 
+        $sections += self::linphoneCodecs($account['codecs'] ?? []);
+
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
             . '<config xmlns="http://www.linphone.org/xsds/lpconfig.xsd"'
             . ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
@@ -157,6 +161,8 @@ final class MobileProvisioning
                 'srtp' => $account['srtp'] ? 'mandatory' : 'off',
                 // Ausweich-Knoten: dort mit denselben Zugangsdaten anmelden, wenn der eigene ausfällt
                 'fallback_proxies' => $backup === '' ? [] : [$backup . ':' . $account['port']],
+                // Asterisk-Namen in Reihenfolge (opus, g722, alaw, ulaw, g729 …)
+                'codecs' => array_values($account['codecs'] ?? []),
             ],
             'contacts' => [
                 'type' => 'carddav',
@@ -164,5 +170,38 @@ final class MobileProvisioning
                 'realm' => $account['carddav_realm'],
             ],
         ];
+    }
+
+    /**
+     * Linphone: Abschnitte audio_codec_N in Reihenfolge, gewählte Codecs ein, die
+     * übrigen bekannten aus. Linphone ordnet sie über MIME-Typ, Takt und Kanäle zu.
+     * Leere Liste = Werkseinstellung von Linphone.
+     *
+     * @param list<string> $codecs
+     * @return array<string, array<string, string>>
+     */
+    private static function linphoneCodecs(array $codecs): array
+    {
+        if ($codecs === []) {
+            return [];
+        }
+        $order = array_values(array_intersect($codecs, array_keys(Codecs::CATALOG)));
+        foreach (array_keys(Codecs::CATALOG) as $codec) {
+            if (!in_array($codec, $order, true)) {
+                $order[] = $codec;
+            }
+        }
+        $sections = [];
+        foreach ($order as $i => $codec) {
+            [$mime, $rate, $channels] = Codecs::CATALOG[$codec]['linphone'];
+            $sections['audio_codec_' . $i] = [
+                'mime' => $mime,
+                'rate' => (string) $rate,
+                'channels' => (string) $channels,
+                'enabled' => in_array($codec, $codecs, true) ? '1' : '0',
+            ];
+        }
+
+        return $sections;
     }
 }

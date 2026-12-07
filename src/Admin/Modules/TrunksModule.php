@@ -110,7 +110,10 @@ final class TrunksModule extends Module
                 default: 'alaw,g722,opus',
                 max: 128,
                 section: $connection,
-                hint: t('In Reihenfolge, durch Komma getrennt')
+                hint: t(
+                    'In Reihenfolge, durch Komma getrennt. Welche Codecs Asterisk umkodieren kann '
+                        . 'und wo umkodiert wird, zeigt Einstellungen > Codecs.',
+                )
             ),
             new Field(
                 'srtp',

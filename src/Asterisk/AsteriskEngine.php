@@ -388,6 +388,23 @@ final class AsteriskEngine implements PbxEngine
         $this->expectSuccess($actions[$action], $fields);
     }
 
+    public function modulesLoaded(array $modules): ?array
+    {
+        try {
+            $this->ami->connect();
+            $out = [];
+            foreach ($modules as $module) {
+                // ModuleCheck antwortet mit Success (und Version), wenn das Modul geladen ist
+                $response = $this->ami->action('ModuleCheck', ['Module' => $module]);
+                $out[$module] = ($response['Response'] ?? '') === 'Success';
+            }
+
+            return $out;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     /**
      * @param array<string, string> $fields
      */

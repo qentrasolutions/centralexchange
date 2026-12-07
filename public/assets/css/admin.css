@@ -140,6 +140,14 @@ form.topbar__item, .topbar__design { margin: 0; }
 .content { flex: 1; min-width: 0; padding: 1.5rem; }
 .site-footer { padding: 0.75rem 1.5rem 1rem; text-align: center; font-size: 0.8rem; color: var(--tx9-muted); }
 .feature-codes tbody th { text-transform: none; letter-spacing: 0; font-size: 0.9rem; color: inherit; font-weight: 500; }
+.codec-type { margin: 0 0 1rem; }
+.codec-type > .muted { margin: 0 0 0.5rem; }
+.codec-type__mode { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-bottom: 0.5rem; }
+.codec-type:has(input[value="inherit"]:checked) .codec-list { opacity: 0.45; }
+.codec-type__effective { margin: 0.5rem 0 0; font-size: 0.85rem; }
+.codec-list .pill { padding: 0 0.4rem; }
+.codec-table tbody th { text-transform: none; letter-spacing: 0; font-size: 0.9rem; color: inherit; font-weight: 500; }
+.codec-matrix .pill { white-space: normal; }
 .feature-codes__input { width: 7rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .page-title { font-size: 1.4rem; margin-bottom: 1rem; }
 

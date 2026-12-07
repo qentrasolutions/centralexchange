@@ -129,4 +129,20 @@ final class FakeEngine implements PbxEngine
     {
         $this->actions[] = ['action' => 'Confbridge', 'room' => $room, 'do' => $action, 'channel' => $channel];
     }
+
+    /** @var array<string, bool>|null geladene Module; null = Asterisk nicht erreichbar */
+    public ?array $modules = ['codec_alaw' => true, 'codec_ulaw' => true, 'codec_g722' => true, 'codec_opus' => true];
+
+    public function modulesLoaded(array $modules): ?array
+    {
+        if ($this->modules === null) {
+            return null;
+        }
+        $out = [];
+        foreach ($modules as $module) {
+            $out[$module] = $this->modules[$module] ?? false;
+        }
+
+        return $out;
+    }
 }

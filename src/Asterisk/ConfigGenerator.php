@@ -6,6 +6,7 @@ namespace Tx9\Asterisk;
 
 use Tx9\Network\Cidr;
 use Tx9\Network\NetworkSettings;
+use Tx9\Telephony\Codecs;
 use Tx9\Telephony\ExtensionNumber;
 use Tx9\Telephony\FeatureCodes;
 use Tx9\Mail\MailSettings;
@@ -60,6 +61,9 @@ final class ConfigGenerator
 
     private bool $tls = false;
 
+    /** Codecs je Gerätetyp (Einstellungen > Codecs) */
+    private Codecs $codecs;
+
     /** @var list<array<string, mixed>> Durchwahlblöcke, deren Durchwahl als Anrufer-ID dient */
     private array $callerIdBlocks = [];
 
@@ -85,6 +89,7 @@ final class ConfigGenerator
             $byId[(int) $ext['id']] = $ext;
         }
         $data ??= new PbxData();
+        $this->codecs = Codecs::fromSettings($settings);
         $this->tls = ($settings['tls_cert_file'] ?? '') !== '' && ($settings['tls_key_file'] ?? '') !== '';
         $this->features = new FeatureGenerator($data, $byId, $settings);
         $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
@@ -221,7 +226,7 @@ final class ConfigGenerator
                 'type' => 'endpoint',
                 'context' => 'tx9-internal',
                 'disallow' => 'all',
-                'allow' => 'g722,alaw,ulaw',
+                'allow' => implode(',', $this->codecs->desk($ext)),
                 'auth' => $name . '-auth',
                 'aors' => $name,
                 'callerid' => "\"{$display}\" <{$number}>",
@@ -398,7 +403,8 @@ final class ConfigGenerator
             'type' => 'endpoint',
             'context' => $phoneEndpoint['context'],
             'disallow' => 'all',
-            'allow' => 'opus,g722,alaw,ulaw',
+            // Nur browsertaugliche Codecs (Opus, G.722, G.711), siehe Codecs::webrtcSafe()
+            'allow' => implode(',', $this->codecs->webrtc()),
             'auth' => $name . '-auth',
             'aors' => $name,
             'callerid' => $phoneEndpoint['callerid'],
@@ -452,7 +458,7 @@ final class ConfigGenerator
     {
         $name = self::mobileEndpointName($ext, (int) $device['id']);
         $endpoint = array_merge($phoneEndpoint, [
-            'allow' => 'opus,g722,alaw,ulaw',
+            'allow' => implode(',', $this->codecs->mobile($ext)),
             'auth' => $name . '-auth',
             'aors' => $name,
         ]);
