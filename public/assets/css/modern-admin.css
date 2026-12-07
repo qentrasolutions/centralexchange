@@ -244,7 +244,7 @@
 [data-design="modern"] .login .login__lang a,
 [data-design="modern"] body.login > p a { color: var(--tx9-chrome-strong); }
 
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
     [data-design="modern"] .content { padding: 1.25rem 1rem; }
     [data-design="modern"] .page-title { font-size: 1.6rem; }
     [data-design="modern"] .card { padding: 1.1rem 1.1rem; }

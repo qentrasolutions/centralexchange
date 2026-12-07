@@ -424,6 +424,10 @@ return [
     'ausgehend' => 'outbound',
     'intern' => 'internal',
     'Anzeigen' => 'Show',
+    'Zeitraum: {from} bis {to}' => 'Period: {from} to {to}',
+    'Richtung: {value}' => 'Direction: {value}',
+    'Ergebnis: {value}' => 'Result: {value}',
+    'Suche: {value}' => 'Search: {value}',
     'Zurzeit wird nichts aufgezeichnet. Aufzeichnung lässt sich je Nebenstelle, Warteschlange oder Trunk einschalten.'
         => 'Nothing is being recorded at the moment. Recording can be switched on per extension, queue or trunk.',
     'Jedes Anhören, Herunterladen und Löschen wird im Revisionsprotokoll festgehalten.'
