@@ -80,6 +80,15 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertStringContainsString('https://001565aabbcc:' . $secret . '@pbx.example.at/provision/phonebook-yealink.xml', $config->body);
         // Telefonbücher erscheinen unter der Taste „Verzeichnis“
         self::assertStringContainsString('directory_setting.remote_phone_book.enable = 1', $config->body);
+        self::assertStringContainsString('directory_setting.url = https://pbx.example.at/provision/favorite_setting.xml', $config->body);
+        self::assertStringContainsString('super_search.url = https://pbx.example.at/provision/super_search.xml', $config->body);
+        // Die Vorlagen enthalten nichts Geheimes und kommen ohne Zugang
+        $favorites = $this->get('/provision/favorite_setting.xml');
+        self::assertSame(200, $favorites->status);
+        self::assertStringContainsString('id_name="remotedirectory" display_name="Externes Telefonbuch" priority="1" enable="1"', $favorites->body);
+        $search = $this->get('/provision/super_search.xml');
+        self::assertSame(200, $search->status);
+        self::assertStringContainsString('id_name="remote_directory_search"', $search->body);
         // Telefonbücher gibt es über den Erstzugang nicht
         self::assertSame(403, $this->get('/provision/phonebook-yealink.xml', $shared)->status);
 

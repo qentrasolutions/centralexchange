@@ -172,6 +172,8 @@ final class RedirectServicesTest extends TestCase
     {
         self::assertSame(['type' => 'config', 'vendor' => 'yealink', 'mac' => '001565aabbcc'], Provisioning::route('001565AABBCC.cfg'));
         self::assertSame(['type' => 'phonebook', 'vendor' => 'yealink', 'mac' => null], Provisioning::route('phonebook-yealink.xml'));
+        self::assertSame(['type' => 'template', 'vendor' => 'favorite', 'mac' => null], Provisioning::route('favorite_setting.xml'));
+        self::assertSame(['type' => 'template', 'vendor' => 'super_search', 'mac' => null], Provisioning::route('super_search.xml'));
         self::assertSame('grandstream', Provisioning::route('cfg000b82aabbcc')['vendor'] ?? null);
         self::assertSame('common', Provisioning::route('y000000000000.cfg')['type'] ?? null);
         self::assertNull(Provisioning::route('../etc/passwd'));

@@ -43,6 +43,8 @@ use PDO;
  *   /provision/phonebook-yealink-<mac>.xml   persönliches Telefonbuch (Yealink, zweites Telefonbuch)
  *   /provision/phonebook-snom-<mac>.xml      Firma und persönlich (Snom kennt nur eines)
  *   /provision/pb-<mac>/phonebook.xml        Firma und persönlich (Grandstream)
+ *   /provision/favorite_setting.xml, super_search.xml
+ *                                 Yealink-Vorlagen für Verzeichnisliste und Suche (ohne Zugang)
  *
  * Telefone, die eine Konfiguration abrufen, aber nicht angelegt sind,
  * erscheinen im Webinterface unter „Unbekannte Telefone“.
@@ -169,6 +171,13 @@ final class Provisioning
             $this->discover($route['mac'], $route['vendor'], $request);
         }
 
+        if ($route !== null && $route['type'] === 'template') {
+            // Verzeichnis-Vorlagen für Yealink: gleich für alle Telefone, ohne Geheimnisse
+            return self::xml($route['vendor'] === 'favorite'
+                ? Phonebook::yealinkDirectorySetting()
+                : Phonebook::yealinkSuperSearch());
+        }
+
         $credentials = $request->basicAuth();
         $self = $credentials === null ? null : $this->authenticatePhone($credentials[0], $credentials[1]);
         $shared = $credentials !== null && $self === null && $this->isSharedAccess($credentials[0], $credentials[1]);
@@ -268,7 +277,7 @@ final class Provisioning
      * Welche Datei ist gemeint?
      *
      * @return array{type: string, vendor: string, mac: string|null}|null
-     *   type: config, phonebook (mac null = Firmentelefonbuch) oder common
+     *   type: config, phonebook (mac null = Firmentelefonbuch), template oder common
      */
     public static function route(string $file): ?array
     {
@@ -279,6 +288,8 @@ final class Provisioning
             '/^phonebook-yealink-([0-9a-f]{12})\.xml$/i' => ['phonebook', 'yealink'],
             '/^phonebook-snom-([0-9a-f]{12})\.xml$/i' => ['phonebook', 'snom'],
             '/^pb-([0-9a-f]{12})\/phonebook\.xml$/i' => ['phonebook', 'grandstream'],
+            '/^favorite_setting\.xml$/' => ['template', 'favorite'],
+            '/^super_search\.xml$/' => ['template', 'super_search'],
             '/^y0{12}\.cfg$/' => ['common', 'yealink'],
             '/^([0-9a-f]{12})\.cfg$/i' => ['config', 'yealink'],
             '/^snom[^0-9a-f]*([0-9a-f]{12})\.xml$/i' => ['config', 'snom'],
