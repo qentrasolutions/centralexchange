@@ -42,12 +42,12 @@ $nav = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="<?= e($appName) ?>">
-    <link rel="stylesheet" href="/assets/css/webclient.css">
-    <link rel="stylesheet" href="/assets/css/modern-webclient.css">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/webclient.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/modern-webclient.css')) ?>">
     <?= $view->partial('partials/theme-css') ?>
-    <script src="/assets/vendor/sipjs/sip-0.21.2.min.js" defer></script>
-    <script src="/assets/js/meet.js" defer></script>
-    <script src="/assets/js/webclient.js" defer></script>
+    <script src="<?= e(asset('/assets/vendor/sipjs/sip-0.21.2.min.js')) ?>" defer></script>
+    <script src="<?= e(asset('/assets/js/meet.js')) ?>" defer></script>
+    <script src="<?= e(asset('/assets/js/webclient.js')) ?>" defer></script>
     <?php if ($translator->messages() !== []) : ?>
         <script type="application/json" id="tx9-i18n"><?= json_encode(
             $translator->messages(),

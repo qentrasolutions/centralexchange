@@ -12,7 +12,7 @@
  * @var callable(): string $csrfToken
  */
 ?>
-<link rel="stylesheet" href="/assets/css/backup.css">
+<link rel="stylesheet" href="<?= e(asset('/assets/css/backup.css')) ?>">
 <h1 class="page-title"><?= e($title) ?>: <?= e($spec['label']) ?></h1>
 
 <?php if ($error !== null) : ?>

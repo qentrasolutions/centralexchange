@@ -17,8 +17,8 @@ $currentIndex = $currentStep === 'done' ? count($keys) : (int) array_search($cur
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e(t('Einrichtung')) ?> · <?= e($appName) ?></title>
     <?= $view->partial('partials/favicon') ?>
-    <link rel="stylesheet" href="/assets/css/admin.css">
-    <script src="/assets/js/admin.js" defer></script>
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/admin.css')) ?>">
+    <script src="<?= e(asset('/assets/js/admin.js')) ?>" defer></script>
 </head>
 <body class="installer">
 <header class="topbar">
