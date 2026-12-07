@@ -23,10 +23,10 @@
     <meta name="csrf-token" content="<?= e($csrfToken()) ?>">
     <title><?= e($title) ?> · <?= e($appName) ?></title>
     <?= $view->partial('partials/favicon') ?>
-    <link rel="stylesheet" href="/assets/css/admin.css">
-    <link rel="stylesheet" href="/assets/css/modern-admin.css">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/admin.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/modern-admin.css')) ?>">
     <?= $view->partial('partials/theme-css') ?>
-    <script src="/assets/js/admin.js" defer></script>
+    <script src="<?= e(asset('/assets/js/admin.js')) ?>" defer></script>
     <?php if ($translator->messages() !== []) : ?>
         <script type="application/json" id="tx9-i18n"><?= json_encode(
             $translator->messages(),

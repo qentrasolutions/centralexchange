@@ -46,8 +46,8 @@ $triggers = [
     'cli' => t('Kommandozeile'),
 ];
 ?>
-<link rel="stylesheet" href="/assets/css/backup.css">
-<script src="/assets/js/backup.js" defer></script>
+<link rel="stylesheet" href="<?= e(asset('/assets/css/backup.css')) ?>">
+<script src="<?= e(asset('/assets/js/backup.js')) ?>" defer></script>
 <h1 class="page-title"><?= e(t('Backup und Wiederherstellung')) ?></h1>
 
 <?php if ($notice !== null) : ?>

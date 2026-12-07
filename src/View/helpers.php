@@ -11,6 +11,25 @@ if (!function_exists('e')) {
     }
 }
 
+if (!function_exists('asset')) {
+    /**
+     * Adresse einer Datei unter public/ mit Versionsangabe (?v=…), damit
+     * Browser nach einem Update die neuen Stylesheets und Skripte laden statt
+     * veralteter Kopien aus ihrem Zwischenspeicher.
+     */
+    function asset(string $path): string
+    {
+        static $versions = [];
+        if (!isset($versions[$path])) {
+            $file = dirname(__DIR__, 2) . '/public' . $path;
+            $stat = is_file($file) ? @stat($file) : false;
+            $versions[$path] = $stat === false ? '' : substr(md5($stat['mtime'] . '-' . $stat['size']), 0, 10);
+        }
+
+        return $versions[$path] === '' ? $path : $path . '?v=' . $versions[$path];
+    }
+}
+
 if (!function_exists('format_bytes')) {
     function format_bytes(int|float|null $bytes): string
     {

@@ -21,8 +21,8 @@
     <meta name="robots" content="noindex">
     <title><?= e($meeting['title'] ?? t('Videokonferenz')) ?> · <?= e($appName) ?></title>
     <?= $view->partial('partials/favicon') ?>
-    <link rel="stylesheet" href="/assets/css/admin.css">
-    <link rel="stylesheet" href="/assets/css/meet.css">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/admin.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/meet.css')) ?>">
 </head>
 <body class="login">
 <main class="login__card">

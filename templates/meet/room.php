@@ -20,13 +20,13 @@
     <title><?= e($meeting['title']) ?> · <?= e($appName) ?></title>
     <?= $view->partial('partials/favicon') ?>
     <link rel="preconnect" href="<?= e($jitsiBase) ?>">
-    <link rel="stylesheet" href="/assets/css/admin.css">
-    <link rel="stylesheet" href="/assets/css/meet.css">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/admin.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('/assets/css/meet.css')) ?>">
     <script type="application/json" id="tx9-meet"><?= json_encode(
         $join,
         JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
     ) ?></script>
-    <script src="/assets/js/meet.js" defer></script>
+    <script src="<?= e(asset('/assets/js/meet.js')) ?>" defer></script>
 </head>
 <body class="meet">
 <header class="meet__bar">
