@@ -145,8 +145,13 @@ final class PhoneConfig
             'remote_phonebook.data.2.url = '
                 . self::line($this->phonebookBase . 'phonebook-yealink-' . $this->mac . '.xml'),
             'remote_phonebook.data.2.name = Persönlich',
+            // Rufnummernanzeige aus dem Telefonbuch bei eingehenden Anrufen
             'features.remote_phonebook.enable = 1',
             'features.remote_phonebook.flash_time = 3600',
+            // Ohne diese Zeilen sind die Telefonbücher zwar eingetragen, erscheinen aber
+            // auf vielen Modellen (z. B. T46G, T4x mit V81) nicht unter der Taste „Verzeichnis“.
+            'directory_setting.remote_phone_book.enable = 1',
+            'search_in_dialing.remote_phone_book.enable = 1',
             'features.pickup.group_pickup_enable = 1',
             'features.pickup.group_pickup_code = ' . $this->pickupCode,
             'features.pickup.direct_pickup_enable = 1',
