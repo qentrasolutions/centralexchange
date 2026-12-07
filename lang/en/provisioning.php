@@ -113,7 +113,7 @@ return [
         . 'mehr und sieht nur seine eigene Konfiguration.'
         => 'On its first fetch every phone gets its own credentials. After that it no longer needs the '
         . 'enrollment access and only sees its own configuration.',
-    'Erstzugang für neue Telefone' => 'Enrollment access for new phones',
+    'Erstzugang neues Telefon' => 'Enrollment access for a new phone',
     'offen bis {time} UTC' => 'open until {time} UTC',
     'Der Erstzugang liefert nur Telefonen eine Konfiguration, die hier angelegt sind und sich noch nie mit '
         . 'eigenem Zugang gemeldet haben. Er schließt sich nach 24 Stunden von selbst.'

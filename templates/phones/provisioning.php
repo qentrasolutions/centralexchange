@@ -41,7 +41,7 @@ $pill = static fn (bool $on): string => '<span class="pill pill--' . ($on ? 'ok'
 
 <section class="card">
     <div class="card__head">
-        <h2><?= e(t('Erstzugang für neue Telefone')) ?></h2>
+        <h2><?= e(t('Erstzugang neues Telefon')) ?></h2>
         <?php if ($access['open_until'] !== '') : ?>
             <span class="pill pill--warning"><?= e(t('offen bis {time} UTC', ['time' => $access['open_until']])) ?></span>
         <?php else : ?>
