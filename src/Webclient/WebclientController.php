@@ -328,6 +328,7 @@ final class WebclientController
             'members' => $members,
             'presence' => $this->presenceOf($user),
             'parked' => $ext === null ? [] : $this->team->parked(),
+            'emergency' => $ext === null ? [] : $this->team->emergencyCalls((int) $ext['id']),
             'counters' => [
                 'missed' => $missed,
                 'voicemail' => $voicemail,

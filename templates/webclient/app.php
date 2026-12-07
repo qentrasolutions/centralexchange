@@ -166,6 +166,7 @@ $nav = [
         <div class="wc-toolbar__extra" data-toolbar-extra></div>
     </div>
     <div class="wc-banner" data-banner hidden></div>
+    <div class="wc-emergency" data-emergency hidden aria-label="<?= e(t('Notrufe')) ?>"></div>
     <div class="wc-parked" data-parked hidden aria-label="<?= e(t('Geparkte Anrufe')) ?>"></div>
     <section class="wc-view" data-view-root aria-live="polite"></section>
     <?= $view->partial('partials/footer', ['class' => 'wc-footer']) ?>

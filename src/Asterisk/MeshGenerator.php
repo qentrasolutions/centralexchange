@@ -6,7 +6,6 @@ namespace Tx9\Asterisk;
 
 use Tx9\Mesh\MeshService;
 use Tx9\Mesh\MeshSettings;
-use Tx9\Telephony\ExtensionNumber;
 
 /**
  * Asterisk-Konfiguration für den Knotenverbund (Lastenheft M-KNO).
@@ -227,7 +226,7 @@ final class MeshGenerator
 
         // Gäste (Geräte eines ausgefallenen Knotens): intern, Verbund und Notruf über die Trunks hier
         $out .= "[tx9-from-guest]\n";
-        foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
+        foreach ($this->data->emergencyNumbers() as $emergency) {
             $out .= "exten => {$emergency},1,Goto(tx9-emergency,{$emergency},1)\n";
             $out .= "exten => {$this->outboundPrefix}{$emergency},1,Goto(tx9-emergency,{$emergency},1)\n";
         }

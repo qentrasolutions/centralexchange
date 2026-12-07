@@ -333,6 +333,46 @@ final class AsteriskEngine implements PbxEngine
         return $calls;
     }
 
+    public function emergencyCalls(): array
+    {
+        try {
+            $this->ami->connect();
+            $items = $this->ami->listAction('CoreShowChannels');
+        } catch (Throwable) {
+            return [];
+        }
+        $calls = [];
+        foreach ($items as $item) {
+            if (($item['Event'] ?? '') !== 'CoreShowChannel' || ($item['Context'] ?? '') !== 'tx9-emergency') {
+                continue;
+            }
+            $channel = (string) ($item['Channel'] ?? '');
+            // Die Rufnummer ist dann schon die für die Leitstelle; die Nebenstelle steht in einer Variablen
+            try {
+                $extension = (string) ($this->ami->action('Getvar', [
+                    'Channel' => $channel,
+                    'Variable' => 'TX9_EXTENSION',
+                ])['Value'] ?? '');
+            } catch (Throwable) {
+                $extension = '';
+            }
+            $duration = 0;
+            if (preg_match('/^(\d+):(\d{2}):(\d{2})$/', (string) ($item['Duration'] ?? ''), $m)) {
+                $duration = (int) $m[1] * 3600 + (int) $m[2] * 60 + (int) $m[3];
+            }
+            $caller = (string) ($item['CallerIDNum'] ?? '');
+            $calls[] = [
+                'number' => (string) ($item['Exten'] ?? ''),
+                'extension' => preg_match('/^[0-9]+$/', $extension) ? $extension : '',
+                'caller' => $caller === '<unknown>' ? '' : $caller,
+                'duration' => $duration,
+                'uniqueid' => (string) ($item['Uniqueid'] ?? ''),
+            ];
+        }
+
+        return $calls;
+    }
+
     public function conferences(): array
     {
         try {

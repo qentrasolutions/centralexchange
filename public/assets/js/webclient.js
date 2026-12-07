@@ -110,7 +110,8 @@
         close: 'M6 6l12 12M18 6L6 18',
         filter: 'M3 4h18l-7 8.5V19l-4 2v-8.5z',
         chevron: 'M6 9l6 6 6-6',
-        check: 'M5 12.5l4.5 4.5L19 7'
+        check: 'M5 12.5l4.5 4.5L19 7',
+        alert: 'M12 3l10 18H2zM12 10v5M12 18h.01'
     };
 
     function icon(name) {
@@ -1249,6 +1250,31 @@
                         phone.call(c.space, t('Geparkt: {who}', { who: who }));
                     }
                 })));
+        });
+    }
+
+    // Notrufe: rote Leiste, solange jemand eine Notrufnummer gewählt hat, die
+    // diese Nebenstelle melden soll (Admin > Ausgehende Regeln > Notrufnummern)
+    var emergencyEl = $('[data-emergency]');
+    var emergencySeen = {};
+    function renderEmergency(calls) {
+        if (!emergencyEl) {
+            return;
+        }
+        emergencyEl.textContent = '';
+        emergencyEl.hidden = !calls || calls.length === 0;
+        (calls || []).forEach(function (c) {
+            var text = t('Notruf {number} {label}: {who}', { number: c.number, label: c.label, who: c.who });
+            emergencyEl.appendChild(h('div', { class: 'wc-emergency__call', role: 'alert' },
+                icon('alert'),
+                h('strong', { text: text }),
+                h('span', { class: 'wc-emergency__time', text: duration(c.duration) })));
+            if (c.id && !emergencySeen[c.id]) {
+                emergencySeen[c.id] = true;
+                notify(t('Notruf {number} {label}', { number: c.number, label: c.label }),
+                    t('{who} hat den Notruf gewählt.', { who: c.who }), null,
+                    { tag: 'tx9-emergency-' + c.id, vibrate: [800, 200, 800, 200, 800] });
+            }
         });
     }
 
@@ -2645,6 +2671,7 @@
             state.presence = data.presence;
             state.counters = data.counters;
             renderParked(data.parked);
+            renderEmergency(data.emergency);
             renderMe();
             renderBadges();
             renderTeam();

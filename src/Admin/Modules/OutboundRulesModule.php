@@ -68,6 +68,7 @@ final class OutboundRulesModule extends Module
         return [
             '/outbound-rules' => t('Wegewahl'),
             '/call-restrictions' => t('Beschränkungen'),
+            '/emergency-numbers' => t('Notrufnummern'),
         ];
     }
 

@@ -149,6 +149,62 @@ final class Team
     }
 
     /**
+     * Laufende Notrufe, die diese Nebenstelle sehen soll (Ausgehende Regeln >
+     * Notrufnummern > Meldung im Webclient), mit Name der Notrufnummer und
+     * des Anrufers.
+     *
+     * @return list<array{number: string, label: string, who: string, extension: string, duration: int, id: string}>
+     */
+    public function emergencyCalls(int $extensionId): array
+    {
+        $calls = $this->cached(
+            (string) preg_replace('/\.json$/', '', $this->cacheFile) . '-emergency.json',
+            fn (): array => $this->engine->emergencyCalls(),
+        );
+        if ($calls === []) {
+            return [];
+        }
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT e.number, e.name FROM emergency_numbers e'
+                . ' JOIN emergency_number_notify n ON n.emergency_number_id = e.id'
+                . ' WHERE n.extension_id = ? AND e.notify = 1',
+            );
+            $stmt->execute([$extensionId]);
+            $watched = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        } catch (\PDOException) {
+            return [];
+        }
+        $out = [];
+        foreach ($calls as $call) {
+            $number = (string) ($call['number'] ?? '');
+            if (!isset($watched[$number])) {
+                continue;
+            }
+            $extension = (string) ($call['extension'] ?? '');
+            $who = $extension !== '' ? $extension : (string) ($call['caller'] ?? '');
+            if ($extension !== '') {
+                $stmt = $this->pdo->prepare('SELECT display_name FROM extensions WHERE number = ?');
+                $stmt->execute([$extension]);
+                $name = $stmt->fetchColumn();
+                if (is_string($name) && $name !== '') {
+                    $who = $name . ' (' . $extension . ')';
+                }
+            }
+            $out[] = [
+                'number' => $number,
+                'label' => (string) $watched[$number],
+                'who' => $who !== '' ? $who : t('unbekannt'),
+                'extension' => $extension,
+                'duration' => (int) ($call['duration'] ?? 0),
+                'id' => (string) ($call['uniqueid'] ?? ''),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * @param callable(): array<mixed> $load
      * @return array<mixed>
      */

@@ -42,7 +42,7 @@ final class InternalNumbers
                 t('Eine interne Nummer hat 2 bis 6 Ziffern und beginnt nicht mit 0.'),
             );
         }
-        if (in_array($number, ExtensionNumber::EMERGENCY_NUMBERS, true)) {
+        if (in_array($number, EmergencyNumbers::numbers($this->pdo), true)) {
             throw new InvalidArgumentException(
                 t('{number} ist eine Notrufnummer.', ['number' => $number]),
             );
@@ -101,8 +101,8 @@ final class InternalNumbers
                 t('Die Parknummer darf nicht zwischen den Parkpositionen liegen.'),
             );
         }
-        foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
-            if ((int) $emergency >= $first && (int) $emergency <= $last) {
+        foreach (EmergencyNumbers::numbers($this->pdo) as $emergency) {
+            if (strlen($emergency) === strlen($start) && (int) $emergency >= $first && (int) $emergency <= $last) {
                 throw new InvalidArgumentException(t('{number} ist eine Notrufnummer.', ['number' => $emergency]));
             }
         }
@@ -135,6 +135,34 @@ final class InternalNumbers
         }
 
         return $start;
+    }
+
+    /**
+     * Eine Notrufnummer darf keine interne Nummer überdecken (Nebenstelle,
+     * Gruppe, Parkposition …), sonst wäre diese nicht mehr erreichbar.
+     */
+    public function assertNotInternal(string $number): void
+    {
+        foreach (self::SOURCES as $table => $column) {
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM {$table} WHERE {$column} = ?");
+            $stmt->execute([$number]);
+            if ((int) $stmt->fetchColumn() > 0) {
+                throw new InvalidArgumentException(
+                    t('Die Nummer {number} ist schon intern vergeben.', ['number' => $number]),
+                );
+            }
+        }
+        foreach ($this->parkingRanges(null) as $range) {
+            if (
+                strlen($number) === strlen((string) $range['start'])
+                && (int) $number >= $range['start'] && (int) $number <= $range['end']
+            ) {
+                throw new InvalidArgumentException(t(
+                    'Die Nummer {number} ist eine Parkposition von „{name}“.',
+                    ['number' => $number, 'name' => $range['name']],
+                ));
+            }
+        }
     }
 
     /**
