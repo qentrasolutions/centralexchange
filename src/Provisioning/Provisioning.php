@@ -449,6 +449,9 @@ final class Provisioning
 
     private function render(string $mac, string $vendor, string $host): ?string
     {
+        if ($vendor === 'generic') {
+            return null; // Telefone anderer Marken werden von Hand eingerichtet
+        }
         $stmt = $this->pdo->prepare(
             'SELECT p.*, e.number, e.display_name, e.sip_username, e.sip_secret, e.enabled AS ext_enabled,'
             . ' e.codecs AS ext_codecs'

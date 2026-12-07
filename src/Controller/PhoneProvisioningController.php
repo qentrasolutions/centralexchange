@@ -212,6 +212,33 @@ final class PhoneProvisioningController
         return Response::redirect($back);
     }
 
+    /**
+     * Verbindung aller Telefone umstellen (Telefone > Verschlüsselung): TLS mit
+     * SRTP oder zurück auf UDP/TCP. Für eine Auswahl gibt es die Sammelaktion.
+     */
+    public function transport(Request $request, User $user): Response
+    {
+        if (!$this->phones->canEdit($user)) {
+            return ModuleController::forbidden();
+        }
+        $transport = $request->input('transport');
+        $ids = array_map('intval', $this->pdo->query('SELECT id FROM phones ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+        try {
+            $notice = $this->phones->setTransport($ids, $transport);
+        } catch (InvalidArgumentException $e) {
+            $this->modules->setFlash(null, $ids === [] ? t('Noch keine Telefone angelegt.') : $e->getMessage());
+
+            return Response::redirect('/phones');
+        }
+        $this->log($user, $request, 'phone.transport_all', 'phone', 'all', [
+            'transport' => $transport,
+            'count' => count($ids),
+        ]);
+        $this->modules->apply($this->phones, $notice);
+
+        return Response::redirect('/phones');
+    }
+
     /** Telefon beim Redirection-Dienst des Herstellers eintragen (oder erneut eintragen). */
     public function redirect(Request $request, User $user): Response
     {

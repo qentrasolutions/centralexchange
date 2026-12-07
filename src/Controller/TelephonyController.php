@@ -250,6 +250,9 @@ final class TelephonyController
         }
         $id = (int) $request->query('id');
         $phone = $this->phones->find($id);
+        if ($phone !== null && $phone['vendor'] === PhonesModule::GENERIC) {
+            return $this->genericPhone($request, $user, $phone);
+        }
         $content = $this->provisioning->preview($id, (string) $request->header('Host'));
         if ($phone === null || $content === null) {
             return Response::redirect('/phones');
@@ -270,6 +273,48 @@ final class TelephonyController
             'content' => $content,
             'access' => $this->provisioning->phoneAccess($id, (string) $request->header('Host')),
             'enrollment' => $this->provisioning->access((string) $request->header('Host')),
+        ] + $this->modules->flash(), 'layout'));
+    }
+
+    /**
+     * Telefon anderer Marke: keine erzeugte Datei, sondern alles, was von Hand
+     * ins Telefon gehört (Server, Port, Verbindung, Zugangsdaten, SRTP, Codecs).
+     *
+     * @param array<string, mixed> $phone
+     */
+    private function genericPhone(Request $request, User $user, array $phone): Response
+    {
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'phone.config_viewed',
+            'phone',
+            (string) $phone['id'],
+            [],
+            $request->clientIp(),
+        );
+        $extension = null;
+        $srtp = false;
+        if ($phone['extension_id'] !== null) {
+            $extension = $this->extensions->find((int) $phone['extension_id']);
+            // SRTP-Pflicht wie in Asterisk: Zertifikat da und alle Telefone der Nebenstelle über TLS
+            $stmt = $this->pdo->prepare("SELECT MIN(transport = 'tls') FROM phones WHERE extension_id = ?");
+            $stmt->execute([(int) $phone['extension_id']]);
+            $srtp = $this->phones->tlsAvailable() && (int) $stmt->fetchColumn() === 1;
+        }
+        [$sipPort, $tlsPort] = $this->provisioning->sipPorts();
+
+        return new Response($this->view->render('phones/manual', [
+            'title' => t('Einrichtung'),
+            'phone' => $phone,
+            'extension' => $extension,
+            'host' => $this->provisioning->host((string) $request->header('Host')),
+            'port' => $phone['transport'] === 'tls' ? $tlsPort : $sipPort,
+            'srtp' => $srtp,
+            'tlsAvailable' => $this->phones->tlsAvailable(),
+            'codecs' => $this->provisioning->codecs()->desk(['codecs' => $extension['codecs'] ?? null]),
+            'voicemailCode' => FeatureCodes::fromSettings((new SettingsRepository($this->pdo))->all())
+                ->get(FeatureCodes::VOICEMAIL),
         ] + $this->modules->flash(), 'layout'));
     }
 

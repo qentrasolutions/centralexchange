@@ -542,7 +542,7 @@ final class Kernel
 
         $extensions = new ExtensionsModule($pdo);
         $contacts = new ContactsModule($pdo);
-        $phones = new PhonesModule($pdo, $engine, $provisioning, $redirector);
+        $phones = new PhonesModule($pdo, $engine, $provisioning, $redirector, $configurator->tlsAvailable(...));
         $prompts = new PromptsModule(
             $pdo,
             new AudioFile(),
@@ -590,6 +590,7 @@ final class Kernel
         $this->router->post('/phones/provisioning', $this->admin($phonePages->save(...)));
         $this->router->post('/phones/enrollment', $this->admin($phonePages->enrollment(...)));
         $this->router->post('/phones/resync', $this->admin($phonePages->resync(...)));
+        $this->router->post('/phones/transport', $this->admin($phonePages->transport(...)));
         $this->router->post('/phones/redirect', $this->admin($phonePages->redirect(...)));
         $this->router->post('/phones/secret', $this->admin($phonePages->newSecret(...)));
         $this->router->post('/phones/discoveries/dismiss', $this->admin($phonePages->dismissDiscovery(...)));

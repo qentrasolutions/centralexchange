@@ -620,12 +620,15 @@ final class Importer
                 if (strlen($mac) !== 12) {
                     $status = self::UNSUPPORTED;
                     $notes[] = t('Ungültige MAC-Adresse.');
-                } elseif ($vendor === null) {
-                    $status = self::UNSUPPORTED;
-                    $notes[] = t('TX9 provisioniert Yealink, Snom und Grandstream; dieses Telefon bitte von Hand '
-                        . 'einrichten.');
                 } elseif ($this->exists('phones', 'mac', $mac)) {
                     $status = self::EXISTS;
+                } elseif ($vendor === null) {
+                    // Andere Marke: als generisches Telefon übernehmen, Zugangsdaten unter „Einrichtung“
+                    $vendor = 'generic';
+                    $notes[] = t('TX9 provisioniert Yealink, Snom und Grandstream; dieses Telefon bitte von Hand '
+                        . 'einrichten.');
+                    $notes[] = t('Wird als generisches Telefon angelegt. Server und Zugangsdaten stehen unter '
+                        . 'Telefone > Einrichtung.');
                 } else {
                     $notes[] = t('Funktionstasten (BLF) und Einstellungen aus 3CX werden nicht übernommen.');
                     $notes[] = t('Telefon auf die Provisionierungsadresse von TX9 umstellen (Werkseinstellungen '

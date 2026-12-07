@@ -283,6 +283,115 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertStringContainsString('Client-ID und Secret', $this->get('/phones/config?id=' . $id)->body);
     }
 
+    public function testGenericPhonesShowManualSetupInsteadOfAConfiguration(): void
+    {
+        $this->login();
+        $form = $this->get('/phones/edit')->body;
+        self::assertStringContainsString('value="generic"', $form);
+        self::assertStringContainsString('Generisch / andere Marke', $form);
+
+        $saved = $this->post('/phones/save', [
+            'mac' => '00:04:F2:11:22:33',
+            'vendor' => 'generic',
+            'model' => 'VVX 450',
+            'label' => 'Lager Poly',
+            'extension_id' => (string) $this->extension,
+            'transport' => 'udp',
+            'blf_keys' => '',
+            'serial_number' => '',
+        ]);
+        self::assertSame(303, $saved->status, $saved->body);
+        $id = (int) $this->pdo()->query("SELECT id FROM phones WHERE vendor = 'generic'")->fetchColumn();
+        self::assertGreaterThan(0, $id);
+
+        $list = $this->get('/phones')->body;
+        self::assertStringContainsString('&quot;Modell&quot;:&quot;VVX 450&quot;', $list);
+        self::assertStringContainsString('von Hand', $list);
+        self::assertStringContainsString('Einrichtung', $list);
+
+        $page = $this->get('/phones/config?id=' . $id);
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('SIP-Konto im Telefon eintragen', $page->body);
+        self::assertStringContainsString('<code>pbx.example.at</code>', $page->body);
+        self::assertStringContainsString('<code>5060</code>', $page->body);
+        self::assertStringContainsString('<code>e103</code>', $page->body);
+        self::assertStringContainsString('<code>sip-geheim</code>', $page->body);
+        self::assertStringNotContainsString('Erzeugte Konfiguration', $page->body);
+
+        // TX9 liefert keine Datei aus, auch nicht unter einer Hersteller-Adresse
+        $this->post('/phones/enrollment', ['action' => 'open']);
+        $shared = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('prov:pw-123')];
+        self::assertNotSame(200, $this->get('/provision/0004f2112233.cfg', $shared)->status);
+        // Neu laden per NOTIFY gilt nur für provisionierte Telefone
+        $this->post('/phones/bulk', ['action' => 'resync', 'ids' => [(string) $id]]);
+        self::assertSame([], $this->engine->actions);
+    }
+
+    public function testSwitchMarkedOrAllPhonesToTls(): void
+    {
+        $a = $this->addPhone('001565aabbcc');
+        $b = $this->addPhone('000413aabbcc', null, 'snom');
+        $this->pdo()->exec(
+            "INSERT INTO extensions (number, display_name, sip_username, sip_secret) VALUES ('104', 'Hof', 'e104', 'x')",
+        );
+        $g = $this->addPhone('0004f2112233', (int) $this->pdo()->lastInsertId(), 'generic');
+        $this->engine->contacts = [['endpoint' => 'e103', 'status' => 'Reachable', 'uri' => '', 'address' => '',
+            'user_agent' => '', 'rtt_ms' => 3]];
+        $this->login();
+
+        // Ohne Zertifikat kein TLS
+        $this->post('/phones/bulk', ['action' => 'transport_tls', 'ids' => [(string) $a]]);
+        self::assertStringContainsString('Ohne Zertifikat bietet TX9 kein SIP über TLS an', $this->get('/phones')->body);
+        self::assertSame(0, (int) $this->pdo()->query("SELECT COUNT(*) FROM phones WHERE transport = 'tls'")
+            ->fetchColumn());
+        $edit = $this->post('/phones/save', [
+            'id' => (string) $a, 'mac' => '00:15:65:AA:BB:CC', 'vendor' => 'yealink', 'model' => '', 'label' => '',
+            'extension_id' => (string) $this->extension, 'transport' => 'tls', 'blf_keys' => '', 'serial_number' => '',
+        ]);
+        self::assertStringContainsString('Ohne Zertifikat', $edit->body);
+
+        file_put_contents($this->dir . '/fullchain.pem', 'cert');
+        file_put_contents($this->dir . '/privkey.pem', 'key');
+        $page = $this->get('/phones')->body;
+        self::assertStringContainsString('Verschlüsselung (TLS)', $page);
+        self::assertStringContainsString('Auf TLS umstellen (verschlüsselt)', $page);
+        self::assertStringContainsString('<strong data-tls-desk>0</strong>', $page);
+
+        // Auswahl: das Telefon der Nebenstelle 103 lädt neu, SRTP wird Pflicht
+        $this->post('/phones/bulk', ['action' => 'transport_tls', 'ids' => [(string) $a]]);
+        self::assertSame('tls', $this->pdo()->query("SELECT transport FROM phones WHERE id = {$a}")->fetchColumn());
+        self::assertSame('udp', $this->pdo()->query("SELECT transport FROM phones WHERE id = {$b}")->fetchColumn());
+        self::assertSame(
+            [['action' => 'PJSIPNotify', 'endpoint' => 'e103', 'event' => 'check-sync;reboot=false']],
+            $this->engine->actions,
+        );
+        $page = $this->get('/phones')->body;
+        self::assertStringContainsString('1 Telefon(e) auf TLS (verschlüsselt) umgestellt.', $page);
+        self::assertStringContainsString('<strong data-tls-desk>1</strong>', $page);
+        $pjsip = (string) file_get_contents($this->dir . '/asterisk/pjsip.conf');
+        self::assertMatchesRegularExpression('/\[e103\][^\[]*media_encryption=sdes/s', $pjsip);
+        self::assertStringContainsString('transport_type = 2', $this->get('/phones/config?id=' . $a)->body);
+
+        // Alle: auch das generische Telefon, mit Hinweis zum Umstellen von Hand
+        $this->post('/phones/transport', ['transport' => 'tls']);
+        self::assertSame(3, (int) $this->pdo()->query("SELECT COUNT(*) FROM phones WHERE transport = 'tls'")
+            ->fetchColumn());
+        $page = $this->get('/phones')->body;
+        self::assertStringContainsString('2 Telefon(e) auf TLS (verschlüsselt) umgestellt.', $page);
+        self::assertStringContainsString('1 generische(s) Telefon(e) bitte von Hand umstellen', $page);
+        self::assertStringContainsString('<code>5061</code>', $this->get('/phones/config?id=' . $g)->body);
+
+        // Und zurück
+        $this->post('/phones/transport', ['transport' => 'udp']);
+        self::assertSame(0, (int) $this->pdo()->query("SELECT COUNT(*) FROM phones WHERE transport = 'tls'")
+            ->fetchColumn());
+        $pjsip = (string) file_get_contents($this->dir . '/asterisk/pjsip.conf');
+        self::assertDoesNotMatchRegularExpression('/\[e103\][^\[]*media_encryption=sdes/s', $pjsip);
+        self::assertSame(2, (int) $this->pdo()->query(
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'phone.transport_all'",
+        )->fetchColumn());
+    }
+
     private function addPhone(string $mac, ?int $extension = -1, string $vendor = 'yealink'): int
     {
         $stmt = $this->pdo()->prepare('INSERT INTO phones (mac, vendor, extension_id) VALUES (?, ?, ?)');
