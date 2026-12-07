@@ -12,7 +12,7 @@ final class NativeSession implements Session
             return;
         }
 
-        session_name('CXSESSID');
+        session_name('TX9SESSID'); // früher CXSESSID: nach dem Update einmal neu anmelden
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',
