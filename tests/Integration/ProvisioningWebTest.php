@@ -78,6 +78,8 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertStringContainsString('static.auto_provision.server.username = 001565aabbcc', $config->body);
         self::assertStringContainsString('static.auto_provision.server.password = ' . $secret, $config->body);
         self::assertStringContainsString('https://001565aabbcc:' . $secret . '@pbx.example.at/provision/phonebook-yealink.xml', $config->body);
+        // Telefonbücher erscheinen unter der Taste „Verzeichnis“
+        self::assertStringContainsString('directory_setting.remote_phone_book.enable = 1', $config->body);
         // Telefonbücher gibt es über den Erstzugang nicht
         self::assertSame(403, $this->get('/provision/phonebook-yealink.xml', $shared)->status);
 
