@@ -44,6 +44,7 @@ use Tx9\Mail\MailQueue;
 use Tx9\Meet\JitsiSettings;
 use Tx9\Meet\MeetController;
 use Tx9\Meet\Meetings;
+use Tx9\Dashboard\DashboardLayout;
 use Tx9\Dashboard\DashboardService;
 use Tx9\Dashboard\SystemMetrics;
 use Tx9\Event\EventLog;
@@ -201,12 +202,21 @@ final class Kernel
             return;
         }
 
+        $configurator = AsteriskFactory::configurator($config, $pdo, $engine);
         $dashboard = new DashboardController(
-            new DashboardService($pdo, $metrics ?? new SystemMetrics(), $engine, $events),
+            new DashboardService(
+                $pdo,
+                $metrics ?? new SystemMetrics(),
+                $engine,
+                $events,
+                null,
+                static fn (): bool => $configurator->tlsAvailable(),
+            ),
             $events,
             $audit,
             $session,
             $this->view,
+            new DashboardLayout($pdo),
         );
         $authController = new AuthController($this->auth, $this->csrf, $this->view);
         $account = new AccountController(
@@ -219,7 +229,6 @@ final class Kernel
         );
         $settings = new SettingsController($this->twoFactor, $audit, $this->view);
         $system ??= new SudoRunner((string) ($config['system_helper'] ?? SudoRunner::DEFAULT_HELPER));
-        $configurator = AsteriskFactory::configurator($config, $pdo, $engine);
         $network = new NetworkController(
             new SettingsRepository($pdo),
             $configurator,
@@ -245,6 +254,7 @@ final class Kernel
         $this->router->post('/logout', $authController->logout(...));
         $this->router->get('/', $this->admin($dashboard->show(...)));
         $this->router->get('/api/dashboard', $this->admin($dashboard->api(...)));
+        $this->router->post('/api/dashboard/layout', $this->admin($dashboard->saveLayout(...)));
         $this->router->post('/events/clear', $this->admin($dashboard->clearEvents(...)));
         $this->router->get('/account', $this->admin(
             static fn (Request $r, User $u): Response => $account->show($r, $u),

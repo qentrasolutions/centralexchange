@@ -768,6 +768,305 @@
 }());
 
 /*
+ * Dashboard anpassen: Kacheln je Konto anordnen, ein- und ausblenden und in der
+ * Breite einstellen. Verschieben per Ziehen am Griff (Maus, Stift, Finger über
+ * Pointer Events), mit den Pfeiltasten am Griff oder mit den Knöpfen ‹ und ›.
+ * Jede Änderung wird nach kurzer Pause unter /api/dashboard/layout gespeichert.
+ */
+(function () {
+    'use strict';
+
+    var dashboard = document.querySelector('[data-dashboard]');
+    var editButton = document.querySelector('[data-dashboard-edit]');
+    var editor = document.querySelector('[data-dashboard-editor]');
+    if (!dashboard || !editButton || !editor) {
+        return;
+    }
+    var t = window.tx9T || function (text) { return text; };
+    var csrf = dashboard.getAttribute('data-csrf') || '';
+    var statusLine = editor.querySelector('[data-dashboard-status]');
+    var SIZES = ['third', 'half', 'two-thirds', 'full'];
+    var editing = false;
+    var saveTimer = null;
+
+    function tiles() {
+        return Array.prototype.filter.call(dashboard.children, function (el) {
+            return el.hasAttribute('data-tile');
+        });
+    }
+
+    function visibleTiles() {
+        return tiles().filter(function (tile) { return !tile.hidden; });
+    }
+
+    function title(tile) {
+        return tile.getAttribute('data-tile-title') || '';
+    }
+
+    function announce(text) {
+        if (!statusLine) {
+            return;
+        }
+        statusLine.textContent = '';
+        window.setTimeout(function () { statusLine.textContent = text; }, 50);
+    }
+
+    function announcePosition(tile) {
+        var list = visibleTiles();
+        announce(t('{title}: Position {n} von {total}', {
+            title: title(tile), n: list.indexOf(tile) + 1, total: list.length
+        }));
+    }
+
+    function layout() {
+        return tiles().map(function (tile) {
+            return { id: tile.getAttribute('data-tile'), visible: !tile.hidden, size: tile.getAttribute('data-size') };
+        });
+    }
+
+    function send(fields) {
+        var body = new URLSearchParams();
+        body.append('_csrf', csrf);
+        Object.keys(fields).forEach(function (key) { body.append(key, fields[key]); });
+        return fetch('/api/dashboard/layout', {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'X-CSRF-Token': csrf },
+            credentials: 'same-origin',
+            body: body
+        }).then(function (response) {
+            if (!response.ok) {
+                throw new Error(String(response.status));
+            }
+            return response.json();
+        }).catch(function () {
+            announce(t('Die Anordnung konnte nicht gespeichert werden.'));
+            return null;
+        });
+    }
+
+    function save() {
+        window.clearTimeout(saveTimer);
+        saveTimer = window.setTimeout(function () {
+            send({ layout: JSON.stringify(layout()) });
+        }, 400);
+    }
+
+    function setSize(tile, size) {
+        if (SIZES.indexOf(size) < 0) {
+            return;
+        }
+        SIZES.forEach(function (s) { tile.classList.remove('tile--' + s); });
+        tile.classList.add('tile--' + size);
+        tile.setAttribute('data-size', size);
+        var select = tile.querySelector('[data-tile-size]');
+        if (select) {
+            select.value = size;
+        }
+    }
+
+    function setVisible(tile, visible) {
+        tile.hidden = !visible;
+        var box = editor.querySelector('[data-tile-toggle="' + tile.getAttribute('data-tile') + '"]');
+        if (box) {
+            box.checked = visible;
+        }
+    }
+
+    // Kachel unter den sichtbaren um delta Plätze verschieben (Home/End: ganz nach vorne/hinten)
+    function move(tile, delta) {
+        var list = visibleTiles();
+        var from = list.indexOf(tile);
+        var to = Math.max(0, Math.min(list.length - 1, from + delta));
+        if (from < 0 || from === to) {
+            return false;
+        }
+        var target = list[to];
+        var focused = document.activeElement;
+        dashboard.insertBefore(tile, delta < 0 ? target : target.nextSibling);
+        if (focused && tile.contains(focused)) {
+            focused.focus({ preventScroll: true });
+            focused.scrollIntoView({ block: 'nearest' });
+        }
+        announcePosition(tile);
+        save();
+        return true;
+    }
+
+    // Reihenfolge, Sichtbarkeit und Breite aus einer Anordnung übernehmen
+    function apply(items) {
+        var byId = {};
+        tiles().forEach(function (tile) { byId[tile.getAttribute('data-tile')] = tile; });
+        items.forEach(function (item) {
+            var tile = byId[item.id];
+            if (tile) {
+                dashboard.appendChild(tile);
+                setVisible(tile, !!item.visible);
+                setSize(tile, item.size);
+            }
+        });
+        // Häkchen in der Reihenfolge der Kacheln
+        var list = editor.querySelector('.dashboard-editor__tiles');
+        items.forEach(function (item) {
+            var box = editor.querySelector('[data-tile-toggle="' + item.id + '"]');
+            if (box && list) {
+                list.appendChild(box.closest('label'));
+            }
+        });
+    }
+
+    function setEditing(on) {
+        editing = on;
+        dashboard.classList.toggle('is-editing', on);
+        editor.hidden = !on;
+        editButton.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var label = editButton.querySelector('[data-dashboard-edit-label]');
+        if (label) {
+            label.textContent = editButton.getAttribute(on ? 'data-label-done' : 'data-label-edit');
+        }
+        tiles().forEach(function (tile) {
+            var tools = tile.querySelector('[data-tile-tools]');
+            if (tools) {
+                tools.hidden = !on;
+            }
+        });
+    }
+
+    editButton.addEventListener('click', function () {
+        setEditing(!editing);
+        if (editing) {
+            editor.scrollIntoView({ block: 'nearest' });
+        }
+    });
+    editor.querySelector('[data-dashboard-done]').addEventListener('click', function () {
+        setEditing(false);
+        editButton.focus();
+    });
+    editor.querySelector('[data-dashboard-reset]').addEventListener('click', function () {
+        window.clearTimeout(saveTimer);
+        send({ reset: '1' }).then(function (data) {
+            if (data && data.layout) {
+                apply(data.layout);
+                announce(t('Standard-Anordnung wiederhergestellt.'));
+            }
+        });
+    });
+    editor.addEventListener('change', function (event) {
+        var box = event.target.closest('[data-tile-toggle]');
+        if (!box) {
+            return;
+        }
+        var tile = dashboard.querySelector('[data-tile="' + box.getAttribute('data-tile-toggle') + '"]');
+        if (tile) {
+            setVisible(tile, box.checked);
+            announce(t(box.checked ? '{title} eingeblendet' : '{title} ausgeblendet', { title: title(tile) }));
+            save();
+        }
+    });
+
+    dashboard.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-tile-move], [data-tile-hide]');
+        if (!button || !editing) {
+            return;
+        }
+        var tile = button.closest('[data-tile]');
+        if (button.hasAttribute('data-tile-move')) {
+            move(tile, parseInt(button.getAttribute('data-tile-move'), 10));
+            return;
+        }
+        setVisible(tile, false);
+        announce(t('{title} ausgeblendet', { title: title(tile) }));
+        save();
+        // Fokus nicht verlieren: zum Häkchen der Kachel, dort lässt sie sich wieder einblenden
+        var box = editor.querySelector('[data-tile-toggle="' + tile.getAttribute('data-tile') + '"]');
+        if (box) {
+            box.focus();
+        }
+    });
+    dashboard.addEventListener('change', function (event) {
+        var select = event.target.closest('[data-tile-size]');
+        if (select) {
+            setSize(select.closest('[data-tile]'), select.value);
+            save();
+        }
+    });
+
+    // Tastatur am Griff
+    dashboard.addEventListener('keydown', function (event) {
+        var grip = event.target.closest('[data-tile-grip]');
+        if (!grip) {
+            return;
+        }
+        var tile = grip.closest('[data-tile]');
+        var keys = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1, Home: -1000, End: 1000 };
+        if (Object.prototype.hasOwnProperty.call(keys, event.key)) {
+            event.preventDefault();
+            move(tile, keys[event.key]);
+        }
+    });
+
+    // Ziehen am Griff: Die Kachel wandert beim Ziehen mit, die anderen rücken nach
+    var drag = null;
+    dashboard.addEventListener('pointerdown', function (event) {
+        var grip = event.target.closest('[data-tile-grip]');
+        if (!grip || !editing || (event.pointerType === 'mouse' && event.button !== 0)) {
+            return;
+        }
+        event.preventDefault();
+        var tile = grip.closest('[data-tile]');
+        drag = { tile: tile, grip: grip, pointer: event.pointerId, start: layout().map(function (i) { return i.id; }).join() };
+        grip.setPointerCapture(event.pointerId);
+        tile.classList.add('is-dragging');
+        dashboard.classList.add('is-dragging');
+        grip.focus({ preventScroll: true });
+    });
+    dashboard.addEventListener('pointermove', function (event) {
+        if (!drag || event.pointerId !== drag.pointer) {
+            return;
+        }
+        // Am Rand des Fensters mitrollen (Smartphone)
+        var edge = 60;
+        if (event.clientY < edge) {
+            window.scrollBy(0, -12);
+        } else if (event.clientY > window.innerHeight - edge) {
+            window.scrollBy(0, 12);
+        }
+        var el = document.elementFromPoint(event.clientX, event.clientY);
+        var over = el && el.closest ? el.closest('[data-tile]') : null;
+        if (!over || over === drag.tile || over.parentNode !== dashboard) {
+            return;
+        }
+        var box = over.getBoundingClientRect();
+        // Breite Kacheln (eigene Zeile): oben/unten entscheidet, sonst links/rechts
+        var wide = box.width > dashboard.getBoundingClientRect().width * 0.6;
+        var after = wide ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2;
+        var reference = after ? over.nextSibling : over;
+        if (reference === drag.tile || drag.tile.nextSibling === reference) {
+            return;
+        }
+        dashboard.insertBefore(drag.tile, reference);
+    });
+    function endDrag(event) {
+        if (!drag || event.pointerId !== drag.pointer) {
+            return;
+        }
+        var tile = drag.tile;
+        var changed = layout().map(function (i) { return i.id; }).join() !== drag.start;
+        if (drag.grip.hasPointerCapture && drag.grip.hasPointerCapture(event.pointerId)) {
+            drag.grip.releasePointerCapture(event.pointerId);
+        }
+        tile.classList.remove('is-dragging');
+        dashboard.classList.remove('is-dragging');
+        drag = null;
+        if (changed) {
+            announcePosition(tile);
+            save();
+        }
+    }
+    dashboard.addEventListener('pointerup', endDrag);
+    dashboard.addEventListener('pointercancel', endDrag);
+}());
+
+/*
  * Ansagen im Browser aufnehmen (Sprachmenü > Ansagen und Wartemusik).
  * Das Mikrofon wird als PCM mitgeschnitten, auf 8 kHz mono heruntergerechnet
  * und als WAV (16 bit) in das Dateifeld gelegt. So braucht der Server kein

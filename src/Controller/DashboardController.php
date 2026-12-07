@@ -6,6 +6,7 @@ namespace Tx9\Controller;
 
 use Tx9\Audit\AuditLogger;
 use Tx9\Auth\User;
+use Tx9\Dashboard\DashboardLayout;
 use Tx9\Dashboard\DashboardService;
 use Tx9\Event\EventLog;
 use Tx9\Event\Severity;
@@ -24,6 +25,7 @@ final class DashboardController
         private readonly AuditLogger $audit,
         private readonly Session $session,
         private readonly View $view,
+        private readonly DashboardLayout $layouts,
     ) {
     }
 
@@ -33,6 +35,7 @@ final class DashboardController
             'title' => t('Dashboard'),
             'snapshot' => $this->snapshot(),
             'events' => $this->events->latest(50),
+            'layout' => $this->layouts->forUser($user->id),
         ], 'layout'));
     }
 
@@ -49,8 +52,30 @@ final class DashboardController
             'widgets' => [
                 'phones' => $this->view->partial('partials/health-phones', ['phones' => $snapshot['health']['phones']]),
                 'nodes' => $this->view->partial('partials/health-nodes', ['nodes' => $snapshot['health']['nodes']]),
+                'tls' => $this->view->partial('partials/health-tls', ['tls' => $snapshot['health']['tls']]),
             ],
         ]);
+    }
+
+    /**
+     * Anordnung der Kacheln speichern (Formularfeld „layout“ als JSON) oder mit
+     * „reset“ auf den Standard zurücksetzen. Antwortet mit der gespeicherten Anordnung.
+     */
+    public function saveLayout(Request $request, User $user): Response
+    {
+        if ($request->input('reset') === '1') {
+            return Response::json(['layout' => $this->layouts->reset($user->id)]);
+        }
+        try {
+            $tiles = json_decode($request->input('layout'), true, 4, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return Response::json(['error' => t('Ungültige Anordnung.')], 422);
+        }
+        if (!is_array($tiles) || !array_is_list($tiles)) {
+            return Response::json(['error' => t('Ungültige Anordnung.')], 422);
+        }
+
+        return Response::json(['layout' => $this->layouts->save($user->id, $tiles)]);
     }
 
     public function clearEvents(Request $request, User $user): Response

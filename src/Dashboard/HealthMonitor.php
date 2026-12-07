@@ -130,12 +130,23 @@ final class HealthMonitor
                     'user_agent' => (string) $contact['user_agent'],
                 ];
             }
+            // Verschlüsselt angemeldet, wenn alle Kontakte des Geräts TLS oder WSS nutzen
+            $secure = $known[$endpoint]['kind'] === 'web' || self::secureContact((string) ($contact['uri'] ?? ''));
+            $byEndpoint[$endpoint]['secure'] = ($previous['secure'] ?? true) && $secure;
         }
 
         $counts = ['reachable' => 0, 'unknown' => 0, 'unreachable' => 0];
+        $byKind = [];
+        foreach (['phone', 'mobile', 'web', 'guest'] as $kind) {
+            $byKind[$kind] = ['registered' => 0, 'encrypted' => 0];
+        }
         $unreachable = [];
         foreach ($byEndpoint as $endpoint => $device) {
             $counts[$device['state']]++;
+            $kind = $known[$endpoint]['kind'];
+            $byKind[$kind]['registered']++;
+            $byKind[$kind]['encrypted'] += $device['secure'] ? 1 : 0;
+            unset($device['secure']);
             if ($device['state'] === 'unreachable') {
                 $unreachable[$endpoint] = $device + $known[$endpoint] + ['endpoint' => $endpoint];
             }
@@ -157,7 +168,18 @@ final class HealthMonitor
             'unknown' => $counts['unknown'],
             'unreachable' => $counts['unreachable'],
             'devices' => $devices,
+            'by_kind' => $byKind,
         ];
+    }
+
+    /**
+     * Kontakt über SIP-TLS (sips: oder transport=tls) oder einen WebSocket.
+     * WebSockets nimmt nur Apache per HTTPS an (/ws), daher zählt auch „ws“.
+     */
+    public static function secureContact(string $uri): bool
+    {
+        return stripos($uri, 'sips:') === 0
+            || preg_match('/;transport=(tls|wss?)(;|>|$)/i', $uri) === 1;
     }
 
     /**

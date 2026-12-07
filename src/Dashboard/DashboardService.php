@@ -23,6 +23,7 @@ final class DashboardService
         private readonly PbxEngine $engine,
         private readonly EventLog $events,
         private ?HealthMonitor $health = null,
+        private readonly ?\Closure $tlsAvailable = null,
     ) {
         $this->health ??= new HealthMonitor($pdo, $engine);
     }
@@ -42,6 +43,12 @@ final class DashboardService
         $maxCalls = (int) ($settings['max_concurrent_calls'] ?? 0);
 
         $services = ['webinterface' => true, 'datenbank' => true] + $engine->services;
+        $health = $this->health->snapshot($settings, $engine->connected);
+        $health['tls'] = (new EncryptionStatus($this->pdo))->snapshot(
+            $this->tlsAvailable(),
+            $engine->connected,
+            $health['phones']['by_kind'],
+        );
 
         return [
             'generated_at' => gmdate('c'),
@@ -73,9 +80,17 @@ final class DashboardService
                 'max_concurrent_calls' => $maxCalls,
                 'outbound_rules' => null,
             ],
-            'health' => $this->health->snapshot($settings, $engine->connected),
+            'health' => $health,
             '_cpu_sample' => $cpu['sample'],
         ];
+    }
+
+    /**
+     * SIP über TLS gibt es nur mit eingesetztem Zertifikat (wie in transports.conf).
+     */
+    private function tlsAvailable(): bool
+    {
+        return $this->tlsAvailable !== null && ($this->tlsAvailable)() === true;
     }
 
     /**
