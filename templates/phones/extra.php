@@ -9,6 +9,7 @@
  * @var array<string, string> $extensionNames
  * @var bool $connected
  * @var list<array<string, mixed>> $mobileDevices
+ * @var array{tls_available: bool, desk: int, desk_tls: int, generic: int, generic_tls: int, mobile: int}|null $encryption
  */
 $revokedCount = count(array_filter($mobileDevices, static fn (array $d): bool => $d['state'] === 'revoked'));
 ?>
@@ -32,6 +33,57 @@ $revokedCount = count(array_filter($mobileDevices, static fn (array $d): bool =>
             <a class="button" href="/phones/provisioning"><?= e(t('Provisionierung')) ?></a>
             <button type="submit" class="button"><?= e(t('Alle Telefone neu laden')) ?></button>
         </form>
+    </section>
+<?php endif; ?>
+
+<?php if ($encryption !== null) : ?>
+    <section class="card" id="encryption">
+        <div class="card__head">
+            <h2><?= e(t('Verschlüsselung (TLS)')) ?></h2>
+            <?php if ($encryption['tls_available']) : ?>
+                <span class="pill pill--ok"><?= e(t('Zertifikat vorhanden')) ?></span>
+            <?php else : ?>
+                <span class="pill pill--warning"><?= e(t('kein Zertifikat')) ?></span>
+            <?php endif; ?>
+        </div>
+        <p class="muted"><?= e(t('Über TLS sind Anmeldung und Gespräche verschlüsselt (SRTP, Pflicht). Die Telefone müssen dem Zertifikat von TX9 vertrauen; nach dem Umstellen holen angemeldete Telefone ihre Konfiguration neu und melden sich kurz ab. Für einzelne Telefone: in der Liste markieren und „Auf TLS umstellen“ wählen.')) ?></p>
+        <dl class="infolist infolist--left">
+            <dt><?= e(t('Tischtelefone über TLS')) ?></dt>
+            <dd><strong data-tls-desk><?= e($encryption['desk_tls']) ?></strong> <?= e(t('von {total}', ['total' => $encryption['desk']])) ?>
+                <?php if ($encryption['generic'] > 0) : ?>
+                    <span class="muted">(<?= e(t('davon generisch: {tls} von {total}, von Hand einzustellen', ['tls' => $encryption['generic_tls'], 'total' => $encryption['generic']])) ?>)</span>
+                <?php endif; ?>
+            </dd>
+            <dt><?= e(t('Smartphones')) ?></dt>
+            <dd><?= e($encryption['tls_available']
+                ? t('{count} verbunden, alle über TLS (automatisch, solange ein Zertifikat da ist)', ['count' => $encryption['mobile']])
+                : t('{count} verbunden, über TCP unverschlüsselt (kein Zertifikat)', ['count' => $encryption['mobile']])) ?></dd>
+            <dt><?= e(t('Webclient')) ?></dt>
+            <dd><?= e(t('immer verschlüsselt (WSS und DTLS-SRTP)')) ?></dd>
+        </dl>
+        <?php if (!$encryption['tls_available']) : ?>
+            <p class="hint"><?= e(t('Ohne Zertifikat bietet TX9 kein SIP über TLS an.')) ?> <a href="/settings/certificate"><?= e(t('Zertifikat einrichten')) ?></a></p>
+        <?php endif; ?>
+        <?php if ($encryption['desk'] > 0) : ?>
+            <div class="form form--inline">
+                <?php if ($encryption['tls_available'] && $encryption['desk_tls'] < $encryption['desk']) : ?>
+                    <form method="post" action="/phones/transport" class="form form--inline"
+                          data-confirm="<?= e(t('Alle {count} Telefone auf TLS umstellen? Gespräche sind dann Pflicht-verschlüsselt (SRTP). Die Telefone müssen dem Zertifikat von TX9 vertrauen; angemeldete Telefone laden ihre Konfiguration gleich neu und melden sich kurz ab. Generische Telefone bitte von Hand umstellen.', ['count' => $encryption['desk']])) ?>">
+                        <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+                        <input type="hidden" name="transport" value="tls">
+                        <button type="submit" class="button button--primary"><?= e(t('Alle Telefone auf TLS umstellen')) ?></button>
+                    </form>
+                <?php endif; ?>
+                <?php if ($encryption['desk_tls'] > 0) : ?>
+                    <form method="post" action="/phones/transport" class="form form--inline"
+                          data-confirm="<?= e(t('Alle Telefone zurück auf UDP (unverschlüsselt) stellen? Gespräche sind dann nicht mehr verschlüsselt.')) ?>">
+                        <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+                        <input type="hidden" name="transport" value="udp">
+                        <button type="submit" class="button"><?= e(t('Alle zurück auf UDP')) ?></button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     </section>
 <?php endif; ?>
 
