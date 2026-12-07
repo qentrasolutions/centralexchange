@@ -145,6 +145,8 @@ final class MobileController
             'carddav_realm' => CardDavController::REALM,
             // Ausweich-Knoten im Knotenverbund: zweites Konto mit denselben Zugangsdaten
             'backup' => $this->provisioning->meshBackupHost(),
+            // Codecs wie am Endpunkt in Asterisk (Smartphone-App bzw. eigene Liste der Nebenstelle)
+            'codecs' => $this->provisioning->codecs()->mobile($ext),
         ];
         $headers = ['Cache-Control' => 'no-store'];
         if ($request->wantsJson() || $request->query('format') === 'json') {

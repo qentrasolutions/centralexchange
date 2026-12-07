@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tx9\Provisioning;
 
+use Tx9\Telephony\Codecs;
 use Tx9\Telephony\Paging;
 
 /**
@@ -45,8 +46,31 @@ final class PhoneConfig
         public readonly array $multicast = [],
         /** Ausweich-Knoten im Knotenverbund (B-SW-02): zweiter SIP-Server, leer = keiner */
         public readonly string $backupHost = '',
+        /** @var list<string> Codecs in Reihenfolge (Einstellungen > Codecs), leer = Werkseinstellung des Telefons */
+        public readonly array $codecs = [],
     ) {
     }
+
+    /**
+     * Codecs dieses Telefons, die der Hersteller kennt, in Reihenfolge.
+     *
+     * @return list<string> Herstellername bzw. Payload-Typ
+     */
+    private function vendorCodecs(string $vendor): array
+    {
+        $out = [];
+        foreach ($this->codecs as $codec) {
+            $name = Codecs::CATALOG[$codec][$vendor] ?? null;
+            if ($name !== null) {
+                $out[] = $name;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Grandstream: Codec-Wahl 1 bis 8 von Konto 1 */
+    private const GRANDSTREAM_CODEC_SLOTS = ['P57', 'P58', 'P59', 'P60', 'P61', 'P62', 'P46', 'P98'];
 
     /** So viele Multicast-Kanäle trägt TX9 ein; freie Plätze werden geleert. */
     public const MULTICAST_SLOTS = 10;
@@ -147,6 +171,20 @@ final class PhoneConfig
                 'account.1.sip_server.2.retry_counts = 3',
             );
         }
+        if ($this->codecs !== []) {
+            // Codecs: eingeschaltete in Reihenfolge (Priorität 1 = bevorzugt), die übrigen aus
+            $enabled = $this->vendorCodecs('yealink');
+            foreach (Codecs::CATALOG as $info) {
+                if ($info['yealink'] === null) {
+                    continue;
+                }
+                $pos = array_search($info['yealink'], $enabled, true);
+                $lines[] = "account.1.codec.{$info['yealink']}.enable = " . ($pos === false ? '0' : '1');
+                if ($pos !== false) {
+                    $lines[] = "account.1.codec.{$info['yealink']}.priority = " . ($pos + 1);
+                }
+            }
+        }
         foreach ($this->multicastSlots() as $i => $channel) {
             $n = $i + 1;
             $lines[] = "multicast.listen_address.{$n}.ip_address = "
@@ -218,6 +256,14 @@ final class PhoneConfig
                 ['user_expiry', 1, '120'],
             );
         }
+        if ($this->codecs !== []) {
+            // Codecs je Identität in Reihenfolge, DTMF (telephone-event) immer dazu
+            $list = implode(',', [...$this->vendorCodecs('snom'), 'telephone-event']);
+            $settings[] = ['codec_priority_list', 1, $list];
+            if ($this->backupHost !== '') {
+                $settings[] = ['codec_priority_list', 2, $list];
+            }
+        }
         foreach ($this->multicastSlots() as $i => $channel) {
             $settings[] = ['mc_address', $i + 1, $channel === null ? ''
                 : $channel['address'] . ':' . $channel['port'] . ',name=' . str_replace(',', ' ', $channel['label'])];
@@ -279,6 +325,13 @@ final class PhoneConfig
         foreach ($this->multicastSlots() as $i => $channel) {
             $values['P' . (1569 + 2 * $i)] = $channel === null ? '' : $channel['address'] . ':' . $channel['port'];
             $values['P' . (1570 + 2 * $i)] = $channel === null ? '' : $channel['label'];
+        }
+        $payloads = $this->vendorCodecs('grandstream');
+        if ($payloads !== []) {
+            // Codec-Wahl 1 bis 8 (Konto 1); freie Plätze wiederholen den letzten Codec
+            foreach (self::GRANDSTREAM_CODEC_SLOTS as $i => $p) {
+                $values[$p] = $payloads[$i] ?? $payloads[count($payloads) - 1];
+            }
         }
         if ($this->backupHost !== '') {
             // Anmeldedauer in Minuten: kurz, damit Ausfall und Rückkehr schnell bemerkt werden

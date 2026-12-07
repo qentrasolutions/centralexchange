@@ -21,6 +21,7 @@ use Tx9\Controller\CertificateController;
 use Tx9\Controller\DashboardController;
 use Tx9\Controller\ColorSchemeController;
 use Tx9\Controller\DesignController;
+use Tx9\Controller\CodecsController;
 use Tx9\Controller\FeatureCodesController;
 use Tx9\Controller\ThreeCxImportController;
 use Tx9\Import\ThreeCx\Importer;
@@ -227,6 +228,7 @@ final class Kernel
             $this->view,
         );
         $featureCodes = new FeatureCodesController(new SettingsRepository($pdo), $configurator, $audit, $this->view);
+        $codecs = new CodecsController($pdo, new SettingsRepository($pdo), $configurator, $engine, $audit, $this->view);
         $certificate = new CertificateController(
             new SettingsRepository($pdo),
             $system,
@@ -283,6 +285,10 @@ final class Kernel
             static fn (Request $r, User $u): Response => $featureCodes->show($r, $u),
         ));
         $this->router->post('/settings/feature-codes', $this->admin($featureCodes->save(...)));
+        $this->router->get('/settings/codecs', $this->admin(
+            static fn (Request $r, User $u): Response => $codecs->show($r, $u),
+        ));
+        $this->router->post('/settings/codecs', $this->admin($codecs->save(...)));
         $this->router->get('/settings/network', $this->admin(
             static fn (Request $r, User $u): Response => $network->show($r, $u),
         ));

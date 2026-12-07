@@ -130,7 +130,8 @@ final class MeshGenerator
                 'type' => 'endpoint',
                 'context' => 'tx9-from-guest',
                 'disallow' => 'all',
-                'allow' => 'g722,alaw,ulaw,opus',
+                // G.729 zuletzt: Smartphones, die beim Heimatknoten nur G.729 sprechen, kommen auch hier durch
+                'allow' => 'g722,alaw,ulaw,opus,g729',
                 'auth' => $name . '-auth',
                 'aors' => $name,
                 'callerid' => "\"{$display}\" <{$number}>",

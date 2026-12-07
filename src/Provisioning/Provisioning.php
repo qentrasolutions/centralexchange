@@ -13,6 +13,7 @@ use Tx9\Http\Request;
 use Tx9\Http\Response;
 use Tx9\Settings\SettingsRepository;
 use Tx9\Asterisk\PagingGenerator;
+use Tx9\Telephony\Codecs;
 use Tx9\Telephony\FeatureCodes;
 use Tx9\Telephony\Paging;
 use Tx9\Telephony\SecretGenerator;
@@ -440,10 +441,17 @@ final class Provisioning
         return $vendor === 'yealink' ? self::text($content) : self::xml($content);
     }
 
+    /** Codecs je Gerätetyp (Einstellungen > Codecs) */
+    public function codecs(): Codecs
+    {
+        return Codecs::fromSettings($this->settings->all());
+    }
+
     private function render(string $mac, string $vendor, string $host): ?string
     {
         $stmt = $this->pdo->prepare(
-            'SELECT p.*, e.number, e.display_name, e.sip_username, e.sip_secret, e.enabled AS ext_enabled'
+            'SELECT p.*, e.number, e.display_name, e.sip_username, e.sip_secret, e.enabled AS ext_enabled,'
+            . ' e.codecs AS ext_codecs'
             . ' FROM phones p LEFT JOIN extensions e ON e.id = p.extension_id WHERE p.mac = ? AND p.vendor = ?',
         );
         $stmt->execute([$mac, $vendor]);
@@ -482,6 +490,7 @@ final class Provisioning
             sipTlsPort: $sipTlsPort,
             multicast: $this->multicastChannels((int) ($phone['extension_id'] ?? 0)),
             backupHost: $this->meshBackupHost(),
+            codecs: $this->codecs()->desk(['codecs' => $phone['ext_codecs'] ?? null]),
         );
 
         return match ($vendor) {

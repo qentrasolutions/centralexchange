@@ -201,6 +201,29 @@ Unter **Einstellungen → Funktionscodes** stehen alle Kennziffern mit Standardw
 
 Kommen nach einem Update neue Codes dazu und ist ihr Standardwert schon durch einen selbst eingestellten Code belegt, bekommen nur die neuen Codes einen freien Wert; die eigenen Codes bleiben.
 
+### Codecs
+
+Unter Einstellungen > Codecs gibt es eine Standardliste und je Gerätetyp eine
+eigene Auswahl: Tischtelefone, Smartphone-App (per QR-Code verbunden) und
+Webclient. Je Nebenstelle lassen sich Tischtelefon und Smartphone zusätzlich
+abweichend einstellen (Nebenstelle > Codecs, z. B. `g729,alaw`). Die
+Reihenfolge ist die Priorität; sie steht so in `pjsip.conf` und geht über die
+Provisionierung an Yealink, Snom, Grandstream und Linphone. Trunks behalten
+ihre eigene Liste je Trunk.
+
+Der Webclient (WebRTC) bekommt nur Opus, G.722 und G.711, G.711 bleibt dort
+immer als Rückfall. Die Seite zeigt, welche Codecs Asterisk umkodieren kann
+(geladene `codec_*`-Module) und wo zwischen Gerätetypen und Trunks voraussichtlich
+umkodiert wird.
+
+**G.729:** Die Patente sind abgelaufen, das Modul `codec_g729` gehört aber nicht
+zu den Asterisk-Paketen. `sudo /opt/tx9/bin/tx9-install-g729` (oder
+`install.sh --g729`) baut es aus [asterisk-g72x](https://github.com/arkadijs/asterisk-g72x)
+mit der freien Bibliothek bcg729 aus dem Paketarchiv. War es installiert, baut
+`install.sh` es bei jedem Update neu. Ohne das Modul geht G.729 nur durch, wenn
+beide Seiten G.729 sprechen; deshalb sollte G.711 in jeder Liste als Rückfall
+stehen.
+
 ### Mithören, Flüstern, Aufschalten
 
 Unter **Nebenstellen → bearbeiten → „Mithören, Flüstern, Aufschalten“** bekommt die Nebenstelle einer Teamleitung eine Stufe (nur mithören, zusätzlich flüstern, zusätzlich aufschalten) und die Nebenstellen, bei denen sie das darf: alle, einzelne Nebenstellen oder alle Mitglieder bestimmter Gruppen. Nebenstellen mit „Diese Nebenstelle darf niemand mithören“ (z. B. Betriebsrat) sind immer ausgenommen.
