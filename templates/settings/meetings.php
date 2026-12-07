@@ -95,7 +95,7 @@ $localLabel = match ($local) {
             <div class="logo-preview">
                 <img src="/branding/logo<?= ($logoVersion ?? null) !== null ? '?v=' . e($logoVersion) : '' ?>" alt="<?= e(t('Aktuelles Logo')) ?>">
                 <p class="muted">
-                    <?= e(t('Jitsi zeigt dasselbe Logo wie das Webinterface und der Webclient. Austauschen unter Einstellungen > Allgemein.')) ?>
+                    <?= e(t('Jitsi zeigt dasselbe Logo wie das Webinterface und der Webclient. Austauschen unter Einstellungen > Logo und Kopfleiste.')) ?>
                 </p>
             </div>
             <label class="check">

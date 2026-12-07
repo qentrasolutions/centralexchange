@@ -2611,11 +2611,14 @@
             failed(error);
         });
     }
-    $('[data-design-toggle]').addEventListener('click', function () {
+    // Umschalter lassen sich unter Einstellungen > Logo und Kopfleiste ausblenden
+    var designToggle = $('[data-design-toggle]');
+    if (designToggle) designToggle.addEventListener('click', function () {
         setDesign(currentDesign() === 'modern' ? 'classic' : 'modern');
         setMenu(false);
     });
-    $('[data-theme-toggle]').addEventListener('click', function () {
+    var themeToggle = $('[data-theme-toggle]');
+    if (themeToggle) themeToggle.addEventListener('click', function () {
         var dark = document.documentElement.getAttribute('data-theme') === 'dark'
             || (document.documentElement.getAttribute('data-theme') !== 'light' && window.matchMedia
                 && window.matchMedia('(prefers-color-scheme: dark)').matches);

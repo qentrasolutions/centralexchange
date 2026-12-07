@@ -53,6 +53,7 @@ abstract class DatabaseTestCase extends TestCase
         }
         self::$pdo->exec("UPDATE settings SET value = 'required_admins' WHERE name = 'two_factor_mode'");
         self::$pdo->exec("DELETE FROM settings WHERE name = 'default_language'");
+        self::$pdo->exec("DELETE FROM settings WHERE name LIKE 'branding\\_%' OR name = 'ui_color_scheme'");
         Translator::setCurrent(null); // Sprache eines früheren Tests nicht mitnehmen
     }
 

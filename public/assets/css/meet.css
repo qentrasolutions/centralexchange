@@ -4,6 +4,8 @@
 body.meet { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: #1d2733; color: #fff; }
 .meet__bar { display: flex; align-items: center; gap: .75rem; height: 3rem; padding: 0 1rem; flex: none; }
 .meet__bar .brand-logo { height: 2rem; max-width: 10rem; object-fit: contain; }
+.meet__bar .brand-logo--main { display: block; }
+.meet__bar .brand-logo--alt { display: none; }
 .meet__bar .brand-mark { font-weight: 700; letter-spacing: .05em; }
 .meet__title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .meet__stage { position: relative; flex: 1; min-height: 0; }

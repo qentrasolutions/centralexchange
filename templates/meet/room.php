@@ -18,7 +18,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title><?= e($meeting['title']) ?> · <?= e($appName) ?></title>
-    <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
+    <?= $view->partial('partials/favicon') ?>
     <link rel="preconnect" href="<?= e($jitsiBase) ?>">
     <link rel="stylesheet" href="/assets/css/admin.css">
     <link rel="stylesheet" href="/assets/css/meet.css">
@@ -30,7 +30,7 @@
 </head>
 <body class="meet">
 <header class="meet__bar">
-    <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
+    <?= $view->partial('partials/brand', ['on' => 'dark', 'force' => true]) ?>
     <span class="meet__title"><?= e($meeting['title']) ?></span>
 </header>
 <main class="meet__stage">

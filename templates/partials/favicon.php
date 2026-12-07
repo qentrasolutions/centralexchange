@@ -1,14 +1,10 @@
 <?php
 /**
- * Browser-Icon: das eigene Logo, falls hochgeladen, sonst das Standard-Icon.
+ * Browser- und Homescreen-Symbol: eigenes Symbol, sonst eigenes Logo, sonst das TX9-Symbol.
  *
- * @var string|null $logoVersion
+ * @var array{iconUrl: string, touchIconUrl: string}|null $branding
  */
-$logoVersion ??= null;
+$branding ??= null;
 ?>
-<?php if ($logoVersion !== null) : ?>
-    <link rel="icon" href="/branding/logo?v=<?= e($logoVersion) ?>">
-    <link rel="apple-touch-icon" href="/branding/logo?v=<?= e($logoVersion) ?>">
-<?php else : ?>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<?php endif; ?>
+<link rel="icon" href="<?= e($branding['iconUrl'] ?? '/favicon.png') ?>">
+<link rel="apple-touch-icon" href="<?= e($branding['touchIconUrl'] ?? '/assets/img/app-icon-180.png') ?>">

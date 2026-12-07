@@ -74,7 +74,24 @@ a { color: var(--wc-brand); }
     display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 6px;
     background: var(--wc-brand-mark, var(--wc-brand)); color: var(--wc-brand-mark-text, #fff); font-weight: 700; font-size: .6rem;
 }
-.brand-logo { max-height: 2rem; max-width: 8rem; }
+.brand-logo { display: block; height: 2rem; width: auto; max-width: 10rem; object-fit: contain; }
+/* Logo und Kopfleiste: passende Logo-Variante je Untergrund, gesetzt von /theme.css */
+.brand { display: inline-flex; align-items: center; flex: none; }
+.brand-logo--alt { display: none; }
+.brand[data-on="chrome"] .brand-logo--main { display: var(--tx9-logo-chrome-main, block); }
+.brand[data-on="chrome"] .brand-logo--alt { display: var(--tx9-logo-chrome-alt, none); }
+.brand[data-on="surface"] .brand-logo--main { display: var(--tx9-logo-surface-main, none); }
+.brand[data-on="surface"] .brand-logo--alt { display: var(--tx9-logo-surface-alt, block); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --tx9-logo-surface-main: block; --tx9-logo-surface-alt: none; }
+}
+:root[data-theme="dark"] { --tx9-logo-surface-main: block; --tx9-logo-surface-alt: none; }
+.wc-top__links { display: flex; align-items: center; gap: .15rem; margin-left: .75rem; min-width: 0; overflow: hidden; }
+.wc-top__link {
+    padding: .4rem .6rem; border-radius: 6px; color: var(--wc-chrome-text); text-decoration: none; font-size: .9rem; white-space: nowrap;
+}
+.wc-top__link:hover { background: var(--wc-chrome-2); color: var(--wc-chrome-strong, #fff); }
+.wc-menu__link { display: none; }
 
 /* --- Kopfleiste --------------------------------------------------------- */
 .wc-top {
@@ -412,7 +429,9 @@ body.wc { height: 100vh; height: 100dvh; }
         grid-template-areas: "top" "main" "nav";
     }
     .wc-top { padding: env(safe-area-inset-top) max(.5rem, env(safe-area-inset-right)) 0 max(.5rem, env(safe-area-inset-left)); gap: .25rem; }
-    .wc-top__brand > span:not(.wc-top__view):not(.brand-mark) { display: none; }
+    .wc-top__brand .wc-top__title, .wc-top__links { display: none; }
+    .wc-menu__link { display: flex; }
+    .wc-top .brand-logo { height: 1.6rem; max-width: 5.5rem; }
     .wc-top__view { display: inline; border-left: 0; padding-left: 0; color: var(--wc-chrome-strong, #fff); font-weight: 600; }
     .wc-menu {
         position: fixed; top: calc(var(--wc-top) + env(safe-area-inset-top)); right: .5rem; left: .5rem; min-width: 0;

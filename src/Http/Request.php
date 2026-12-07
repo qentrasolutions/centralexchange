@@ -94,6 +94,27 @@ final class Request
     }
 
     /**
+     * Liste gleichartiger Formularzeilen, z. B. links[0][label], links[0][url].
+     *
+     * @return list<array<string, string>>
+     */
+    public function inputRows(string $key): array
+    {
+        $value = $this->post[$key] ?? [];
+        if (!is_array($value)) {
+            return [];
+        }
+        $rows = [];
+        foreach ($value as $row) {
+            if (is_array($row)) {
+                $rows[] = array_map('strval', array_filter($row, 'is_scalar'));
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
      * Zugangsdaten aus HTTP Basic Auth (Provisionierung der Telefone).
      *
      * @return array{0: string, 1: string}|null

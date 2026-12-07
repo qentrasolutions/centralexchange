@@ -77,6 +77,7 @@ use Tx9\Admin\Modules\TrunksModule;
 use Tx9\Admin\Modules\UsersModule;
 use Tx9\Asterisk\AsteriskConfigurator;
 use Tx9\Asterisk\AsteriskFactory;
+use Tx9\Branding\Branding;
 use Tx9\Branding\Logo;
 use Tx9\Provisioning\AddressBook;
 use Tx9\Provisioning\Provisioning;
@@ -137,6 +138,7 @@ final class Kernel
     private readonly View $view;
     private readonly Translator $translator;
     private readonly SettingsRepository $settings;
+    private readonly Branding $branding;
     private readonly UiDesign $designs;
     private readonly ColorScheme $colorScheme;
     private JitsiSettings $jitsi;
@@ -177,10 +179,14 @@ final class Kernel
         $this->view = new View(dirname(__DIR__) . '/templates');
         $this->view->share('translator', $this->translator);
         $this->view->share('csrfToken', fn (): string => $this->csrf->token());
-        $this->view->share('appName', (string) ($config['app_name'] ?? 'TX9'));
         $this->view->share('navigation', AdminNavigation::items());
-        $logo = new Logo($pdo);
+        $branding = $this->branding = new Branding($pdo, $this->settings, (string) ($config['app_name'] ?? 'TX9'));
+        $logo = $branding->image(Logo::LOGO);
         $this->view->share('logoVersion', $logo->version());
+        $brandingView = $branding->view();
+        $this->view->share('branding', $brandingView);
+        // Name aus Einstellungen > Logo und Kopfleiste, sonst aus der Konfiguration
+        $this->view->share('appName', $brandingView['title']);
         $this->designs = new UiDesign($pdo);
         $this->view->share('uiDesign', UiDesign::CLASSIC);
         $this->view->share('uiTheme', null);
@@ -260,10 +266,19 @@ final class Kernel
             static fn (Request $r, User $u): Response => $settings->show($r, $u),
         ));
         $this->router->post('/settings/security', $this->admin($settings->saveSecurity(...)));
-        $branding = new BrandingController($logo, $settings, $audit, dirname(__DIR__) . '/public/favicon.svg');
-        $this->router->get('/branding/logo', $branding->show(...));
-        $this->router->post('/settings/logo', $this->admin($branding->upload(...)));
-        $this->router->post('/settings/logo/delete', $this->admin($branding->remove(...)));
+        $brandingController = new BrandingController($branding, $audit, $this->view, dirname(__DIR__) . '/public');
+        foreach (['logo', 'logo-light', 'icon'] as $image) {
+            $this->router->get(
+                '/branding/' . $image,
+                static fn (Request $r): Response => $brandingController->show($r, $image),
+            );
+        }
+        $this->router->get('/settings/branding', $this->admin(
+            static fn (Request $r, User $u): Response => $brandingController->page($r, $u),
+        ));
+        $this->router->post('/settings/branding', $this->admin($brandingController->save(...)));
+        $this->router->post('/settings/logo', $this->admin($brandingController->upload(...)));
+        $this->router->post('/settings/logo/delete', $this->admin($brandingController->remove(...)));
         $this->router->get('/settings/feature-codes', $this->admin(
             static fn (Request $r, User $u): Response => $featureCodes->show($r, $u),
         ));
@@ -388,6 +403,7 @@ final class Kernel
             ),
             $chat,
             $this->config,
+            $this->branding,
         );
         $page = fn (callable $handler): callable => $this->webclient($handler, false);
         $api = fn (callable $handler): callable => $this->webclient($handler, true);

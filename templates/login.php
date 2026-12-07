@@ -22,7 +22,7 @@ $switchLink ??= ['href' => '/app/login', 'label' => t('Zum Webclient für Benutz
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e(t('Anmelden')) ?> · <?= e($appName) ?></title>
-    <?= $view->partial('partials/favicon', ['logoVersion' => $logoVersion ?? null]) ?>
+    <?= $view->partial('partials/favicon') ?>
     <link rel="stylesheet" href="/assets/css/admin.css">
     <link rel="stylesheet" href="/assets/css/modern-admin.css">
     <?= $view->partial('partials/theme-css') ?>
@@ -31,8 +31,8 @@ $switchLink ??= ['href' => '/app/login', 'label' => t('Zum Webclient für Benutz
 <body class="login">
 <main class="login__card">
     <div class="login__brand">
-        <?= $view->partial('partials/brand', ['logoVersion' => $logoVersion ?? null]) ?>
-        <h1><?= e($appName) ?></h1>
+        <?= $view->partial('partials/brand', ['on' => 'surface']) ?>
+        <h1 class="<?= ($branding['showTitle'] ?? true) ? '' : 'visually-hidden' ?>"><?= e($appName) ?></h1>
     </div>
     <p class="login__subtitle"><?= e($subtitle) ?></p>
     <?php if ($error !== null) : ?>

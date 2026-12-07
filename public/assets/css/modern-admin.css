@@ -7,6 +7,9 @@
    Neue Seiten ziehen automatisch mit, solange sie die gemeinsamen Klassen
    (card, button, table, form, tabs, pill …) und Variablen nutzen. */
 :root[data-design="modern"] {
+    /* Schwarze Kopfleiste: Logo mit weißer Schrift */
+    --tx9-logo-chrome-main: block;
+    --tx9-logo-chrome-alt: none;
     --tx9-brand: #111111;
     --tx9-brand-dark: #000000;
     --tx9-accent: #1a5fff;
@@ -245,7 +248,7 @@
     [data-design="modern"] .content { padding: 1.25rem 1rem; }
     [data-design="modern"] .page-title { font-size: 1.6rem; }
     [data-design="modern"] .card { padding: 1.1rem 1.1rem; }
-    [data-design="modern"] .topbar__brand span { display: none; }
+    [data-design="modern"] .topbar__brand .topbar__title { display: none; }
 }
 @media print {
     [data-design="modern"] body { background: #fff; }

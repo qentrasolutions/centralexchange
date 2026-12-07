@@ -1,6 +1,9 @@
 /* TX9 Admin-Webinterface – eigenes Erscheinungsbild (F-UI-10).
    Farben zentral als Variablen, damit Logo/Farben später per Einstellung tauschbar sind. */
 :root {
+    /* Helle Kopfleiste im klassischen Design: Logo mit dunkler Schrift */
+    --tx9-logo-chrome-main: none;
+    --tx9-logo-chrome-alt: block;
     --tx9-brand: #0f6e6a;
     --tx9-brand-dark: #0b4f4c;
     --tx9-bg: #f3f5f7;
@@ -399,8 +402,43 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
 }
 
 /* --- Logo -------------------------------------------------------------- */
-.brand-logo { display: block; height: 2rem; width: auto; max-width: 8rem; object-fit: contain; }
-.login__brand .brand-logo { height: 2.5rem; max-width: 10rem; }
+.brand-logo { display: block; height: 2rem; width: auto; max-width: 10rem; object-fit: contain; }
+.login__brand .brand-logo { height: 3rem; max-width: 14rem; }
+/* Logo und Kopfleiste: passende Logo-Variante je Untergrund, gesetzt von /theme.css */
+.brand { display: inline-flex; align-items: center; flex: none; }
+.brand-logo--alt { display: none; }
+.brand[data-on="chrome"] .brand-logo--main { display: var(--tx9-logo-chrome-main, block); }
+.brand[data-on="chrome"] .brand-logo--alt { display: var(--tx9-logo-chrome-alt, none); }
+.brand[data-on="surface"] .brand-logo--main { display: var(--tx9-logo-surface-main, none); }
+.brand[data-on="surface"] .brand-logo--alt { display: var(--tx9-logo-surface-alt, block); }
+.topbar__links { display: flex; align-items: center; gap: 0.15rem; margin-left: 1rem; min-width: 0; overflow: hidden; }
+.topbar__link {
+    padding: 0.35rem 0.6rem; border-radius: 6px; white-space: nowrap; font-size: 0.9rem; text-decoration: none;
+    color: var(--tx9-topbar-text, var(--tx9-muted));
+}
+.topbar__link:hover { background: var(--tx9-topbar-hover, var(--tx9-bg)); color: var(--tx9-topbar-strong, var(--tx9-text)); }
+@media (max-width: 760px) { .topbar__links { display: none; } }
+.branding-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.branding-preview__bar {
+    display: flex; align-items: center; gap: 0.6rem; height: 3.5rem; padding: 0 1rem; border-radius: 6px;
+    border: 1px solid var(--tx9-border); font-size: 1.1rem;
+}
+.branding-preview__bar img { height: 2rem; width: auto; max-width: 10rem; object-fit: contain; }
+.branding-preview__bar--dark { background: var(--tx9-topbar-bg, #1d2733); color: var(--tx9-topbar-strong, #fff); }
+.branding-preview__bar--light { background: #ffffff; color: #1d2733; }
+.branding-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1.25rem; }
+.branding-image { display: flex; flex-direction: column; gap: 0.6rem; }
+.branding-image h3 { margin: 0; font-size: 0.95rem; }
+.branding-image p { margin: 0; font-size: 0.85rem; }
+.branding-image .pill { margin-right: 0.25rem; }
+.branding-image__preview {
+    display: grid; place-items: center; height: 6rem; padding: 0.75rem; border-radius: 6px; border: 1px solid var(--tx9-border);
+}
+.branding-image__preview img { max-height: 100%; max-width: 100%; object-fit: contain; }
+.branding-image__preview--dark { background: #1d2733; }
+.branding-image__preview--light { background: #ffffff; }
+.branding-links input, .branding-links select { width: 100%; }
+@media (max-width: 720px) { .branding-preview { grid-template-columns: 1fr; } }
 .logo-preview { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .logo-preview img {
     width: 4rem; height: 4rem; object-fit: contain; padding: 0.4rem;
