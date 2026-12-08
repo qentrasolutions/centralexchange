@@ -101,7 +101,7 @@ final class EmergencyNumbersWebTest extends DatabaseTestCase
         );
 
         self::assertSame(200, $this->get('/emergency-numbers')->status);
-        self::assertStringContainsString('Gesundheitsberatung', $this->get('/emergency-numbers')->body);
+        self::assertStringNotContainsString('Vorlagen', $this->get('/emergency-numbers')->body);
         self::assertSame(200, $this->get('/emergency-numbers/edit')->status);
 
         $response = $this->post('/emergency-numbers/save', [
@@ -141,19 +141,17 @@ final class EmergencyNumbersWebTest extends DatabaseTestCase
             self::assertStringContainsString('Notrufnummer', $e->getMessage());
         }
 
-        // Vorlage: fehlende Nummern mit Trunks und Benachrichtigung des ersten Eintrags
-        $response = $this->post('/emergency-numbers/template', ['country' => 'at', 'numbers' => ['112', '133', '144']]);
-        self::assertSame(303, $response->status, $response->body);
-        $rows = $this->pdo()->query('SELECT number, trunk1_id, position FROM emergency_numbers ORDER BY position, id')
-            ->fetchAll();
-        self::assertSame(['144', '112', '133'], array_column($rows, 'number'));
-        self::assertSame(12, (int) $rows[1]['trunk1_id']);
+        // Weitere Nummern frei eintragen
+        foreach (['112' => 20, '133' => 30] as $number => $position) {
+            $response = $this->post('/emergency-numbers/save', [
+                'name' => 'Notruf ' . $number,
+                'number' => (string) $number,
+                'position' => (string) $position,
+                'trunk1_id' => '',
+            ]);
+            self::assertSame(303, $response->status, $response->body);
+        }
         $id112 = (int) $this->pdo()->query("SELECT id FROM emergency_numbers WHERE number = '112'")->fetchColumn();
-        self::assertSame(
-            1,
-            (int) $this->pdo()->query("SELECT COUNT(*) FROM emergency_number_notify WHERE emergency_number_id = {$id112}")
-                ->fetchColumn(),
-        );
 
         // Nach oben
         $response = $this->post('/emergency-numbers/bulk', ['action' => 'up', 'ids' => [(string) $id112]]);
@@ -169,6 +167,25 @@ final class EmergencyNumbersWebTest extends DatabaseTestCase
         self::assertStringNotContainsString('exten => 133,1,Goto(tx9-emergency', $plan);
         self::assertStringContainsString('Set(TX9_OUTBOUND_CID=+431234567)', $plan);
         self::assertStringContainsString($this->dir . '/spool/emergency-${TX9_EUID}.call', $plan);
+    }
+
+    public function testAtMostTenNumbers(): void
+    {
+        $this->login();
+        for ($i = 0; $i < 10; $i++) {
+            $this->pdo()->exec("INSERT INTO emergency_numbers (name, number) VALUES ('N{$i}', '19{$i}')");
+        }
+        self::assertStringNotContainsString('/emergency-numbers/edit"', $this->get('/emergency-numbers')->body);
+        $response = $this->post('/emergency-numbers/save', ['name' => 'Elf', 'number' => '1999', 'position' => '10']);
+        self::assertNotSame(303, $response->status);
+        self::assertSame(10, (int) $this->pdo()->query('SELECT COUNT(*) FROM emergency_numbers')->fetchColumn());
+
+        // Bearbeiten geht weiter
+        $id = (int) $this->pdo()->query("SELECT id FROM emergency_numbers WHERE number = '190'")->fetchColumn();
+        $response = $this->post('/emergency-numbers/save', [
+            'id' => (string) $id, 'name' => 'Neu', 'number' => '190', 'position' => '10',
+        ]);
+        self::assertSame(303, $response->status, $response->body);
     }
 
     public function testNotifierRecordsEventMailsAndWebclientSeesTheCall(): void
