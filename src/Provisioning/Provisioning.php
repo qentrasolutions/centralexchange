@@ -78,7 +78,9 @@ final class Provisioning
      *
      * url_with_auth ist zugleich der Wert für DHCP-Option 66.
      *
-     * @return array{url: string, username: string, password: string, host: string, open_until: string, url_with_auth: string}
+     * @return array{
+     *   url: string, username: string, password: string, host: string, open_until: string, url_with_auth: string
+     * }
      */
     public function access(string $fallbackHost = ''): array
     {
