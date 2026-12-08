@@ -24,6 +24,7 @@ use InvalidArgumentException;
  *   tx9-route      prüft Berechtigung, Sperren und Limit, wählt über Trunks mit Ausfallroute
  *   tx9-emergency  Notrufe, immer erlaubt, Notruf-Trunk zuerst (F-TEL-07)
  *   tx9-inbound    Anrufe von Trunks, Zuordnung der Durchwahlen (F-TEL-03)
+ *   tx9-trunk-in   Rufziel je Trunk für Anrufe ohne eingehende Regel (Weiterleiten an)
  *   tx9-ext-<nr>   Klingeln, Umleitungen und Voicemail je Nebenstelle (F-TEL-05)
  */
 final class ConfigGenerator
@@ -364,7 +365,12 @@ final class ConfigGenerator
             }
 
             $out .= "; Trunk: " . ConfigValue::text((string) $trunk['name']) . "\n";
-            $out .= $this->section($name, $endpoint);
+            // Anrufe ohne eingehende Regel finden so das Rufziel ihres Trunks
+            $out .= $this->section(
+                $name,
+                $endpoint,
+                FeatureGenerator::hasTrunkRouting($trunk) ? ['TX9_TRUNK=' . (int) $trunk['id']] : [],
+            );
             if ($hasAuth) {
                 $out .= $this->section($name . '-auth', [
                     'type' => 'auth',
@@ -751,11 +757,42 @@ final class ConfigGenerator
                 $out .= $this->blockLines($did, $variant, $block, $trunksById);
             }
         }
+        $routed = array_values(array_filter($trunks, FeatureGenerator::hasTrunkRouting(...)));
+        foreach ($routed as $trunk) {
+            // Stammrufnummer ohne eigene Regel: an das Rufziel des Trunks
+            $main = (string) ($trunk['main_number'] ?? '');
+            if ($main === '') {
+                continue;
+            }
+            foreach ($this->didVariants(ConfigValue::number($main)) as $variant) {
+                if (!isset($seen[$variant])) {
+                    $seen[$variant] = true;
+                    $out .= "exten => {$variant},1,NoOp(Stammnummer " . ConfigValue::text((string) $trunk['name'])
+                        . ")\n";
+                    $out .= ' same => n,Goto(tx9-trunk-in,trunk' . (int) $trunk['id'] . ",1)\n";
+                }
+            }
+        }
+        $toTrunk = $routed === [] ? '' : " same => n,GotoIf(\$[\${DIALPLAN_EXISTS(tx9-trunk-in,trunk\${TX9_TRUNK},1)}]"
+            . "?tx9-trunk-in,trunk\${TX9_TRUNK},1)\n";
         $out .= "exten => _X.,1,NoOp(Unbekannte Durchwahl \${EXTEN})\n";
+        $out .= $toTrunk;
         $out .= " same => n,Hangup(1)\n";
         $out .= "exten => _+X.,1,Goto(tx9-inbound,\${EXTEN:1},1)\n";
         $out .= "exten => s,1,NoOp(Anruf ohne Zielnummer)\n";
+        $out .= $toTrunk;
         $out .= " same => n,Hangup(1)\n\n";
+        if ($routed !== []) {
+            // Weiterleiten an: Rufziel je Trunk mit Zeitplan und Feiertagsansage
+            $out .= "[tx9-trunk-in]\n";
+            foreach ($routed as $trunk) {
+                $rule = FeatureGenerator::trunkRule($trunk);
+                $out .= 'exten => trunk' . (int) $trunk['id'] . ',1,NoOp(Trunk '
+                    . ConfigValue::text((string) $trunk['name']) . ")\n";
+                $out .= FeatureGenerator::same($this->features->inboundLines($rule, $trunksById));
+            }
+            $out .= "\n";
+        }
         if ($blocks) {
             $out .= $this->blockExtensions($extensions);
         }

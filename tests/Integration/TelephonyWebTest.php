@@ -263,6 +263,55 @@ final class TelephonyWebTest extends DatabaseTestCase
         self::assertStringContainsString('client_uri=sip:+431234567@siptrunk.a1.net', $pjsip);
     }
 
+    public function testTrunkForwardsUnmatchedCallsBySchedule(): void
+    {
+        $this->login();
+        $this->pdo()->exec(
+            "INSERT INTO extensions (number, display_name, sip_username, sip_secret, outbound_permission)"
+                . " VALUES ('8000', 'Office', 'ext8000', 'GeheimGeheimGeheim1234', 'mobile')",
+        );
+        $ext = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->exec("INSERT INTO schedules (name, hours, closed_dates) VALUES ('Büro', '{}', '')");
+        $schedule = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->exec("INSERT INTO prompts (name, kind, audio, audio_hash) VALUES ('Feiertag', 'prompt', '', '')");
+        $prompt = (int) $this->pdo()->lastInsertId();
+        $form = [
+            'name' => 'Provider', 'host' => 'sip.example.at', 'port' => '5060', 'transport' => 'udp',
+            'codecs' => 'alaw', 'auth_mode' => 'ip', 'priority' => '10', 'max_channels' => '0',
+            'dial_format' => 'national', 'enabled' => '1', 'main_number' => '0043 720 343333',
+            'inbound' => 'extension:' . $ext, 'inbound_closed' => 'voicemail:' . $ext,
+            'inbound_schedule_id' => '', 'holiday_prompt_id' => (string) $prompt,
+        ];
+
+        // Feiertagsansage ohne Zeitplan geht nicht
+        self::assertSame(422, $this->post('/trunks/save', $form)->status);
+
+        $form['inbound_schedule_id'] = (string) $schedule;
+        $response = $this->post('/trunks/save', $form);
+        self::assertSame(303, $response->status, $response->body);
+        $row = $this->pdo()->query("SELECT * FROM trunks WHERE name = 'Provider'")->fetch();
+        self::assertSame('+43720343333', $row['main_number']);
+        self::assertSame('extension', $row['inbound_type']);
+        self::assertSame($ext, (int) $row['inbound_id']);
+        self::assertSame('voicemail', $row['inbound_closed_type']);
+        self::assertSame($schedule, (int) $row['inbound_schedule_id']);
+        self::assertStringContainsString('8000 Office', $this->get('/trunks')->body);
+        self::assertStringContainsString('Weiterleiten an', $this->get('/trunks/edit?id=' . $row['id'])->body);
+
+        $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
+        self::assertStringContainsString(
+            "exten => +43720343333,1,NoOp(Stammnummer Provider)\n same => n,Goto(tx9-trunk-in,trunk{$row['id']},1)",
+            $dialplan,
+        );
+        self::assertStringContainsString("exten => trunk{$row['id']},1,NoOp(Trunk Provider)", $dialplan);
+
+        // Zeitplan und Ziel sind belegt
+        $this->post('/schedules/delete', ['id' => (string) $schedule]);
+        self::assertSame(1, (int) $this->pdo()->query('SELECT COUNT(*) FROM schedules')->fetchColumn());
+        $this->post('/extensions/delete', ['id' => (string) $ext]);
+        self::assertSame(1, (int) $this->pdo()->query('SELECT COUNT(*) FROM extensions')->fetchColumn());
+    }
+
     public function testExtensionInUseCannotBeDeleted(): void
     {
         $this->login();

@@ -237,9 +237,15 @@ final class SchedulesModule extends Module
     {
         $stmt = $this->pdo->prepare('SELECT number FROM dids WHERE schedule_id = ?');
         $stmt->execute([$id]);
-        self::failIfUsed(array_map(
+        $used = array_map(
             static fn (string $n): string => t('Eingehende Regel') . ' ' . $n,
             $stmt->fetchAll(PDO::FETCH_COLUMN),
-        ));
+        );
+        $stmt = $this->pdo->prepare('SELECT name FROM trunks WHERE inbound_schedule_id = ?');
+        $stmt->execute([$id]);
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $name) {
+            $used[] = t('SIP-Trunk') . ' ' . $name;
+        }
+        self::failIfUsed($used);
     }
 }

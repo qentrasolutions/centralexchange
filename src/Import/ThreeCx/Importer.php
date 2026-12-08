@@ -1014,8 +1014,8 @@ final class Importer
             . 'is_emergency_trunk = 1')->fetchColumn() === 0;
         $this->pdo->prepare(
             'INSERT INTO trunks (name, provider, host, port, transport, auth_mode, username, secret, outbound_proxy,'
-            . ' caller_id_number, max_channels, codecs, srtp, is_emergency_trunk, priority)'
-            . " VALUES (?, ?, ?, ?, 'udp', ?, ?, ?, ?, ?, ?, ?, ?, ?, 10)",
+            . ' caller_id_number, main_number, max_channels, codecs, srtp, is_emergency_trunk, priority)'
+            . " VALUES (?, ?, ?, ?, 'udp', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 10)",
         )->execute([
             mb_substr((string) $trunk['name'], 0, 64),
             self::provider((string) $trunk['template']),
@@ -1026,6 +1026,7 @@ final class Importer
             $register ? $trunk['secret'] : null,
             $proxy,
             self::callerId((string) ($trunk['caller_id'] ?: $trunk['main_number']), $this->snapshotCountry),
+            self::callerId((string) $trunk['main_number'], $this->snapshotCountry),
             $channels > 0 && $channels < 1000 ? $channels : 0,
             $codecs === [] ? 'alaw,g722,opus' : implode(',', array_unique($codecs)),
             (int) $trunk['srtp'],
