@@ -93,6 +93,11 @@ final class NullEngine implements PbxEngine
         return [];
     }
 
+    public function emergencyCalls(): array
+    {
+        return [];
+    }
+
     public function conferences(): array
     {
         return [];

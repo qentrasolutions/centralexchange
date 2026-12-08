@@ -7,7 +7,6 @@ namespace Tx9\Asterisk;
 use Tx9\Network\Cidr;
 use Tx9\Network\NetworkSettings;
 use Tx9\Telephony\Codecs;
-use Tx9\Telephony\ExtensionNumber;
 use Tx9\Telephony\FeatureCodes;
 use Tx9\Mail\MailSettings;
 use InvalidArgumentException;
@@ -41,6 +40,9 @@ final class ConfigGenerator
 
     /** @var list<array<string, mixed>> */
     private array $rules = [];
+
+    /** @var list<string> aktive Notrufnummern */
+    private array $emergencyNumbers = [];
 
     private CallRestrictions $restrictions;
 
@@ -113,6 +115,7 @@ final class ConfigGenerator
         );
         $this->followMe = new FollowMeGenerator($data, $byId, self::outboundPrefix($settings));
         $this->rules = $data?->outboundRules ?? [];
+        $this->emergencyNumbers = $data->emergencyNumbers();
         $this->callerIdBlocks = array_values(array_filter(
             $dids,
             static fn (array $did): bool => (int) ($did['enabled'] ?? 1) === 1
@@ -127,7 +130,7 @@ final class ConfigGenerator
 
         return [
             'pjsip.conf' => $this->pjsip($extensions, $trunks),
-            'extensions.conf' => $this->dialplan($extensions, $trunks, $dids, $byId, $settings),
+            'extensions.conf' => $this->dialplan($extensions, $trunks, $dids, $byId, $settings, $data),
             'voicemail.conf' => $this->voicemail($extensions, $settings),
             'queues.conf' => $this->features->queuesConf(self::HEADER),
             'musiconhold.conf' => $this->features->mohConf(self::HEADER),
@@ -644,15 +647,21 @@ final class ConfigGenerator
      * @param array<int, array<string, mixed>> $byId
      * @param array<string, string> $settings
      */
-    private function dialplan(array $extensions, array $trunks, array $dids, array $byId, array $settings): string
-    {
+    private function dialplan(
+        array $extensions,
+        array $trunks,
+        array $dids,
+        array $byId,
+        array $settings,
+        PbxData $data,
+    ): string {
         $prefix = self::outboundPrefix($settings);
         $maxCalls = max(0, (int) ($settings['max_concurrent_calls'] ?? 0));
         $out = self::HEADER . "\n";
 
         // --- Interne Wahl
         $out .= "[tx9-internal]\n";
-        foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
+        foreach ($this->emergencyNumbers as $emergency) {
             $out .= "exten => {$emergency},1,Goto(tx9-emergency,{$emergency},1)\n";
             $out .= "exten => {$prefix}{$emergency},1,Goto(tx9-emergency,{$emergency},1)\n";
         }
@@ -711,12 +720,7 @@ final class ConfigGenerator
         $out .= $this->restrictions->blockedOutContext();
 
         // --- Notruf
-        $out .= "[tx9-emergency]\n";
-        $out .= "exten => _X.,1,NoOp(NOTRUF \${EXTEN} von \${CALLERID(num)})\n";
-        $out .= " same => n,ExecIf(\$[\"\${TX9_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${TX9_OUTBOUND_CID}))\n";
-        $out .= " same => n,Set(CALLERID(pres)=allowed)\n";
-        $out .= $this->dialTrunks($this->emergencyFirst($trunks));
-        $out .= "\n";
+        $out .= $this->emergencyContext($data, $trunks, (string) ($settings['emergency_spool'] ?? ''));
 
         // --- Eingehend
         $out .= "[tx9-inbound]\n";
@@ -821,6 +825,80 @@ final class ConfigGenerator
                 . " same => n,ExecIf(\$[\"{$c}\" = \"0\" & \"{$c2}\" != \"00\"]?Set(TX9_NUM=0043\${TX9_NUM:1}))\n",
             default => '',
         };
+    }
+
+    /**
+     * Notrufe (F-TEL-07): immer erlaubt, ohne Berechtigung, Sperren,
+     * ausgehende Regeln und Gesprächslimit. Je Notrufnummer eigene Trunks in
+     * Reihenfolge (sonst Notruf-Trunk zuerst, dann alle), eigene Rufnummer
+     * für die Leitstelle, Rufnummernunterdrückung gilt nicht. Jeder Notruf
+     * wird über eine Datei in der Mail-Warteschlange gemeldet.
+     *
+     * @param list<array<string, mixed>> $trunks aktive Trunks nach Priorität
+     */
+    private function emergencyContext(PbxData $data, array $trunks, string $spool): string
+    {
+        $trunksById = [];
+        foreach ($trunks as $trunk) {
+            $trunksById[(int) $trunk['id']] = $trunk;
+        }
+        $notify = $spool !== '' && preg_match('#^/[A-Za-z0-9._/-]+$#', $spool) === 1;
+        $out = "[tx9-emergency]\n";
+        foreach ($data->emergency() as $row) {
+            $number = (string) $row['number'];
+            if (!in_array($number, $this->emergencyNumbers, true)) {
+                continue;
+            }
+            $name = str_replace('$', '', ConfigValue::text((string) ($row['name'] ?? '')));
+            $out .= "exten => {$number},1,NoOp(NOTRUF {$number} {$name} von \${CALLERID(num)})\n";
+            if ($notify) {
+                $out .= " same => n,Gosub(tx9-emergency-notify,s,1(" . (int) $row['id'] . "))\n";
+            }
+            $out .= $this->emergencyCallerId((string) ($row['caller_id'] ?? ''));
+            $route = [];
+            foreach (['trunk1_id', 'trunk2_id', 'trunk3_id', 'trunk4_id', 'trunk5_id'] as $key) {
+                $id = $row[$key] ?? null;
+                if ($id !== null && isset($trunksById[(int) $id])) {
+                    $route[(int) $id] = $trunksById[(int) $id];
+                }
+            }
+            // Keine Trunks eingestellt (automatisch) oder alle eingestellten deaktiviert:
+            // lieber über irgendeinen Trunk als gar nicht
+            $out .= $this->dialTrunks($route === [] ? $this->emergencyFirst($trunks) : array_values($route));
+        }
+        // Rückfall für Nummern, die nur ein anderer Kontext hierher schickt
+        $out .= "exten => _X.,1,NoOp(NOTRUF \${EXTEN} von \${CALLERID(num)})\n";
+        if ($notify) {
+            $out .= " same => n,Gosub(tx9-emergency-notify,s,1(0))\n";
+        }
+        $out .= $this->emergencyCallerId('');
+        $out .= $this->dialTrunks($this->emergencyFirst($trunks));
+        $out .= "\n";
+        if ($notify) {
+            $out .= "[tx9-emergency-notify]\n";
+            $out .= "exten => s,1,Set(TX9_EUID=\${FILTER(0-9.,\${UNIQUEID})})\n";
+            $line = '1|${EPOCH}|${FILTER(0-9,${ARG1})}|${FILTER(0-9,${TX9_EXTENSION})}'
+                . '|${FILTER(0-9+,${CALLERID(num)})}|${TX9_EUID}';
+            $tmp = "{$spool}/.emergency-\${TX9_EUID}.tmp";
+            $file = "{$spool}/emergency-\${TX9_EUID}.call";
+            $out .= " same => n,System(echo \"{$line}\" > {$tmp} && mv -f {$tmp} {$file})\n";
+            $out .= " same => n,Return()\n\n";
+        }
+
+        return $out;
+    }
+
+    private function emergencyCallerId(string $callerId): string
+    {
+        $out = '';
+        $callerId = $this->optionalNumber($callerId);
+        if ($callerId !== '') {
+            $out .= " same => n,Set(TX9_OUTBOUND_CID={$callerId})\n";
+        }
+        $out .= " same => n,ExecIf(\$[\"\${TX9_OUTBOUND_CID}\" != \"\"]?Set(CALLERID(num)=\${TX9_OUTBOUND_CID}))\n";
+        $out .= " same => n,Set(CALLERID(pres)=allowed)\n";
+
+        return $out;
     }
 
     /**

@@ -56,6 +56,7 @@ final class AsteriskFactory
             (string) ($config['asterisk']['prompt_inbox_dir'] ?? FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR),
             self::mailCommand($config),
             self::faxSpool($config),
+            self::mailSpool($config),
         );
     }
 

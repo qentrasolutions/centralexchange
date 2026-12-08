@@ -181,6 +181,13 @@ a { color: var(--wc-brand); }
 .wc-parked__who { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wc-parked__time { color: var(--wc-muted); font-variant-numeric: tabular-nums; }
 .wc-parked__call .wc-button { padding: .2rem .7rem; border-radius: 999px; }
+.wc-emergency { display: flex; flex-direction: column; gap: .35rem; padding: .6rem 1rem; background: var(--wc-banner-error-bg, #fbe5e2); color: var(--wc-banner-error-text, #8e2a20); border-bottom: 2px solid var(--wc-banner-error-text, #8e2a20); }
+.wc-emergency[hidden] { display: none; }
+.wc-emergency__call { display: flex; align-items: center; gap: .6rem; }
+.wc-emergency__call .icon { width: 1.3rem; height: 1.3rem; flex: none; animation: wc-emergency-blink 1s steps(2, start) infinite; }
+.wc-emergency__time { margin-left: auto; font-variant-numeric: tabular-nums; }
+@keyframes wc-emergency-blink { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .wc-emergency__call .icon { animation: none; } }
 .wc-conference__sub { padding: 0 0 0 2.5rem !important; border: 0 !important; }
 .wc-conference__people { width: 100%; margin: 0; }
 .wc-banner--error { background: var(--wc-banner-error-bg, #fbe5e2); color: var(--wc-banner-error-text, #8e2a20); border-color: var(--wc-banner-error-line, #f1c2bb); }

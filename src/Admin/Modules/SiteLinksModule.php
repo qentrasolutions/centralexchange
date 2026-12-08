@@ -8,6 +8,7 @@ use Tx9\Admin\Field;
 use Tx9\Admin\Module;
 use Tx9\Asterisk\ConfigValue;
 use Tx9\Http\Request;
+use Tx9\Telephony\EmergencyNumbers;
 use Tx9\Telephony\ExtensionNumber;
 use Tx9\Telephony\SecretGenerator;
 use InvalidArgumentException;
@@ -248,7 +249,7 @@ final class SiteLinksModule extends Module
         if (str_starts_with($values['dial_prefix'] . $values['number_start'], '0')) {
             throw new InvalidArgumentException(t('Die Nummern dürfen nicht mit 0 beginnen (Amtsholung).'));
         }
-        foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
+        foreach (EmergencyNumbers::numbers($this->pdo) as $emergency) {
             if (str_starts_with($emergency, $values['dial_prefix'] . $values['number_start'])) {
                 throw new InvalidArgumentException(
                     t('Die Nummern überschneiden sich mit dem Notruf {number}.', ['number' => $emergency]),

@@ -35,6 +35,7 @@ final class AsteriskConfigurator
         private readonly string $promptInboxDirectory = FeatureGenerator::DEFAULT_PROMPT_INBOX_DIR,
         private readonly string $mailCommand = '',
         private readonly string $faxSpoolDirectory = FaxGenerator::DEFAULT_SPOOL_DIR,
+        private readonly string $emergencySpool = '',
     ) {
     }
 
@@ -167,7 +168,22 @@ final class AsteriskConfigurator
                 ? $this->pdo->query('SELECT * FROM mesh_guests ORDER BY endpoint')->fetchAll()
                 : [],
             faxBoxes: $this->pdo->query('SELECT * FROM fax_boxes ORDER BY id')->fetchAll(),
+            emergencyNumbers: self::emergencyNumbers($this->pdo),
         );
+    }
+
+    /**
+     * Aktive Notrufnummern; vor der Migration null (fest eingebaute Nummern).
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private static function emergencyNumbers(PDO $pdo): ?array
+    {
+        try {
+            return $pdo->query('SELECT * FROM emergency_numbers WHERE enabled = 1 ORDER BY position, id')->fetchAll();
+        } catch (\PDOException) {
+            return null;
+        }
     }
 
     /**
@@ -232,6 +248,8 @@ final class AsteriskConfigurator
             $settings['voicemail_mail'] = '0';
         }
         $settings['mail_command'] = $this->mailCommand;
+        // Notrufe meldet der Wählplan über eine Datei in der Mail-Warteschlange (bin/tx9 mail:run)
+        $settings['emergency_spool'] = $this->emergencySpool;
 
         return $this->generator->generate($extensions, $trunks, $dids, $settings, $this->data());
     }

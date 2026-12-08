@@ -159,6 +159,22 @@ switch ($command) {
             exit(0);
         }
         $events = new EventLog($pdo);
+        // Notrufe zuerst, damit die Meldung im selben Lauf auch an die Administratoren geht
+        $emergencies = 0;
+        try {
+            $emergencies = (new \Tx9\Mail\EmergencyNotifier(
+                $pdo,
+                $mailer,
+                $events,
+                AsteriskFactory::mailSpool($config),
+                (string) ($config['app_name'] ?? 'TX9'),
+            ))->run();
+        } catch (PDOException) {
+            // Schema noch nicht aktuell
+        }
+        if ($emergencies > 0) {
+            printf("%s Notruf: %d gemeldet.\n", date('Y-m-d H:i:s'), $emergencies);
+        }
         $notified = (new \Tx9\Mail\MailNotifier(
             $pdo,
             $store,

@@ -6,7 +6,6 @@ namespace Tx9\Asterisk;
 
 use Tx9\Telephony\BusinessHours;
 use Tx9\Telephony\Destination;
-use Tx9\Telephony\ExtensionNumber;
 use Tx9\Telephony\FeatureCodes;
 
 /**
@@ -844,7 +843,7 @@ final class FeatureGenerator
         $prefix = $this->settings['outbound_prefix'] ?? '';
         $prefix = preg_match('/^[0-9]$/', $prefix) ? $prefix : '0';
         $out = "[tx9-from-site-{$id}]\ninclude => tx9-local\n";
-        foreach (ExtensionNumber::EMERGENCY_NUMBERS as $emergency) {
+        foreach ($this->data->emergencyNumbers() as $emergency) {
             $out .= "exten => {$emergency},1,Goto(tx9-emergency,{$emergency},1)\n";
         }
         if ((int) $site['allow_outbound'] === 1) {

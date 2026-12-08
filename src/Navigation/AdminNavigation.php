@@ -27,7 +27,7 @@ final class AdminNavigation
             ['path' => '/inbound-rules', 'label' => 'Eingehende Regeln', 'icon' => 'inbound',
                 'also' => ['/schedules', '/blocked-numbers']],
             ['path' => '/outbound-rules', 'label' => 'Ausgehende Regeln', 'icon' => 'outbound',
-                'also' => ['/call-restrictions']],
+                'also' => ['/call-restrictions', '/emergency-numbers']],
             ['path' => '/ivr', 'label' => 'Sprachmenü (IVR)', 'icon' => 'ivr', 'also' => ['/prompts']],
             ['path' => '/ring-groups', 'label' => 'Klingelgruppen', 'icon' => 'ring'],
             ['path' => '/queues', 'label' => 'Warteschlangen', 'icon' => 'queue'],

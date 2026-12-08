@@ -115,9 +115,17 @@ final class FakeEngine implements PbxEngine
     /** @var array<string, array{locked: bool, participants: list<array<string, mixed>>}> */
     public array $conferences = [];
 
+    /** @var list<array{number: string, extension: string, caller: string, duration: int, uniqueid: string}> */
+    public array $emergencyCalls = [];
+
     public function parkedCalls(): array
     {
         return $this->parked;
+    }
+
+    public function emergencyCalls(): array
+    {
+        return $this->emergencyCalls;
     }
 
     public function conferences(): array

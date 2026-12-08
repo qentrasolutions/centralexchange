@@ -94,6 +94,13 @@ interface PbxEngine
     public function parkedCalls(): array;
 
     /**
+     * Laufende Notrufe (Kanäle im Kontext tx9-emergency) für die Meldung im Webclient.
+     *
+     * @return list<array{number: string, extension: string, caller: string, duration: int, uniqueid: string}>
+     */
+    public function emergencyCalls(): array;
+
+    /**
      * Laufende Konferenzen mit Teilnehmern, nach Raumname (tx9-room-<id>).
      *
      * @return array<string, array{locked: bool, participants: list<array{

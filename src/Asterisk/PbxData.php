@@ -36,6 +36,8 @@ final class PbxData
      * @param list<array<string, mixed>> $meshNodes bekannte Knoten des Verbunds mit SIP-Adresse
      * @param list<array<string, mixed>> $meshGuests Ausweich-Konten anderer Knoten
      * @param list<array<string, mixed>> $faxBoxes Faxboxen, nach ID sortiert
+     * @param list<array<string, mixed>>|null $emergencyNumbers aktive Notrufnummern in Reihenfolge;
+     *        null = die fest eingebauten (ExtensionNumber::EMERGENCY_NUMBERS) über alle Trunks
      */
     public function __construct(
         public readonly array $groups = [],
@@ -61,6 +63,37 @@ final class PbxData
         public readonly array $meshNodes = [],
         public readonly array $meshGuests = [],
         public readonly array $faxBoxes = [],
+        public readonly ?array $emergencyNumbers = null,
     ) {
+    }
+
+    /**
+     * Aktive Notrufnummern; ohne eigene Liste die fest eingebauten.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function emergency(): array
+    {
+        if ($this->emergencyNumbers !== null) {
+            return $this->emergencyNumbers;
+        }
+
+        return array_map(
+            static fn (string $number): array => ['id' => 0, 'name' => '', 'number' => $number, 'caller_id' => ''],
+            \Tx9\Telephony\ExtensionNumber::EMERGENCY_NUMBERS,
+        );
+    }
+
+    /**
+     * Nur die Nummern der aktiven Notrufnummern (nur Ziffern, sonst übergangen).
+     *
+     * @return list<string>
+     */
+    public function emergencyNumbers(): array
+    {
+        return array_values(array_filter(
+            array_map(static fn (array $row): string => (string) $row['number'], $this->emergency()),
+            static fn (string $n): bool => preg_match('/^[0-9]{2,15}$/', $n) === 1,
+        ));
     }
 }
