@@ -271,6 +271,8 @@ final class Destination
         $checks = [
             ['dids', 'destination', 'number', t('Eingehende Regel')],
             ['dids', 'closed', 'number', t('Eingehende Regel')],
+            ['trunks', 'inbound', 'name', t('SIP-Trunk')],
+            ['trunks', 'inbound_closed', 'name', t('SIP-Trunk')],
             ['ring_groups', 'fallback', 'name', t('Klingelgruppe')],
             ['queues', 'fallback', 'name', t('Warteschlange')],
             ['ivrs', 'timeout', 'name', t('Sprachmenü')],

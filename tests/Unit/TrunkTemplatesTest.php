@@ -14,7 +14,11 @@ final class TrunkTemplatesTest extends TestCase
 {
     public function testTemplatesOnlySetValidFormFields(): void
     {
-        $module = new TrunksModule(new PDO('sqlite::memory:'));
+        $pdo = new PDO('sqlite::memory:');
+        // Auswahllisten von „Weiterleiten an“
+        $pdo->exec('CREATE TABLE schedules (id INTEGER, name TEXT)');
+        $pdo->exec('CREATE TABLE prompts (id INTEGER, name TEXT, kind TEXT)');
+        $module = new TrunksModule($pdo);
         $fields = [];
         foreach ($module->fields() as $field) {
             $fields[$field->name] = $field;

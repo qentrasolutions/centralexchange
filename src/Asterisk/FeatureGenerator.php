@@ -649,15 +649,61 @@ final class FeatureGenerator
             return [...$lines, ...$open];
         }
         $lines[] = 'Gosub(tx9-sched-' . (int) $scheduleId . ',s,1)';
+        $closedTarget = $this->destination(Destination::fromRow($did, 'closed'));
+        $holiday = $this->announce($did['holiday_prompt_id'] ?? null);
+        if ($holiday !== []) {
+            $lines[] = 'GotoIf($["${TX9_HOLIDAY}" = "1"]?holiday)';
+        }
         $lines[] = 'GotoIf($["${TX9_OPEN}" = "0"]?closed)';
         array_push($lines, ...$open);
-        $closed = [
-            ...$this->announce($did['closed_prompt_id'] ?? null),
-            ...$this->destination(Destination::fromRow($did, 'closed')),
-        ];
+        if ($holiday !== []) {
+            // Feiertagsansage statt der Ansage außerhalb der Bürozeiten, dann dasselbe Ziel
+            $holiday = [...$holiday, ...$closedTarget];
+            $holiday[0] = '(holiday)' . $holiday[0];
+            array_push($lines, ...$holiday);
+        }
+        $closed = [...$this->announce($did['closed_prompt_id'] ?? null), ...$closedTarget];
         $closed[0] = '(closed)' . $closed[0];
 
         return [...$lines, ...$closed];
+    }
+
+    /**
+     * Rufziel eines Trunks (Weiterleiten an) als Zeilen einer eingehenden Regel:
+     * Ziel, Zeitplan, Ziel außerhalb der Bürozeiten und Feiertagsansage.
+     *
+     * @param array<string, mixed> $trunk
+     * @return array<string, mixed>
+     */
+    public static function trunkRule(array $trunk): array
+    {
+        return [
+            'trunk_id' => $trunk['id'] ?? 0,
+            'cid_name_prefix' => '',
+            'destination_type' => $trunk['inbound_type'] ?? Destination::HANGUP,
+            'destination_id' => $trunk['inbound_id'] ?? null,
+            'destination_number' => $trunk['inbound_number'] ?? null,
+            'schedule_id' => $trunk['inbound_schedule_id'] ?? null,
+            'closed_type' => $trunk['inbound_closed_type'] ?? Destination::HANGUP,
+            'closed_id' => $trunk['inbound_closed_id'] ?? null,
+            'closed_number' => $trunk['inbound_closed_number'] ?? null,
+            'holiday_prompt_id' => $trunk['holiday_prompt_id'] ?? null,
+        ];
+    }
+
+    /**
+     * Hat der Trunk ein eigenes Rufziel? Sonst werden Anrufe ohne Regel abgewiesen.
+     *
+     * @param array<string, mixed> $trunk
+     */
+    public static function hasTrunkRouting(array $trunk): bool
+    {
+        if (!isset($trunk['id'])) {
+            return false;
+        }
+        $type = (string) ($trunk['inbound_type'] ?? '');
+
+        return ($type !== '' && $type !== Destination::HANGUP) || ($trunk['inbound_schedule_id'] ?? null) !== null;
     }
 
     /**
@@ -803,6 +849,7 @@ final class FeatureGenerator
         $key = "tx9/sched{$id}";
         $out = "[tx9-sched-{$id}] ; " . ConfigValue::text((string) $schedule['name']) . "\n";
         $out .= "exten => s,1,Set(TX9_MODE=)\n";
+        $out .= " same => n,Set(TX9_HOLIDAY=0)\n";
         $out .= " same => n,ExecIf(\$[\${DB_EXISTS({$key})}]?Set(TX9_MODE=\${DB_RESULT}))\n";
         $out .= " same => n,GotoIf(\$[\"\${TX9_MODE}\" = \"day\"]?open)\n";
         $out .= " same => n,GotoIf(\$[\"\${TX9_MODE}\" = \"night\"]?closed)\n";
@@ -817,13 +864,17 @@ final class FeatureGenerator
                 $out .= " same => n,GotoIf(\$[\${REGEX(\"^(" . implode(
                     '|',
                     $chunk,
-                ) . ")\$\" \${TX9_TODAY})}]?closed)\n";
+                ) . ")\$\" \${TX9_TODAY})}]?holiday)\n";
             }
         }
         foreach (BusinessHours::decode((string) $schedule['hours']) as $day => $ranges) {
             foreach ($ranges as [$from, $to]) {
                 $out .= " same => n,GotoIfTime({$from}-{$to}," . BusinessHours::DAYS[$day] . ",*,*?open)\n";
             }
+        }
+        if ($days !== []) {
+            // Feiertag oder Sonderzeit: geschlossen, für die Feiertagsansage gemerkt
+            $out .= " same => n,Goto(closed)\n same => n(holiday),Set(TX9_HOLIDAY=1)\n";
         }
         $out .= " same => n(closed),Set(TX9_OPEN=0)\n same => n,Return()\n";
         $out .= " same => n(open),Set(TX9_OPEN=1)\n same => n,Return()\n\n";

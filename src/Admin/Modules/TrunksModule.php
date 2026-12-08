@@ -10,6 +10,7 @@ use Tx9\Asterisk\ConfigGenerator;
 use Tx9\Asterisk\ConfigValue;
 use Tx9\Http\Request;
 use Tx9\Pbx\PbxEngine;
+use Tx9\Telephony\Destination;
 use InvalidArgumentException;
 use PDO;
 
@@ -75,6 +76,11 @@ final class TrunksModule extends Module
         $connection = t('Verbindung');
         $auth = t('Anmeldung');
         $routing = t('Wahl und Rufnummern');
+        $forward = t('Weiterleiten an');
+        $schedules = ['' => t('– immer Bürozeit –')];
+        foreach ($this->pdo->query('SELECT id, name FROM schedules ORDER BY name')->fetchAll() as $s) {
+            $schedules[(string) $s['id']] = (string) $s['name'];
+        }
 
         return [
             new Field(
@@ -191,6 +197,54 @@ final class TrunksModule extends Module
                 )
             ),
             new Field('record_calls', t('Gespräche aufzeichnen'), 'checkbox', section: $routing),
+            new Field(
+                'main_number',
+                t('Trunk-Stammrufnummer'),
+                max: 32,
+                section: $forward,
+                nullable: true,
+                placeholder: '+43 1 2345678',
+                hint: t(
+                    'Anrufe auf die Stammrufnummer und auf Nummern dieses Trunks ohne eigene eingehende Regel '
+                        . 'gehen an das Rufziel unten. Eingehende Regeln für einzelne Rufnummern haben Vorrang.',
+                ),
+            ),
+            new Field(
+                'inbound',
+                t('Rufziel während der Bürozeiten'),
+                'destination',
+                section: $forward,
+                hint: t('„Auflegen“ weist diese Anrufe ab (wie bisher).'),
+            ),
+            new Field(
+                'inbound_closed',
+                t('Rufziel außerhalb der Bürozeiten'),
+                'destination',
+                section: $forward,
+                hint: t('Gilt nur mit Zeitplan, auch im Nachtbetrieb (Tag/Nacht-Umschaltung).'),
+            ),
+            new Field(
+                'inbound_schedule_id',
+                t('Eigene Bürozeiten für diesen Trunk'),
+                'select',
+                options: $schedules,
+                nullable: true,
+                section: $forward,
+                hint: t('Zeitpläne mit Bürozeiten, Feiertagen und Sonderzeiten stehen unter Eingehende Regeln > '
+                    . 'Zeitpläne.'),
+            ),
+            new Field(
+                'holiday_prompt_id',
+                t('Feiertagsansage'),
+                'select',
+                options: PromptsModule::choices($this->pdo, 'prompt', t('– keine –')),
+                nullable: true,
+                section: $forward,
+                hint: t(
+                    'An Feiertagen und Sonderzeiten des Zeitplans abspielen, danach geht der Anruf an das Rufziel '
+                        . 'außerhalb der Bürozeiten.',
+                ),
+            ),
         ];
     }
 
@@ -201,6 +255,7 @@ final class TrunksModule extends Module
             'host' => t('SIP-Server'),
             'priority' => t('Priorität'),
             'numbers' => t('Rufnummern'),
+            'inbound' => t('Rufziel'),
             'state' => t('Status'),
             'enabled' => t('Aktiv'),
         ];
@@ -217,6 +272,19 @@ final class TrunksModule extends Module
 
     public function cell(string $column, array $row): string
     {
+        if ($column === 'inbound') {
+            $target = Destination::fromRow($row, 'inbound');
+            if ($target->type === Destination::HANGUP && $row['inbound_schedule_id'] === null) {
+                return '–';
+            }
+            $text = Destination::describe($target, $this->pdo);
+            if ($row['inbound_schedule_id'] !== null) {
+                $text .= ' · ' . t('sonst') . ' '
+                    . Destination::describe(Destination::fromRow($row, 'inbound_closed'), $this->pdo);
+            }
+
+            return $text;
+        }
         if ($column === 'state') {
             if ($this->states === null) {
                 $this->states = $this->engine?->trunkStates() ?? [];
@@ -254,6 +322,20 @@ final class TrunksModule extends Module
                 (string) $values['caller_id_number'],
             );
             ConfigValue::number($values['caller_id_number']);
+        }
+        if ($values['main_number'] !== null) {
+            $values['main_number'] = InboundRulesModule::normalize((string) $values['main_number']);
+        }
+        if ($values['inbound_schedule_id'] !== null) {
+            $values['inbound_schedule_id'] = (int) $values['inbound_schedule_id'];
+        }
+        if ($values['holiday_prompt_id'] !== null) {
+            if ($values['inbound_schedule_id'] === null) {
+                throw new InvalidArgumentException(
+                    t('Die Feiertagsansage braucht einen Zeitplan: erst dort stehen die Feiertage.'),
+                );
+            }
+            $values['holiday_prompt_id'] = (int) $values['holiday_prompt_id'];
         }
         if ($values['srtp'] === 1 && $values['transport'] === 'udp') {
             throw new InvalidArgumentException(t('SRTP braucht den Transport TLS (oder TCP).'));
