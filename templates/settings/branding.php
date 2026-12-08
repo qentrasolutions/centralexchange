@@ -179,8 +179,21 @@ $images = [
                             <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,.ico,.svg" required>
                             <span class="hint"><?= e(t('PNG, JPEG, WebP, GIF, SVG oder ICO, höchstens 1 MB.')) ?></span>
                         </label>
+                        <?php if ($slot !== Logo::ICON) : ?>
+                            <label class="check">
+                                <input type="checkbox" name="transparent" value="1" checked>
+                                <?= e(t('Hintergrund transparent machen (Weiß, Schwarz, Grau oder Karomuster)')) ?>
+                            </label>
+                        <?php endif; ?>
                         <div><button type="submit" class="button"><?= e(t('Hochladen')) ?></button></div>
                     </form>
+                    <?php if ($custom && $slot !== Logo::ICON) : ?>
+                        <form method="post" action="/settings/logo/transparent" class="inline-form">
+                            <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+                            <input type="hidden" name="slot" value="<?= e($slot) ?>">
+                            <button type="submit" class="link-button"><?= e(t('Hintergrund entfernen')) ?></button>
+                        </form>
+                    <?php endif; ?>
                     <?php if ($custom) : ?>
                         <form method="post" action="/settings/logo/delete" class="inline-form"
                               data-confirm="<?= e(t('Eigenes Bild entfernen und wieder das Standardbild verwenden?')) ?>">

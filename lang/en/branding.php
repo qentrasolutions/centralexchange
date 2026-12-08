@@ -62,4 +62,8 @@ return [
     'Passend zum TX9-Logo: tiefe Nachtblau-Kopfleiste, Türkis als Akzent' => 'Matches the TX9 logo: deep midnight-blue top bar, turquoise accent',
     'TX9 Türkis Nacht' => 'TX9 Turquoise Night',
     'Passend zum TX9-Logo: Schwarzblau mit leuchtendem Cyan' => 'Matches the TX9 logo: blue-black with bright cyan',
+    'Hintergrund entfernt, das Logo ist jetzt transparent.' => 'Background removed, the logo is now transparent.',
+    'Kein einfarbiger Hintergrund gefunden: Logo ist schon transparent oder farbig hinterlegt.' => 'No plain background found: the logo is already transparent or on a coloured background.',
+    'Hintergrund transparent machen (Weiß, Schwarz, Grau oder Karomuster)' => 'Make background transparent (white, black, grey or checkerboard)',
+    'Hintergrund entfernen' => 'Remove background',
 ];
