@@ -50,7 +50,13 @@ use PDO;
  *                                 Yealink-Vorlagen für Verzeichnisliste und Suche (ohne Zugang)
  *
  * Telefone, die eine Konfiguration abrufen, aber nicht angelegt sind,
- * erscheinen im Webinterface unter „Unbekannte Telefone“.
+ * erscheinen im Webinterface unter „Neue Telefone“ (wie bei 3CX): mit MAC,
+ * Modell, Adresse, zuletzt gesehen und ob sie den Erstzugang mitschicken. Der
+ * erste Abruf landet im Ereignisprotokoll. Ein unbekanntes Telefon bekommt nie
+ * eine Konfiguration und damit nie ein SIP-Passwort. Weist der Administrator
+ * ihm eine Nebenstelle zu, darf genau dieses Telefon den Erstzugang
+ * {@see self::ENROLLMENT_HOURS} Stunden lang nutzen, auch wenn er sonst
+ * geschlossen ist.
  */
 final class Provisioning
 {
@@ -176,7 +182,7 @@ final class Provisioning
             $file = $m[3];
         }
         $route = self::route($file);
-        if ($route !== null && $route['type'] === 'config') {
+        if ($route !== null && $route['type'] === 'config' && $token === null) {
             $this->discover($route['mac'], $route['vendor'], $request);
         }
 
@@ -240,13 +246,16 @@ final class Provisioning
             }
         } else {
             // Erstzugang: nur Konfigurationen von Telefonen ohne eigenen Zugang, nur solange geöffnet
-            if (!$this->enrollmentOpen()) {
+            // (allgemein oder für dieses eine, gerade zugewiesene Telefon)
+            if ($route['type'] === 'common') {
+                // Gemeinsame Yealink-Datei ohne Geheimnisse: Das Telefon fragt danach seine eigene ab
+                return self::text("#!version:1.0.0.1\n");
+            }
+            $phoneWindow = $route['type'] === 'config' && $this->phoneEnrollmentOpen((string) $route['mac']);
+            if (!$this->enrollmentOpen() && !$phoneWindow) {
                 $this->warn(t('Abruf über den geschlossenen Erstzugang von {ip}', ['ip' => $request->clientIp()]));
 
                 return self::unauthorized();
-            }
-            if ($route['type'] === 'common') {
-                return self::text("#!version:1.0.0.1\n");
             }
             if ($route['type'] !== 'config') {
                 return self::forbidden();
@@ -352,6 +361,36 @@ final class Provisioning
             'SELECT d.* FROM phone_discoveries d LEFT JOIN phones p ON p.mac = d.mac'
             . ' WHERE p.id IS NULL ORDER BY d.last_seen_at DESC LIMIT 100',
         )->fetchAll();
+    }
+
+    /**
+     * Ein erkanntes Telefon wurde angelegt: Es darf den Erstzugang für sich
+     * allein eine Zeit lang nutzen, damit es ohne Öffnen für alle seine
+     * Konfiguration bekommt. Nur für Telefone, die schon einmal abgerufen haben.
+     *
+     * @return bool true, wenn das Telefon als neues Telefon erkannt war
+     */
+    public function grantDiscoveredEnrollment(int $phoneId, string $mac, int $hours = self::ENROLLMENT_HOURS): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM phone_discoveries WHERE mac = ?');
+        $stmt->execute([strtolower($mac)]);
+        if ($stmt->fetchColumn() === false) {
+            return false;
+        }
+        $this->pdo->prepare('UPDATE phones SET enroll_until = ? WHERE id = ? AND enrolled_at IS NULL')
+            ->execute([gmdate('Y-m-d H:i:s', time() + $hours * 3600), $phoneId]);
+
+        return true;
+    }
+
+    /** Darf dieses Telefon gerade den Erstzugang nutzen (nach Zuweisung als neues Telefon)? */
+    private function phoneEnrollmentOpen(string $mac): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT enroll_until FROM phones WHERE mac = ? AND enrolled_at IS NULL');
+        $stmt->execute([$mac]);
+        $until = $stmt->fetchColumn();
+
+        return is_string($until) && $until > gmdate('Y-m-d H:i:s');
     }
 
     public function dismissDiscovery(string $mac): void
@@ -465,12 +504,18 @@ final class Provisioning
         }
         $userAgent = mb_substr((string) ($request->header('User-Agent') ?? ''), 0, 255);
         $now = gmdate('Y-m-d H:i:s');
+        $credentials = $request->basicAuth();
+        $access = match (true) {
+            $credentials === null => 'none',
+            $this->isSharedAccess($credentials[0], $credentials[1]) => 'shared',
+            default => 'wrong',
+        };
         $update = $this->pdo->prepare(
-            'UPDATE phone_discoveries SET vendor = ?, ip = ?, user_agent = ?, requests = requests + 1,'
+            'UPDATE phone_discoveries SET vendor = ?, ip = ?, user_agent = ?, access = ?, requests = requests + 1,'
             . ' last_seen_at = ?, model = IF(? <> \'\', ?, model) WHERE mac = ?',
         );
         $model = self::modelFromUserAgent($userAgent);
-        $update->execute([$vendor, $request->clientIp(), $userAgent, $now, $model, $model, $mac]);
+        $update->execute([$vendor, $request->clientIp(), $userAgent, $access, $now, $model, $model, $mac]);
         if ($update->rowCount() > 0) {
             return;
         }
@@ -483,10 +528,23 @@ final class Provisioning
             // Älteste vergessen, damit neue Telefone sichtbar bleiben
             $this->pdo->exec('DELETE FROM phone_discoveries ORDER BY last_seen_at LIMIT 50');
         }
-        $this->pdo->prepare(
+        $insert = $this->pdo->prepare(
             'INSERT IGNORE INTO phone_discoveries'
-            . ' (mac, vendor, model, ip, user_agent, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        )->execute([$mac, $vendor, $model, $request->clientIp(), $userAgent, $now, $now]);
+            . ' (mac, vendor, model, ip, user_agent, access, first_seen_at, last_seen_at)'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        );
+        $insert->execute([$mac, $vendor, $model, $request->clientIp(), $userAgent, $access, $now, $now]);
+        if ($insert->rowCount() > 0) {
+            $this->events->record(Severity::Info, t('Provisionierung'), 'TX9-5012', t(
+                'Neues Telefon gefunden: {device} {mac} ({ip}). '
+                    . 'Unter Telefone > Neue Telefone einer Nebenstelle zuweisen.',
+                [
+                    'device' => trim(ucfirst($vendor) . ' ' . $model),
+                    'mac' => self::formatMac($mac),
+                    'ip' => $request->clientIp(),
+                ],
+            ));
+        }
     }
 
     private function phone(string $mac, string $vendor, string $host, Request $request): Response

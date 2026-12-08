@@ -131,6 +131,16 @@ abstract class Module
     }
 
     /**
+     * Zusätzlicher Inhalt über der Liste (Teil-Template und Daten), z. B. neu erkannte Geräte.
+     *
+     * @return array{0: string, 1: array<string, mixed>}|null
+     */
+    public function indexTop(User $user): ?array
+    {
+        return null;
+    }
+
+    /**
      * Reiter im Formular: Schlüssel => Beschriftung. Leer = alle Abschnitte untereinander.
      *
      * @return array<string, string>

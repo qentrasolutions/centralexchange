@@ -588,12 +588,45 @@ final class PhonesModule extends Module
 
         return ['phones/extra', [
             'provisioning' => $canEdit ? $this->provisioning?->access() : null,
-            'discoveries' => $canEdit ? $this->provisioning?->discoveries() ?? [] : [],
             'contacts' => $this->contacts(),
             'extensionNames' => $extensions,
             'connected' => $this->engine !== null && $this->engine->status()->connected,
             'mobileDevices' => $canEdit ? $this->mobileDevices() : [],
             'encryption' => $canEdit ? $this->encryptionSummary() : null,
+        ]];
+    }
+
+    /**
+     * Neue Telefone ganz oben: Telefone, die ihre Konfiguration abrufen wollten,
+     * aber noch nicht angelegt sind. Nebenstelle direkt zuweisen (wie bei 3CX)
+     * oder mit „Bearbeiten“ das volle Formular öffnen. Neu anlegen von Hand bleibt.
+     */
+    public function indexTop(User $user): ?array
+    {
+        if (!$this->canEdit($user) || $this->provisioning === null) {
+            return null;
+        }
+        $discoveries = $this->provisioning->discoveries();
+        if ($discoveries === []) {
+            return null;
+        }
+        $extensions = [];
+        foreach (
+            $this->pdo->query(
+                'SELECT e.id, e.number, e.display_name, COUNT(p.id) AS phones FROM extensions e'
+                    . ' LEFT JOIN phones p ON p.extension_id = e.id GROUP BY e.id, e.number, e.display_name'
+                    . ' ORDER BY e.number',
+            )->fetchAll() as $e
+        ) {
+            $extensions[(string) $e['id']] = $e['number'] . ' ' . $e['display_name']
+                . ((int) $e['phones'] > 0 ? ' (' . t('hat Telefon') . ')' : '');
+        }
+
+        return ['phones/discoveries', [
+            'discoveries' => $discoveries,
+            'extensions' => $extensions,
+            'enrollmentOpen' => $this->provisioning->enrollmentOpen(),
+            'enrollmentHours' => Provisioning::ENROLLMENT_HOURS,
         ]];
     }
 
@@ -729,6 +762,10 @@ final class PhonesModule extends Module
         $stmt = $this->pdo->prepare('SELECT mac FROM phones WHERE id = ?');
         $stmt->execute([$id]);
         $mac = (string) $stmt->fetchColumn();
+        if ($existing === null) {
+            // Neues Telefon aus der Liste „Neue Telefone“: darf sich ohne geöffneten Erstzugang einrichten
+            $this->provisioning?->grantDiscoveredEnrollment($id, $mac);
+        }
         $this->provisioning?->dismissDiscovery($mac);
         if ($existing !== null && $existing['mac'] !== $mac) {
             // Neue MAC-Adresse: anderes Gerät, also auch ein neuer Zugang

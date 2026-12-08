@@ -153,4 +153,38 @@ return [
         => 'To switch a service off, clear its client ID or access key ID.',
     'Europa' => 'Europe',
     'USA' => 'USA',
+    'Neues Telefon gefunden: {device} {mac} ({ip}). '
+        . 'Unter Telefone > Neue Telefone einer Nebenstelle zuweisen.'
+        => 'New phone found: {device} {mac} ({ip}). Assign it to an extension under Phones > New phones.',
+    'hat Telefon' => 'has phone',
+    'bereit' => 'ready',
+    'falscher Zugang' => 'wrong credentials',
+    'ohne Erstzugang' => 'no enrollment access',
+    'Schickt den Erstzugang mit und bekommt seine Konfiguration nach der Zuweisung beim nächsten Abruf.'
+        => 'Sends the enrollment access and gets its configuration on the next request after assignment.',
+    'Schickt falsche Zugangsdaten (z. B. noch von einer anderen Anlage). Telefon auf Werkseinstellungen '
+        . 'zurücksetzen oder den Erstzugang eintragen.'
+        => 'Sends wrong credentials (e.g. still from another PBX). Reset the phone to factory settings or enter '
+        . 'the enrollment access.',
+    'Ruft ohne Zugangsdaten ab. Am Telefon oder per DHCP-Option 66 die Adresse mit Erstzugang eintragen '
+        . '(Telefone > Provisionierung).'
+        => 'Requests without credentials. Enter the address with enrollment access on the phone or via DHCP '
+        . 'option 66 (Phones > Provisioning).',
+    'Neue Telefone ({count})' => 'New phones ({count})',
+    'Diese Telefone haben ihre Konfiguration abgerufen, sind aber noch nicht angelegt. Sie bekommen nichts, '
+        . 'auch kein SIP-Passwort, bis du ihnen eine Nebenstelle zuweist. Danach darf genau dieses Telefon den '
+        . 'Erstzugang {hours} Stunden lang nutzen, auch wenn er sonst geschlossen ist. Es holt seine '
+        . 'Konfiguration beim nächsten Abruf, meist nach einem Neustart am Gerät.'
+        => 'These phones requested their configuration but have not been added yet. They get nothing, not even '
+        . 'a SIP password, until you assign them an extension. After that, exactly this phone may use the '
+        . 'enrollment access for {hours} hours, even if it is otherwise closed. It fetches its configuration on '
+        . 'the next request, usually after a restart on the device.',
+    'Es gibt noch keine Nebenstelle. Zuerst unter Benutzer eine Nebenstelle anlegen.'
+        => 'There is no extension yet. Create an extension under Users first.',
+    'Erstzugang' => 'Enrollment access',
+    'Nebenstelle zuweisen' => 'Assign extension',
+    'Zuerst gesehen: {time} UTC, {count} Abruf(e)' => 'First seen: {time} UTC, {count} request(s)',
+    'Nebenstelle für {mac}' => 'Extension for {mac}',
+    '– Nebenstelle wählen –' => '– choose extension –',
+    'Zuweisen' => 'Assign',
 ];

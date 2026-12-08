@@ -130,7 +130,7 @@ final class ProvisioningWebTest extends DatabaseTestCase
         $this->login();
         $page = $this->get('/phones');
         self::assertSame(200, $page->status);
-        self::assertStringContainsString('Unbekannte Telefone', $page->body);
+        self::assertStringContainsString('Neue Telefone (2)', $page->body);
         self::assertStringContainsString('80:5E:C0:12:34:56', $page->body);
         self::assertStringContainsString('Yealink T54W', $page->body);
         self::assertStringContainsString('Snom D785', $page->body);
@@ -152,11 +152,68 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertStringNotContainsString('80:5E:C0:12:34:56</code>', $this->get('/phones')->body);
 
         $this->post('/phones/discoveries/dismiss', ['mac' => '000413aabbcc']);
-        self::assertStringNotContainsString('Unbekannte Telefone', $this->get('/phones')->body);
+        self::assertStringNotContainsString('Neue Telefone (', $this->get('/phones')->body);
 
         // Das Provisionierungs-Passwort landet nicht im Protokoll
         $audit = (string) $this->pdo()->query("SELECT GROUP_CONCAT(details) FROM audit_log")->fetchColumn();
         self::assertStringNotContainsString('prov_secret', $audit);
+    }
+
+    public function testDiscoveredPhoneGetsConfigOnlyAfterAssignment(): void
+    {
+        $shared = ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('prov:pw-123'), 'HTTP_USER_AGENT' => 'Yealink SIP-T54W 96.86.0.70'];
+
+        // Unbekannt: nichts, auch mit Erstzugang, aber es erscheint im Backend
+        $unknown = $this->get('/provision/805ec0aabbcc.cfg', $shared);
+        self::assertSame(401, $unknown->status);
+        self::assertStringNotContainsString('sip-geheim', $unknown->body);
+        $this->get('/provision/805ec0ddeeff.cfg');
+        $access = $this->pdo()->query('SELECT mac, access FROM phone_discoveries ORDER BY mac')->fetchAll(\PDO::FETCH_KEY_PAIR);
+        self::assertSame(['805ec0aabbcc' => 'shared', '805ec0ddeeff' => 'none'], $access);
+        $events = (string) $this->pdo()->query("SELECT GROUP_CONCAT(message) FROM event_log WHERE event_code = 'TX9-5012'")->fetchColumn();
+        self::assertStringContainsString('Neues Telefon gefunden: Yealink T54W 80:5E:C0:AA:BB:CC', $events);
+
+        $this->login();
+        $page = $this->get('/phones');
+        self::assertStringContainsString('Neue Telefone (2)', $page->body);
+        self::assertStringContainsString('Zuweisen', $page->body);
+        self::assertStringContainsString('ohne Erstzugang', $page->body);
+
+        // Zuweisen direkt aus der Liste, Erstzugang ist allgemein geschlossen
+        $saved = $this->post('/phones/save', [
+            '_next' => '/phones',
+            'mac' => '80:5E:C0:AA:BB:CC',
+            'vendor' => 'yealink',
+            'model' => 'T54W',
+            'label' => '',
+            'extension_id' => (string) $this->extension,
+            'transport' => 'udp',
+            'blf_keys' => '',
+            'serial_number' => '',
+        ]);
+        self::assertSame(303, $saved->status, $saved->body);
+        self::assertStringContainsString('Neue Telefone (1)', $this->get('/phones')->body);
+
+        // Ohne Zugang weiterhin nichts, mit Erstzugang die Konfiguration samt eigenem Zugang
+        self::assertSame(401, $this->get('/provision/805ec0aabbcc.cfg')->status);
+        $config = $this->get('/provision/805ec0aabbcc.cfg', $shared);
+        self::assertSame(200, $config->status, $config->body);
+        self::assertStringContainsString('sip-geheim', $config->body);
+        self::assertStringContainsString('static.auto_provision.server.username = 805ec0aabbcc', $config->body);
+
+        // Ein von Hand angelegtes, nie gesehenes Telefon bekommt den Erstzugang nicht ohne Öffnen
+        $this->post('/phones/save', [
+            'mac' => '00:15:65:12:34:56',
+            'vendor' => 'yealink',
+            'model' => 'T46U',
+            'label' => 'Lager',
+            'extension_id' => (string) $this->extension,
+            'transport' => 'udp',
+            'blf_keys' => '',
+            'serial_number' => '',
+        ]);
+        self::assertNull($this->pdo()->query("SELECT enroll_until FROM phones WHERE mac = '001565123456'")->fetchColumn());
+        self::assertSame(401, $this->get('/provision/001565123456.cfg', $shared)->status);
     }
 
     public function testReloadAndRestartSendSipNotify(): void

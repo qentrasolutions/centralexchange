@@ -28,6 +28,11 @@ $bulkForm = 'bulk-' . trim(str_replace('/', '-', $module->path()), '-');
     <p class="alert alert--error" role="alert"><?= e($error) ?></p>
 <?php endif; ?>
 
+<?php $top = $module->indexTop($user); ?>
+<?php if ($top !== null) : ?>
+    <?= $view->partial($top[0], $top[1] + ['csrfToken' => $csrfToken, 'canEdit' => $canEdit]) ?>
+<?php endif; ?>
+
 <section class="card">
     <div class="card__head">
         <form method="get" action="<?= e($module->path()) ?>" class="form form--inline" role="search">
