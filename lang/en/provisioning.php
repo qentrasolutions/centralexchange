@@ -233,4 +233,8 @@ return [
         => 'So the phone fetches its configuration on its own: enter this value as option 66 in the DHCP server (once '
         . 'for all phones) or on the phone under Auto Provision as the server address. With a vendor service '
         . '(Phones > Provisioning) neither is needed.',
+    'IP-Adresse' => 'IP address',
+    'In neuem Tab öffnen' => 'Open in new tab',
+    'Weboberfläche des Geräts in neuem Tab öffnen' => 'Open the device web interface in a new tab',
+    'Weboberfläche des Telefons in neuem Tab öffnen' => 'Open the phone web interface in a new tab',
 ];

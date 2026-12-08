@@ -68,7 +68,15 @@ $accessHint = static fn (string $access): string => match ($access) {
                 <tr>
                     <td><code><?= e(\Tx9\Admin\Modules\PhonesModule::formatMac($mac)) ?></code></td>
                     <td title="<?= e((string) $d['user_agent']) ?>"><?= e(trim($vendorName . ' ' . $d['model'])) ?></td>
-                    <td><?= e((string) $d['ip']) ?></td>
+                    <td>
+                        <?php $discoveryIp = \Tx9\Admin\Modules\PhonesModule::hostOf((string) $d['ip']); ?>
+                        <?php if ($discoveryIp !== '') : ?>
+                            <a href="<?= e(\Tx9\Admin\Modules\PhonesModule::webUrl($discoveryIp)) ?>" target="_blank" rel="noopener noreferrer"
+                               title="<?= e(t('Weboberfläche des Telefons in neuem Tab öffnen')) ?>"><?= e($discoveryIp) ?></a>
+                        <?php else : ?>
+                            <?= e((string) $d['ip']) ?>
+                        <?php endif; ?>
+                    </td>
                     <td title="<?= e(t('Zuerst gesehen: {time} UTC, {count} Abruf(e)', ['time' => (string) $d['first_seen_at'], 'count' => (int) $d['requests']])) ?>">
                         <?= e((string) $d['last_seen_at']) ?> UTC
                     </td>

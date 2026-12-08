@@ -244,6 +244,16 @@ abstract class Module
     }
 
     /**
+     * Externer Link einer Zelle (öffnet in neuem Tab), null = kein Link.
+     *
+     * @param array<string, mixed> $row
+     */
+    public function cellLink(string $column, array $row): ?string
+    {
+        return null;
+    }
+
+    /**
      * Text einer Zelle in der Liste (wird im Template escaped).
      *
      * @param array<string, mixed> $row

@@ -225,6 +225,30 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertSame(401, $this->get('/provision/001565123456.cfg', $shared)->status);
     }
 
+    public function testPhoneIpOpensPhoneWebInterface(): void
+    {
+        $this->addPhone('805ec0123456');
+        $this->addPhone('001565aabbcc', null);
+        $this->pdo()->exec("UPDATE phones SET last_provisioned_ip = '192.168.1.80' WHERE mac = '001565aabbcc'");
+        $this->engine->contacts = [[
+            'endpoint' => 'e103',
+            'uri' => 'sip:e103@192.168.1.57:5060',
+            'address' => '192.168.1.57:5060',
+            'user_agent' => 'Yealink SIP-T54W 96.86.0.70 80:5e:c0:12:34:56',
+            'status' => 'Reachable',
+            'rtt_ms' => 12,
+        ]];
+        $this->login();
+        $body = $this->get('/phones')->body;
+        // Angemeldet: Adresse aus der SIP-Anmeldung, sonst die des letzten Abrufs; neuer Tab
+        self::assertStringContainsString('href="http://192.168.1.57/" target="_blank" rel="noopener noreferrer"', $body);
+        self::assertStringContainsString('href="http://192.168.1.80/" target="_blank"', $body);
+        self::assertSame('', \Tx9\Admin\Modules\PhonesModule::hostOf('pbx.example.at'));
+        self::assertSame('http://[fe80::1]/', \Tx9\Admin\Modules\PhonesModule::webUrl(
+            \Tx9\Admin\Modules\PhonesModule::hostOf('[fe80::1]:5060'),
+        ));
+    }
+
     public function testReloadAndRestartSendSipNotify(): void
     {
         $id = $this->addPhone('001565aabbcc');
