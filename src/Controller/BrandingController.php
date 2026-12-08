@@ -57,6 +57,7 @@ final class BrandingController
             'notice' => $error === null ? $notice : null,
             'error' => $error,
             'maxBytes' => Logo::MAX_BYTES,
+            'withBackground' => $this->branding->logosWithBackground(),
         ], 'layout'), $error === null ? 200 : 422);
     }
 

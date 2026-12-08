@@ -7,6 +7,7 @@ namespace Tx9\Controller;
 use Tx9\Audit\AuditLogger;
 use Tx9\Auth\Role;
 use Tx9\Auth\User;
+use Tx9\Branding\Branding;
 use Tx9\Http\Request;
 use Tx9\Http\Response;
 use Tx9\View\ColorScheme;
@@ -25,6 +26,7 @@ final class ColorSchemeController
         private readonly ColorScheme $schemes,
         private readonly AuditLogger $audit,
         private readonly View $view,
+        private readonly ?Branding $branding = null,
     ) {
     }
 
@@ -56,6 +58,7 @@ final class ColorSchemeController
             'labels' => ColorScheme::tokenLabels(),
             'hints' => ColorScheme::tokenHints(),
             'canEdit' => $user->role === Role::SystemAdmin,
+            'logoBox' => $this->branding !== null && $this->branding->logosWithBackground() !== [],
             'error' => $error,
             'notice' => match ($request->query('saved')) {
                 '1' => t('Farben gespeichert. Sie gelten sofort für alle Benutzer, '

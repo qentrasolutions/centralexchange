@@ -66,4 +66,5 @@ return [
     'Kein einfarbiger Hintergrund gefunden: Logo ist schon transparent oder farbig hinterlegt.' => 'No plain background found: the logo is already transparent or on a coloured background.',
     'Hintergrund transparent machen (Weiß, Schwarz, Grau oder Karomuster)' => 'Make background transparent (white, black, grey or checkerboard)',
     'Hintergrund entfernen' => 'Remove background',
+    'Dieses Logo hat noch einen einfarbigen Hintergrund und erscheint in der Kopfleiste als Kasten. „Hintergrund entfernen“ macht ihn transparent.' => 'This logo still has a plain background and shows as a box in the header bar. “Remove background” makes it transparent.',
 ];

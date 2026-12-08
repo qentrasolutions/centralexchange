@@ -9,6 +9,7 @@
  * @var string|null $notice
  * @var string|null $error
  * @var int $maxBytes
+ * @var list<string> $withBackground
  * @var callable(): string $csrfToken
  * @var \Tx9\View\View $view
  */
@@ -170,6 +171,11 @@ $images = [
                     <span class="pill pill--<?= $custom ? 'ok' : 'unknown' ?>"><?= e($custom ? t('eigenes Bild') : t('Standard')) ?></span>
                     <?= e($hint) ?>
                 </p>
+                <?php if (in_array($slot, $withBackground ?? [], true)) : ?>
+                    <p class="alert alert--warning" role="status">
+                        <?= e(t('Dieses Logo hat noch einen einfarbigen Hintergrund und erscheint in der Kopfleiste als Kasten. „Hintergrund entfernen“ macht ihn transparent.')) ?>
+                    </p>
+                <?php endif; ?>
                 <?php if ($canEdit) : ?>
                     <form method="post" action="/settings/logo" enctype="multipart/form-data" class="form">
                         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
@@ -191,7 +197,7 @@ $images = [
                         <form method="post" action="/settings/logo/transparent" class="inline-form">
                             <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
                             <input type="hidden" name="slot" value="<?= e($slot) ?>">
-                            <button type="submit" class="link-button"><?= e(t('Hintergrund entfernen')) ?></button>
+                            <button type="submit" class="<?= in_array($slot, $withBackground ?? [], true) ? 'button button--primary' : 'link-button' ?>"><?= e(t('Hintergrund entfernen')) ?></button>
                         </form>
                     <?php endif; ?>
                     <?php if ($custom) : ?>

@@ -130,7 +130,10 @@ final class BrandingWebTest extends DatabaseTestCase
         $this->boot(); // Kernel liest das Logo beim Start
 
         $this->login('/login', 'admin', 'geheim-123');
-        self::assertStringContainsString('/settings/logo/transparent', $this->get('/settings/branding')->body);
+        $page = $this->get('/settings/branding')->body;
+        self::assertStringContainsString('/settings/logo/transparent', $page);
+        self::assertStringContainsString('erscheint in der Kopfleiste als Kasten', $page);
+        self::assertStringContainsString('steht deshalb als Kasten in der Kopfleiste', $this->get('/settings/colors')->body);
         $response = $this->post('/settings/logo/transparent', ['slot' => Logo::LOGO]);
         self::assertSame(303, $response->status, $response->body);
 
@@ -139,6 +142,10 @@ final class BrandingWebTest extends DatabaseTestCase
         $out = imagecreatefromstring($logo->body);
         self::assertNotFalse($out);
         self::assertSame(127, (imagecolorat($out, 0, 0) >> 24) & 0x7F);
+
+        // Hinweise verschwinden
+        self::assertStringNotContainsString('als Kasten', $this->get('/settings/branding')->body);
+        self::assertStringNotContainsString('als Kasten', $this->get('/settings/colors')->body);
 
         // Schon transparent: nichts mehr zu tun
         self::assertStringContainsString(

@@ -57,6 +57,18 @@ final class LogoBackgroundTest extends TestCase
         self::assertSame(0, $this->alpha($out, $cx, $cy - 30), 'Ring bleibt');
     }
 
+    public function testDetectsPlainBackgroundOfStoredLogo(): void
+    {
+        self::assertTrue(LogoBackground::hasRemovableBackground($this->png([0, 0, 0], [0, 147, 255]), 'image/png'));
+        self::assertTrue(LogoBackground::hasRemovableBackground($this->png([255, 255, 255], [10, 60, 200]), 'image/png'));
+        self::assertFalse(LogoBackground::hasRemovableBackground($this->png([20, 80, 200], [255, 255, 255]), 'image/png'));
+
+        $clean = LogoBackground::process($this->png([0, 0, 0], [0, 147, 255]), 'image/png');
+        self::assertNotNull($clean);
+        self::assertFalse(LogoBackground::hasRemovableBackground($clean['data'], $clean['mime']), 'nach dem Entfernen kein Hinweis mehr');
+        self::assertFalse(LogoBackground::hasRemovableBackground('<svg/>', 'image/svg+xml'));
+    }
+
     public function testColouredBackgroundIsKept(): void
     {
         self::assertNull(LogoBackground::process($this->png([20, 60, 200], [255, 255, 255]), 'image/png'));

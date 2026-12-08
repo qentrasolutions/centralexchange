@@ -84,4 +84,6 @@ return [
     'Dunkles Marineblau für die Brücke' => 'Dark navy blue for the bridge',
     'Nachtsicht Rotlicht' => 'Night vision red light',
     'Nur Rottöne auf Schwarz, schont die Dunkelanpassung der Augen' => 'Only red tones on black, preserves the eyes’ dark adaptation',
+    'Das eigene Logo hat einen einfarbigen Hintergrund und steht deshalb als Kasten in der Kopfleiste, egal welches Farbschema gilt.' => 'The custom logo has a plain background and therefore shows as a box in the header bar, whatever colour scheme is active.',
+    'Unter „Logo und Kopfleiste“ den Hintergrund entfernen' => 'Remove the background under “Logo and header bar”',
 ];

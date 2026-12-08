@@ -34,6 +34,30 @@ final class LogoBackground
     private const RASTER = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
     /**
+     * Hat das Bild einen einfarbigen oder karierten neutralen Hintergrund, den
+     * process() entfernen würde? Prüft nur den Rand, ohne das Bild umzurechnen.
+     * Damit weisen die Einstellungen auf Logos hin, die noch vor dieser Funktion
+     * gespeichert wurden und in der Kopfleiste als Kasten erscheinen.
+     */
+    public static function hasRemovableBackground(string $data, string $mime): bool
+    {
+        if (!in_array($mime, self::RASTER, true) || !function_exists('imagecreatefromstring')) {
+            return false;
+        }
+        $image = @imagecreatefromstring($data);
+        if (!$image instanceof GdImage) {
+            return false;
+        }
+        $image = self::truecolor($image);
+        $width = imagesx($image);
+        $height = imagesy($image);
+
+        return $width >= 3 && $height >= 3
+            && !self::hasTransparentBorder($image, $width, $height)
+            && self::backgroundPalette($image, $width, $height) !== null;
+    }
+
+    /**
      * @return array{data: string, mime: string, removed: bool}|null null, wenn nichts zu tun ist
      */
     public static function process(string $data, string $mime): ?array
