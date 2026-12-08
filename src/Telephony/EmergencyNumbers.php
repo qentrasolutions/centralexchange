@@ -10,55 +10,11 @@ use PDOException;
 
 /**
  * Notrufnummern (F-TEL-07): frei einrichtbar unter Ausgehende Regeln >
- * Notrufnummern. Hier stehen die Vorlagen je Land und die Abfrage, welche
+ * Notrufnummern. Hier steht die Abfrage, welche
  * Nummern gerade als Notruf gelten (dürfen keine interne Nummer sein).
  */
 final class EmergencyNumbers
 {
-    /**
-     * Vorlagen: Land => [Nummer => Name]. Die erste Vorlage ist die
-     * Grundausstattung neuer Anlagen.
-     */
-    public static function templates(): array
-    {
-        return [
-            'at' => [
-                'label' => t('Österreich'),
-                'numbers' => [
-                    '112' => t('Euronotruf'),
-                    '122' => t('Feuerwehr'),
-                    '133' => t('Polizei'),
-                    '144' => t('Rettung'),
-                    '140' => t('Bergrettung'),
-                    '141' => t('Ärztenotdienst'),
-                    '128' => t('Gasnotruf'),
-                    '147' => t('Rat auf Draht'),
-                    '142' => t('Telefonseelsorge'),
-                    '1450' => t('Gesundheitsberatung'),
-                ],
-            ],
-            'de' => [
-                'label' => t('Deutschland'),
-                'numbers' => [
-                    '112' => t('Euronotruf, Feuerwehr und Rettung'),
-                    '110' => t('Polizei'),
-                    '116117' => t('Ärztlicher Bereitschaftsdienst'),
-                ],
-            ],
-            'ch' => [
-                'label' => t('Schweiz'),
-                'numbers' => [
-                    '112' => t('Euronotruf'),
-                    '117' => t('Polizei'),
-                    '118' => t('Feuerwehr'),
-                    '144' => t('Sanität'),
-                    '1414' => t('Rega'),
-                    '145' => t('Vergiftungsnotfall'),
-                ],
-            ],
-        ];
-    }
-
     /**
      * Nummern, die als Notruf gelten. Ohne Datenbank (oder vor der Migration)
      * die bisher fest eingebauten Nummern.

@@ -68,7 +68,6 @@ use Tx9\Admin\Modules\InboundRulesModule;
 use Tx9\Admin\Modules\IvrModule;
 use Tx9\Admin\Modules\OutboundRulesModule;
 use Tx9\Admin\Modules\EmergencyNumbersModule;
-use Tx9\Controller\EmergencyNumbersController;
 use Tx9\Admin\Modules\PagingModule;
 use Tx9\Admin\Modules\ParkingLotsModule;
 use Tx9\Admin\Modules\PhonesModule;
@@ -638,8 +637,6 @@ final class Kernel
         $this->router->get('/blocked-numbers/import', $this->admin($restrictionPages->importBlockedForm(...)));
         $this->router->post('/blocked-numbers/import', $this->admin($restrictionPages->importBlocked(...)));
         $emergency = new EmergencyNumbersModule($pdo);
-        $emergencyPages = new EmergencyNumbersController($emergency, $modules, $audit);
-        $this->router->post('/emergency-numbers/template', $this->admin($emergencyPages->addTemplate(...)));
         // Tischtelefone holen ihre Konfiguration mit eigenem Zugang (HTTP Basic)
         $this->router->prefix('/provision/', $telephony->provision(...));
 

@@ -23,6 +23,9 @@ final class EmergencyNumbersModule extends Module
 {
     public const ROUTES = ['trunk1_id', 'trunk2_id', 'trunk3_id', 'trunk4_id', 'trunk5_id'];
 
+    /** Höchstzahl der Notrufnummern */
+    public const MAX = 10;
+
     public function path(): string
     {
         return '/emergency-numbers';
@@ -58,8 +61,8 @@ final class EmergencyNumbersModule extends Module
         return t(
             'Notrufe gehen immer durch: auch ohne Berechtigung für externe Gespräche, trotz Sperren, '
                 . 'Beschränkungen und ausgehender Regeln, mit oder ohne Amtsholung ({prefix}112 wie 112). '
-                . 'Fällt ein Trunk aus, geht der Notruf über den nächsten.',
-            ['prefix' => $this->outboundPrefix()],
+                . 'Fällt ein Trunk aus, geht der Notruf über den nächsten. Bis zu {max} Nummern ({count} eingetragen).',
+            ['prefix' => $this->outboundPrefix(), 'max' => self::MAX, 'count' => $this->count()],
         );
     }
 
@@ -237,6 +240,11 @@ final class EmergencyNumbersModule extends Module
 
     protected function check(array $values, Request $request, ?array $existing): array
     {
+        if ($existing === null && $this->count() >= self::MAX) {
+            throw new InvalidArgumentException(
+                t('Es sind höchstens {max} Notrufnummern möglich.', ['max' => self::MAX]),
+            );
+        }
         $values['number'] = EmergencyNumbers::normalize((string) $values['number']);
         if ($existing === null || $existing['number'] !== $values['number']) {
             (new InternalNumbers($this->pdo))->assertNotInternal($values['number']);
@@ -358,96 +366,20 @@ final class EmergencyNumbersModule extends Module
         }
     }
 
-    // ------------------------------------------------------------ Vorlagen
+    // ------------------------------------------------------------ Höchstzahl
 
-    public function indexExtra(User $user): ?array
+    public function canCreate(User $user): bool
     {
-        if (!$this->canEdit($user)) {
-            return null;
-        }
-        $existing = array_flip(EmergencyNumbers::numbers($this->pdo));
-        $templates = [];
-        foreach (EmergencyNumbers::templates() as $key => $template) {
-            $numbers = [];
-            foreach ($template['numbers'] as $number => $name) {
-                $number = (string) $number;
-                $numbers[] = ['number' => $number, 'name' => $name, 'exists' => isset($existing[$number])];
-            }
-            $templates[$key] = ['label' => $template['label'], 'numbers' => $numbers];
-        }
-
-        return ['emergency/templates', ['templates' => $templates, 'action' => $this->path() . '/template']];
+        return parent::canCreate($user) && $this->count() < self::MAX;
     }
 
-    /**
-     * Nummern aus einer Vorlage anlegen, die es noch nicht gibt. Trunks und
-     * Benachrichtigung kommen vom ersten vorhandenen Eintrag, damit nicht
-     * jede Nummer einzeln eingestellt werden muss.
-     *
-     * @param list<string> $numbers
-     * @return array{added: list<string>, skipped: list<string>}
-     */
-    public function addFromTemplate(string $country, array $numbers): array
+    private function count(): int
     {
-        $template = EmergencyNumbers::templates()[$country] ?? null;
-        if ($template === null) {
-            throw new InvalidArgumentException(t('Unbekannte Vorlage.'));
+        try {
+            return (int) $this->pdo->query('SELECT COUNT(*) FROM emergency_numbers')->fetchColumn();
+        } catch (\PDOException) {
+            return 0;
         }
-        $existing = array_flip(EmergencyNumbers::numbers($this->pdo));
-        $model = $this->pdo->query('SELECT * FROM emergency_numbers ORDER BY position, id LIMIT 1')->fetch() ?: null;
-        $members = [];
-        if ($model !== null) {
-            $stmt = $this->pdo->prepare(
-                'SELECT extension_id FROM emergency_number_notify WHERE emergency_number_id = ? ORDER BY position',
-            );
-            $stmt->execute([(int) $model['id']]);
-            $members = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
-        }
-        $position = $this->nextPosition();
-        $internal = new InternalNumbers($this->pdo);
-        $added = [];
-        $skipped = [];
-        $insert = $this->pdo->prepare(
-            'INSERT INTO emergency_numbers (name, number, position, enabled, trunk1_id, trunk2_id, trunk3_id,'
-                . ' trunk4_id, trunk5_id, caller_id, notify, notify_emails)'
-                . ' VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)',
-        );
-        $member = $this->pdo->prepare(
-            'INSERT INTO emergency_number_notify (emergency_number_id, extension_id, position) VALUES (?, ?, ?)',
-        );
-        foreach ($template['numbers'] as $number => $name) {
-            $number = (string) $number;
-            if (!in_array($number, $numbers, true) || isset($existing[$number])) {
-                continue;
-            }
-            try {
-                $internal->assertNotInternal($number);
-            } catch (InvalidArgumentException $e) {
-                $skipped[] = $e->getMessage();
-                continue;
-            }
-            $insert->execute([
-                $name,
-                $number,
-                $position,
-                $model['trunk1_id'] ?? null,
-                $model['trunk2_id'] ?? null,
-                $model['trunk3_id'] ?? null,
-                $model['trunk4_id'] ?? null,
-                $model['trunk5_id'] ?? null,
-                (string) ($model['caller_id'] ?? ''),
-                (int) ($model['notify'] ?? 1),
-                (string) ($model['notify_emails'] ?? ''),
-            ]);
-            $id = (int) $this->pdo->lastInsertId();
-            foreach ($members as $i => $extensionId) {
-                $member->execute([$id, $extensionId, $i + 1]);
-            }
-            $position += 10;
-            $added[] = $number . ' ' . $name;
-        }
-
-        return ['added' => $added, 'skipped' => $skipped];
     }
 
     private function nextPosition(): int

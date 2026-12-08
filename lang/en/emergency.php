@@ -7,14 +7,12 @@ return [
     'Notrufnummer' => 'Emergency number',
     'Notrufe' => 'Emergency calls',
     'Notruf' => 'Emergency call',
-    'Angelegt: {list}' => 'Created: {list}',
-    'Nicht angelegt: {list}' => 'Not created: {list}',
     'Notrufe gehen immer durch: auch ohne Berechtigung für externe Gespräche, trotz Sperren, '
         . 'Beschränkungen und ausgehender Regeln, mit oder ohne Amtsholung ({prefix}112 wie 112). '
-        . 'Fällt ein Trunk aus, geht der Notruf über den nächsten.'
+        . 'Fällt ein Trunk aus, geht der Notruf über den nächsten. Bis zu {max} Nummern ({count} eingetragen).'
         => 'Emergency calls always go through: even without permission for external calls, despite blocks, '
         . 'restrictions and outbound rules, with or without the outside line prefix ({prefix}112 as well as 112). '
-        . 'If a trunk fails, the call goes out via the next one.',
+        . 'If a trunk fails, the call goes out via the next one. Up to {max} numbers ({count} entered).',
     '– automatisch: Notruf-Trunk zuerst, dann alle –' => '– automatic: emergency trunk first, then all –',
     'Wege nach außen' => 'Routes',
     'Benachrichtigung' => 'Notification',
@@ -64,13 +62,6 @@ return [
     'Ärztenotdienst' => 'Doctor on call',
     'Gasnotruf' => 'Gas emergency',
     'Rat auf Draht' => 'Helpline for children and young people',
-    'Telefonseelsorge' => 'Crisis helpline',
-    'Gesundheitsberatung' => 'Health advice line',
-    'Euronotruf, Feuerwehr und Rettung' => 'European emergency number, fire brigade and ambulance',
-    'Ärztlicher Bereitschaftsdienst' => 'Out-of-hours medical service',
-    'Sanität' => 'Ambulance',
-    'Rega' => 'Rega air rescue',
-    'Vergiftungsnotfall' => 'Poisoning emergency',
     'Eine Notrufnummer hat 2 bis 15 Ziffern und beginnt nicht mit 0.'
         => 'An emergency number has 2 to 15 digits and does not start with 0.',
     'Notruf {label} gewählt von {who}' => 'Emergency number {label} dialled by {who}',
@@ -83,16 +74,10 @@ return [
         => 'This message was created automatically. Recipients: Outbound rules > Emergency numbers.',
     'NOTRUF {label}: {who}' => 'EMERGENCY {label}: {who}',
     '{name} (Nebenstelle {number})' => '{name} (extension {number})',
-    'Fehlende Nummern eines Landes ergänzen. Trunks, übertragene Rufnummer und Benachrichtigung kommen vom '
-        . 'ersten Eintrag der Liste und lassen sich danach je Nummer ändern.'
-        => 'Add missing numbers of a country. Trunks, transmitted number and notification are taken from the '
-        . 'first entry of the list and can then be changed per number.',
-    'alle angelegt' => 'all created',
-    '{count} fehlen' => '{count} missing',
-    'Ausgewählte anlegen' => 'Create selected',
     'Notruf {number} {label}: {who}' => 'Emergency call {number} {label}: {who}',
     'Notruf {number} {label}' => 'Emergency call {number} {label}',
     '{who} hat den Notruf gewählt.' => '{who} has dialled the emergency number.',
     'Notrufe gehen zuerst über diesen Trunk, wenn bei der Notrufnummer keine Trunks eingestellt sind.'
         => 'Emergency calls go out via this trunk first unless trunks are set for the emergency number.',
+    'Es sind höchstens {max} Notrufnummern möglich.' => 'At most {max} emergency numbers are possible.',
 ];
