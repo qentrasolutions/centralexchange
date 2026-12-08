@@ -141,6 +141,17 @@ abstract class Module
     }
 
     /**
+     * Zusätzlicher Inhalt unter dem Formular (Teil-Template und Daten).
+     *
+     * @param array<string, mixed>|null $row null = neu anlegen
+     * @return array{0: string, 1: array<string, mixed>}|null
+     */
+    public function formExtra(?array $row, User $user): ?array
+    {
+        return null;
+    }
+
+    /**
      * Reiter im Formular: Schlüssel => Beschriftung. Leer = alle Abschnitte untereinander.
      *
      * @return array<string, string>

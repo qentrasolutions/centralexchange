@@ -3,7 +3,8 @@
  * Telefone > Provisionierung: Erstzugang, Passwort der Telefone,
  * Redirection-Dienste der Hersteller (Zero-Touch).
  *
- * @var array{url: string, username: string, password: string, host: string, open_until: string} $access
+ * @var array{url: string, username: string, password: string, host: string, open_until: string, url_with_auth: string} $access
+ * @var \Tx9\View\View $view
  * @var string $adminPassword
  * @var array<string, string> $redirect
  * @var array<string, bool> $configured
@@ -54,7 +55,7 @@ $pill = static fn (bool $on): string => '<span class="pill pill--' . ($on ? 'ok'
         <dt><?= e(t('Benutzername')) ?></dt><dd><code><?= e($access['username']) ?></code></dd>
         <dt><?= e(t('Passwort')) ?></dt><dd><code><?= e($access['password']) ?></code></dd>
         <dt><?= e(t('Adresse mit Erstzugang')) ?></dt>
-        <dd><code><?= e('https://' . rawurlencode($access['username']) . ':' . rawurlencode($access['password']) . '@' . $access['host'] . '/provision/') ?></code></dd>
+        <dd><code><?= e($access['url_with_auth']) ?></code></dd>
     </dl>
     <form method="post" action="/phones/enrollment" class="form form--inline">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
@@ -66,6 +67,15 @@ $pill = static fn (bool $on): string => '<span class="pill pill--' . ($on ? 'ok'
         </button>
         <button type="submit" name="action" value="regenerate" class="button button--danger"><?= e(t('Neuen Erstzugang erzeugen')) ?></button>
     </form>
+</section>
+
+<section class="card" id="dhcp-option-66">
+    <h2><?= e(t('DHCP-Option 66')) ?></h2>
+    <?= $view->partial('phones/dhcp-option66', [
+        'option66' => $access['url_with_auth'],
+        'enrollmentOpen' => $access['open_until'] !== '',
+    ]) ?>
+    <p class="hint"><?= e(t('Nach „Neuen Erstzugang erzeugen“ ändert sich der Wert; dann auch im DHCP-Server ändern.')) ?></p>
 </section>
 
 <form method="post" action="/phones/provisioning" class="form" autocomplete="off">

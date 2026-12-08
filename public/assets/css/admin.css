@@ -341,6 +341,20 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
 .form__actions .button { height: 2.5rem; }
 .button[disabled] { opacity: 0.5; cursor: not-allowed; }
 
+/* Telefone: DHCP-Option 66 mit Kopieren */
+.dhcp-option66__label { display: block; font-weight: 600; margin: 0.5rem 0 0.25rem; }
+.dhcp-option66__value { display: flex; gap: 0.5rem; align-items: stretch; margin-bottom: 0.75rem; }
+.dhcp-option66__value input { flex: 1; min-width: 0; font-family: var(--tx9-mono, ui-monospace, monospace); }
+.dhcp-option66__value .button { flex: none; }
+.dhcp-option66 details { margin-top: 0.5rem; }
+.dhcp-option66 .infolist { max-width: none; }
+.dhcp-option66__code { word-break: break-all; }
+@media (max-width: 640px) {
+    .dhcp-option66 .infolist { display: block; }
+    .dhcp-option66 .infolist dt { margin-top: 0.5rem; }
+    .dhcp-option66 .infolist dd { margin: 0; }
+}
+
 /* Einstellungen: Reiter, Netzwerk, Zertifikat */
 .tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; border-bottom: 1px solid var(--tx9-border); margin: 0 0 1rem; }
 .tabs a {

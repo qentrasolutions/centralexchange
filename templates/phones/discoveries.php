@@ -9,6 +9,8 @@
  * @var array<string, string> $extensions Nebenstellen-ID => Nummer und Name
  * @var bool $enrollmentOpen
  * @var int $enrollmentHours
+ * @var string $option66 Wert für DHCP-Option 66
+ * @var \Tx9\View\View $view
  * @var callable(): string $csrfToken
  */
 $accessPill = static fn (string $access): string => match ($access) {
@@ -31,6 +33,17 @@ $accessHint = static fn (string $access): string => match ($access) {
             . 'Konfiguration beim nächsten Abruf, meist nach einem Neustart am Gerät.',
         ['hours' => $enrollmentHours],
     )) ?></p>
+    <?php if (array_filter($discoveries, static fn (array $d): bool => ($d['access'] ?? 'none') !== 'shared') !== []) : ?>
+        <p class="alert alert--warning"><?= e(t(
+            'Telefone „ohne Erstzugang“ oder mit „falschem Zugang“ brauchen die Adresse mit Erstzugang, am einfachsten '
+                . 'per DHCP-Option 66. Den Wert erzeugt TX9:',
+        )) ?></p>
+        <?= $view->partial('phones/dhcp-option66', [
+            'option66' => $option66,
+            'enrollmentOpen' => $enrollmentOpen,
+            'compact' => true,
+        ]) ?>
+    <?php endif; ?>
     <?php if ($extensions === []) : ?>
         <p class="alert alert--error" role="alert"><?= e(t('Es gibt noch keine Nebenstelle. Zuerst unter Benutzer eine Nebenstelle anlegen.')) ?></p>
     <?php endif; ?>

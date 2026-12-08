@@ -178,6 +178,15 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertStringContainsString('Neue Telefone (2)', $page->body);
         self::assertStringContainsString('Zuweisen', $page->body);
         self::assertStringContainsString('ohne Erstzugang', $page->body);
+        // Telefon ohne Erstzugang: Wert für DHCP-Option 66 gleich dabei
+        $option66 = 'https://prov:pw-123@pbx.example.at/provision/';
+        self::assertStringContainsString('value="' . $option66 . '"', $page->body);
+        self::assertStringContainsString('data-copy-text="' . $option66 . '"', $page->body);
+        $settings = $this->get('/phones/provisioning')->body;
+        self::assertStringContainsString('DHCP-Option 66', $settings);
+        self::assertStringContainsString('option tftp-server-name "' . $option66 . '";', $settings);
+        self::assertStringContainsString('dhcp-option=66,"' . $option66 . '"', $settings);
+        self::assertStringContainsString('value="' . $option66 . '"', $this->get('/phones/edit')->body);
 
         // Zuweisen direkt aus der Liste, Erstzugang ist allgemein geschlossen
         $saved = $this->post('/phones/save', [

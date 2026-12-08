@@ -627,6 +627,26 @@ final class PhonesModule extends Module
             'extensions' => $extensions,
             'enrollmentOpen' => $this->provisioning->enrollmentOpen(),
             'enrollmentHours' => Provisioning::ENROLLMENT_HOURS,
+            'option66' => $this->provisioning->dhcpOption66(),
+        ]];
+    }
+
+    /**
+     * Beim Anlegen (und solange ein Telefon noch nie abgerufen hat): Wert für
+     * DHCP-Option 66, damit das Telefon von selbst zu seiner Konfiguration findet.
+     */
+    public function formExtra(?array $row, User $user): ?array
+    {
+        if (!$this->canEdit($user) || $this->provisioning === null) {
+            return null;
+        }
+        if ($row !== null && ($row['vendor'] === self::GENERIC || $row['enrolled_at'] !== null)) {
+            return null;
+        }
+
+        return ['phones/dhcp-option66-card', [
+            'option66' => $this->provisioning->dhcpOption66(),
+            'enrollmentOpen' => $this->provisioning->enrollmentOpen(),
         ]];
     }
 
