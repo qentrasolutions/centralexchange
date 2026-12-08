@@ -3,7 +3,6 @@
  * Provisionierung und angemeldete Geräte (F-END-02, F-END-03).
  *
  * @var array{url: string, username: string, password: string, host: string, open_until: string}|null $provisioning
- * @var list<array<string, mixed>> $discoveries
  * @var callable(): string $csrfToken
  * @var list<array{endpoint: string, uri: string, address: string, user_agent: string, status: string, rtt_ms: int|null}> $contacts
  * @var array<string, string> $extensionNames
@@ -84,43 +83,6 @@ $revokedCount = count(array_filter($mobileDevices, static fn (array $d): bool =>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
-    </section>
-<?php endif; ?>
-
-<?php if ($discoveries !== []) : ?>
-    <section class="card">
-        <h2><?= e(t('Unbekannte Telefone')) ?></h2>
-        <p class="muted"><?= e(t('Diese Telefone wollten ihre Konfiguration abrufen, sind aber nicht angelegt. Mit „Hinzufügen“ übernehmen und einer Nebenstelle zuordnen.')) ?></p>
-        <div class="table-scroll">
-            <table class="table">
-                <thead><tr>
-                    <th scope="col"><?= e(t('MAC-Adresse')) ?></th>
-                    <th scope="col"><?= e(t('Gerät')) ?></th>
-                    <th scope="col"><?= e(t('Adresse')) ?></th>
-                    <th scope="col"><?= e(t('Zuletzt gesehen')) ?></th>
-                    <th scope="col"><span class="visually-hidden"><?= e(t('Aktionen')) ?></span></th>
-                </tr></thead>
-                <tbody>
-                <?php foreach ($discoveries as $d) : ?>
-                    <?php $vendorName = \Tx9\Admin\Modules\PhonesModule::vendors()[$d['vendor']] ?? ''; ?>
-                    <tr>
-                        <td><code><?= e(\Tx9\Admin\Modules\PhonesModule::formatMac((string) $d['mac'])) ?></code></td>
-                        <td title="<?= e((string) $d['user_agent']) ?>"><?= e(trim($vendorName . ' ' . $d['model'])) ?></td>
-                        <td><?= e((string) $d['ip']) ?></td>
-                        <td><?= e((string) $d['last_seen_at']) ?> UTC</td>
-                        <td class="table__actions">
-                            <a class="button button--primary" href="/phones/edit?<?= e(http_build_query(['mac' => $d['mac'], 'vendor' => $d['vendor'], 'model' => $d['model']])) ?>"><?= e(t('Hinzufügen')) ?></a>
-                            <form method="post" action="/phones/discoveries/dismiss" class="form form--inline">
-                                <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
-                                <input type="hidden" name="mac" value="<?= e((string) $d['mac']) ?>">
-                                <button type="submit" class="link-button"><?= e(t('Ignorieren')) ?></button>
-                            </form>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
     </section>
 <?php endif; ?>
 
