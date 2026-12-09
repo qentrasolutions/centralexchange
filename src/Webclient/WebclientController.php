@@ -16,6 +16,7 @@ use Tx9\Auth\UserProfile;
 use Tx9\Http\Csrf;
 use Tx9\Http\Request;
 use Tx9\Http\Response;
+use Tx9\Mail\MailSettings;
 use Tx9\Network\NetworkSettings;
 use Tx9\Pbx\PbxEngine;
 use Tx9\Settings\SettingsRepository;
@@ -279,6 +280,7 @@ final class WebclientController
                 'voicemail' => (int) $ext['voicemail_enabled'] === 1,
                 'forwarding' => $this->forwarding($ext, $presence['away_target']),
                 'followme' => $this->followMe($ext),
+                'notifications' => $this->notifications($ext),
                 'supervision' => $this->supervision($ext),
                 'park_code' => FeatureCodes::fromSettings($this->settings->all())->get(FeatureCodes::PARK),
                 'can_park' => (int) $this->pdo->query('SELECT COUNT(*) FROM parking_lots')->fetchColumn() > 0,
@@ -798,6 +800,77 @@ final class WebclientController
             'followme' => $this->followMe($this->extension($user) ?? $ext),
             'warning' => $warning,
         ]);
+    }
+
+    /**
+     * E-Mail-Benachrichtigungen selbst einstellen: Sprachnachrichten als Anhang
+     * (optional danach aus der Mailbox löschen) und verpasste Anrufe. Die
+     * Adresse und den SMTP-Versand richtet der Administrator ein.
+     */
+    public function saveNotifications(Request $request, User $user): Response
+    {
+        $ext = $this->extension($user);
+        if ($ext === null) {
+            return self::error(t('Diesem Konto ist keine Nebenstelle zugeordnet.'));
+        }
+        $values = [
+            'voicemail_email' => $request->input('voicemail_email') === '1' ? 1 : 0,
+            'voicemail_email_delete' => $request->input('voicemail_email_delete') === '1' ? 1 : 0,
+            'missed_call_email' => $request->input('missed_call_email') === '1' ? 1 : 0,
+        ];
+        if ($values['voicemail_email'] === 0) {
+            $values['voicemail_email_delete'] = 0; // ohne Versand ginge die Nachricht verloren
+        }
+        $this->pdo->prepare(
+            'UPDATE extensions SET voicemail_email = ?, voicemail_email_delete = ?, missed_call_email = ? WHERE id = ?',
+        )->execute([...array_values($values), (int) $ext['id']]);
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            'webclient.notifications',
+            'extension',
+            (string) $ext['id'],
+            $values,
+            $request->clientIp(),
+        );
+
+        $warning = null;
+        try {
+            $this->configurator->apply();
+        } catch (Throwable $e) {
+            error_log('[TX9] E-Mail-Benachrichtigungen übernehmen: ' . $e->getMessage());
+            $warning = t('Gespeichert, aber Asterisk konnte nicht neu geladen werden.');
+        }
+
+        return self::json([
+            'notifications' => $this->notifications($this->extension($user) ?? $ext),
+            'warning' => $warning,
+        ]);
+    }
+
+    /**
+     * Was die Nebenstelle per E-Mail bekommt und ob der Versand überhaupt möglich ist.
+     *
+     * @param array<string, mixed> $ext
+     * @return array<string, mixed>
+     */
+    private function notifications(array $ext): array
+    {
+        try {
+            $mail = MailSettings::fromSettings($this->settings->all());
+        } catch (Throwable) {
+            $mail = new MailSettings();
+        }
+        $email = (string) ($ext['email'] ?? '');
+
+        return [
+            'email' => MailSettings::isAddress($email) ? $email : '',
+            'voicemail_available' => $mail->sendsVoicemail() && (int) $ext['voicemail_enabled'] === 1,
+            'missed_available' => $mail->sendsMissedCalls(),
+            'voicemail_email' => (int) ($ext['voicemail_email'] ?? 1) === 1,
+            'voicemail_email_delete' => (int) ($ext['voicemail_email_delete'] ?? 0) === 1,
+            'missed_call_email' => (int) ($ext['missed_call_email'] ?? 0) === 1,
+        ];
     }
 
     /**

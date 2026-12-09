@@ -350,6 +350,34 @@ final class ConfigGeneratorTest extends TestCase
         self::assertStringNotContainsString('empfang@example.at', $files['voicemail.conf']);
     }
 
+    public function testVoicemailByEmailCanBeSwitchedOffPerExtension(): void
+    {
+        $settings = [
+            'outbound_prefix' => '0',
+            'voicemail_mail' => '1',
+            'mail_from' => 'pbx@example.at',
+            'mail_command' => '/usr/bin/php /opt/tx9/bin/tx9-sendmail -t --spool=/var/spool/tx9-mail',
+        ];
+        $generate = static fn (array $ext): string => (new ConfigGenerator())
+            ->generate([self::extension($ext)], [], [], $settings)['voicemail.conf'];
+
+        // Abgeschaltet: keine Adresse, nichts wird gelöscht
+        self::assertStringContainsString(
+            "100 => 4711,Empfang,,,attach=yes|delete=no\n",
+            $generate(['voicemail_email' => 0, 'voicemail_email_delete' => 1]),
+        );
+        // Nach dem Versand löschen
+        self::assertStringContainsString(
+            "100 => 4711,Empfang,empfang@example.at,,attach=yes|attachfmt=wav|delete=yes\n",
+            $generate(['voicemail_email' => 1, 'voicemail_email_delete' => 1]),
+        );
+        // Ohne E-Mail-Adresse löscht Asterisk nie
+        self::assertStringContainsString(
+            "100 => 4711,Empfang,,,attach=yes|delete=no\n",
+            $generate(['email' => null, 'voicemail_email_delete' => 1]),
+        );
+    }
+
     public function testOutputIsDeterministic(): void
     {
         self::assertSame($this->generate(trunks: [self::trunk()]), $this->generate(trunks: [self::trunk()]));

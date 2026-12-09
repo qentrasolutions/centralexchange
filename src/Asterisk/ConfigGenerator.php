@@ -1205,7 +1205,8 @@ final class ConfigGenerator
 
     /**
      * Mailboxen; mit eingerichtetem E-Mail-Versand (voicemail_mail = 1) gehen neue
-     * Sprachnachrichten als Anhang an die E-Mail-Adresse der Nebenstelle.
+     * Sprachnachrichten als Anhang an die E-Mail-Adresse der Nebenstelle, sofern
+     * die Nebenstelle es nicht abgeschaltet hat (voicemail_email).
      *
      * @param list<array<string, mixed>> $extensions
      * @param array<string, string> $settings
@@ -1219,14 +1220,18 @@ final class ConfigGenerator
             if (!$this->hasMailbox($ext)) {
                 continue;
             }
-            $email = $mail ? (string) ($ext['email'] ?? '') : '';
+            // Je Nebenstelle abschaltbar (Admin oder Webclient); fehlt die Spalte, wie bisher an
+            $wanted = $mail && (int) ($ext['voicemail_email'] ?? 1) === 1;
+            $email = $wanted ? (string) ($ext['email'] ?? '') : '';
             if ($email !== '' && !MailSettings::isAddress($email)) {
                 $email = '';
             }
+            // Löschen nach dem Versand nur, wenn die Nachricht wirklich per E-Mail hinausgeht
+            $delete = $email !== '' && (int) ($ext['voicemail_email_delete'] ?? 0) === 1 ? 'yes' : 'no';
             $out .= sprintf(
                 // WAV (PCM) statt des kleineren WAV49 (GSM), das nicht jedes Smartphone abspielt;
                 // attachfmt wirkt nur je Mailbox, nicht in [general]
-                "%s => %s,%s,%s,,attach=yes|" . ($email !== '' ? 'attachfmt=wav|' : '') . "delete=no\n",
+                "%s => %s,%s,%s,,attach=yes|" . ($email !== '' ? 'attachfmt=wav|' : '') . "delete={$delete}\n",
                 ConfigValue::number((string) $ext['number']),
                 (string) $ext['voicemail_pin'],
                 str_replace(',', ' ', ConfigValue::text((string) $ext['display_name'])),
