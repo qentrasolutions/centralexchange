@@ -188,6 +188,7 @@ final class PhonesModule extends Module
             'device' => t('Gerät'),
             'extension' => t('Nebenstelle'),
             'transport' => t('Verbindung'),
+            'ip' => t('IP-Adresse'),
             'state' => t('Status'),
             'access' => t('Provisionierung'),
             'last_provisioned_at' => t('Zuletzt provisioniert'),
@@ -219,12 +220,82 @@ final class PhonesModule extends Module
             'device' => self::deviceLabel($row),
             'state' => $this->state($row),
             'transport' => self::transports()[$row['transport']] ?? strtoupper((string) $row['transport']),
+            'ip' => $this->phoneIp($row) !== '' ? $this->phoneIp($row) : '–',
             'access' => self::accessLabel($row),
             'last_provisioned_at' => (string) ($row['last_provisioned_at'] ?? '') === ''
                 ? t('noch nie')
                 : $row['last_provisioned_at'] . ' UTC',
             default => parent::cell($column, $row),
         };
+    }
+
+    /** Die IP-Adresse öffnet die Weboberfläche des Telefons in einem neuen Tab. */
+    public function cellLink(string $column, array $row): ?string
+    {
+        if ($column !== 'ip') {
+            return null;
+        }
+        $ip = $this->phoneIp($row);
+
+        return $ip === '' ? null : self::webUrl($ip);
+    }
+
+    /**
+     * IP-Adresse eines Telefons: aus der SIP-Anmeldung (Kennung mit seiner
+     * MAC-Adresse, sonst das einzige Tischtelefon an seiner Nebenstelle),
+     * sonst die Adresse des letzten Konfigurationsabrufs.
+     *
+     * @param array<string, mixed> $row mit mac, vendor und endpoint (decorate)
+     */
+    public function phoneIp(array $row): string
+    {
+        $mac = strtolower((string) $row['mac']);
+        $vendor = (string) $row['vendor'];
+        $endpoint = (string) ($row['endpoint'] ?? '');
+        $byVendor = [];
+        foreach ($this->contacts() as $contact) {
+            if (($contact['status'] ?? '') === 'Unavailable') {
+                continue;
+            }
+            $ip = self::hostOf((string) $contact['address']);
+            if ($ip === '') {
+                continue;
+            }
+            $agent = strtolower((string) preg_replace('/[^0-9A-Za-z]/', '', (string) $contact['user_agent']));
+            if ($mac !== '' && str_contains($agent, $mac)) {
+                return $ip;
+            }
+            if (
+                $endpoint !== '' && $contact['endpoint'] === $endpoint
+                && $vendor !== self::GENERIC && str_contains($agent, $vendor)
+            ) {
+                $byVendor[$ip] = true;
+            }
+        }
+        if (count($byVendor) === 1) {
+            return (string) array_key_first($byVendor);
+        }
+
+        return self::hostOf((string) ($row['last_provisioned_ip'] ?? ''));
+    }
+
+    /** Adresse ohne Port; nur gültige IP-Adressen. */
+    public static function hostOf(string $address): string
+    {
+        $address = trim($address);
+        if (preg_match('/^\[([0-9a-f:.]+)\](?::\d+)?$/i', $address, $m)) {
+            $address = $m[1];
+        } elseif (substr_count($address, ':') === 1) {
+            $address = explode(':', $address)[0];
+        }
+
+        return filter_var($address, FILTER_VALIDATE_IP) !== false ? $address : '';
+    }
+
+    /** Weboberfläche des Telefons (die Telefone leiten bei Bedarf selbst auf HTTPS um). */
+    public static function webUrl(string $ip): string
+    {
+        return 'http://' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip) . '/';
     }
 
     /**
@@ -627,6 +698,26 @@ final class PhonesModule extends Module
             'extensions' => $extensions,
             'enrollmentOpen' => $this->provisioning->enrollmentOpen(),
             'enrollmentHours' => Provisioning::ENROLLMENT_HOURS,
+            'option66' => $this->provisioning->dhcpOption66(),
+        ]];
+    }
+
+    /**
+     * Beim Anlegen (und solange ein Telefon noch nie abgerufen hat): Wert für
+     * DHCP-Option 66, damit das Telefon von selbst zu seiner Konfiguration findet.
+     */
+    public function formExtra(?array $row, User $user): ?array
+    {
+        if (!$this->canEdit($user) || $this->provisioning === null) {
+            return null;
+        }
+        if ($row !== null && ($row['vendor'] === self::GENERIC || $row['enrolled_at'] !== null)) {
+            return null;
+        }
+
+        return ['phones/dhcp-option66-card', [
+            'option66' => $this->provisioning->dhcpOption66(),
+            'enrollmentOpen' => $this->provisioning->enrollmentOpen(),
         ]];
     }
 

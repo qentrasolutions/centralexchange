@@ -100,6 +100,9 @@ $bulkForm = 'bulk-' . trim(str_replace('/', '-', $module->path()), '-');
                         <td>
                             <?php if ($first) : ?>
                                 <a href="<?= e($module->path()) ?>/edit?id=<?= e($row['id']) ?>"><?= e($module->cell($column, $row)) ?></a>
+                            <?php elseif (($cellLink = $module->cellLink($column, $row)) !== null) : ?>
+                                <a href="<?= e($cellLink) ?>" target="_blank" rel="noopener noreferrer"
+                                   title="<?= e(t('In neuem Tab öffnen')) ?>"><?= e($module->cell($column, $row)) ?></a>
                             <?php else : ?>
                                 <?= e($module->cell($column, $row)) ?>
                             <?php endif; ?>

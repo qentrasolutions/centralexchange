@@ -178,6 +178,15 @@ final class ProvisioningWebTest extends DatabaseTestCase
         self::assertStringContainsString('Neue Telefone (2)', $page->body);
         self::assertStringContainsString('Zuweisen', $page->body);
         self::assertStringContainsString('ohne Erstzugang', $page->body);
+        // Telefon ohne Erstzugang: Wert für DHCP-Option 66 gleich dabei
+        $option66 = 'https://prov:pw-123@pbx.example.at/provision/';
+        self::assertStringContainsString('value="' . $option66 . '"', $page->body);
+        self::assertStringContainsString('data-copy-text="' . $option66 . '"', $page->body);
+        $settings = $this->get('/phones/provisioning')->body;
+        self::assertStringContainsString('DHCP-Option 66', $settings);
+        self::assertStringContainsString('option tftp-server-name "' . $option66 . '";', $settings);
+        self::assertStringContainsString('dhcp-option=66,"' . $option66 . '"', $settings);
+        self::assertStringContainsString('value="' . $option66 . '"', $this->get('/phones/edit')->body);
 
         // Zuweisen direkt aus der Liste, Erstzugang ist allgemein geschlossen
         $saved = $this->post('/phones/save', [
@@ -214,6 +223,30 @@ final class ProvisioningWebTest extends DatabaseTestCase
         ]);
         self::assertNull($this->pdo()->query("SELECT enroll_until FROM phones WHERE mac = '001565123456'")->fetchColumn());
         self::assertSame(401, $this->get('/provision/001565123456.cfg', $shared)->status);
+    }
+
+    public function testPhoneIpOpensPhoneWebInterface(): void
+    {
+        $this->addPhone('805ec0123456');
+        $this->addPhone('001565aabbcc', null);
+        $this->pdo()->exec("UPDATE phones SET last_provisioned_ip = '192.168.1.80' WHERE mac = '001565aabbcc'");
+        $this->engine->contacts = [[
+            'endpoint' => 'e103',
+            'uri' => 'sip:e103@192.168.1.57:5060',
+            'address' => '192.168.1.57:5060',
+            'user_agent' => 'Yealink SIP-T54W 96.86.0.70 80:5e:c0:12:34:56',
+            'status' => 'Reachable',
+            'rtt_ms' => 12,
+        ]];
+        $this->login();
+        $body = $this->get('/phones')->body;
+        // Angemeldet: Adresse aus der SIP-Anmeldung, sonst die des letzten Abrufs; neuer Tab
+        self::assertStringContainsString('href="http://192.168.1.57/" target="_blank" rel="noopener noreferrer"', $body);
+        self::assertStringContainsString('href="http://192.168.1.80/" target="_blank"', $body);
+        self::assertSame('', \Tx9\Admin\Modules\PhonesModule::hostOf('pbx.example.at'));
+        self::assertSame('http://[fe80::1]/', \Tx9\Admin\Modules\PhonesModule::webUrl(
+            \Tx9\Admin\Modules\PhonesModule::hostOf('[fe80::1]:5060'),
+        ));
     }
 
     public function testReloadAndRestartSendSipNotify(): void

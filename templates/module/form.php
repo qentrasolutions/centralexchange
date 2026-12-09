@@ -117,3 +117,8 @@ $data = get_defined_vars();
         <p class="muted"><?= e(t('Nur Administratoren können das ändern.')) ?></p>
     <?php endif; ?>
 </form>
+
+<?php $formExtra = $module->formExtra($row, $user); ?>
+<?php if ($formExtra !== null) : ?>
+    <?= $view->partial($formExtra[0], $formExtra[1] + ['csrfToken' => $csrfToken, 'canEdit' => $canEdit]) ?>
+<?php endif; ?>

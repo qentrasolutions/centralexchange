@@ -47,7 +47,9 @@ $transports = PhonesModule::transports();
                             <?php else : ?>
                                 <?= e((string) $phone['last_provisioned_at']) ?> UTC
                                 <?php if ((string) $phone['last_provisioned_ip'] !== '') : ?>
-                                    <span class="muted">(<?= e($phone['last_provisioned_ip']) ?>)</span>
+                                    <?php $phoneIp = PhonesModule::hostOf((string) $phone['last_provisioned_ip']); ?>
+                                    <span class="muted">(<?php if ($phoneIp !== '') : ?><a href="<?= e(PhonesModule::webUrl($phoneIp)) ?>" target="_blank" rel="noopener noreferrer"
+                                        title="<?= e(t('Weboberfläche des Telefons in neuem Tab öffnen')) ?>"><?= e($phoneIp) ?></a><?php else : ?><?= e($phone['last_provisioned_ip']) ?><?php endif; ?>)</span>
                                 <?php endif; ?>
                             <?php endif; ?>
                         </td>

@@ -1641,6 +1641,26 @@
         });
     });
 
+    // Wert kopieren (z. B. DHCP-Option 66); ohne Zwischenablage-API den Text markieren
+    document.querySelectorAll('button[data-copy-text]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var text = button.getAttribute('data-copy-text');
+            var source = button.parentNode.querySelector('[data-copy-source]');
+            var done = function () {
+                button.textContent = t('Kopiert');
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(done, function () {
+                    if (source) {
+                        source.select();
+                    }
+                });
+            } else if (source) {
+                source.select();
+            }
+        });
+    });
+
     // QR-Code für ein Smartphone eines Benutzers (Admin, wie im Webclient)
     document.querySelectorAll('[data-mobile-qr-create]').forEach(function (button) {
         var box = button.closest('[data-mobile-qr]');

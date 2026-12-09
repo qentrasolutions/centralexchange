@@ -76,7 +76,11 @@ final class Provisioning
     /**
      * Erstzugang und Adresse für die Anzeige im Webinterface.
      *
-     * @return array{url: string, username: string, password: string, host: string, open_until: string}
+     * url_with_auth ist zugleich der Wert für DHCP-Option 66.
+     *
+     * @return array{
+     *   url: string, username: string, password: string, host: string, open_until: string, url_with_auth: string
+     * }
      */
     public function access(string $fallbackHost = ''): array
     {
@@ -96,7 +100,22 @@ final class Provisioning
             'password' => $password,
             'host' => $host,
             'open_until' => $this->enrollmentOpen() ? $this->settings->get('provisioning_enrollment_until') : '',
+            'url_with_auth' => self::urlWithAuth($username, $password, $host),
         ];
+    }
+
+    /**
+     * Adresse mit Erstzugang, so wie sie im Telefon oder als DHCP-Option 66 steht.
+     */
+    public static function urlWithAuth(string $username, string $password, string $host): string
+    {
+        return 'https://' . rawurlencode($username) . ':' . rawurlencode($password) . '@' . $host . '/provision/';
+    }
+
+    /** Wert für DHCP-Option 66: die Adresse mit Erstzugang. */
+    public function dhcpOption66(string $fallbackHost = ''): string
+    {
+        return $this->access($fallbackHost)['url_with_auth'];
     }
 
     public function enrollmentOpen(): bool

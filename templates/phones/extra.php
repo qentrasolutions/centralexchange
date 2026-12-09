@@ -201,7 +201,15 @@ $revokedCount = count(array_filter($mobileDevices, static fn (array $d): bool =>
                 <?php foreach ($contacts as $contact) : ?>
                     <tr>
                         <td><?= e($extensionNames[$contact['endpoint']] ?? $contact['endpoint']) ?></td>
-                        <td><?= e($contact['address']) ?></td>
+                        <td>
+                            <?php $contactIp = \Tx9\Admin\Modules\PhonesModule::hostOf((string) $contact['address']); ?>
+                            <?php if ($contactIp !== '') : ?>
+                                <a href="<?= e(\Tx9\Admin\Modules\PhonesModule::webUrl($contactIp)) ?>" target="_blank" rel="noopener noreferrer"
+                                   title="<?= e(t('Weboberfläche des Geräts in neuem Tab öffnen')) ?>"><?= e($contact['address']) ?></a>
+                            <?php else : ?>
+                                <?= e($contact['address']) ?>
+                            <?php endif; ?>
+                        </td>
                         <td><?= e($contact['user_agent']) ?></td>
                         <td><span class="pill pill--<?= in_array($contact['status'], ['Reachable', 'NonQualified', 'Created'], true) ? 'ok' : 'warning' ?>"><?= e($contact['status']) ?></span></td>
                         <td><?= $contact['rtt_ms'] !== null ? e($contact['rtt_ms']) . ' ms' : '–' ?></td>

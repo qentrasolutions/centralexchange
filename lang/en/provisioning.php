@@ -187,4 +187,54 @@ return [
     'Nebenstelle für {mac}' => 'Extension for {mac}',
     '– Nebenstelle wählen –' => '– choose extension –',
     'Zuweisen' => 'Assign',
+    'Diesen Wert im DHCP-Server als Option 66 eintragen. Neue Telefone von Yealink, Snom und Grandstream '
+        . 'finden TX9 damit beim Start von selbst und erscheinen unter Telefone > Neue Telefone.'
+        => 'Enter this value as option 66 in the DHCP server. New Yealink, Snom and Grandstream phones then find TX9 '
+        . 'on their own when they start and appear under Phones > New phones.',
+    'DHCP-Option 66 (Text)' => 'DHCP option 66 (text)',
+    'Kopieren' => 'Copy',
+    'Der Erstzugang ist gerade geschlossen. Telefone, denen du unter „Neue Telefone“ eine Nebenstelle '
+        . 'zuweist, bekommen ihre Konfiguration trotzdem (24 Stunden lang). Für von Hand angelegte '
+        . 'Telefone den Erstzugang unter Telefone > Provisionierung öffnen.'
+        => 'Enrollment access is currently closed. Phones you assign an extension under "New phones" still get '
+        . 'their configuration (for 24 hours). For phones added by hand, open enrollment access under Phones > '
+        . 'Provisioning.',
+    'So trägst du Option 66 ein' => 'How to enter option 66',
+    'OPNsense, ISC DHCP' => 'OPNsense, ISC DHCP',
+    'Services > ISC DHCPv4 > LAN > Additional BOOTP/DHCP Options: Nummer 66, Typ Text, Wert wie oben.'
+        => 'Services > ISC DHCPv4 > LAN > Additional BOOTP/DHCP Options: number 66, type text, value as above.',
+    'OPNsense, Dnsmasq' => 'OPNsense, Dnsmasq',
+    'Services > Dnsmasq DNS & DHCP > DHCP options: Option 66 (tftp-server), Wert wie oben.'
+        => 'Services > Dnsmasq DNS & DHCP > DHCP options: option 66 (tftp-server), value as above.',
+    'OPNsense, Kea' => 'OPNsense, Kea',
+    'Services > Kea DHCP > Kea DHCPv4 > Subnetz bearbeiten: TFTP-Server bzw. Option tftp-server-name, Wert wie oben.'
+        => 'Services > Kea DHCP > Kea DHCPv4 > edit subnet: TFTP server or option tftp-server-name, value as above.',
+    'Windows-Server, FRITZ!Box u. a.' => 'Windows Server, FRITZ!Box etc.',
+    'Bereichsoption 066 „Hostname des Startservers“ mit dem Wert wie oben. Die FRITZ!Box kann Option 66 nicht '
+        . 'setzen; dort den Wert am Telefon unter Auto Provision eintragen.'
+        => 'Scope option 066 "Boot Server Host Name" with the value as above. A FRITZ!Box cannot set option 66; '
+        . 'enter the value on the phone under Auto Provision instead.',
+    'Jedes Gerät im Netz kann Option 66 mitlesen. Das ist so gewollt: Ein Telefon bekommt nur etwas, wenn es '
+        . 'hier angelegt oder zugewiesen ist. Am besten nur im Telefon-Netz (VLAN) setzen. Läuft im selben Netz '
+        . 'noch eine andere Anlage (z. B. 3CX), holen sich nach dem nächsten Start alle Telefone die TX9-Adresse.'
+        => 'Every device on the network can read option 66. That is intended: a phone only gets something once it '
+        . 'has been added or assigned here. Preferably set it only in the phone network (VLAN). If another PBX '
+        . '(e.g. 3CX) runs on the same network, all phones fetch the TX9 address after their next restart.',
+    'DHCP-Option 66' => 'DHCP option 66',
+    'Nach „Neuen Erstzugang erzeugen“ ändert sich der Wert; dann auch im DHCP-Server ändern.'
+        => 'After "Create new enrollment access" the value changes; update it in the DHCP server as well.',
+    'Telefone „ohne Erstzugang“ oder mit „falschem Zugang“ brauchen die Adresse mit Erstzugang, am einfachsten '
+        . 'per DHCP-Option 66. Den Wert erzeugt TX9:'
+        => 'Phones with "no enrollment access" or "wrong credentials" need the address with enrollment access, '
+        . 'easiest via DHCP option 66. TX9 generates the value:',
+    'Damit das Telefon seine Konfiguration von selbst holt: diesen Wert als Option 66 im DHCP-Server eintragen '
+        . '(einmal für alle Telefone) oder am Telefon unter Auto Provision als Server-Adresse. Mit Hersteller-Dienst '
+        . '(Telefone > Provisionierung) ist beides nicht nötig.'
+        => 'So the phone fetches its configuration on its own: enter this value as option 66 in the DHCP server (once '
+        . 'for all phones) or on the phone under Auto Provision as the server address. With a vendor service '
+        . '(Phones > Provisioning) neither is needed.',
+    'IP-Adresse' => 'IP address',
+    'In neuem Tab öffnen' => 'Open in new tab',
+    'Weboberfläche des Geräts in neuem Tab öffnen' => 'Open the device web interface in a new tab',
+    'Weboberfläche des Telefons in neuem Tab öffnen' => 'Open the phone web interface in a new tab',
 ];
