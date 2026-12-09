@@ -39,6 +39,22 @@ final class GroupsModule extends Module
         return 'group';
     }
 
+    public function tabs(): array
+    {
+        return self::sectionTabs();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function sectionTabs(): array
+    {
+        return [
+            '/groups' => t('Gruppen'),
+            '/chat-groups' => t('Gruppenchats'),
+        ];
+    }
+
     public function description(): string
     {
         return t(

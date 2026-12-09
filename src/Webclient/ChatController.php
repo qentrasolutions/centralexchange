@@ -41,6 +41,8 @@ final class ChatController
      */
     public function index(Request $request, User $user): Response
     {
+        // Feste Gruppenchats (Alle, Abteilungen) auf den aktuellen Stand bringen
+        $this->chat->syncChannels();
         $sync = $this->chat->sync($user->id, 0);
 
         return self::json([

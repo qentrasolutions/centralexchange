@@ -63,6 +63,7 @@ use Tx9\Admin\Modules\CallRestrictionsModule;
 use Tx9\Admin\Modules\ConferenceRoomsModule;
 use Tx9\Admin\Modules\ContactsModule;
 use Tx9\Admin\Modules\ExtensionsModule;
+use Tx9\Admin\Modules\ChatGroupsModule;
 use Tx9\Admin\Modules\GroupsModule;
 use Tx9\Admin\Modules\InboundRulesModule;
 use Tx9\Admin\Modules\IvrModule;
@@ -711,6 +712,7 @@ final class Kernel
             $extensions,
             new UsersModule($pdo),
             new GroupsModule($pdo),
+            new ChatGroupsModule($pdo),
             $contacts,
             new TrunksModule($pdo, $engine),
             new InboundRulesModule($pdo),
