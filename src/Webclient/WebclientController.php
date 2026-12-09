@@ -864,6 +864,10 @@ final class WebclientController
         $email = (string) ($ext['email'] ?? '');
 
         return [
+            // Warum sich nichts einstellen lässt: smtp = Versand nicht eingerichtet,
+            // disabled = beide Benachrichtigungen unter Einstellungen > E-Mail abgeschaltet
+            'reason' => !$mail->isUsable() ? 'smtp' : (!$mail->voicemail && !$mail->missedCalls ? 'disabled' : ''),
+            'mailbox' => (int) $ext['voicemail_enabled'] === 1,
             'email' => MailSettings::isAddress($email) ? $email : '',
             'voicemail_available' => $mail->sendsVoicemail() && (int) $ext['voicemail_enabled'] === 1,
             'missed_available' => $mail->sendsMissedCalls(),
