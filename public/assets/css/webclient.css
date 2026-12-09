@@ -215,6 +215,8 @@ a { color: var(--wc-brand); }
 }
 .wc-icon-button:hover { background: var(--wc-surface-2); color: var(--wc-text); }
 .wc-icon-button[aria-pressed="true"] { color: var(--wc-star, #e0a800); }
+/* Markierter Favorit: Stern ausgefüllt, nur ein farbiger Rand fällt kaum auf */
+.wc-icon-button[aria-pressed="true"] .icon { fill: currentColor; }
 .wc-icon-button .icon { width: 1.15rem; height: 1.15rem; }
 .wc-segment { display: inline-flex; border: 1px solid var(--wc-border); border-radius: 999px; overflow: hidden; }
 .wc-segment button { border: 0; background: var(--wc-surface); color: var(--wc-muted); padding: .35rem .8rem; font: inherit; cursor: pointer; }
