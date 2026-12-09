@@ -837,6 +837,7 @@
             }
             if (data.messages.length === 0) {
                 root.appendChild(empty(t('Keine Sprachnachrichten.')));
+                root.appendChild(voicemailMailHint());
                 return;
             }
             var list = h('ul', { class: 'wc-list' });
@@ -876,8 +877,24 @@
             });
             root.appendChild(list);
             root.appendChild(h('p', { class: 'wc-empty', text: t('Eigene Ansage der Mailbox: am Telefon {code} wählen und „Optionen“ wählen.', { code: document.body.getAttribute('data-voicemail-code') || '*97' }) }));
+            root.appendChild(voicemailMailHint());
         }).catch(failed);
     };
+
+    // Hinweis unter der Mailbox, ob neue Nachrichten auch per E-Mail kommen
+    function voicemailMailHint() {
+        var n = state.boot.extension.notifications || {};
+        if (!n.voicemail_available) {
+            return document.createTextNode('');
+        }
+        var text = n.email && n.voicemail_email
+            ? t('Neue Sprachnachrichten kommen auch per E-Mail an {email}.', { email: n.email })
+            : t('Sprachnachrichten können Sie sich auch per E-Mail zusenden lassen.');
+        return h('p', { class: 'wc-empty', 'data-voicemail-mail': '' }, text + ' ', h('a', { href: '#', text: t('In den Einstellungen ändern'), onclick: function (event) {
+            event.preventDefault();
+            window.location.hash = 'settings';
+        } }));
+    }
 
     // Fax: Faxe der eigenen Boxen, PDF als Fax senden
     var faxFilter = storage('fax-filter') || 'all';
@@ -2184,6 +2201,7 @@
             });
             root.appendChild(h('div', { class: 'wc-card' },
                 h('h2', { text: t('Umleitungen für Nebenstelle {number}', { number: state.boot.extension.number }) }), form));            root.appendChild(followMeCard());
+            root.appendChild(notificationsCard());
             root.appendChild(mobileCard());
         }
 
@@ -2292,6 +2310,59 @@
             }).catch(failed);
         });
         return h('div', { class: 'wc-card' }, h('h2', { text: t('Follow Me') }), form);
+    }
+
+    // E-Mail-Benachrichtigungen: Sprachnachrichten als Anhang, verpasste Anrufe
+    function notificationsCard() {
+        var n = state.boot.extension.notifications;
+        var card = h('div', { class: 'wc-card', 'data-notifications-card': '' }, h('h2', { text: t('E-Mail-Benachrichtigungen') }));
+        if (!n.voicemail_available && !n.missed_available) {
+            card.appendChild(h('p', { class: 'wc-hint', text: t('Der E-Mail-Versand ist auf dieser Anlage nicht eingerichtet. Bitte wenden Sie sich an Ihren Administrator.') }));
+            return card;
+        }
+        if (!n.email) {
+            card.appendChild(h('p', { class: 'wc-hint', text: t('Für Ihre Nebenstelle ist keine E-Mail-Adresse hinterlegt. Bitte wenden Sie sich an Ihren Administrator.') }));
+            return card;
+        }
+        var form = h('form', { class: 'wc-form' });
+        form.appendChild(h('p', { class: 'wc-hint', text: t('Die E-Mails gehen an {email}.', { email: n.email }) }));
+        var voicemail = h('input', { type: 'checkbox', name: 'voicemail_email' });
+        var remove = h('input', { type: 'checkbox', name: 'voicemail_email_delete' });
+        var missed = h('input', { type: 'checkbox', name: 'missed_call_email' });
+        voicemail.checked = n.voicemail_email;
+        remove.checked = n.voicemail_email_delete;
+        missed.checked = n.missed_call_email;
+        if (n.voicemail_available) {
+            var syncRemove = function () {
+                remove.disabled = !voicemail.checked;
+                if (!voicemail.checked) {
+                    remove.checked = false;
+                }
+            };
+            voicemail.addEventListener('change', syncRemove);
+            syncRemove();
+            form.appendChild(h('label', { class: 'wc-switch' }, voicemail, h('span', { text: t('Sprachnachrichten per E-Mail zusenden') })));
+            form.appendChild(h('p', { class: 'wc-hint', text: t('Jede neue Sprachnachricht kommt als Audiodatei (WAV) im Anhang.') }));
+            form.appendChild(h('label', { class: 'wc-switch' }, remove, h('span', { text: t('Nach dem Versand aus der Mailbox löschen') })));
+            form.appendChild(h('p', { class: 'wc-hint', text: t('Die Nachricht ist dann nur noch in der E-Mail, nicht mehr am Telefon oder im Webclient.') }));
+        }
+        if (n.missed_available) {
+            form.appendChild(h('label', { class: 'wc-switch' }, missed, h('span', { text: t('Verpasste Anrufe per E-Mail melden') })));
+        }
+        form.appendChild(h('div', { class: 'wc-form__actions' }, h('button', { type: 'submit', class: 'wc-button wc-button--primary', text: t('Speichern') })));
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            api('notifications', {
+                voicemail_email: voicemail.checked ? '1' : '0',
+                voicemail_email_delete: remove.checked ? '1' : '0',
+                missed_call_email: missed.checked ? '1' : '0'
+            }).then(function (result) {
+                state.boot.extension.notifications = result.notifications;
+                toast(result.warning || t('E-Mail-Benachrichtigungen gespeichert.'), Boolean(result.warning));
+            }).catch(failed);
+        });
+        card.appendChild(form);
+        return card;
     }
 
     // Smartphone per QR-Code verbinden (Softphone-App, z. B. Linphone)

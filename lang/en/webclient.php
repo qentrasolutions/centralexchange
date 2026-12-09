@@ -250,4 +250,23 @@ return [
     '{name} hat die Gruppe verlassen.' => '{name} left the group.',
     'Diesen Chat gibt es nicht.' => 'This chat does not exist.',
     'Das geht nur in Gruppenchats.' => 'This only works in group chats.',
+
+    // E-Mail-Benachrichtigungen (Sprachnachrichten, verpasste Anrufe)
+    'E-Mail-Benachrichtigungen' => 'Email notifications',
+    'Der E-Mail-Versand ist auf dieser Anlage nicht eingerichtet. Bitte wenden Sie sich an Ihren Administrator.'
+        => 'Sending email is not set up on this system. Please contact your administrator.',
+    'Für Ihre Nebenstelle ist keine E-Mail-Adresse hinterlegt. Bitte wenden Sie sich an Ihren Administrator.'
+        => 'There is no email address for your extension. Please contact your administrator.',
+    'Die E-Mails gehen an {email}.' => 'Emails are sent to {email}.',
+    'Sprachnachrichten per E-Mail zusenden' => 'Send voicemails by email',
+    'Jede neue Sprachnachricht kommt als Audiodatei (WAV) im Anhang.' => 'Each new voicemail arrives as an audio file (WAV) attachment.',
+    'Nach dem Versand aus der Mailbox löschen' => 'Delete from the mailbox after sending',
+    'Die Nachricht ist dann nur noch in der E-Mail, nicht mehr am Telefon oder im Webclient.'
+        => 'The message is then only in the email, no longer on the phone or in the web client.',
+    'E-Mail-Benachrichtigungen gespeichert.' => 'Email notifications saved.',
+    'Neue Sprachnachrichten kommen auch per E-Mail an {email}.' => 'New voicemails are also sent by email to {email}.',
+    'Sprachnachrichten können Sie sich auch per E-Mail zusenden lassen.' => 'You can also have voicemails sent to you by email.',
+    'In den Einstellungen ändern' => 'Change in settings',
+    'Als WAV-Anhang an die E-Mail-Adresse unter Allgemein (Einstellungen > E-Mail)'
+        => 'As a WAV attachment to the email address under General (Settings > Email)',
 ];

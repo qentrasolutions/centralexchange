@@ -441,6 +441,55 @@ final class WebclientWebTest extends DatabaseTestCase
         self::assertSame(422, $this->post('/app/api/followme', ['strategy' => 'zufall'])->status);
     }
 
+    public function testVoicemailByEmailIsSwitchedByTheUser(): void
+    {
+        $this->pdo()->exec("UPDATE extensions SET email = 'anna@example.at' WHERE number = '101'");
+        $this->login('anna', 'geheim-123');
+
+        // Ohne eingerichteten E-Mail-Versand gibt es nichts einzuschalten
+        $boot = $this->json($this->get('/app/api/bootstrap'));
+        self::assertFalse($boot['extension']['notifications']['voicemail_available']);
+
+        foreach (['mail_enabled' => '1', 'mail_host' => 'smtp.example.at', 'mail_from' => 'pbx@example.at'] as $name => $value) {
+            $this->pdo()->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([$value, $name]);
+        }
+        $n = $this->json($this->get('/app/api/bootstrap'))['extension']['notifications'];
+        self::assertTrue($n['voicemail_available']);
+        self::assertTrue($n['voicemail_email'], 'Bestehende Nebenstellen bleiben eingeschaltet');
+        self::assertFalse($n['voicemail_email_delete']);
+        self::assertSame('anna@example.at', $n['email']);
+
+        $response = $this->post('/app/api/notifications', [
+            'voicemail_email' => '1',
+            'voicemail_email_delete' => '1',
+            'missed_call_email' => '1',
+        ]);
+        self::assertSame(200, $response->status, $response->body);
+        $n = $this->json($response)['notifications'];
+        self::assertTrue($n['voicemail_email_delete']);
+        self::assertTrue($n['missed_call_email']);
+        $row = $this->pdo()->query("SELECT * FROM extensions WHERE number = '101'")->fetch();
+        self::assertSame([1, 1, 1], [
+            (int) $row['voicemail_email'],
+            (int) $row['voicemail_email_delete'],
+            (int) $row['missed_call_email'],
+        ]);
+        self::assertGreaterThan(0, $this->engine->reloads);
+        self::assertSame(1, (int) $this->pdo()->query(
+            "SELECT COUNT(*) FROM audit_log WHERE action = 'webclient.notifications'",
+        )->fetchColumn());
+
+        // Ausschalten nimmt „Löschen nach dem Versand“ mit, sonst ginge die Nachricht verloren
+        $n = $this->json($this->post('/app/api/notifications', ['voicemail_email_delete' => '1']))['notifications'];
+        self::assertFalse($n['voicemail_email']);
+        self::assertFalse($n['voicemail_email_delete']);
+        self::assertFalse($n['missed_call_email']);
+        // Bens Nebenstelle bleibt unberührt
+        self::assertSame(1, (int) $this->pdo()->query(
+            "SELECT voicemail_email FROM extensions WHERE number = '102'",
+        )->fetchColumn());
+    }
+
     public function testOnlyPermittedSupervisorsSeeListenInAction(): void
     {
         $this->pdo()->exec("UPDATE extensions SET spy_mode = 'whisper' WHERE number = '101'");
@@ -491,6 +540,7 @@ final class WebclientWebTest extends DatabaseTestCase
         self::assertNull($boot['sip']);
         self::assertSame([], $this->json($this->get('/app/api/calls'))['calls']);
         self::assertSame(422, $this->post('/app/api/forwarding', [])->status);
+        self::assertSame(422, $this->post('/app/api/notifications', [])->status);
         self::assertCount(3, $this->json($this->get('/app/api/team'))['members']);
     }
 

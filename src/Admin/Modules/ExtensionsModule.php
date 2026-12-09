@@ -319,6 +319,21 @@ final class ExtensionsModule extends Module
                 hint: t('4 bis 12 Ziffern, leer = zufällig erzeugen')
             ),
             new Field(
+                'voicemail_email',
+                t('Sprachnachrichten per E-Mail zusenden'),
+                'checkbox',
+                default: '1',
+                section: $voicemail,
+                hint: t('Als WAV-Anhang an die E-Mail-Adresse unter Allgemein (Einstellungen > E-Mail)'),
+            ),
+            new Field(
+                'voicemail_email_delete',
+                t('Nach dem Versand aus der Mailbox löschen'),
+                'checkbox',
+                section: $voicemail,
+                hint: t('Die Nachricht ist dann nur noch in der E-Mail, nicht mehr am Telefon oder im Webclient.'),
+            ),
+            new Field(
                 'missed_call_email',
                 t('Verpasste Anrufe per E-Mail melden'),
                 'checkbox',
