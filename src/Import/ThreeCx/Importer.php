@@ -50,7 +50,10 @@ final class Importer
         'contacts' => 'Kontakte',
     ];
 
-    public const SCHEDULE_NAME = '3CX Bürozeiten (bitte prüfen)';
+    public const SCHEDULE_NAME = '3CX Geschäftszeiten (bitte prüfen)';
+
+    /** Name bis Dezember 2026, damit ein erneuter Import keine zweiten Geschäftszeiten anlegt */
+    private const OLD_SCHEDULE_NAME = '3CX Bürozeiten (bitte prüfen)';
 
     private const CODECS = [
         'PCMA' => 'alaw', 'PCMU' => 'ulaw', 'G722' => 'g722', 'OPUS' => 'opus', 'G729' => 'g729', 'GSM' => 'gsm',
@@ -520,8 +523,8 @@ final class Importer
                         ]);
                     }
                     if ($closed) {
-                        $notes[] = t('Außerhalb der Bürozeiten: {target}. Zeitplan „{schedule}“ (Mo–Fr 8–17 Uhr, '
-                            . 'Feiertage) bitte anpassen.', [
+                        $notes[] = t('Außerhalb der Geschäftszeiten: {target}. Geschäftszeiten „{schedule}“ '
+                            . '(Mo–Fr 8–17 Uhr, Feiertage) bitte anpassen.', [
                             'target' => self::describe($rule['closed']),
                             'schedule' => self::SCHEDULE_NAME,
                         ]);
@@ -530,7 +533,7 @@ final class Importer
                     $otherwise = $closed ? $rule['closed'] : $rule['office'];
                     if ($holidayTarget !== null && !self::sameDestination($holidayTarget, $otherwise)) {
                         $notes[] = t('Eigenes Feiertagsziel ({target}) gibt es in TX9 nicht; an Feiertagen gilt '
-                            . 'das Ziel außerhalb der Bürozeiten.', [
+                            . 'das Ziel außerhalb der Geschäftszeiten.', [
                             'target' => self::describe($holidayTarget),
                         ]);
                     }
@@ -718,14 +721,14 @@ final class Importer
                 . 'nicht.', ['number' => $info['fax_number']]));
         }
         if (!$info['office_hours']) {
-            $add(t('Bürozeiten'), t('Die Sicherung enthält keine Bürozeiten. Regeln mit eigenem Ziel außerhalb der '
-                . 'Bürozeiten bekommen den Zeitplan „{name}“.', [
+            $add(t('Geschäftszeiten'), t('Die Sicherung enthält keine Geschäftszeiten. Regeln mit eigenem Ziel '
+                . 'außerhalb der Geschäftszeiten bekommen die Geschäftszeiten „{name}“.', [
                 'name' => self::SCHEDULE_NAME,
             ]));
         }
         if ((int) $info['holidays'] > 0) {
-            $add(t('Feiertage'), t('{count} eigene Feiertage aus 3CX bitte im Zeitplan als Sonderzeiten eintragen '
-                . '(österreichische Feiertage kennt TX9).', [
+            $add(t('Feiertage'), t('{count} eigene Feiertage aus 3CX bitte unter Geschäftszeiten > Feiertage und '
+                . 'Schließtage eintragen (österreichische Feiertage kennt TX9).', [
                 'count' => $info['holidays'],
             ]));
         }
@@ -1223,8 +1226,8 @@ final class Importer
 
     private function schedule(): int
     {
-        $stmt = $this->pdo->prepare('SELECT id FROM schedules WHERE name = ?');
-        $stmt->execute([self::SCHEDULE_NAME]);
+        $stmt = $this->pdo->prepare('SELECT id FROM schedules WHERE name IN (?, ?) ORDER BY id');
+        $stmt->execute([self::SCHEDULE_NAME, self::OLD_SCHEDULE_NAME]);
         $id = $stmt->fetchColumn();
         if ($id !== false) {
             return (int) $id;
@@ -1234,7 +1237,8 @@ final class Importer
             $hours[$day] = $day <= 5 ? [['08:00', '17:00']] : [];
         }
         $this->pdo->prepare(
-            'INSERT INTO schedules (name, hours, austrian_holidays, closed_dates) VALUES (?, ?, 1, \'\')',
+            'INSERT INTO schedules (name, hours, breaks, austrian_holidays, closed_dates)'
+                . ' VALUES (?, ?, \'{}\', 1, \'\')',
         )->execute([self::SCHEDULE_NAME, BusinessHours::encode($hours)]);
 
         return (int) $this->pdo->lastInsertId();

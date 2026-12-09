@@ -67,5 +67,5 @@
             <?php endif; ?>
         </li>
     </ol>
-    <p class="muted"><?= e(t('Verwenden lassen sich Ansagen in Sprachmenüs, bei eingehenden Regeln (Begrüßung und Ansage außerhalb der Bürozeiten), in Klingelgruppen, in Warteschlangen (Begrüßung und wiederkehrende Ansage) und als Ziel „Ansage, dann auflegen“.')) ?></p>
+    <p class="muted"><?= e(t('Verwenden lassen sich Ansagen in Sprachmenüs, bei eingehenden Regeln (Begrüßung und Ansage außerhalb der Geschäftszeiten), bei Feiertagen der Geschäftszeiten, in Klingelgruppen, in Warteschlangen (Begrüßung und wiederkehrende Ansage) und als Ziel „Ansage, dann auflegen“.')) ?></p>
 </section>

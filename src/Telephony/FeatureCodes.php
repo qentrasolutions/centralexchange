@@ -259,7 +259,7 @@ final class FeatureCodes
             self::PROMPT_RECORD => t('{code} nimmt eine neue Ansage auf, {code} + Nr. ersetzt Ansage Nr.'),
             self::QUEUE_LOGIN => t('{code} + Nummer der Warteschlange meldet die eigene Nebenstelle als Agent an.'),
             self::QUEUE_LOGOUT => t('{code} + Nummer der Warteschlange meldet wieder ab.'),
-            self::DAY_NIGHT => t('{code} + Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.'),
+            self::DAY_NIGHT => t('{code} + Nummer der Geschäftszeiten schaltet Nachtbetrieb ein oder aus.'),
             self::FOLLOWME_TOGGLE => t(
                 '{code} schaltet das eingerichtete Follow Me der eigenen Nebenstelle aus und wieder ein.',
             ),

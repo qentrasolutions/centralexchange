@@ -10,7 +10,7 @@ use PDO;
 
 /**
  * Ziel eines Anrufs: Durchwahl, Überlauf einer Klingelgruppe oder Warteschlange,
- * Taste im Sprachmenü, Bürozeiten-Regel. Gespeichert als <feld>_type,
+ * Taste im Sprachmenü, Geschäftszeiten-Regel. Gespeichert als <feld>_type,
  * <feld>_id und <feld>_number (externe Rufnummer).
  */
 final class Destination

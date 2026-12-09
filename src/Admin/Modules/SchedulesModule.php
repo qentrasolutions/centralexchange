@@ -17,14 +17,23 @@ use PDO;
 use RuntimeException;
 
 /**
- * Zeitpläne (F-ACD-03) mit manueller Tag/Nacht-Umschaltung im Webinterface
- * und per Kennziffer *28<Nummer> (F-ACD-04).
+ * Geschäftszeiten (F-ACD-03), aufgebaut wie bei 3CX: je Wochentag
+ * Öffnungszeiten und Pausen, darunter Feiertage und Schließtage mit
+ * Bezeichnung, Datum, Uhrzeit, jährlicher Wiederholung und eigener Ansage.
+ * Dazu die manuelle Tag/Nacht-Umschaltung im Webinterface und per Kennziffer
+ * *28<Nummer> (F-ACD-04). Intern heißen sie weiter „schedules“.
  */
 final class SchedulesModule extends Module
 {
     public const MODES = ['auto', 'day', 'night'];
 
+    /** Höchstzahl eigener Feiertage je Geschäftszeiten */
+    public const MAX_HOLIDAYS = 100;
+
     private ?string $dayNight = null;
+
+    /** @var list<array<string, mixed>>|null geprüfte Feiertage aus dem Formular */
+    private ?array $holidayInput = null;
 
     public function __construct(PDO $pdo, private readonly ?PbxEngine $engine = null)
     {
@@ -43,7 +52,7 @@ final class SchedulesModule extends Module
 
     public function singular(): string
     {
-        return t('Zeitplan');
+        return t('Geschäftszeiten');
     }
 
     public function table(): string
@@ -59,9 +68,10 @@ final class SchedulesModule extends Module
     public function description(): string
     {
         return t(
-            'Bürozeiten je Wochentag, österreichische Feiertage und eigene Sonderzeiten. Eingehende Regeln mit '
-                . 'Zeitplan leiten außerhalb dieser Zeiten an ein anderes Ziel. Mit *28 und der Nummer des Zeitplans '
-                . 'schaltet man am Telefon zwischen Automatik und Nachtbetrieb um.',
+            'Öffnungszeiten und Pausen je Wochentag, gesetzliche Feiertage und eigene Feiertage oder Schließtage. '
+                . 'Eingehende Regeln und SIP-Trunks mit Geschäftszeiten leiten außerhalb dieser Zeiten an ein anderes '
+                . 'Ziel. Mit *28 und der Nummer der Geschäftszeiten schaltet man am Telefon zwischen Automatik und '
+                . 'Nachtbetrieb um.',
         );
     }
 
@@ -72,17 +82,28 @@ final class SchedulesModule extends Module
 
     public function fields(): array
     {
+        $times = t('Geschäftszeiten festlegen');
+        $holidays = t('Feiertage und Schließtage');
+
         return [
-            new Field('name', t('Name'), required: true, max: 64),
-            new Field('hours', t('Bürozeiten'), 'custom', partial: 'hours'),
-            new Field('austrian_holidays', t('Österreichische Feiertage sind geschlossen'), 'checkbox', default: '1'),
+            new Field('name', t('Name'), required: true, max: 64, placeholder: t('z. B. Büro Wien')),
+            new Field('hours', t('Öffnungszeiten und Pausen'), 'custom', partial: 'business-hours', section: $times),
             new Field(
-                'closed_dates',
-                t('Sonderzeiten (geschlossen)'),
-                'textarea',
-                max: 4000,
-                placeholder: "24.12.\n31.12.\n2026-12-28",
-                hint: t('Ein Datum pro Zeile; ohne Jahr gilt es jedes Jahr.')
+                'austrian_holidays',
+                t('Gesetzliche Feiertage in Österreich automatisch geschlossen'),
+                'checkbox',
+                default: '1',
+                section: $holidays,
+                hint: t('Neujahr, Heilige Drei Könige, Ostermontag, Staatsfeiertag, Christi Himmelfahrt, '
+                    . 'Pfingstmontag, Fronleichnam, Mariä Himmelfahrt, Nationalfeiertag, Allerheiligen, '
+                    . 'Mariä Empfängnis, Christtag, Stefanitag.'),
+            ),
+            new Field(
+                'holidays',
+                t('Eigene Feiertage und Schließtage'),
+                'custom',
+                partial: 'holidays',
+                section: $holidays,
             ),
         ];
     }
@@ -91,7 +112,9 @@ final class SchedulesModule extends Module
     {
         return [
             'name' => t('Name'),
-            'summary' => t('Bürozeiten'),
+            'summary' => t('Öffnungszeiten'),
+            'breaks' => t('Pausen'),
+            'holiday_count' => t('Feiertage'),
             'code' => t('Kennziffer'),
             'mode' => t('Betrieb'),
         ];
@@ -100,7 +123,9 @@ final class SchedulesModule extends Module
     public function cell(string $column, array $row): string
     {
         return match ($column) {
-            'summary' => $this->summary($row),
+            'summary' => self::summary((string) $row['hours'], t('immer geschlossen')),
+            'breaks' => self::summary((string) ($row['breaks'] ?? ''), t('keine')),
+            'holiday_count' => $this->holidayCount($row),
             'code' => $this->dayNightCode() . (int) $row['id'],
             'mode' => self::modeLabels()[$this->mode((int) $row['id']) ?? ''] ?? '–',
             default => parent::cell($column, $row),
@@ -112,23 +137,42 @@ final class SchedulesModule extends Module
      */
     public static function modeLabels(): array
     {
-        return ['auto' => t('nach Zeitplan'), 'day' => t('immer geöffnet'), 'night' => t('Nachtbetrieb')];
+        return ['auto' => t('nach Geschäftszeiten'), 'day' => t('immer geöffnet'), 'night' => t('Nachtbetrieb')];
     }
 
     /**
-     * @param array<string, mixed> $row
+     * Kurzfassung je Wochentag, z. B. "Mo 08:00-12:00, 13:00-17:00; Fr 08:00-14:00".
      */
-    private function summary(array $row): string
+    public static function summary(string $json, string $empty): string
     {
         $labels = BusinessHours::dayLabels();
         $parts = [];
-        foreach (BusinessHours::decode((string) $row['hours']) as $day => $ranges) {
+        foreach (BusinessHours::decode($json) as $day => $ranges) {
             if ($ranges !== []) {
                 $parts[] = mb_substr($labels[$day], 0, 2) . ' ' . BusinessHours::formatRanges($ranges);
             }
         }
 
-        return $parts === [] ? t('immer geschlossen') : implode('; ', $parts);
+        return $parts === [] ? $empty : implode('; ', $parts);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function holidayCount(array $row): string
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM schedule_holidays WHERE schedule_id = ?');
+        $stmt->execute([(int) $row['id']]);
+        $count = (int) $stmt->fetchColumn();
+        $parts = [];
+        if ((int) $row['austrian_holidays'] === 1) {
+            $parts[] = t('gesetzliche');
+        }
+        if ($count > 0) {
+            $parts[] = t('{count} eigene', ['count' => $count]);
+        }
+
+        return $parts === [] ? '–' : implode(' + ', $parts);
     }
 
     /** Aktuelle Umschaltung aus Asterisk, null = unbekannt. */
@@ -186,12 +230,28 @@ final class SchedulesModule extends Module
 
     protected function loadCustom(Field $field, array $row): mixed
     {
-        $hours = [];
-        foreach (BusinessHours::decode((string) $row['hours']) as $day => $ranges) {
-            $hours[$day] = BusinessHours::formatRanges($ranges);
+        if ($field->name === 'holidays') {
+            $stmt = $this->pdo->prepare('SELECT * FROM schedule_holidays WHERE schedule_id = ? ORDER BY date_from, id');
+            $stmt->execute([(int) $row['id']]);
+
+            return array_map(static fn (array $h): array => [
+                'name' => (string) $h['name'],
+                'date_from' => (string) $h['date_from'],
+                'date_to' => (string) $h['date_to'] === (string) $h['date_from'] ? '' : (string) $h['date_to'],
+                'time_from' => (string) ($h['time_from'] ?? ''),
+                'time_to' => (string) ($h['time_to'] ?? ''),
+                'yearly' => (string) $h['yearly'],
+                'prompt_id' => (string) ($h['prompt_id'] ?? ''),
+            ], $stmt->fetchAll());
+        }
+        $value = ['hours' => [], 'breaks' => []];
+        foreach (['hours', 'breaks'] as $key) {
+            foreach (BusinessHours::decode((string) ($row[$key] ?? '')) as $day => $ranges) {
+                $value[$key][$day] = BusinessHours::formatRanges($ranges);
+            }
         }
 
-        return $hours;
+        return $value;
     }
 
     public function formValues(?array $row): array
@@ -199,12 +259,16 @@ final class SchedulesModule extends Module
         $values = parent::formValues($row);
         if ($row === null) {
             $values['hours'] = [
-                1 => '08:00-17:00',
-                2 => '08:00-17:00',
-                3 => '08:00-17:00',
-                4 => '08:00-17:00',
-                5 => '08:00-14:00',
+                'hours' => [
+                    1 => '08:00-17:00',
+                    2 => '08:00-17:00',
+                    3 => '08:00-17:00',
+                    4 => '08:00-17:00',
+                    5 => '08:00-14:00',
+                ],
+                'breaks' => [1 => '12:00-13:00', 2 => '12:00-13:00', 3 => '12:00-13:00', 4 => '12:00-13:00'],
             ];
+            $values['holidays'] = [];
         }
 
         return $values;
@@ -212,25 +276,101 @@ final class SchedulesModule extends Module
 
     protected function customInput(Field $field, Request $request): mixed
     {
-        return $request->inputArray('hours');
+        if ($field->name === 'holidays') {
+            return $request->inputRows('holidays');
+        }
+
+        return ['hours' => $request->inputArray('hours'), 'breaks' => $request->inputArray('breaks')];
     }
 
     protected function check(array $values, Request $request, ?array $existing): array
     {
-        $input = $request->inputArray('hours');
-        $hours = [];
-        foreach (BusinessHours::DAYS as $day => $_) {
-            $hours[(string) $day] = BusinessHours::parseRanges((string) ($input[(string) $day] ?? ''));
+        $labels = BusinessHours::dayLabels();
+        foreach (['hours' => t('Öffnungszeiten'), 'breaks' => t('Pausen')] as $key => $what) {
+            $input = $request->inputArray($key);
+            $ranges = [];
+            foreach (BusinessHours::DAYS as $day => $_) {
+                try {
+                    $ranges[(string) $day] = BusinessHours::parseRanges((string) ($input[(string) $day] ?? ''));
+                } catch (InvalidArgumentException $e) {
+                    throw new InvalidArgumentException($what . ' ' . $labels[$day] . ': ' . $e->getMessage());
+                }
+            }
+            $values[$key] = BusinessHours::encode($ranges);
         }
-        $values['hours'] = BusinessHours::encode($hours);
-        BusinessHours::parseDates((string) $values['closed_dates']);
+        if ($existing === null) {
+            $values['closed_dates'] = '';
+        }
+        $this->holidayInput = $this->holidays($request);
 
         return $values;
     }
 
+    /**
+     * Feiertage aus dem Formular, geprüft.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function holidays(Request $request): array
+    {
+        $prompts = PromptsModule::choices($this->pdo, 'prompt', '');
+        $holidays = [];
+        foreach ($request->inputRows('holidays') as $input) {
+            $holiday = BusinessHours::holiday($input);
+            if ($holiday['prompt_id'] !== null && !isset($prompts[(string) $holiday['prompt_id']])) {
+                throw new InvalidArgumentException(
+                    t('{name}: Die gewählte Ansage gibt es nicht mehr.', ['name' => $holiday['name']]),
+                );
+            }
+            $holidays[] = $holiday;
+        }
+        if (count($holidays) > self::MAX_HOLIDAYS) {
+            throw new InvalidArgumentException(
+                t('Höchstens {max} eigene Feiertage und Schließtage.', ['max' => self::MAX_HOLIDAYS]),
+            );
+        }
+
+        return $holidays;
+    }
+
+    protected function saveCustom(Field $field, int $id, Request $request): void
+    {
+        if ($field->name !== 'holidays') {
+            return;
+        }
+        $this->pdo->prepare('DELETE FROM schedule_holidays WHERE schedule_id = ?')->execute([$id]);
+        $insert = $this->pdo->prepare(
+            'INSERT INTO schedule_holidays (schedule_id, name, date_from, date_to, time_from, time_to, yearly,'
+                . ' prompt_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        );
+        foreach ($this->holidayInput ?? $this->holidays($request) as $h) {
+            $insert->execute([
+                $id,
+                $h['name'],
+                $h['date_from'],
+                $h['date_to'],
+                $h['time_from'],
+                $h['time_to'],
+                $h['yearly'],
+                $h['prompt_id'],
+            ]);
+        }
+    }
+
     public function viewData(): array
     {
-        return ['dayLabels' => BusinessHours::dayLabels()];
+        return [
+            'dayLabels' => BusinessHours::dayLabels(),
+            'promptChoices' => PromptsModule::choices($this->pdo, 'prompt', t('– Standardansage –')),
+        ];
+    }
+
+    public function auditValues(array $row): array
+    {
+        $row = parent::auditValues($row);
+        unset($row['closed_dates']);
+
+        return $row;
     }
 
     protected function assertDeletable(int $id): void

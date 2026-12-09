@@ -10,7 +10,7 @@ use Tx9\Telephony\FeatureCodes;
 
 /**
  * Wählplan und Konfiguration für Gruppen, Klingelgruppen, Warteschlangen,
- * Sprachmenüs, Zeitpläne, Standortverbindungen, Sperrliste, Namensanzeige
+ * Sprachmenüs, Geschäftszeiten, Standortverbindungen, Sperrliste, Namensanzeige
  * und Aufzeichnung. Teil von ConfigGenerator, reine Funktion.
  *
  * Kontexte:
@@ -18,7 +18,7 @@ use Tx9\Telephony\FeatureCodes;
  *   tx9-rg-<id>        Klingelgruppe
  *   tx9-queue-<id>     Warteschlange
  *   tx9-ivr-<id>       Sprachmenü
- *   tx9-sched-<id>     setzt TX9_OPEN nach Zeitplan und Tag/Nacht-Umschaltung
+ *   tx9-sched-<id>     setzt TX9_OPEN nach Geschäftszeiten und Tag/Nacht-Umschaltung
  *   tx9-screen         Sperrliste und Namensanzeige für eingehende Anrufe
  *   tx9-record         Aufzeichnung starten (einmal je Gespräch)
  *   tx9-promptrec      Ansage per Telefon aufnehmen (Funktionscode, Standard *77)
@@ -628,7 +628,7 @@ final class FeatureGenerator
     }
 
     /**
-     * Ziel der Rufnummer, mit Zeitplan und Ziel außerhalb der Bürozeiten.
+     * Ziel der Rufnummer, mit Geschäftszeiten und Ziel außerhalb der Geschäftszeiten.
      *
      * @param array<string, mixed> $did
      * @return list<string>
@@ -651,15 +651,22 @@ final class FeatureGenerator
         $lines[] = 'Gosub(tx9-sched-' . (int) $scheduleId . ',s,1)';
         $closedTarget = $this->destination(Destination::fromRow($did, 'closed'));
         $holiday = $this->announce($did['holiday_prompt_id'] ?? null);
-        if ($holiday !== []) {
+        $ownPrompts = $this->scheduleHasHolidayPrompts((int) $scheduleId);
+        if ($holiday !== [] || $ownPrompts) {
             $lines[] = 'GotoIf($["${TX9_HOLIDAY}" = "1"]?holiday)';
         }
         $lines[] = 'GotoIf($["${TX9_OPEN}" = "0"]?closed)';
         array_push($lines, ...$open);
+        if ($ownPrompts) {
+            // Eigene Ansage des Feiertags hat Vorrang, dann dasselbe Ziel wie außerhalb der Geschäftszeiten
+            $lines[] = '(holiday)GotoIf($["${TX9_HOLIDAY_PROMPT}" = ""]?'
+                . ($holiday !== [] ? 'holidaydefault' : 'closed') . ')';
+            array_push($lines, 'Answer()', 'Playback(${TX9_HOLIDAY_PROMPT})', ...$closedTarget);
+        }
         if ($holiday !== []) {
-            // Feiertagsansage statt der Ansage außerhalb der Bürozeiten, dann dasselbe Ziel
+            // Feiertagsansage statt der Ansage außerhalb der Geschäftszeiten, dann dasselbe Ziel
             $holiday = [...$holiday, ...$closedTarget];
-            $holiday[0] = '(holiday)' . $holiday[0];
+            $holiday[0] = '(' . ($ownPrompts ? 'holidaydefault' : 'holiday') . ')' . $holiday[0];
             array_push($lines, ...$holiday);
         }
         $closed = [...$this->announce($did['closed_prompt_id'] ?? null), ...$closedTarget];
@@ -670,7 +677,7 @@ final class FeatureGenerator
 
     /**
      * Rufziel eines Trunks (Weiterleiten an) als Zeilen einer eingehenden Regel:
-     * Ziel, Zeitplan, Ziel außerhalb der Bürozeiten und Feiertagsansage.
+     * Ziel, Geschäftszeiten, Ziel außerhalb der Geschäftszeiten und Feiertagsansage.
      *
      * @param array<string, mixed> $trunk
      * @return array<string, mixed>
@@ -841,6 +848,12 @@ final class FeatureGenerator
     }
 
     /**
+     * Geschäftszeiten als Unterprogramm: setzt TX9_OPEN (1 = geöffnet),
+     * TX9_HOLIDAY (1 = Feiertag oder Schließtag) und TX9_HOLIDAY_PROMPT
+     * (eigene Ansage des Feiertags, sonst leer). Reihenfolge: Tag/Nacht-
+     * Umschaltung, eigene Feiertage, gesetzliche Feiertage, Pausen,
+     * Öffnungszeiten.
+     *
      * @param array<string, mixed> $schedule
      */
     private function schedule(array $schedule): string
@@ -850,15 +863,38 @@ final class FeatureGenerator
         $out = "[tx9-sched-{$id}] ; " . ConfigValue::text((string) $schedule['name']) . "\n";
         $out .= "exten => s,1,Set(TX9_MODE=)\n";
         $out .= " same => n,Set(TX9_HOLIDAY=0)\n";
+        $out .= " same => n,Set(TX9_HOLIDAY_PROMPT=)\n";
         $out .= " same => n,ExecIf(\$[\${DB_EXISTS({$key})}]?Set(TX9_MODE=\${DB_RESULT}))\n";
         $out .= " same => n,GotoIf(\$[\"\${TX9_MODE}\" = \"day\"]?open)\n";
         $out .= " same => n,GotoIf(\$[\"\${TX9_MODE}\" = \"night\"]?closed)\n";
-        $days = BusinessHours::closedDays(
-            (int) $schedule['austrian_holidays'] === 1,
-            (string) $schedule['closed_dates'],
-            $this->data->year,
-        );
+        $holidayPrompts = '';
+        $hasHolidays = false;
+        $holidays = is_array($schedule['holidays'] ?? null) ? $schedule['holidays'] : [];
+        if ($holidays !== []) {
+            $out .= " same => n,Set(TX9_NOW=\${STRFTIME(\${EPOCH},,%Y-%m-%d %H:%M)})\n";
+        }
+        foreach ($holidays as $holiday) {
+            $windows = BusinessHours::holidayWindows($holiday, $this->data->year);
+            if ($windows === []) {
+                continue;
+            }
+            $hasHolidays = true;
+            $holidayId = (int) $holiday['id'];
+            $path = $this->soundPath(isset($holiday['prompt_id']) ? (int) $holiday['prompt_id'] : null);
+            $label = $path === null ? 'holiday' : "hol{$holidayId}";
+            $out .= ' ; ' . ConfigValue::text((string) $holiday['name']) . "\n";
+            foreach ($windows as [$from, $to]) {
+                $out .= " same => n,GotoIf(\$[\$[\"\${TX9_NOW}\" >= \"{$from}\"] & \$[\"\${TX9_NOW}\" < \"{$to}\"]]"
+                    . "?{$label})\n";
+            }
+            if ($path !== null) {
+                $holidayPrompts .= " same => n(hol{$holidayId}),Set(TX9_HOLIDAY_PROMPT={$path})\n";
+                $holidayPrompts .= " same => n,Goto(holiday)\n";
+            }
+        }
+        $days = BusinessHours::closedDays((int) $schedule['austrian_holidays'] === 1, $this->data->year);
         if ($days !== []) {
+            $hasHolidays = true;
             $out .= " same => n,Set(TX9_TODAY=\${STRFTIME(\${EPOCH},,%Y-%m-%d)})\n";
             foreach (array_chunk($days, 20) as $chunk) {
                 $out .= " same => n,GotoIf(\$[\${REGEX(\"^(" . implode(
@@ -867,19 +903,44 @@ final class FeatureGenerator
                 ) . ")\$\" \${TX9_TODAY})}]?holiday)\n";
             }
         }
+        foreach (BusinessHours::decode((string) ($schedule['breaks'] ?? '')) as $day => $ranges) {
+            foreach ($ranges as [$from, $to]) {
+                // Pause: geschlossen, aber kein Feiertag
+                $out .= " same => n,GotoIfTime({$from}-{$to}," . BusinessHours::DAYS[$day] . ",*,*?closed)\n";
+            }
+        }
         foreach (BusinessHours::decode((string) $schedule['hours']) as $day => $ranges) {
             foreach ($ranges as [$from, $to]) {
                 $out .= " same => n,GotoIfTime({$from}-{$to}," . BusinessHours::DAYS[$day] . ",*,*?open)\n";
             }
         }
-        if ($days !== []) {
-            // Feiertag oder Sonderzeit: geschlossen, für die Feiertagsansage gemerkt
-            $out .= " same => n,Goto(closed)\n same => n(holiday),Set(TX9_HOLIDAY=1)\n";
+        if ($hasHolidays) {
+            // Feiertag oder Schließtag: geschlossen, für die Feiertagsansage gemerkt
+            $out .= " same => n,Goto(closed)\n" . $holidayPrompts . " same => n(holiday),Set(TX9_HOLIDAY=1)\n";
         }
         $out .= " same => n(closed),Set(TX9_OPEN=0)\n same => n,Return()\n";
         $out .= " same => n(open),Set(TX9_OPEN=1)\n same => n,Return()\n\n";
 
         return $out;
+    }
+
+    /**
+     * Hat einer der Feiertage dieser Geschäftszeiten eine eigene Ansage?
+     */
+    private function scheduleHasHolidayPrompts(int $scheduleId): bool
+    {
+        foreach ($this->data->schedules as $schedule) {
+            if ((int) $schedule['id'] !== $scheduleId) {
+                continue;
+            }
+            foreach (is_array($schedule['holidays'] ?? null) ? $schedule['holidays'] : [] as $holiday) {
+                if ($this->soundPath(isset($holiday['prompt_id']) ? (int) $holiday['prompt_id'] : null) !== null) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

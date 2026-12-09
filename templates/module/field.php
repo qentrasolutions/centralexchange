@@ -159,7 +159,8 @@ $hint = $field->hint !== '' ? '<span class="hint">' . e($field->hint) . '</span>
     </fieldset>
 <?php elseif ($field->type === 'custom') : ?>
     <div class="form-grid__wide">
-        <?= $view->partial('module/fields/' . $field->partial, ['field' => $field, 'value' => $value] + $data) ?>
+        <?php // $data sind hier die Werte dieses Teil-Templates, die des Formulars (viewData) stehen in $data['data'] ?>
+        <?= $view->partial('module/fields/' . $field->partial, ['field' => $field, 'value' => $value] + $data + (is_array($data['data'] ?? null) ? $data['data'] : [])) ?>
     </div>
 <?php else : ?>
     <label><?= e($field->label) ?>

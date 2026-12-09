@@ -8,7 +8,8 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 
 /**
- * Bürozeiten, Feiertage und Sonderzeiten eines Zeitplans (F-ACD-03).
+ * Geschäftszeiten (F-ACD-03): Öffnungszeiten und Pausen je Wochentag,
+ * gesetzliche Feiertage in Österreich und eigene Feiertage/Schließtage.
  */
 final class BusinessHours
 {
@@ -141,76 +142,174 @@ final class BusinessHours
     }
 
     /**
-     * Sonderzeiten: "24.12." (jedes Jahr), "31.12.2026" oder "2026-12-31", eine pro Zeile.
-     *
-     * @return list<string> normalisierte Einträge: MM-DD (jährlich) oder JJJJ-MM-TT
-     */
-    public static function parseDates(string $text): array
-    {
-        $dates = [];
-        foreach (preg_split('/[\r\n,;]+/', $text) ?: [] as $line) {
-            $line = trim($line);
-            if ($line === '') {
-                continue;
-            }
-            if (preg_match('/^(\d{1,2})\.(\d{1,2})\.$/', $line, $m) && checkdate((int) $m[2], (int) $m[1], 2024)) {
-                $dates[] = sprintf('%02d-%02d', $m[2], $m[1]);
-            } elseif (
-                preg_match(
-                    '/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/',
-                    $line,
-                    $m,
-                ) && checkdate((int) $m[2], (int) $m[1], (int) $m[3])
-            ) {
-                $dates[] = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
-            } elseif (
-                preg_match(
-                    '/^(\d{4})-(\d{2})-(\d{2})$/',
-                    $line,
-                    $m,
-                ) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])
-            ) {
-                $dates[] = $line;
-            } else {
-                throw new InvalidArgumentException(
-                    t('Ungültiges Datum: {date} (Beispiele: 24.12. oder 31.12.2026)', ['date' => $line]),
-                );
-            }
-        }
-
-        return array_values(array_unique($dates));
-    }
-
-    /**
-     * Alle geschlossenen Tage im Zeitraum: Feiertage und Sonderzeiten für dieses
-     * und die nächsten zwei Jahre. Asterisk vergleicht mit dem heutigen Datum.
+     * Gesetzliche Feiertage im Zeitraum: dieses und die nächsten zwei Jahre.
+     * Asterisk vergleicht mit dem heutigen Datum.
      *
      * @return list<string> JJJJ-MM-TT
      */
-    public static function closedDays(bool $holidays, string $closedDates, int $fromYear): array
+    public static function closedDays(bool $holidays, int $fromYear): array
     {
+        if (!$holidays) {
+            return [];
+        }
         $days = [];
-        $entries = [];
-        try {
-            $entries = self::parseDates($closedDates);
-        } catch (InvalidArgumentException) {
-            // ungültige Einträge wurden beim Speichern abgewiesen
-        }
         for ($year = $fromYear; $year <= $fromYear + 2; $year++) {
-            if ($holidays) {
-                array_push($days, ...self::austrianHolidays($year));
-            }
-            foreach ($entries as $entry) {
-                if (strlen($entry) === 5) {
-                    $days[] = "{$year}-{$entry}";
-                } elseif (str_starts_with($entry, (string) $year)) {
-                    $days[] = $entry;
-                }
-            }
+            array_push($days, ...self::austrianHolidays($year));
         }
-        $days = array_values(array_unique($days));
-        sort($days);
 
         return $days;
+    }
+
+    /**
+     * Eine Uhrzeit "8:00", "08.00" oder "24:00" → "08:00"; leer → null.
+     */
+    public static function parseTime(string $text): ?string
+    {
+        $text = trim($text);
+        if ($text === '') {
+            return null;
+        }
+        if (!preg_match('/^([01]?\d|2[0-3])[:.]([0-5]\d)$/', $text, $m) && $text !== '24:00') {
+            throw new InvalidArgumentException(t('Ungültige Uhrzeit: {time} (Beispiel: 12:00)', ['time' => $text]));
+        }
+
+        return $text === '24:00' ? '24:00' : sprintf('%02d:%02d', $m[1], $m[2]);
+    }
+
+    /**
+     * Datum "24.12.2026", "24.12.26" oder "2026-12-24" → "2026-12-24"; leer → null.
+     */
+    public static function parseDate(string $text): ?string
+    {
+        $text = trim($text);
+        if ($text === '') {
+            return null;
+        }
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $text, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return $text;
+        }
+        if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/', $text, $m)) {
+            $year = strlen($m[3]) === 2 ? 2000 + (int) $m[3] : (int) $m[3];
+            if (checkdate((int) $m[2], (int) $m[1], $year)) {
+                return sprintf('%04d-%02d-%02d', $year, $m[2], $m[1]);
+            }
+        }
+        throw new InvalidArgumentException(t('Ungültiges Datum: {date} (Beispiel: 24.12.2026)', ['date' => $text]));
+    }
+
+    /**
+     * Prüft einen Feiertag aus dem Formular und gibt ihn normalisiert zurück.
+     *
+     * @param array<string, mixed> $input name, date_from, date_to, time_from, time_to, yearly, prompt_id
+     * @return array{name: string, date_from: string, date_to: string, time_from: ?string, time_to: ?string,
+     *     yearly: int, prompt_id: ?int}
+     */
+    public static function holiday(array $input): array
+    {
+        $name = trim((string) ($input['name'] ?? ''));
+        if ($name === '') {
+            throw new InvalidArgumentException(t('Bitte eine Bezeichnung für den Feiertag eintragen.'));
+        }
+        if (mb_strlen($name) > 64 || preg_match('/[\x00-\x1F\x7F]/u', $name)) {
+            throw new InvalidArgumentException(t('Die Bezeichnung „{name}“ ist zu lang oder enthält Steuerzeichen.', [
+                'name' => mb_substr($name, 0, 64),
+            ]));
+        }
+        $from = self::parseDate((string) ($input['date_from'] ?? ''));
+        if ($from === null) {
+            throw new InvalidArgumentException(t('{name}: Bitte ein Datum eintragen.', ['name' => $name]));
+        }
+        $to = self::parseDate((string) ($input['date_to'] ?? '')) ?? $from;
+        $timeFrom = self::parseTime((string) ($input['time_from'] ?? ''));
+        $timeTo = self::parseTime((string) ($input['time_to'] ?? ''));
+        if ($timeFrom === '24:00') {
+            throw new InvalidArgumentException(t('Ungültige Uhrzeit: {time} (Beispiel: 12:00)', ['time' => '24:00']));
+        }
+        if ($timeFrom === '00:00') {
+            $timeFrom = null;
+        }
+        if ($timeTo === '24:00') {
+            $timeTo = null;
+        }
+        if (strcmp($to . ' ' . ($timeTo ?? '24:00'), $from . ' ' . ($timeFrom ?? '00:00')) <= 0) {
+            throw new InvalidArgumentException(t('{name}: Das Ende liegt vor dem Beginn.', ['name' => $name]));
+        }
+        $yearly = ($input['yearly'] ?? '') === '1' || ($input['yearly'] ?? null) === 1 ? 1 : 0;
+        $days = (new DateTimeImmutable($from))->diff(new DateTimeImmutable($to))->days;
+        if ($yearly === 1 && $days > 180) {
+            throw new InvalidArgumentException(
+                t('{name}: Ein jährlicher Zeitraum darf höchstens ein halbes Jahr lang sein.', ['name' => $name]),
+            );
+        }
+        $prompt = (string) ($input['prompt_id'] ?? '');
+
+        return [
+            'name' => $name,
+            'date_from' => $from,
+            'date_to' => $to,
+            'time_from' => $timeFrom,
+            'time_to' => $timeTo,
+            'yearly' => $yearly,
+            'prompt_id' => preg_match('/^[1-9]\d*$/', $prompt) ? (int) $prompt : null,
+        ];
+    }
+
+    /**
+     * Zeiträume, in denen ein Feiertag gilt, als "JJJJ-MM-TT HH:MM" (Ende
+     * ausschließlich, 24:00 für Tagesende). Jährliche Einträge für das Vorjahr
+     * (Zeitraum über den Jahreswechsel), dieses und die nächsten zwei Jahre.
+     *
+     * @param array<string, mixed> $holiday Zeile aus schedule_holidays
+     * @return list<array{0: string, 1: string}>
+     */
+    public static function holidayWindows(array $holiday, int $fromYear): array
+    {
+        $from = (string) $holiday['date_from'];
+        $to = (string) $holiday['date_to'];
+        $start = ' ' . ($holiday['time_from'] ?? null ?: '00:00');
+        $end = ' ' . ($holiday['time_to'] ?? null ?: '24:00');
+        if ((int) ($holiday['yearly'] ?? 0) !== 1) {
+            return [[$from . $start, $to . $end]];
+        }
+        $first = new DateTimeImmutable($from);
+        $length = $first->diff(new DateTimeImmutable($to))->days;
+        $windows = [];
+        for ($year = $fromYear - 1; $year <= $fromYear + 2; $year++) {
+            $month = (int) $first->format('n');
+            $day = (int) $first->format('j');
+            if (!checkdate($month, $day, $year)) {
+                continue; // 29. Februar nur in Schaltjahren
+            }
+            $begin = new DateTimeImmutable(sprintf('%04d-%02d-%02d', $year, $month, $day));
+            $windows[] = [
+                $begin->format('Y-m-d') . $start,
+                $begin->modify("+{$length} days")->format('Y-m-d') . $end,
+            ];
+        }
+
+        return $windows;
+    }
+
+    /**
+     * Datum und Uhrzeit eines Feiertags für die Liste, z. B. "24.12. – 26.12." und "ab 12:00".
+     *
+     * @param array<string, mixed> $holiday
+     * @return array{date: string, time: string}
+     */
+    public static function describeHoliday(array $holiday): array
+    {
+        $format = (int) ($holiday['yearly'] ?? 0) === 1 ? 'd.m.' : 'd.m.Y';
+        $from = (new DateTimeImmutable((string) $holiday['date_from']))->format($format);
+        $to = (new DateTimeImmutable((string) $holiday['date_to']))->format($format);
+        $timeFrom = (string) ($holiday['time_from'] ?? '');
+        $timeTo = (string) ($holiday['time_to'] ?? '');
+        $time = match (true) {
+            $timeFrom === '' && $timeTo === '' => t('ganztägig'),
+            $timeTo === '' => t('ab {time}', ['time' => $timeFrom]),
+            $timeFrom === '' => t('bis {time}', ['time' => $timeTo]),
+            default => $timeFrom . ' – ' . $timeTo,
+        };
+
+        return ['date' => $from === $to ? $from : $from . ' – ' . $to, 'time' => $time];
     }
 }

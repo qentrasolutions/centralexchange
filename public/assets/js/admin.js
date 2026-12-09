@@ -1704,3 +1704,371 @@
         });
     });
 }());
+
+// --- Geschäftszeiten: Öffnungszeiten, Pausen, Feiertage (wie bei 3CX) ----
+(function () {
+    'use strict';
+
+    var t = window.tx9T || function (text) { return text; };
+
+    function parseRanges(text) {
+        return String(text || '').split(/[,;\s]+/).filter(Boolean).map(function (part) {
+            var m = part.match(/^(\d{1,2})[:.](\d{2})-(\d{1,2})[:.](\d{2})$/);
+            return m ? [pad(m[1]) + ':' + m[2], pad(m[3]) + ':' + m[4]] : null;
+        }).filter(Boolean);
+    }
+
+    function pad(n) {
+        return String(n).length < 2 ? '0' + n : String(n);
+    }
+
+    function formatRanges(ranges) {
+        return ranges.map(function (r) { return r[0] + '-' + r[1]; }).join(', ');
+    }
+
+    function openDialog(dialog) {
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute('open', '');
+        }
+    }
+
+    function closeDialog(dialog) {
+        if (typeof dialog.close === 'function') {
+            dialog.close();
+        } else {
+            dialog.removeAttribute('open');
+        }
+    }
+
+    // Öffnungszeiten und Pausen je Wochentag
+    document.querySelectorAll('[data-business-hours]').forEach(function (root) {
+        var dialog = root.querySelector('[data-bh-dialog]');
+        if (!dialog) {
+            return;
+        }
+        var list = dialog.querySelector('[data-bh-ranges]');
+        var empty = dialog.querySelector('[data-bh-ranges-empty]');
+        var error = dialog.querySelector('[data-bh-error]');
+        var template = dialog.querySelector('[data-bh-range-template]');
+        var current = null;
+
+        root.classList.add('bh--enhanced');
+        root.querySelectorAll('[data-bh-nojs]').forEach(function (el) { el.hidden = true; });
+
+        function refresh(day) {
+            var input = day.querySelector('[data-bh-input]');
+            var summary = day.querySelector('[data-bh-summary]');
+            var ranges = parseRanges(input.value);
+            summary.textContent = ranges.length ? ranges.map(function (r) { return r[0] + '–' + r[1]; }).join('\n') : day.getAttribute('data-bh-empty');
+            summary.classList.toggle('bh__summary--empty', ranges.length === 0);
+        }
+
+        function addRow(from, to) {
+            var row = template.content.firstElementChild.cloneNode(true);
+            row.querySelector('[data-bh-from]').value = from || '';
+            row.querySelector('[data-bh-to]').value = to || '';
+            row.querySelector('[data-bh-remove]').addEventListener('click', function () {
+                row.remove();
+                updateEmpty();
+            });
+            list.appendChild(row);
+            updateEmpty();
+            return row;
+        }
+
+        function updateEmpty() {
+            empty.hidden = list.children.length > 0;
+        }
+
+        function collect() {
+            var ranges = [];
+            var problem = '';
+            list.querySelectorAll('li').forEach(function (row) {
+                var from = row.querySelector('[data-bh-from]').value;
+                var to = row.querySelector('[data-bh-to]').value;
+                if (!from && !to) {
+                    return;
+                }
+                if (!from || !to || from >= to) {
+                    problem = t('Ungültige Zeitspanne: {range} (Beispiel: 08:00-12:00)', { range: (from || '?') + '-' + (to || '?') });
+                }
+                ranges.push([from, to]);
+            });
+            if (problem) {
+                error.textContent = problem;
+                error.hidden = false;
+                return null;
+            }
+            ranges.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+            return formatRanges(ranges);
+        }
+
+        root.querySelectorAll('[data-bh-day]').forEach(function (day) {
+            var input = day.querySelector('[data-bh-input]');
+            var summary = day.querySelector('[data-bh-summary]');
+            var edit = day.querySelector('[data-bh-edit]');
+            input.hidden = true;
+            summary.hidden = false;
+            edit.hidden = false;
+            refresh(day);
+            edit.addEventListener('click', function () {
+                current = day;
+                dialog.querySelector('[data-bh-dialog-title]').textContent = day.getAttribute('data-bh-title');
+                empty.textContent = day.getAttribute('data-bh-empty');
+                error.hidden = true;
+                list.innerHTML = '';
+                parseRanges(input.value).forEach(function (r) { addRow(r[0], r[1]); });
+                updateEmpty();
+                openDialog(dialog);
+            });
+        });
+
+        dialog.querySelector('[data-bh-add]').addEventListener('click', function () {
+            var last = list.lastElementChild;
+            var start = last ? last.querySelector('[data-bh-to]').value : '';
+            addRow(start, '').querySelector(start ? '[data-bh-to]' : '[data-bh-from]').focus();
+        });
+
+        function apply(days) {
+            var value = collect();
+            if (value === null) {
+                return;
+            }
+            days.forEach(function (day) {
+                day.querySelector('[data-bh-input]').value = value;
+                refresh(day);
+            });
+            closeDialog(dialog);
+            current.querySelector('[data-bh-edit]').focus();
+        }
+
+        dialog.querySelector('[data-bh-apply]').addEventListener('click', function () {
+            apply([current]);
+        });
+        dialog.querySelector('[data-bh-apply-weekdays]').addEventListener('click', function () {
+            // Montag bis Freitag derselben Gruppe (Öffnungszeiten oder Pausen)
+            var days = Array.prototype.slice.call(current.parentNode.querySelectorAll('[data-bh-day]'), 0, 5);
+            apply(days);
+        });
+        dialog.querySelector('[data-bh-cancel]').addEventListener('click', function () {
+            closeDialog(dialog);
+        });
+    });
+
+    // Feiertage und Schließtage
+    document.querySelectorAll('[data-holidays]').forEach(function (root) {
+        var dialog = root.querySelector('[data-holiday-dialog]');
+        var rows = root.querySelector('[data-holiday-rows]');
+        var emptyRow = root.querySelector('[data-holiday-empty]');
+        var error = dialog.querySelector('[data-holiday-error]');
+        var all = root.querySelector('[data-holiday-all]');
+        var editButton = root.querySelector('[data-holiday-edit]');
+        var deleteButton = root.querySelector('[data-holiday-delete]');
+        var next = parseInt(root.getAttribute('data-holidays-next'), 10) || 0;
+        var fields = ['name', 'date_from', 'date_to', 'time_from', 'time_to', 'yearly', 'prompt_id'];
+        var editing = null;
+        var h = function (name) { return dialog.querySelector('[data-h="' + name + '"]'); };
+        var promptSelect = h('prompt_id');
+
+        function selected() {
+            return Array.prototype.filter.call(rows.querySelectorAll('[data-holiday]'), function (row) {
+                return row.querySelector('[data-holiday-select]').checked;
+            });
+        }
+
+        function updateToolbar() {
+            var count = selected().length;
+            var total = rows.querySelectorAll('[data-holiday]').length;
+            editButton.disabled = count !== 1;
+            deleteButton.disabled = count === 0;
+            all.checked = total > 0 && count === total;
+            all.indeterminate = count > 0 && count < total;
+            emptyRow.hidden = total > 0;
+        }
+
+        function dateText(iso, yearly) {
+            var p = String(iso || '').split('-');
+            if (p.length !== 3) {
+                return iso || '';
+            }
+            return p[2] + '.' + p[1] + '.' + (yearly ? '' : p[0]);
+        }
+
+        function describe(v) {
+            var yearly = v.yearly === '1';
+            var from = dateText(v.date_from, yearly);
+            var to = v.date_to ? dateText(v.date_to, yearly) : from;
+            var time;
+            if (!v.time_from && !v.time_to) {
+                time = t('ganztägig');
+            } else if (!v.time_to) {
+                time = t('ab {time}', { time: v.time_from });
+            } else if (!v.time_from) {
+                time = t('bis {time}', { time: v.time_to });
+            } else {
+                time = v.time_from + ' – ' + v.time_to;
+            }
+            return { date: from === to ? from : from + ' – ' + to, time: time };
+        }
+
+        function values(row) {
+            var v = {};
+            fields.forEach(function (f) {
+                v[f] = row.querySelector('[data-holiday-field="' + f + '"]').value;
+            });
+            return v;
+        }
+
+        function promptName(id) {
+            var option = Array.prototype.filter.call(promptSelect.options, function (o) { return o.value === id; })[0];
+            return option ? option.textContent : promptSelect.options[0].textContent;
+        }
+
+        function render(row, v) {
+            var shown = describe(v);
+            fields.forEach(function (f) {
+                row.querySelector('[data-holiday-field="' + f + '"]').value = v[f];
+            });
+            row.querySelector('[data-col="name"]').textContent = v.name;
+            row.querySelector('[data-col="date"]').textContent = shown.date;
+            row.querySelector('[data-col="time"]').textContent = shown.time;
+            row.querySelector('[data-col="yearly"]').textContent = v.yearly === '1' ? t('ja') : t('nein');
+            row.querySelector('[data-col="prompt"]').textContent = promptName(v.prompt_id);
+            row.querySelector('[data-holiday-select]').setAttribute('aria-label', t('{name} auswählen', { name: v.name }));
+        }
+
+        function newRow() {
+            var tr = document.createElement('tr');
+            tr.setAttribute('data-holiday', '');
+            var labels = [t('Bezeichnung'), t('Datum'), t('Uhrzeit'), t('Jährlich'), t('Ansage')];
+            var check = document.createElement('td');
+            check.className = 'holidays__check';
+            check.innerHTML = '<input type="checkbox" data-holiday-select>';
+            tr.appendChild(check);
+            var nameCell = document.createElement('td');
+            nameCell.setAttribute('data-label', labels[0]);
+            var open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'link-button';
+            open.setAttribute('data-holiday-open', '');
+            open.setAttribute('data-col', 'name');
+            nameCell.appendChild(open);
+            var index = next++;
+            fields.forEach(function (f) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'holidays[' + index + '][' + f + ']';
+                input.setAttribute('data-holiday-field', f);
+                nameCell.appendChild(input);
+            });
+            tr.appendChild(nameCell);
+            ['date', 'time', 'yearly', 'prompt'].forEach(function (col, i) {
+                var td = document.createElement('td');
+                td.setAttribute('data-label', labels[i + 1]);
+                td.setAttribute('data-col', col);
+                tr.appendChild(td);
+            });
+            rows.insertBefore(tr, emptyRow);
+            bindRow(tr);
+            return tr;
+        }
+
+        function bindRow(row) {
+            row.querySelector('[data-holiday-select]').addEventListener('change', updateToolbar);
+            row.querySelector('[data-holiday-open]').addEventListener('click', function () {
+                edit(row);
+            });
+        }
+
+        function toggleTimes() {
+            var allDay = h('allday').checked;
+            dialog.querySelectorAll('[data-h-time]').forEach(function (el) { el.hidden = allDay; });
+        }
+
+        function edit(row) {
+            editing = row;
+            var v = row ? values(row) : { name: '', date_from: '', date_to: '', time_from: '', time_to: '', yearly: '0', prompt_id: '' };
+            var title = dialog.querySelector('[data-holiday-title]');
+            title.textContent = title.getAttribute(row ? 'data-title-edit' : 'data-title-new');
+            h('name').value = v.name;
+            h('date_from').value = v.date_from;
+            h('date_to').value = v.date_to;
+            h('time_from').value = v.time_from;
+            h('time_to').value = v.time_to;
+            h('allday').checked = !v.time_from && !v.time_to;
+            h('yearly').checked = v.yearly === '1';
+            promptSelect.value = v.prompt_id;
+            error.hidden = true;
+            toggleTimes();
+            openDialog(dialog);
+            h('name').focus();
+        }
+
+        function fail(message, field) {
+            error.textContent = message;
+            error.hidden = false;
+            if (field) {
+                h(field).focus();
+            }
+        }
+
+        h('allday').addEventListener('change', toggleTimes);
+
+        dialog.querySelector('[data-holiday-apply]').addEventListener('click', function () {
+            var allDay = h('allday').checked;
+            var v = {
+                name: h('name').value.trim(),
+                date_from: h('date_from').value,
+                date_to: h('date_to').value,
+                time_from: allDay ? '' : h('time_from').value,
+                time_to: allDay ? '' : h('time_to').value,
+                yearly: h('yearly').checked ? '1' : '0',
+                prompt_id: promptSelect.value
+            };
+            if (v.date_to === v.date_from) {
+                v.date_to = '';
+            }
+            if (!v.name) {
+                return fail(t('Bitte eine Bezeichnung für den Feiertag eintragen.'), 'name');
+            }
+            if (!v.date_from) {
+                return fail(t('{name}: Bitte ein Datum eintragen.', { name: v.name }), 'date_from');
+            }
+            var start = v.date_from + ' ' + (v.time_from || '00:00');
+            var end = (v.date_to || v.date_from) + ' ' + (v.time_to || '24:00');
+            if (end <= start) {
+                return fail(t('{name}: Das Ende liegt vor dem Beginn.', { name: v.name }), v.date_to ? 'date_to' : 'time_to');
+            }
+            var row = editing || newRow();
+            render(row, v);
+            closeDialog(dialog);
+            updateToolbar();
+            row.querySelector('[data-holiday-open]').focus();
+        });
+        dialog.querySelector('[data-holiday-cancel]').addEventListener('click', function () {
+            closeDialog(dialog);
+        });
+
+        root.querySelector('[data-holiday-add]').addEventListener('click', function () {
+            edit(null);
+        });
+        editButton.addEventListener('click', function () {
+            var row = selected()[0];
+            if (row) {
+                edit(row);
+            }
+        });
+        deleteButton.addEventListener('click', function () {
+            selected().forEach(function (row) { row.remove(); });
+            updateToolbar();
+        });
+        all.addEventListener('change', function () {
+            rows.querySelectorAll('[data-holiday-select]').forEach(function (box) { box.checked = all.checked; });
+            updateToolbar();
+        });
+        rows.querySelectorAll('[data-holiday]').forEach(bindRow);
+        updateToolbar();
+    });
+}());

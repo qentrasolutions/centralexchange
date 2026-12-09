@@ -208,6 +208,7 @@ final class PromptsModule extends Module
             ['dids', 'greeting_prompt_id', 'number', t('Eingehende Regel')],
             ['dids', 'closed_prompt_id', 'number', t('Eingehende Regel')],
             ['trunks', 'holiday_prompt_id', 'name', t('SIP-Trunk')],
+            ['schedule_holidays', 'prompt_id', 'name', t('Feiertag')],
             ] as [$table, $column, $label, $what]
         ) {
             $stmt = $this->pdo->prepare("SELECT {$label} FROM {$table} WHERE {$column} = ?");

@@ -11,7 +11,7 @@
 ?>
 <section class="card">
     <h2><?= e(t('Tag/Nacht-Umschaltung')) ?></h2>
-    <p class="muted"><?= e(t('Gilt sofort, ohne die Bürozeiten zu ändern. Am Telefon: {code} und die Nummer des Zeitplans schaltet Nachtbetrieb ein oder aus.', ['code' => $code])) ?></p>
+    <p class="muted"><?= e(t('Gilt sofort, ohne die Geschäftszeiten zu ändern. Am Telefon: {code} und die Nummer der Geschäftszeiten schaltet Nachtbetrieb ein oder aus.', ['code' => $code])) ?></p>
     <table class="table">
         <tbody>
         <?php foreach ($schedules as $schedule) : ?>
