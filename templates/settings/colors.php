@@ -9,6 +9,7 @@
  * @var array<string, string> $labels
  * @var array<string, string> $hints
  * @var bool $canEdit
+ * @var bool $logoBox
  * @var string|null $error
  * @var string|null $notice
  * @var callable(): string $csrfToken
@@ -53,6 +54,12 @@ $disabled = $canEdit ? '' : ' disabled';
 <?php endif; ?>
 <?php if ($error !== null) : ?>
     <p class="alert alert--error" role="alert"><?= e($error) ?></p>
+<?php endif; ?>
+<?php if ($logoBox ?? false) : ?>
+    <p class="alert alert--warning" role="status">
+        <?= e(t('Das eigene Logo hat einen einfarbigen Hintergrund und steht deshalb als Kasten in der Kopfleiste, egal welches Farbschema gilt.')) ?>
+        <a href="/settings/branding#logo"><?= e(t('Unter „Logo und Kopfleiste“ den Hintergrund entfernen')) ?></a>
+    </p>
 <?php endif; ?>
 
 <p class="muted colors__intro">

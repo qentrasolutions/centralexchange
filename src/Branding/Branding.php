@@ -77,6 +77,25 @@ final class Branding
     }
 
     /**
+     * Eigene Logos (Haupt- und helle Variante), die noch einen einfarbigen
+     * neutralen Hintergrund haben und deshalb als Kasten in der Kopfleiste stehen.
+     *
+     * @return list<string> Slots
+     */
+    public function logosWithBackground(): array
+    {
+        $slots = [];
+        foreach ([Logo::LOGO, Logo::LOGO_LIGHT] as $slot) {
+            $image = $this->image($slot)->load();
+            if ($image !== null && LogoBackground::hasRemovableBackground($image['data'], $image['mime_type'])) {
+                $slots[] = $slot;
+            }
+        }
+
+        return $slots;
+    }
+
+    /**
      * Gespeicherte Einstellungen, ergänzt um Vorgaben.
      *
      * @return array{title: string, display: string, buttons: array<string, bool>, help_url: string,

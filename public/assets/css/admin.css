@@ -475,7 +475,7 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
 .branding-image__preview {
     display: grid; place-items: center; height: 6rem; padding: 0.75rem; border-radius: 6px; border: 1px solid var(--tx9-border);
 }
-.branding-image__preview img { max-height: 100%; max-width: 100%; object-fit: contain; }
+.branding-image__preview img { max-height: 4.5rem; max-width: 100%; object-fit: contain; }
 .branding-image__preview--dark { background: #1d2733; }
 .branding-image__preview--light { background: #ffffff; }
 .branding-links input, .branding-links select { width: 100%; }

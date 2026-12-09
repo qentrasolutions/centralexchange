@@ -272,7 +272,7 @@ final class Kernel
         $design = new DesignController($this->designs);
         $this->router->post('/account/design', $this->admin($design->save(...)));
         $this->router->post('/app/api/design', $this->webclient($design->api(...), true));
-        $colors = new ColorSchemeController($this->colorScheme, $audit, $this->view);
+        $colors = new ColorSchemeController($this->colorScheme, $audit, $this->view, $branding);
         $this->router->get('/theme.css', $colors->stylesheet(...));
         $this->router->post('/account/theme', $this->admin(
             static fn (Request $r, User $u): Response => $colors->theme($r),
