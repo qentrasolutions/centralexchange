@@ -101,7 +101,7 @@ abstract class Module
         return $this->canEdit($user);
     }
 
-    /** Reiter über der Liste, z. B. Eingehende Regeln | Zeitpläne | Sperrliste */
+    /** Reiter über der Liste, z. B. Eingehende Regeln | Geschäftszeiten | Sperrliste */
     /** @return array<string, string> Pfad => Text */
     public function tabs(): array
     {

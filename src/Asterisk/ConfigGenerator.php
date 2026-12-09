@@ -783,7 +783,7 @@ final class ConfigGenerator
         $out .= $toTrunk;
         $out .= " same => n,Hangup(1)\n\n";
         if ($routed !== []) {
-            // Weiterleiten an: Rufziel je Trunk mit Zeitplan und Feiertagsansage
+            // Weiterleiten an: Rufziel je Trunk mit Geschäftszeiten und Feiertagsansage
             $out .= "[tx9-trunk-in]\n";
             foreach ($routed as $trunk) {
                 $rule = FeatureGenerator::trunkRule($trunk);

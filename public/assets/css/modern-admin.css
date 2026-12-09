@@ -222,9 +222,13 @@
 [data-design="modern"] .form label.radio,
 [data-design="modern"] .form label.check { font-weight: 400; font-size: 0.92rem; color: var(--tx9-text); }
 [data-design="modern"] .members,
-[data-design="modern"] .hours,
+[data-design="modern"] .bh__group,
 [data-design="modern"] .ivr-options { border-radius: 0; border-color: var(--tx9-border); padding: 1rem 1.25rem; }
 [data-design="modern"] .members__table { border-radius: 0; }
+[data-design="modern"] .bh-dialog { border-radius: 0; border-color: var(--tx9-strong); box-shadow: 0 16px 48px rgb(0 0 0 / 0.35); }
+[data-design="modern"] .bh-dialog h3 { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.95rem; }
+[data-design="modern"] .bh__name { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.8rem; }
+[data-design="modern"] .bh__edit { color: var(--tx9-text); font-weight: 600; }
 [data-design="modern"] .ivr-options__digit { border-radius: 0; background: var(--tx9-ink); color: var(--tx9-ink-text); }
 [data-design="modern"] .codes code,
 [data-design="modern"] .secret,

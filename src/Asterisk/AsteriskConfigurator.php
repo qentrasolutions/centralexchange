@@ -63,7 +63,7 @@ final class AsteriskConfigurator
     }
 
     /**
-     * Gruppen, Klingelgruppen, Warteschlangen, Menüs, Zeitpläne, Regeln …
+     * Gruppen, Klingelgruppen, Warteschlangen, Menüs, Geschäftszeiten, Regeln …
      */
     public function data(): PbxData
     {
@@ -138,7 +138,7 @@ final class AsteriskConfigurator
                 $members('queue_members', 'queue_id'),
             ),
             ivrs: $ivrs,
-            schedules: $this->pdo->query('SELECT * FROM schedules ORDER BY id')->fetchAll(),
+            schedules: $this->schedules(),
             outboundRules: $this->pdo->query(
                 'SELECT * FROM outbound_rules WHERE enabled = 1 ORDER BY position, id',
             )->fetchAll(),
@@ -363,5 +363,25 @@ final class AsteriskConfigurator
                 @unlink("{$dir}/{$entry}");
             }
         }
+    }
+
+    /**
+     * Geschäftszeiten mit ihren Feiertagen (Schlüssel holidays).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function schedules(): array
+    {
+        $holidays = [];
+        foreach ($this->pdo->query('SELECT * FROM schedule_holidays ORDER BY date_from, id')->fetchAll() as $row) {
+            $holidays[(int) $row['schedule_id']][] = $row;
+        }
+        $schedules = [];
+        foreach ($this->pdo->query('SELECT * FROM schedules ORDER BY id')->fetchAll() as $schedule) {
+            $schedule['holidays'] = $holidays[(int) $schedule['id']] ?? [];
+            $schedules[] = $schedule;
+        }
+
+        return $schedules;
     }
 }

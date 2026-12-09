@@ -342,6 +342,60 @@ final class TelephonyWebTest extends DatabaseTestCase
         self::assertArrayNotHasKey("tx9/sched{$id}", $this->engine->database);
     }
 
+    public function testBusinessHoursWithBreaksAndHolidays(): void
+    {
+        $this->login();
+        $this->pdo()->exec("INSERT INTO prompts (name, kind, audio, audio_hash) VALUES ('Weihnachten', 'prompt', '', '')");
+        $prompt = (int) $this->pdo()->lastInsertId();
+        $form = [
+            'name' => 'Zentrale',
+            'hours' => ['1' => '08:00-17:00', '5' => '08:00-14:00'],
+            'breaks' => ['1' => '12:00-13:00'],
+            'austrian_holidays' => '1',
+            'holidays' => [
+                ['name' => 'Heiliger Abend', 'date_from' => '2026-12-24', 'date_to' => '', 'time_from' => '12:00',
+                    'time_to' => '', 'yearly' => '1', 'prompt_id' => (string) $prompt],
+                ['name' => 'Betriebsurlaub', 'date_from' => '2026-08-03', 'date_to' => '2026-08-14',
+                    'time_from' => '', 'time_to' => '', 'yearly' => '0', 'prompt_id' => ''],
+            ],
+        ];
+        $response = $this->post('/schedules/save', $form);
+        self::assertSame(303, $response->status, $response->body);
+        $id = (int) $this->pdo()->query("SELECT id FROM schedules WHERE name = 'Zentrale'")->fetchColumn();
+        self::assertSame(
+            '{"1":[["12:00","13:00"]],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[]}',
+            $this->pdo()->query("SELECT breaks FROM schedules WHERE id = {$id}")->fetchColumn(),
+        );
+        $rows = $this->pdo()->query('SELECT * FROM schedule_holidays ORDER BY date_from')->fetchAll();
+        self::assertCount(2, $rows);
+        self::assertSame('2026-08-14', $rows[0]['date_to']);
+        self::assertSame('12:00', $rows[1]['time_from']);
+        self::assertSame($prompt, (int) $rows[1]['prompt_id']);
+
+        $page = $this->get('/schedules/edit?id=' . $id)->body;
+        self::assertStringContainsString('Öffnungszeiten am Montag', $page);
+        self::assertStringContainsString('value="12:00-13:00"', $page);
+        self::assertStringContainsString('Heiliger Abend', $page);
+        self::assertStringContainsString('03.08.2026 – 14.08.2026', $page);
+        $list = $this->get('/schedules')->body;
+        self::assertStringContainsString('Geschäftszeiten', $list);
+        self::assertStringContainsString('gesetzliche + 2 eigene', $list);
+
+        $dialplan = (string) file_get_contents($this->dir . '/asterisk/extensions.conf');
+        self::assertStringContainsString('GotoIfTime(12:00-13:00,mon,*,*?closed)', $dialplan);
+        self::assertStringContainsString('"2026-12-24 12:00"', $dialplan);
+
+        // Ansage in Gebrauch
+        $this->post('/prompts/delete', ['id' => (string) $prompt]);
+        self::assertSame(1, (int) $this->pdo()->query('SELECT COUNT(*) FROM prompts')->fetchColumn());
+
+        // Ungültiger Feiertag: nichts geändert
+        $form['holidays'][] = ['name' => 'Kaputt', 'date_from' => '2026-12-24', 'date_to' => '2026-12-20'];
+        $form['id'] = (string) $id;
+        self::assertSame(422, $this->post('/schedules/save', $form)->status);
+        self::assertSame(2, (int) $this->pdo()->query('SELECT COUNT(*) FROM schedule_holidays')->fetchColumn());
+    }
+
     public function testCallLogAndCsvExport(): void
     {
         $this->pdo()->exec(

@@ -77,7 +77,7 @@ final class TrunksModule extends Module
         $auth = t('Anmeldung');
         $routing = t('Wahl und Rufnummern');
         $forward = t('Weiterleiten an');
-        $schedules = ['' => t('– immer Bürozeit –')];
+        $schedules = ['' => t('– immer geöffnet –')];
         foreach ($this->pdo->query('SELECT id, name FROM schedules ORDER BY name')->fetchAll() as $s) {
             $schedules[(string) $s['id']] = (string) $s['name'];
         }
@@ -211,27 +211,26 @@ final class TrunksModule extends Module
             ),
             new Field(
                 'inbound',
-                t('Rufziel während der Bürozeiten'),
+                t('Rufziel während der Geschäftszeiten'),
                 'destination',
                 section: $forward,
                 hint: t('„Auflegen“ weist diese Anrufe ab (wie bisher).'),
             ),
             new Field(
                 'inbound_closed',
-                t('Rufziel außerhalb der Bürozeiten'),
+                t('Rufziel außerhalb der Geschäftszeiten'),
                 'destination',
                 section: $forward,
-                hint: t('Gilt nur mit Zeitplan, auch im Nachtbetrieb (Tag/Nacht-Umschaltung).'),
+                hint: t('Gilt nur mit Geschäftszeiten, auch im Nachtbetrieb (Tag/Nacht-Umschaltung).'),
             ),
             new Field(
                 'inbound_schedule_id',
-                t('Eigene Bürozeiten für diesen Trunk'),
+                t('Geschäftszeiten für diesen Trunk'),
                 'select',
                 options: $schedules,
                 nullable: true,
                 section: $forward,
-                hint: t('Zeitpläne mit Bürozeiten, Feiertagen und Sonderzeiten stehen unter Eingehende Regeln > '
-                    . 'Zeitpläne.'),
+                hint: t('Öffnungszeiten, Pausen und Feiertage stehen unter Eingehende Regeln > Geschäftszeiten.'),
             ),
             new Field(
                 'holiday_prompt_id',
@@ -241,8 +240,8 @@ final class TrunksModule extends Module
                 nullable: true,
                 section: $forward,
                 hint: t(
-                    'An Feiertagen und Sonderzeiten des Zeitplans abspielen, danach geht der Anruf an das Rufziel '
-                        . 'außerhalb der Bürozeiten.',
+                    'An Feiertagen und Schließtagen der Geschäftszeiten abspielen, danach geht der Anruf an das '
+                        . 'Rufziel außerhalb der Geschäftszeiten. Eine eigene Ansage des Feiertags hat Vorrang.',
                 ),
             ),
         ];
@@ -332,7 +331,7 @@ final class TrunksModule extends Module
         if ($values['holiday_prompt_id'] !== null) {
             if ($values['inbound_schedule_id'] === null) {
                 throw new InvalidArgumentException(
-                    t('Die Feiertagsansage braucht einen Zeitplan: erst dort stehen die Feiertage.'),
+                    t('Die Feiertagsansage braucht Geschäftszeiten: erst dort stehen die Feiertage.'),
                 );
             }
             $values['holiday_prompt_id'] = (int) $values['holiday_prompt_id'];

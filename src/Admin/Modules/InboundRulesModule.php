@@ -13,7 +13,7 @@ use InvalidArgumentException;
 
 /**
  * Eingehende Regeln (F-TEL-03, F-ACD-03): Rufnummer des Anschlusses auf ein
- * Ziel, optional abhängig von einem Zeitplan mit eigenem Ziel außerhalb der Bürozeiten.
+ * Ziel, optional abhängig von Geschäftszeiten mit eigenem Ziel außerhalb der Geschäftszeiten.
  */
 final class InboundRulesModule extends Module
 {
@@ -46,8 +46,8 @@ final class InboundRulesModule extends Module
     {
         return t(
             'Jede Rufnummer des Anschlusses führt auf ein Ziel. Ein Durchwahlblock deckt alle Nummern einer '
-                . 'Stammnummer ab: die Durchwahl wählt die Nebenstelle mit derselben Nummer. Mit einem Zeitplan gehen '
-                . 'Anrufe außerhalb der Bürozeiten an ein anderes Ziel. Unbekannte Nummern werden abgewiesen.',
+                . 'Stammnummer ab: die Durchwahl wählt die Nebenstelle mit derselben Nummer. Mit Geschäftszeiten gehen '
+                . 'Anrufe außerhalb der Geschäftszeiten an ein anderes Ziel. Unbekannte Nummern werden abgewiesen.',
         );
     }
 
@@ -63,7 +63,7 @@ final class InboundRulesModule extends Module
     {
         return [
             '/inbound-rules' => t('Rufnummern'),
-            '/schedules' => t('Zeitpläne'),
+            '/schedules' => t('Geschäftszeiten'),
             '/blocked-numbers' => t('Sperrliste'),
         ];
     }
@@ -84,7 +84,7 @@ final class InboundRulesModule extends Module
         foreach ($this->pdo->query('SELECT id, name FROM trunks ORDER BY priority, name')->fetchAll() as $t) {
             $trunks[(string) $t['id']] = (string) $t['name'];
         }
-        $schedules = ['' => t('– immer erreichbar –')];
+        $schedules = ['' => t('– immer geöffnet –')];
         foreach ($this->pdo->query('SELECT id, name FROM schedules ORDER BY name')->fetchAll() as $s) {
             $schedules[(string) $s['id']] = (string) $s['name'];
         }
@@ -141,17 +141,24 @@ final class InboundRulesModule extends Module
                 hint: t('Wird abgespielt, bevor der Anruf zum Ziel geht.')
             ),
             new Field('destination', t('Ziel'), 'destination', section: $routing),
-            new Field('schedule_id', t('Zeitplan'), 'select', options: $schedules, nullable: true, section: $routing),
+            new Field(
+                'schedule_id',
+                t('Geschäftszeiten'),
+                'select',
+                options: $schedules,
+                nullable: true,
+                section: $routing,
+            ),
             new Field(
                 'closed_prompt_id',
-                t('Ansage außerhalb der Bürozeiten'),
+                t('Ansage außerhalb der Geschäftszeiten'),
                 'select',
                 options: PromptsModule::choices($this->pdo, 'prompt', t('– keine –')),
                 nullable: true,
                 section: $routing,
                 hint: t('Gilt auch im Nachtmodus (Tag/Nacht-Umschaltung).')
             ),
-            new Field('closed', t('Ziel außerhalb der Bürozeiten'), 'destination', section: $routing),
+            new Field('closed', t('Ziel außerhalb der Geschäftszeiten'), 'destination', section: $routing),
         ];
     }
 
@@ -162,7 +169,7 @@ final class InboundRulesModule extends Module
             'description' => t('Beschreibung'),
             'trunk' => t('Trunk'),
             'destination' => t('Ziel'),
-            'schedule' => t('Zeitplan'),
+            'schedule' => t('Geschäftszeiten'),
             'enabled' => t('Aktiv'),
         ];
     }
