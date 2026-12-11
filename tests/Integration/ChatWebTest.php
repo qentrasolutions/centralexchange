@@ -234,7 +234,168 @@ final class ChatWebTest extends DatabaseTestCase
         self::assertSame($group['id'], $last['conversation_id']);
     }
 
+
+    public function testAdminChannelsFollowAllUsersAndDepartments(): void
+    {
+        $users = new UserRepository($this->pdo());
+        $this->ids['admin'] = $users->create('chef', 'chef@example.at', 'Chef Admin', 'geheim-123', Role::SystemAdmin);
+        $this->pdo()->exec("INSERT INTO extension_groups (name) VALUES ('Vertrieb')");
+        $sales = (int) $this->pdo()->lastInsertId();
+        // Anna über die Nebenstelle in der Gruppe, Clara über das Feld „Abteilung“
+        $this->pdo()->exec("INSERT INTO extension_group_members (group_id, extension_id) SELECT {$sales}, id FROM extensions WHERE number = '101'");
+        $this->pdo()->exec("UPDATE users SET department = 'Vertrieb' WHERE id = " . $this->ids['clara']);
+
+        $this->adminSave('/chat-groups', ['name' => 'Alle', 'audience' => 'all', 'group_id' => '', 'announce' => '1']);
+        $this->adminSave('/chat-groups', ['name' => 'Vertrieb intern', 'audience' => 'group', 'group_id' => (string) $sales, 'description' => 'Nur Vertrieb']);
+        // Gruppe fehlt bei „Mitglieder einer Gruppe“
+        $missing = $this->adminSave('/chat-groups', ['name' => 'Kaputt', 'audience' => 'group', 'group_id' => ''], 422);
+        self::assertStringContainsString('Bitte eine Gruppe auswählen.', $missing->body);
+
+        $anna = $this->channels('anna');
+        self::assertSame(['Alle', 'Vertrieb intern'], array_keys($anna));
+        $all = $anna['Alle'];
+        self::assertSame('all', $all['channel']['audience']);
+        self::assertTrue($all['channel']['announce']);
+        self::assertFalse($all['can_write'], 'Ankündigungen: Benutzer lesen nur');
+        $names = array_column($all['members'], 'name');
+        sort($names);
+        self::assertSame(['Anna Berger', 'Ben Huber', 'Chef Admin', 'Clara Wolf'], $names, 'alle aktiven Konten, ohne Dora');
+        self::assertSame('Nur Vertrieb', $anna['Vertrieb intern']['channel']['description']);
+        self::assertTrue($anna['Vertrieb intern']['can_write']);
+        $sales = array_column($anna['Vertrieb intern']['members'], 'name');
+        sort($sales);
+        self::assertSame(['Anna Berger', 'Clara Wolf'], $sales);
+        self::assertArrayNotHasKey('Vertrieb intern', $this->channels('ben'));
+
+        // Schreiben in Ankündigungen nur mit Admin-Rolle
+        $denied = $this->post('anna', '/app/api/chat/send', ['conversation_id' => (string) $all['id'], 'text' => 'Hallo alle']);
+        self::assertSame(422, $denied->status);
+        $this->json($this->post('chef', '/app/api/chat/send', ['conversation_id' => (string) $all['id'], 'text' => 'Betriebsausflug am Freitag']));
+        self::assertSame('Betriebsausflug am Freitag', $this->channels('ben')['Alle']['last']['text']);
+        self::assertSame(1, $this->channels('ben')['Alle']['unread']);
+
+        // Feste Gruppen lassen sich nicht verlassen, umbenennen oder erweitern, aber stumm schalten
+        $team = $anna['Vertrieb intern']['id'];
+        foreach (
+            [
+                ['/app/api/chat/leave', []],
+                ['/app/api/chat/rename', ['title' => 'Meins']],
+                ['/app/api/chat/members', ['members' => (string) $this->ids['ben']]],
+            ] as [$path, $data]
+        ) {
+            self::assertSame(422, $this->post('anna', $path, ['conversation_id' => (string) $team] + $data)->status, $path);
+        }
+        $this->json($this->post('anna', '/app/api/chat/mute', ['conversation_id' => (string) $team, 'muted' => '1']));
+        self::assertTrue($this->channels('anna')['Vertrieb intern']['muted']);
+
+        // Ben kommt in die Abteilung, Clara wechselt, Dora wird aktiv: Mitglieder folgen beim nächsten Laden
+        $this->pdo()->exec("UPDATE users SET department = 'Vertrieb' WHERE id = " . $this->ids['ben']);
+        $this->pdo()->exec("UPDATE users SET department = 'Technik' WHERE id = " . $this->ids['clara']);
+        $this->pdo()->exec('UPDATE users SET is_active = 1 WHERE id = ' . $this->ids['dora']);
+        $ben = $this->channels('ben');
+        $sales = array_column($ben['Vertrieb intern']['members'], 'name');
+        sort($sales);
+        self::assertSame(['Anna Berger', 'Ben Huber'], $sales);
+        self::assertSame(0, $ben['Vertrieb intern']['unread'], 'alter Verlauf zählt nicht als ungelesen');
+        self::assertArrayNotHasKey('Vertrieb intern', $this->channels('clara'));
+        self::assertCount(5, $ben['Alle']['members']);
+        $texts = array_column($this->json($this->get('anna', '/app/api/chat/messages?id=' . $team))['messages'], 'text');
+        self::assertContains('Gruppenchat „Vertrieb intern“ wurde eingerichtet.', $texts);
+        self::assertContains('Ben Huber gehört jetzt dazu.', $texts);
+        self::assertContains('Clara Wolf gehört nicht mehr dazu.', $texts);
+
+        // Umbenennen im Admin erscheint im Chat, Löschen entfernt ihn mit Verlauf
+        $channelId = (int) $this->pdo()->query("SELECT id FROM chat_channels WHERE name = 'Vertrieb intern'")->fetchColumn();
+        $this->adminSave('/chat-groups', ['id' => (string) $channelId, 'name' => 'Vertrieb', 'audience' => 'group', 'group_id' => (string) $this->pdo()->query('SELECT id FROM extension_groups')->fetchColumn()]);
+        self::assertSame('Der Gruppenchat heißt jetzt „Vertrieb“.', $this->channels('anna')['Vertrieb']['last']['text']);
+        $this->admin('/chat-groups/delete', ['id' => (string) $channelId]);
+        self::assertSame(['Alle'], array_keys($this->channels('anna')));
+        self::assertSame(0, (int) $this->pdo()->query('SELECT COUNT(*) FROM chat_conversations WHERE id = ' . $team)->fetchColumn());
+
+        // Abteilung gelöscht: Gruppenchat bleibt mit den bisherigen Mitgliedern
+        $this->pdo()->exec("INSERT INTO extension_groups (name) VALUES ('Technik')");
+        $tech = (int) $this->pdo()->lastInsertId();
+        $this->adminSave('/chat-groups', ['name' => 'Technik', 'audience' => 'group', 'group_id' => (string) $tech]);
+        self::assertArrayHasKey('Technik', $this->channels('clara'));
+        $this->pdo()->exec('DELETE FROM extension_groups WHERE id = ' . $tech);
+        self::assertArrayHasKey('Technik', $this->channels('clara'));
+        self::assertStringContainsString('Gruppe gelöscht', $this->admin('/chat-groups', null)->body);
+    }
+
+    public function testUserGroupsStayEditableNextToChannels(): void
+    {
+        $group = $this->json($this->post('anna', '/app/api/chat/group', [
+            'title' => 'Projekt X',
+            'members' => (string) $this->ids['ben'],
+        ]))['conversation'];
+        self::assertNull($group['channel']);
+        self::assertTrue($group['can_write']);
+        $this->json($this->post('ben', '/app/api/chat/members', [
+            'conversation_id' => (string) $group['id'],
+            'members' => (string) $this->ids['clara'],
+        ]));
+        self::assertCount(3, $this->channels('clara')['Projekt X']['members']);
+    }
+
     // ----------------------------------------------------------------- Hilfen
+
+    /**
+     * Gruppenchats einer Person nach Titel.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function channels(string $name): array
+    {
+        $list = [];
+        foreach ($this->json($this->get($name, '/app/api/chat'))['conversations'] as $c) {
+            if ($c['type'] === 'group') {
+                $list[$c['title']] = $c;
+            }
+        }
+        ksort($list);
+
+        return $list;
+    }
+
+    /**
+     * Admin-Webinterface als Systemadministrator „chef“.
+     *
+     * @param array<string, string>|null $data null = GET
+     */
+    private function admin(string $path, ?array $data): Response
+    {
+        if (!isset($this->clients['@admin'])) {
+            $session = new ArraySession();
+            $kernel = new Kernel($this->config(), $this->pdo(), $session, $this->engine, new SystemMetrics());
+            $kernel->handle(new Request('GET', '/login'));
+            $response = $kernel->handle(new Request('POST', '/login', [], [
+                '_csrf' => (new Csrf($session))->token(),
+                'login' => 'chef',
+                'password' => 'geheim-123',
+            ]));
+            self::assertSame(303, $response->status, $response->body);
+            $this->clients['@admin'] = [$kernel, $session];
+        }
+        [$kernel, $session] = $this->clients['@admin'];
+        if ($data === null) {
+            return $kernel->handle(new Request('GET', $path, [], [], ['HTTP_HOST' => 'pbx.example.at']));
+        }
+
+        return $kernel->handle(new Request('POST', $path, [], $data + ['_csrf' => (new Csrf($session))->token()], [
+            'HTTP_HOST' => 'pbx.example.at',
+        ]));
+    }
+
+    /**
+     * @param array<string, string> $data
+     */
+    private function adminSave(string $path, array $data, int $status = 303): Response
+    {
+        $response = $this->admin($path . '/save', $data);
+        self::assertSame($status, $response->status, $response->body);
+
+        return $response;
+    }
 
     /**
      * @return array<string, mixed>

@@ -4,7 +4,8 @@
  * - Team mit Live-Präsenz und Favoriten (F-WC-11), eigener Status (F-WC-12)
  * - Browser-Telefon über WebRTC mit SIP.js (F-WC-04, F-WC-05), Benachrichtigungen (F-WC-09)
  * - Anrufliste (F-WC-15), Kontakte (F-WC-16), Voicemail (F-WC-17), Warteschlangen (F-WC-24)
- * - Interner Chat: Einzel- und Gruppenchats, ungelesen-Zähler, Lesebestätigung, Long-Polling
+ * - Interner Chat: Einzel- und Gruppenchats, feste Gruppenchats vom Admin (Alle, Abteilungen,
+ *   Ankündigungen), ungelesen-Zähler, Lesebestätigung, Long-Polling
  * - Anruf parken und geparkte Anrufe abholen, Audio-Konferenzräume mit Moderation
  * - Umleitungen selbst einstellen (F-WC-13), hell/dunkel (F-WC-25)
  *
@@ -95,6 +96,7 @@
         link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
         refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
         chat: 'M4 4h16v12H9l-5 4z',
+        megaphone: 'M3 10v4h3l8 5V5l-8 5zM17.5 9a4 4 0 0 1 0 6M20 6.5a8 8 0 0 1 0 11',
         groups: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-3.5 3.1-5.5 7-5.5s7 2 7 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c2.4.6 4 2.3 4 5.2',
         send: 'M4 12l16-8-6 16-2.5-6.5zM11.5 13.5L20 4',
         bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
@@ -1350,6 +1352,12 @@
         if (c.type === 'group') {
             var el = avatar(c.title, null, cls);
             el.className += ' wc-avatar--group';
+            if (c.channel) {
+                // Fester Gruppenchat vom Admin: Symbol statt Initialen
+                el.className += ' wc-avatar--channel';
+                el.textContent = '';
+                el.appendChild(icon(c.channel.announce ? 'megaphone' : 'groups'));
+            }
             wrap.appendChild(el);
             return wrap;
         }
@@ -1590,7 +1598,9 @@
             });
         }
 
-        var pane = h('section', { class: 'wc-chat__pane' }, chatEls.head, chatEls.log, compose);
+        chatEls.readonly = h('p', { class: 'wc-chat__readonly', hidden: true }, icon('megaphone'),
+            h('span', { text: t('Hier schreiben nur Administratoren und Teamleitungen.') }));
+        var pane = h('section', { class: 'wc-chat__pane' }, chatEls.head, chatEls.log, compose, chatEls.readonly);
         var listHead = h('div', { class: 'wc-chat__list-head' },
             h('h2', { text: t('Chats') }),
             iconButton('chat', t('Neuer Chat'), function () {
@@ -1655,7 +1665,7 @@
                     h('span', { class: 'wc-chat__item-title', text: c.title }),
                     last ? h('span', { class: 'wc-chat__item-time', text: chatTime(last.time) }) : null),
                 h('span', { class: 'wc-chat__item-bottom' },
-                    h('span', { class: 'wc-chat__item-preview', text: preview || (c.type === 'group' ? t('Gruppe mit {count} Personen', { count: c.members.length }) : '') }),
+                    h('span', { class: 'wc-chat__item-preview', text: preview || (c.channel && c.channel.description) || (c.type === 'group' ? t('Gruppe mit {count} Personen', { count: c.members.length }) : '') }),
                     c.muted ? h('span', { class: 'wc-chat__muted', title: t('Stumm geschaltet') }, icon('bell-off')) : null,
                     c.unread ? h('span', { class: 'wc-chat__badge', text: c.unread > 99 ? '99+' : String(c.unread) }) : null)));
             list.appendChild(h('li', null, item));
@@ -1669,7 +1679,8 @@
         var head = chatEls.head;
         head.textContent = '';
         var c = chat.active ? chatById(chat.active) : null;
-        chatEls.compose.hidden = !c;
+        chatEls.compose.hidden = !c || c.can_write === false;
+        chatEls.readonly.hidden = !c || c.can_write !== false;
         if (!c) {
             if (!chat.active) {
                 chatEls.log.textContent = '';
@@ -1678,8 +1689,15 @@
             return;
         }
         var sub;
+        var names = '';
         if (c.type === 'direct') {
             sub = c.peer ? personPresence(c.peer.id).text + (c.peer.number ? ' · ' + c.peer.number : '') : '';
+        } else if (c.channel) {
+            // Feste Gruppen können groß sein (alle): Beschreibung und Anzahl statt aller Namen
+            names = c.members.map(function (m) {
+                return m.id === myId() ? t('Du') : m.name;
+            }).join(', ');
+            sub = [c.channel.description, t('{count} Personen', { count: c.members.length })].filter(Boolean).join(' · ');
         } else {
             sub = c.members.map(function (m) {
                 return m.id === myId() ? t('Du') : m.name;
@@ -1697,7 +1715,12 @@
             renderChatHeader();
             renderChatList();
         }, { 'aria-pressed': c.muted ? 'true' : 'false' }));
-        if (c.type === 'group') {
+        if (c.channel) {
+            actions.appendChild(iconButton('groups', t('Mitglieder anzeigen'), function () {
+                channelMembers(c);
+            }));
+        }
+        if (c.type === 'group' && !c.channel) {
             actions.appendChild(iconButton('add', t('Personen hinzufügen'), function () {
                 var current = c.members.map(function (m) {
                     return m.id;
@@ -1740,8 +1763,38 @@
         head.appendChild(chatAvatar(c, 'wc-avatar--small'));
         head.appendChild(h('div', { class: 'wc-chat__title' },
             h('strong', { text: c.title }),
-            h('span', { text: sub, title: sub, 'data-status-user': c.type === 'direct' && c.peer ? c.peer.id : null })));
+            h('span', { text: sub, title: names || sub, 'data-status-user': c.type === 'direct' && c.peer ? c.peer.id : null })));
         head.appendChild(actions);
+    }
+
+    // Mitglieder eines festen Gruppenchats (Liste mit Präsenz, Klick öffnet den Einzelchat)
+    function channelMembers(c) {
+        var list = h('ul', { class: 'wc-picker wc-picker--readonly' });
+        c.members.slice().sort(function (a, b) {
+            return a.name.localeCompare(b.name, locale);
+        }).forEach(function (m) {
+            var me = m.id === myId();
+            var presence = personPresence(m.id);
+            list.appendChild(h('li', null, h('button', {
+                type: 'button',
+                class: 'wc-picker__item',
+                disabled: me ? true : null,
+                onclick: function () {
+                    dialogEl.close();
+                    startChatWith(m.id).catch(failed);
+                }
+            },
+            h('span', { class: 'wc-chat__avatar' }, avatar(m.name, m.avatar_url, 'wc-avatar--small'),
+                h('span', { class: 'wc-presence wc-chat__presence wc-presence--' + presence.cls })),
+            h('span', { class: 'wc-picker__name' },
+                h('strong', { text: me ? m.name + ' (' + t('Du') + ')' : m.name }),
+                h('small', { text: [m.number, presence.text].filter(Boolean).join(' · ') })))));
+        });
+        var note = c.channel.audience === 'all'
+            ? t('Alle Benutzer gehören automatisch dazu.')
+            : t('Wer zur Abteilung gehört, ist automatisch dabei. Die Mitglieder legt die Administration fest.');
+        dialog(t('{title}: {count} Personen', { title: c.title, count: c.members.length }),
+            h('div', { class: 'wc-form wc-form--picker' }, h('p', { class: 'wc-chat__note', text: note }), list), null, null);
     }
 
     // Nach jeder Team-Abfrage nur die Präsenzpunkte und den Status im Kopf auffrischen
@@ -2576,7 +2629,7 @@
         dialogForm.appendChild(error);
         dialogForm.appendChild(body);
         dialogForm.appendChild(h('div', { class: 'wc-form__actions' },
-            h('button', { type: 'button', class: 'wc-button', text: t('Abbrechen'), onclick: function () {
+            h('button', { type: 'button', class: 'wc-button', text: submitLabel ? t('Abbrechen') : t('Schließen'), onclick: function () {
                 dialogEl.close();
             } }),
             submitLabel ? h('button', { type: 'submit', class: 'wc-button wc-button--primary', text: submitLabel }) : null));

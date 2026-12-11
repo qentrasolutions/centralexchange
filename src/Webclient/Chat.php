@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tx9\Webclient;
 
+use Tx9\Auth\Role;
 use Tx9\Auth\UserProfile;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -11,8 +12,9 @@ use InvalidArgumentException;
 use PDO;
 
 /**
- * Interner Chat im Webclient: Einzelchats zwischen zwei Konten und
- * Gruppenchats mit Namen.
+ * Interner Chat im Webclient: Einzelchats zwischen zwei Konten,
+ * Gruppenchats mit Namen und feste Gruppenchats, die der Admin anlegt
+ * (chat_channels: alle Konten oder eine Abteilung, Mitglieder per syncChannels()).
  *
  * Jede Änderung ist eine Zeile in chat_messages (Text oder Systemhinweis wie
  * „Anna hat Ben hinzugefügt“). Ein Client merkt sich die höchste Nachrichten-ID,
@@ -144,7 +146,7 @@ final class Chat
 
     public function rename(int $userId, int $conversationId, string $title): void
     {
-        $conversation = $this->requireGroup($userId, $conversationId);
+        $conversation = $this->requireOwnGroup($userId, $conversationId);
         $title = self::cleanTitle($title);
         if ($title === '') {
             throw new InvalidArgumentException(t('Bitte einen Namen für die Gruppe eingeben.'));
@@ -162,7 +164,7 @@ final class Chat
      */
     public function addMembers(int $userId, int $conversationId, array $memberIds): void
     {
-        $this->requireGroup($userId, $conversationId);
+        $this->requireOwnGroup($userId, $conversationId);
         $current = $this->memberIds($conversationId);
         $new = array_values(array_diff($this->activeUsers($memberIds), $current));
         if ($new === []) {
@@ -182,7 +184,7 @@ final class Chat
 
     public function leave(int $userId, int $conversationId): void
     {
-        $this->requireGroup($userId, $conversationId);
+        $this->requireOwnGroup($userId, $conversationId);
         $this->system($conversationId, $userId, ['event' => 'left']);
         $this->pdo->prepare('DELETE FROM chat_members WHERE conversation_id = ? AND user_id = ?')
             ->execute([$conversationId, $userId]);
@@ -251,7 +253,12 @@ final class Chat
      */
     public function send(int $userId, int $conversationId, string $body): array
     {
-        $this->requireMember($userId, $conversationId);
+        $conversation = $this->requireMember($userId, $conversationId);
+        if ($conversation['announce'] && !$this->canAnnounce($userId)) {
+            throw new InvalidArgumentException(
+                t('In diesem Gruppenchat schreiben nur Administratoren und Teamleitungen.'),
+            );
+        }
         $body = self::cleanBody($body);
         if ($body === '') {
             throw new InvalidArgumentException(t('Die Nachricht ist leer.'));
@@ -355,6 +362,154 @@ final class Chat
         ];
     }
 
+    // ------------------------------------------------- Feste Gruppenchats
+
+    /**
+     * Feste Gruppenchats (chat_channels) mit ihren Gesprächen abgleichen:
+     * Gespräch anlegen, Namen übernehmen, Mitglieder nach Zielgruppe
+     * hinzufügen und entfernen. Läuft beim Speichern im Admin und bei jedem
+     * Laden des Chats im Webclient; ohne Änderung nur lesende Abfragen.
+     *
+     * @param int|null $channelId nur diesen festen Gruppenchat
+     * @param int|null $actorId wer im Admin gespeichert hat (Ersteller)
+     */
+    public function syncChannels(?int $channelId = null, ?int $actorId = null): void
+    {
+        $sql = 'SELECT ch.id, ch.name, ch.audience, ch.group_id, g.name AS group_name,'
+            . ' c.id AS conversation_id, c.title'
+            . ' FROM chat_channels ch LEFT JOIN extension_groups g ON g.id = ch.group_id'
+            . ' LEFT JOIN chat_conversations c ON c.channel_id = ch.id';
+        $params = [];
+        if ($channelId !== null) {
+            $sql .= ' WHERE ch.id = ?';
+            $params[] = $channelId;
+        }
+        $stmt = $this->pdo->prepare($sql . ' ORDER BY ch.id');
+        $stmt->execute($params);
+        $channels = $stmt->fetchAll();
+        if ($channels === []) {
+            return;
+        }
+        // Mehrere Webclients laden gleichzeitig: nur einer gleicht ab, damit
+        // Hinweise wie „… gehört jetzt dazu“ nicht doppelt erscheinen
+        $lock = $this->pdo->query("SELECT GET_LOCK('tx9_chat_channels', 5)")->fetchColumn();
+        try {
+            foreach ($channels as $row) {
+                if ($lock === 1 || $lock === '1') {
+                    // nach dem Warten auf die Sperre den aktuellen Stand lesen
+                    $fresh = $this->pdo->prepare('SELECT id, title FROM chat_conversations WHERE channel_id = ?');
+                    $fresh->execute([(int) $row['id']]);
+                    $conversation = $fresh->fetch();
+                    $row['conversation_id'] = $conversation === false ? null : $conversation['id'];
+                    $row['title'] = $conversation === false ? null : $conversation['title'];
+                }
+                $this->syncChannel($row, $actorId);
+            }
+        } finally {
+            if ($lock === 1 || $lock === '1') {
+                $this->pdo->query("SELECT RELEASE_LOCK('tx9_chat_channels')");
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $channel
+     */
+    private function syncChannel(array $channel, ?int $actorId): void
+    {
+        $target = $this->audience($channel);
+        $title = self::cleanTitle((string) $channel['name']);
+        $id = $channel['conversation_id'] === null ? null : (int) $channel['conversation_id'];
+
+        if ($id === null) {
+            $create = $this->pdo->prepare(
+                "INSERT IGNORE INTO chat_conversations (type, title, channel_id, created_by) VALUES ('group', ?, ?, ?)",
+            );
+            $create->execute([$title, (int) $channel['id'], $actorId]);
+            if ($create->rowCount() === 0) {
+                return; // gleichzeitig schon angelegt
+            }
+            $id = (int) $this->pdo->lastInsertId();
+            $insert = $this->pdo->prepare('INSERT IGNORE INTO chat_members (conversation_id, user_id) VALUES (?, ?)');
+            foreach ($target ?? [] as $member) {
+                $insert->execute([$id, $member]);
+            }
+            $this->system($id, $actorId, ['event' => 'channel_created', 'title' => $title]);
+
+            return;
+        }
+
+        if ($title !== (string) $channel['title']) {
+            $this->pdo->prepare('UPDATE chat_conversations SET title = ? WHERE id = ?')->execute([$title, $id]);
+            $this->system($id, $actorId, ['event' => 'channel_renamed', 'title' => $title]);
+        }
+        if ($target === null) {
+            return; // Abteilung gelöscht: Mitglieder bleiben
+        }
+        $current = $this->memberIds($id);
+        $add = array_values(array_diff($target, $current));
+        $remove = array_values(array_diff($current, $target));
+        if ($add !== []) {
+            $max = $this->lastMessageId($id);
+            $insert = $this->pdo->prepare(
+                'INSERT IGNORE INTO chat_members (conversation_id, user_id, last_read_id) VALUES (?, ?, ?)',
+            );
+            $added = [];
+            foreach ($add as $member) {
+                $insert->execute([$id, $member, $max]);
+                if ($insert->rowCount() > 0) {
+                    $added[] = $member;
+                }
+            }
+            if ($added !== []) {
+                $this->system($id, null, ['event' => 'joined', 'users' => $added]);
+            }
+        }
+        if ($remove !== []) {
+            $delete = $this->pdo->prepare('DELETE FROM chat_members WHERE conversation_id = ? AND user_id = ?');
+            $removed = [];
+            foreach ($remove as $member) {
+                $delete->execute([$id, $member]);
+                if ($delete->rowCount() > 0) {
+                    $removed[] = $member;
+                }
+            }
+            if ($removed !== []) {
+                $this->system($id, null, ['event' => 'removed', 'users' => $removed]);
+            }
+        }
+    }
+
+    /**
+     * Wer zu einem festen Gruppenchat gehört: alle aktiven Konten oder die
+     * Abteilung (Nebenstelle in der Gruppe oder Feld „Abteilung“ gleich dem
+     * Gruppennamen, wie der Abteilungsfilter im Team). null = Abteilung gelöscht.
+     *
+     * @param array<string, mixed> $channel
+     * @return list<int>|null
+     */
+    private function audience(array $channel): ?array
+    {
+        if ($channel['audience'] === 'all') {
+            $ids = $this->pdo->query('SELECT id FROM users WHERE is_active = 1 ORDER BY id')
+                ->fetchAll(PDO::FETCH_COLUMN);
+
+            return array_map('intval', $ids);
+        }
+        if ($channel['group_id'] === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT u.id FROM users u WHERE u.is_active = 1 AND (u.id IN ('
+            . 'SELECT x.user_id FROM extensions x JOIN extension_group_members gm ON gm.extension_id = x.id'
+            . ' WHERE gm.group_id = ? AND x.enabled = 1 AND x.user_id IS NOT NULL)'
+            . " OR (TRIM(u.department) <> '' AND TRIM(u.department) = ?)) ORDER BY u.id",
+        );
+        $stmt->execute([(int) $channel['group_id'], trim((string) $channel['group_name'])]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     // ---------------------------------------------------------------- Hilfen
 
     /**
@@ -362,9 +517,11 @@ final class Chat
      */
     private function summaries(int $userId, ?int $only): array
     {
-        $sql = 'SELECT c.id, c.type, c.title, me.last_read_id, me.muted,'
+        $sql = 'SELECT c.id, c.type, c.title, c.channel_id, ch.description, ch.announce, ch.audience,'
+            . ' me.last_read_id, me.muted,'
             . ' (SELECT MAX(m.id) FROM chat_messages m WHERE m.conversation_id = c.id) AS last_id'
-            . ' FROM chat_members me JOIN chat_conversations c ON c.id = me.conversation_id WHERE me.user_id = ?';
+            . ' FROM chat_members me JOIN chat_conversations c ON c.id = me.conversation_id'
+            . ' LEFT JOIN chat_channels ch ON ch.id = c.channel_id WHERE me.user_id = ?';
         $params = [$userId];
         if ($only !== null) {
             $sql .= ' AND c.id = ?';
@@ -425,9 +582,11 @@ final class Chat
         $stmt->execute([$userId]);
         $unread = array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
 
+        $canAnnounce = $this->canAnnounce($userId);
         $list = [];
         foreach ($rows as $row) {
             $id = (int) $row['id'];
+            $announce = (int) ($row['announce'] ?? 0) === 1;
             $all = $members[$id] ?? [];
             $others = array_values(array_filter($all, static fn (array $m): bool => $m['id'] !== $userId));
             $peer = $row['type'] === 'direct' ? ($others[0] ?? null) : null;
@@ -453,6 +612,13 @@ final class Chat
                 'last_read_id' => (int) $row['last_read_id'],
                 'unread' => $unread[$id] ?? 0,
                 'muted' => (int) $row['muted'] === 1,
+                // Fester Gruppenchat vom Admin: nicht umbenennen, verlassen oder erweitern
+                'channel' => $row['channel_id'] === null ? null : [
+                    'audience' => (string) $row['audience'],
+                    'description' => (string) $row['description'],
+                    'announce' => $announce,
+                ],
+                'can_write' => !$announce || $canAnnounce,
             ];
         }
         usort($list, static fn (array $a, array $b): int => ($b['last']['id'] ?? 0) <=> ($a['last']['id'] ?? 0)
@@ -512,6 +678,10 @@ final class Chat
             'renamed' => t('{name} hat die Gruppe in „{title}“ umbenannt.', ['name' => $by, 'title' => $title]),
             'added' => t('{name} hat {users} hinzugefügt.', ['name' => $by, 'users' => $users]),
             'left' => t('{name} hat die Gruppe verlassen.', ['name' => $by]),
+            'channel_created' => t('Gruppenchat „{title}“ wurde eingerichtet.', ['title' => $title]),
+            'channel_renamed' => t('Der Gruppenchat heißt jetzt „{title}“.', ['title' => $title]),
+            'joined' => t('{users} gehört jetzt dazu.', ['users' => $users]),
+            'removed' => t('{users} gehört nicht mehr dazu.', ['users' => $users]),
             default => '',
         };
     }
@@ -554,7 +724,7 @@ final class Chat
     /**
      * @param array<string, mixed> $event
      */
-    private function system(int $conversationId, int $userId, array $event): void
+    private function system(int $conversationId, ?int $userId, array $event): void
     {
         $this->pdo->prepare(
             "INSERT INTO chat_messages (conversation_id, user_id, kind, body) VALUES (?, ?, 'system', ?)",
@@ -562,13 +732,14 @@ final class Chat
     }
 
     /**
-     * @return array{type: string, title: string}
+     * @return array{type: string, title: string, channel: bool, announce: bool}
      */
     private function requireMember(int $userId, int $conversationId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT c.type, c.title FROM chat_conversations c'
-            . ' JOIN chat_members me ON me.conversation_id = c.id AND me.user_id = ? WHERE c.id = ?',
+            'SELECT c.type, c.title, c.channel_id, ch.announce FROM chat_conversations c'
+            . ' JOIN chat_members me ON me.conversation_id = c.id AND me.user_id = ?'
+            . ' LEFT JOIN chat_channels ch ON ch.id = c.channel_id WHERE c.id = ?',
         );
         $stmt->execute([$userId, $conversationId]);
         $row = $stmt->fetch();
@@ -576,20 +747,44 @@ final class Chat
             throw new ChatNotFound(t('Diesen Chat gibt es nicht.'));
         }
 
-        return ['type' => (string) $row['type'], 'title' => (string) $row['title']];
+        return [
+            'type' => (string) $row['type'],
+            'title' => (string) $row['title'],
+            'channel' => $row['channel_id'] !== null,
+            'announce' => (int) ($row['announce'] ?? 0) === 1,
+        ];
     }
 
     /**
-     * @return array{type: string, title: string}
+     * Gruppe, die Benutzer selbst verwalten (keine feste Gruppe vom Admin).
+     *
+     * @return array{type: string, title: string, channel: bool, announce: bool}
      */
-    private function requireGroup(int $userId, int $conversationId): array
+    private function requireOwnGroup(int $userId, int $conversationId): array
     {
         $conversation = $this->requireMember($userId, $conversationId);
         if ($conversation['type'] !== 'group') {
             throw new InvalidArgumentException(t('Das geht nur in Gruppenchats.'));
         }
+        if ($conversation['channel']) {
+            throw new InvalidArgumentException(
+                t('Diesen Gruppenchat verwaltet die Administration. Mitglieder ergeben sich aus der Abteilung.'),
+            );
+        }
 
         return $conversation;
+    }
+
+    /**
+     * Schreiben in Ankündigungs-Gruppen: alle, die das Admin-Webinterface öffnen dürfen.
+     */
+    private function canAnnounce(int $userId): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT role FROM users WHERE id = ? AND is_active = 1');
+        $stmt->execute([$userId]);
+        $role = Role::tryFrom((string) $stmt->fetchColumn());
+
+        return $role !== null && $role->canAccessAdmin();
     }
 
     /**
