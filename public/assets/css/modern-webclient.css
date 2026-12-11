@@ -169,3 +169,20 @@
 /* Geparkte Gespräche */
 [data-design="modern"] .wc-parked__call { border-radius: 0; }
 [data-design="modern"] .wc-parked__time { font-weight: 600; }
+
+/* Empfang: kantige Tasten mit kräftiger Zustandskante */
+[data-design="modern"] .wc-rx-call,
+[data-design="modern"] .wc-rx-side { border-radius: 0; border-color: var(--wc-border); }
+[data-design="modern"] .wc-rx__title { font-weight: 800; color: var(--wc-text); }
+[data-design="modern"] .wc-rx-grid { gap: 1px; background: var(--wc-border); border: 1px solid var(--wc-border); }
+[data-design="modern"] .wc-rx-key { border: 0; border-left: 6px solid var(--wc-rx-lamp, var(--wc-offline)); border-radius: 0; }
+[data-design="modern"] .wc-rx-key--selected { box-shadow: inset 0 0 0 2px var(--wc-ink); }
+[data-design="modern"] .wc-rx-key__number { font-weight: 800; font-size: 1.15rem; }
+[data-design="modern"] .wc-rx-key__name { font-weight: 700; }
+[data-design="modern"] .wc-rx-call__item,
+[data-design="modern"] .wc-rx-row,
+[data-design="modern"] .wc-rx-call__connect,
+[data-design="modern"] .wc-rx-call__target { border-radius: 0; }
+[data-design="modern"] .wc-rx-call__item--active { border-color: var(--wc-ink); box-shadow: inset 4px 0 0 var(--wc-ink); }
+[data-design="modern"] .wc-rx-chip { border-radius: 0; text-transform: uppercase; letter-spacing: .03em; }
+[data-design="modern"] .wc-rx-row__lead { font-weight: 800; }

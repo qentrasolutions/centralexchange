@@ -32,6 +32,7 @@ final class ConfigGenerator
     private FeatureGenerator $features;
 
     private SpyGenerator $spy;
+    private WakeupGenerator $wakeup;
 
     private FollowMeGenerator $followMe;
     private ParkConferenceGenerator $parkConf;
@@ -106,6 +107,7 @@ final class ConfigGenerator
         $this->features = new FeatureGenerator($data, $byId, $settings);
         $this->parkConf = new ParkConferenceGenerator($data, $byId, $this->features);
         $this->spy = new SpyGenerator($data, $byId, $this->features);
+        $this->wakeup = new WakeupGenerator($byId, $this->features, $settings);
         $this->paging = new PagingGenerator($data, $byId, $this->features);
         $this->fax = new FaxGenerator($data, $settings);
         $this->mesh = new MeshGenerator(
@@ -804,7 +806,7 @@ final class ConfigGenerator
 
         return $out . $this->features->contexts() . $this->parkConf->contexts() . $this->spy->contexts()
             . $this->followMe->contexts() . $this->paging->contexts() . $this->mesh->contexts()
-            . $this->fax->contexts();
+            . $this->fax->contexts() . $this->wakeup->contexts();
     }
 
     /**

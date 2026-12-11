@@ -33,6 +33,8 @@ declare(strict_types=1);
  *                                       Knotenverbund: Herzschlag, Wege in Asterisk, Abgleich der
  *                                       Stammdaten (minütlich per Cron, läuft knapp eine Minute)
  *   bin/tx9 mesh:status                  Bekannte Knoten und Wege anzeigen
+ *   bin/tx9 wakeup:run                   Weckrufe: fällige anrufen, Bestätigung (Taste 1), Schlummern
+ *                                       (Taste 2) und Wiederholungen auswerten (minütlich per Cron)
  *   bin/tx9 dashboard:sample             Erreichbarkeit der Telefone und Zustand der Knoten für den
  *                                       Verlauf im Dashboard messen (minütlich per Cron)
  *   bin/tx9 fax:run                      Fax: empfangene Faxe übernehmen und mailen, Sendungen
@@ -225,6 +227,27 @@ switch ($command) {
         );
         // Kein Echo: läuft minütlich, das Protokoll bleibt ruhig
         unset($result);
+        exit(0);
+
+    case 'wakeup:run':
+        try {
+            $pdo->query('SELECT 1 FROM wakeup_calls LIMIT 1');
+        } catch (PDOException) {
+            exit(0); // Schema noch nicht aktuell
+        }
+        $store = new \Tx9\Settings\SettingsRepository($pdo);
+        $translator = new \Tx9\I18n\Translator($root . '/lang');
+        $translator->setLocale($store->get('default_language', 'de'));
+        \Tx9\I18n\Translator::setCurrent($translator);
+        $stats = (new \Tx9\Reception\WakeupCalls($pdo, AsteriskFactory::engine($config), new EventLog($pdo)))->run(
+            new DateTimeImmutable('now', \Tx9\Backup\Schedule::serverTimezone()),
+            \Tx9\Reception\WakeupSettings::fromSettings($store->all()),
+        );
+        // Für den Hinweis im Webinterface: läuft der Cron-Job?
+        $store->set(\Tx9\Reception\WakeupSettings::LAST_RUN, gmdate('Y-m-d H:i:s'));
+        if (array_sum($stats) > 0) {
+            echo date('c') . ' Weckrufe: ' . json_encode($stats) . "\n";
+        }
         exit(0);
 
     case 'mesh:run':

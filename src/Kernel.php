@@ -305,6 +305,17 @@ final class Kernel
             static fn (Request $r, User $u): Response => $featureCodes->show($r, $u),
         ));
         $this->router->post('/settings/feature-codes', $this->admin($featureCodes->save(...)));
+        $wakeupSettings = new \Tx9\Controller\WakeupSettingsController(
+            $pdo,
+            new SettingsRepository($pdo),
+            $configurator,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/settings/wakeup', $this->admin(
+            static fn (Request $r, User $u): Response => $wakeupSettings->show($r, $u),
+        ));
+        $this->router->post('/settings/wakeup', $this->admin($wakeupSettings->save(...)));
         $this->router->get('/settings/codecs', $this->admin(
             static fn (Request $r, User $u): Response => $codecs->show($r, $u),
         ));
@@ -491,6 +502,19 @@ final class Kernel
         $this->router->post('/app/api/fax/send', $api($faxes->send(...)));
         $this->router->post('/app/api/fax/action', $api($faxes->action(...)));
         $this->router->get('/app/fax/file', $page($faxes->file(...)));
+        // Empfang: Vermittlungsplatz und Weckrufe (Rolle Empfang, System- und Telefonie-Admins)
+        $reception = new \Tx9\Webclient\ReceptionController(
+            $pdo,
+            new \Tx9\Reception\Switchboard($pdo, $engine),
+            new \Tx9\Reception\WakeupCalls($pdo, $engine),
+            $settings,
+            $audit,
+            ($this->config['clock'] ?? null) instanceof \Closure ? $this->config['clock'] : null,
+        );
+        $this->router->get('/app/api/reception', $api($reception->state(...)));
+        $this->router->post('/app/api/reception/action', $api($reception->action(...)));
+        $this->router->post('/app/api/wakeup/save', $api($reception->saveWakeup(...)));
+        $this->router->post('/app/api/wakeup/action', $api($reception->wakeupAction(...)));
         // Videokonferenzen (Jitsi Meet)
         $this->router->get('/app/api/meetings', $api($this->meet->list(...)));
         $this->router->post('/app/api/meetings/create', $api($this->meet->create(...)));

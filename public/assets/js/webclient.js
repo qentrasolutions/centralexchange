@@ -113,7 +113,8 @@
         filter: 'M3 4h18l-7 8.5V19l-4 2v-8.5z',
         chevron: 'M6 9l6 6 6-6',
         check: 'M5 12.5l4.5 4.5L19 7',
-        alert: 'M12 3l10 18H2zM12 10v5M12 18h.01'
+        alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+        alarm: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M3 6l3-3M21 6l-3-3'
     };
 
     function icon(name) {
@@ -263,7 +264,8 @@
         members: [],
         presence: null,
         counters: { missed: 0, voicemail: 0, chat: 0, fax: 0 },
-        view: 'team',
+        view: document.body.getAttribute('data-start-view') || 'team',
+        parked: [],
         teamMode: storage('team-mode') || 'all',
         compact: storage('compact') === '1',
         ringer: storage('ringer') !== '0',
@@ -301,6 +303,7 @@
     var root = $('[data-view-root]');
     var toolbarExtra = $('[data-toolbar-extra]');
     var TITLES = {
+        reception: t('Empfang'),
         team: t('Team'),
         calls: t('Anrufe'),
         contacts: t('Kontakte'),
@@ -313,11 +316,14 @@
         settings: t('Einstellungen')
     };
     var views = {};
+    var startView = document.body.getAttribute('data-start-view') || 'team';
 
     function show(view) {
         if (!TITLES[view]) {
-            view = 'team';
+            view = startView;
         }
+        clearTimeout(rx.timer);
+        rx.els = null;
         state.view = view;
         document.body.setAttribute('data-view', view);
         $('[data-view-title]').textContent = TITLES[view];
@@ -466,7 +472,7 @@
                     closeFilterMenu();
                     state.teamMode = mode;
                     storage('team-mode', mode);
-                    show('team');
+                    show(state.view === 'reception' ? 'reception' : 'team');
                 }
             }, h('span', { class: 'wc-filter__name', text: label }),
                 count === undefined ? null : h('span', { class: 'wc-filter__count', text: String(count) }),
@@ -1244,6 +1250,454 @@
         });
         root.appendChild(list);
         root.appendChild(h('p', { class: 'wc-empty', text: t('Am Telefon öffnet * in der Konferenz das Menü: 1 stumm, 4/6 leiser/lauter hören, 8 verlassen; Moderatoren: 2 sperren, 3 letzten entfernen.') }));
+    }
+
+    // --- Empfang: Vermittlungsplatz und Weckrufe ---------------------------------
+    // Alle Nebenstellen als Tasten mit Besetztzustand; mit eigenem Gespräch
+    // verbindet ein Klick weiter (über die Anlage, also auch am Tischtelefon),
+    // klingelt eine Nebenstelle, holt ein Klick den Anruf heran.
+    var rx = { data: null, timer: null, selected: null, channel: null, els: null };
+
+    function canReception() {
+        return !!(state.boot && state.boot.user && state.boot.user.reception);
+    }
+
+    views.reception = function () {
+        if (state.boot && !canReception()) {
+            show('team');
+            return;
+        }
+        toolbarExtra.appendChild(teamFilter());
+        toolbarExtra.appendChild(h('button', {
+            type: 'button',
+            class: 'wc-button wc-button--primary',
+            onclick: function () {
+                wakeupDialog(null);
+            }
+        }, icon('alarm'), h('span', { text: t('Weckruf stellen') })));
+        var target = h('input', {
+            type: 'tel',
+            class: 'wc-rx-call__target',
+            placeholder: t('Nummer oder Nebenstelle'),
+            'aria-label': t('Weiterverbinden an'),
+            autocomplete: 'off'
+        });
+        var transferForm = h('form', {
+            class: 'wc-rx-call__transfer',
+            onsubmit: function (event) {
+                event.preventDefault();
+                if (cleanNumber(target.value)) {
+                    rxTransfer(cleanNumber(target.value), target.value);
+                    target.value = '';
+                }
+            }
+        }, target, h('button', { type: 'submit', class: 'wc-button' }, icon('transfer'), h('span', { text: t('Weiterverbinden') })));
+        var els = {
+            calls: h('div', { class: 'wc-rx-call__list' }),
+            transfer: transferForm,
+            grid: h('div', { class: 'wc-rx-grid', role: 'list' }),
+            parked: h('div', { class: 'wc-rx-side__body' }),
+            wakeups: h('div', { class: 'wc-rx-side__body' }),
+            wakeupSig: ''
+        };
+        rx.els = els;
+        var legend = h('ul', { class: 'wc-rx-legend', 'aria-label': t('Legende') });
+        [['available', t('Frei')], ['ringing', t('Klingelt')], ['inuse', t('Im Gespräch')], ['onhold', t('Gehalten')], ['dnd', t('Nicht stören')], ['away', t('Abwesend')], ['unavailable', t('Nicht angemeldet')]].forEach(function (l) {
+            legend.appendChild(h('li', null, h('span', { class: 'wc-presence wc-presence--' + l[0] }), h('span', { text: l[1] })));
+        });
+        root.appendChild(h('div', { class: 'wc-rx' },
+            h('div', { class: 'wc-rx__main' },
+                h('section', { class: 'wc-rx-call', 'aria-label': t('Mein Gespräch') },
+                    h('h3', { class: 'wc-rx__title', text: t('Mein Gespräch') }),
+                    els.calls,
+                    els.transfer),
+                h('section', { class: 'wc-rx-keys', 'aria-label': t('Nebenstellen') },
+                    h('div', { class: 'wc-rx__head' }, h('h3', { class: 'wc-rx__title', text: t('Nebenstellen') }), legend),
+                    els.grid)),
+            h('aside', { class: 'wc-rx__side' },
+                h('section', { class: 'wc-rx-side' },
+                    h('h3', { class: 'wc-rx__title' }, icon('parking'), h('span', { text: t('Geparkt') })),
+                    els.parked),
+                h('section', { class: 'wc-rx-side' },
+                    h('div', { class: 'wc-rx__head' },
+                        h('h3', { class: 'wc-rx__title' }, icon('alarm'), h('span', { text: t('Weckrufe') })),
+                        iconButton('add', t('Weckruf stellen'), function () {
+                            wakeupDialog(null);
+                        })),
+                    els.wakeups))));
+        renderReception();
+        loadReception();
+    };
+
+    function loadReception() {
+        clearTimeout(rx.timer);
+        if (state.view !== 'reception') {
+            return Promise.resolve();
+        }
+        return api('reception').then(function (data) {
+            rx.data = data;
+            renderReception();
+        }).catch(function () {}).then(function () {
+            if (state.view === 'reception') {
+                rx.timer = setTimeout(loadReception, document.hidden ? 15000 : 2000);
+            }
+        });
+    }
+
+    function rxMine() {
+        return rx.data ? rx.data.calls.mine : [];
+    }
+
+    // Gespräch, das ein Klick weiterverbindet: das ausgewählte, sonst das älteste verbundene
+    function rxActive() {
+        var up = rxMine().filter(function (c) {
+            return c.state === 'up' && c.bridged;
+        });
+        var chosen = up.filter(function (c) {
+            return c.channel === rx.channel;
+        })[0];
+        if (chosen) {
+            return chosen;
+        }
+        return up.sort(function (a, b) {
+            return b.duration - a.duration;
+        })[0] || null;
+    }
+
+    function rxAction(action, extra) {
+        var c = rxActive();
+        if (!c) {
+            toast(t('Kein verbundenes Gespräch zum Vermitteln.'), true);
+            return Promise.resolve();
+        }
+        var data = { action: action, channel: c.channel };
+        Object.keys(extra || {}).forEach(function (k) {
+            data[k] = extra[k];
+        });
+        return api('reception/action', data).then(function () {
+            rx.selected = null;
+            setTimeout(loadReception, 600);
+            setTimeout(refreshTeam, 900);
+        });
+    }
+
+    function rxTransfer(number, label) {
+        rxAction('transfer', { target: number }).then(function () {
+            toast(t('Verbunden mit {name}.', { name: label || number }));
+        }).catch(failed);
+    }
+
+    function rxWho(c) {
+        if (c.name && c.name !== c.number) {
+            return c.name + ' ' + c.number;
+        }
+        return c.number || t('Unbekannt');
+    }
+
+    function renderReception() {
+        if (state.view !== 'reception' || !rx.els) {
+            return;
+        }
+        var els = rx.els;
+        var focused = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-rx-number]') : null;
+        var focusNumber = focused ? focused.getAttribute('data-rx-number') : null;
+        var focusAction = document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute('data-rx-action') : null;
+
+        // Mein Gespräch
+        var mine = rxMine();
+        var active = rxActive();
+        els.calls.textContent = '';
+        if (!state.boot || !state.boot.extension) {
+            els.calls.appendChild(empty(t('Diesem Konto ist keine Nebenstelle zugeordnet.')));
+        } else if (mine.length === 0) {
+            els.calls.appendChild(h('p', { class: 'wc-rx-call__idle', text: t('Kein Gespräch. Anruf annehmen (Browser oder Tischtelefon), dann eine Nebenstelle anklicken, um weiterzuverbinden.') }));
+        }
+        mine.forEach(function (c) {
+            var isActive = active && active.channel === c.channel;
+            var stateText = c.state === 'ringing' ? t('Klingelt') : (c.state === 'up' ? duration(c.duration) : t('Wählt …'));
+            var buttons = h('div', { class: 'wc-rx-call__buttons' });
+            if (c.state === 'up' && c.bridged && state.boot.extension.can_park) {
+                buttons.appendChild(h('button', { type: 'button', class: 'wc-button', onclick: function () {
+                    rx.channel = c.channel;
+                    rxAction('park').then(function () {
+                        toast(t('Geparkt. Abholen rechts unter „Geparkt“.'));
+                    }).catch(failed);
+                } }, icon('parking'), h('span', { text: t('Parken') })));
+            }
+            buttons.appendChild(h('button', { type: 'button', class: 'wc-button wc-button--hangup', onclick: function () {
+                rx.channel = c.channel;
+                rxAction('hangup').catch(failed);
+            } }, icon('hangup'), h('span', { text: t('Auflegen') })));
+            els.calls.appendChild(h('div', {
+                class: 'wc-rx-call__item' + (isActive ? ' wc-rx-call__item--active' : ''),
+                onclick: function (event) {
+                    if (event.target.closest('button')) {
+                        return;
+                    }
+                    rx.channel = c.channel;
+                    renderReception();
+                }
+            },
+            avatar(c.name || c.number, null, 'wc-avatar--small'),
+            h('div', { class: 'wc-rx-call__who' },
+                h('strong', { text: rxWho(c) }),
+                h('span', { text: (isActive && mine.length > 1 ? t('wird vermittelt') + ' · ' : '') + stateText })),
+            buttons));
+        });
+        if (phone.canConnect()) {
+            els.calls.appendChild(h('div', { class: 'wc-rx-call__connect' },
+                h('span', { text: t('Rückfrage läuft. Gehaltenen Anrufer jetzt durchstellen?') }),
+                h('button', { type: 'button', class: 'wc-button wc-button--primary', onclick: function () {
+                    phone.connect();
+                } }, icon('merge'), h('span', { text: t('Durchstellen') }))));
+        }
+        els.transfer.hidden = !active;
+
+        // Nebenstellen-Tasten
+        var busy = rx.data ? rx.data.calls.busy : {};
+        var dept = selectedDepartment();
+        var members = state.members.filter(matchesSearch).filter(function (m) {
+            if (state.teamMode === 'favorites') {
+                return m.favorite;
+            }
+            return dept === null || memberDepartments(m).indexOf(dept) !== -1;
+        });
+        els.grid.textContent = '';
+        if (members.length === 0) {
+            els.grid.appendChild(empty(state.members.length ? t('Niemand gefunden.') : t('Lädt …')));
+        }
+        members.forEach(function (m) {
+            var cls = presenceClass(m);
+            var info = busy[m.number];
+            var line = statusText(m);
+            if (info && (m.live === 'inuse' || m.live === 'busy' || m.live === 'onhold') && info.with) {
+                line = t('mit {who}', { who: info.with }) + ' · ' + duration(info.duration);
+            }
+            var selected = rx.selected === m.number;
+            var key = h('div', {
+                class: 'wc-rx-key wc-rx-key--' + cls + (selected ? ' wc-rx-key--selected' : '') + (m.is_me ? ' wc-rx-key--me' : ''),
+                role: 'listitem',
+                'data-rx-number': m.number
+            });
+            key.appendChild(h('button', {
+                type: 'button',
+                class: 'wc-rx-key__main',
+                'aria-expanded': selected ? 'true' : 'false',
+                title: m.name + ' · ' + statusText(m),
+                onclick: function () {
+                    rx.selected = selected ? null : m.number;
+                    renderReception();
+                }
+            },
+            h('span', { class: 'wc-rx-key__number', text: m.number }),
+            h('span', { class: 'wc-presence wc-rx-key__lamp wc-presence--' + cls }),
+            h('span', { class: 'wc-rx-key__name', text: m.name }),
+            h('span', { class: 'wc-rx-key__status', text: line })));
+            if (selected && !m.is_me) {
+                key.appendChild(rxKeyActions(m, active));
+            }
+            els.grid.appendChild(key);
+        });
+        if (focusNumber) {
+            var again = els.grid.querySelector('[data-rx-number="' + focusNumber + '"] ' + (focusAction ? '[data-rx-action="' + focusAction + '"]' : '.wc-rx-key__main'));
+            if (again) {
+                again.focus();
+            }
+        }
+
+        renderRxParked();
+        renderRxWakeups();
+    }
+
+    function rxKeyActions(m, active) {
+        var box = h('div', { class: 'wc-rx-key__actions' });
+        function add(id, label, iconName, onclick, primary) {
+            box.appendChild(h('button', {
+                type: 'button',
+                class: 'wc-button' + (primary ? ' wc-button--primary' : ''),
+                'data-rx-action': id,
+                onclick: onclick
+            }, icon(iconName), h('span', { text: label })));
+        }
+        if (active) {
+            add('transfer', t('Durchstellen'), 'transfer', function () {
+                rxTransfer(m.number, m.name);
+            }, true);
+            if (state.device !== 'phone') {
+                add('consult', t('Rückfrage'), 'phone', function () {
+                    rx.selected = null;
+                    phone.call(m.number, m.name);
+                });
+            }
+        }
+        if (m.live === 'ringing' && state.boot.extension && state.boot.extension.pickup_code) {
+            add('pickup', t('Heranholen'), 'phone', function () {
+                rx.selected = null;
+                phone.call(state.boot.extension.pickup_code + m.number, t('Heranholen von {name}', { name: m.name }));
+            }, !active);
+        }
+        if (!active) {
+            add('call', t('Anrufen'), 'phone', function () {
+                rx.selected = null;
+                phone.call(m.number, m.name);
+            }, m.live !== 'ringing');
+        }
+        if (m.user_id) {
+            add('chat', t('Chat'), 'chat', function () {
+                startChatWith(m.user_id).catch(failed);
+            });
+        }
+        add('wakeup', t('Weckruf'), 'alarm', function () {
+            wakeupDialog(m);
+        });
+        return box;
+    }
+
+    function renderRxParked() {
+        var body = rx.els.parked;
+        body.textContent = '';
+        var calls = state.parked || [];
+        if (calls.length === 0) {
+            body.appendChild(h('p', { class: 'wc-rx-side__empty', text: state.boot && state.boot.extension && state.boot.extension.can_park ? t('Niemand geparkt.') : t('Kein Parkplatz eingerichtet.') }));
+            return;
+        }
+        calls.forEach(function (c) {
+            var who = c.name && c.name !== c.number ? c.name + ' ' + c.number : (c.number || t('Unbekannt'));
+            body.appendChild(h('div', { class: 'wc-rx-row' },
+                h('strong', { class: 'wc-rx-row__lead', text: c.space }),
+                h('span', { class: 'wc-rx-row__text' }, h('span', { text: who }), h('small', { text: c.lot + ' · ' + duration(c.duration) })),
+                h('button', { type: 'button', class: 'wc-button wc-button--primary', text: t('Abholen'), onclick: function () {
+                    phone.call(c.space, t('Geparkt: {who}', { who: who }));
+                } })));
+        });
+    }
+
+    function rxDay(dateTime) {
+        var now = rx.data ? rx.data.now.slice(0, 10) : '';
+        var day = dateTime.slice(0, 10);
+        if (day === now) {
+            return t('heute');
+        }
+        var tomorrow = new Date(now + 'T12:00:00');
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        var pad = function (n) {
+            return (n < 10 ? '0' : '') + n;
+        };
+        if (day === tomorrow.getFullYear() + '-' + pad(tomorrow.getMonth() + 1) + '-' + pad(tomorrow.getDate())) {
+            return t('morgen');
+        }
+        return new Date(day + 'T12:00:00').toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'numeric' });
+    }
+
+    function renderRxWakeups() {
+        var list = rx.data ? rx.data.wakeups : null;
+        var sig = JSON.stringify([list, rx.data && rx.data.wakeup.runner]);
+        if (sig === rx.els.wakeupSig) {
+            return;
+        }
+        rx.els.wakeupSig = sig;
+        var body = rx.els.wakeups;
+        body.textContent = '';
+        if (!list) {
+            return;
+        }
+        if (rx.data.wakeup.runner !== 'ok') {
+            body.appendChild(h('p', { class: 'wc-banner wc-banner--error', role: 'alert', text: t('Der Dienst für Weckrufe läuft nicht. Gestellte Weckrufe klingeln erst, wenn ein Administrator ihn einrichtet (Einstellungen > Weckrufe).') }));
+        }
+        if (list.length === 0) {
+            body.appendChild(h('p', { class: 'wc-rx-side__empty', text: t('Keine Weckrufe. Eine Nebenstelle anklicken oder „Weckruf stellen“.') }));
+            return;
+        }
+        list.forEach(function (w) {
+            var chip;
+            if (w.status === 'calling') {
+                chip = ['calling', t('ruft an (Versuch {n})', { n: w.attempts })];
+            } else if (w.status === 'done' && w.result === 'confirmed') {
+                chip = ['confirmed', t('bestätigt {time}', { time: w.result_at.slice(11, 16) })];
+            } else if (w.status === 'done') {
+                chip = ['missed', t('nicht bestätigt')];
+            } else if (w.status === 'cancelled') {
+                chip = ['cancelled', t('storniert')];
+            } else if (w.snoozes > 0) {
+                chip = ['snoozed', t('schlummert bis {time}', { time: w.due_at.slice(11, 16) })];
+            } else if (w.attempts > 0) {
+                chip = ['calling', t('nächster Versuch {time}', { time: w.due_at.slice(11, 16) })];
+            } else {
+                chip = ['scheduled', t('geplant')];
+            }
+            var meta = [w.status === 'done' ? '' : rxDay(w.due_at), w.repeat_label].filter(Boolean).join(' · ');
+            var extra = [];
+            if (w.repeat !== 'once' && w.result === 'missed' && w.status === 'scheduled') {
+                extra.push(h('span', { class: 'wc-rx-chip wc-rx-chip--missed', text: t('zuletzt nicht bestätigt') }));
+            }
+            var open = w.status === 'scheduled' || w.status === 'calling';
+            body.appendChild(h('div', { class: 'wc-rx-row wc-rx-wakeup wc-rx-wakeup--' + chip[0] },
+                h('strong', { class: 'wc-rx-row__lead wc-rx-wakeup__time', text: w.time }),
+                h('span', { class: 'wc-rx-row__text' },
+                    h('span', { text: w.name + ' ' + w.number }),
+                    h('small', { text: meta + (w.note ? ' · ' + w.note : '') }),
+                    h('span', { class: 'wc-rx-row__chips' }, h('span', { class: 'wc-rx-chip wc-rx-chip--' + chip[0], text: chip[1] }), extra)),
+                open
+                    ? iconButton('close', t('Weckruf stornieren'), function () {
+                        api('wakeup/action', { action: 'cancel', id: w.id }).then(function () {
+                            toast(t('Weckruf storniert.'));
+                            loadReception();
+                        }).catch(failed);
+                    })
+                    : iconButton('trash', t('Aus der Liste entfernen'), function () {
+                        api('wakeup/action', { action: 'dismiss', id: w.id }).then(loadReception).catch(failed);
+                    })));
+        });
+    }
+
+    function wakeupDialog(member) {
+        var select = h('select', { name: 'extension_id', required: true });
+        if (!member) {
+            select.appendChild(h('option', { value: '', text: t('Nebenstelle wählen …') }));
+        }
+        state.members.slice().sort(function (a, b) {
+            return a.number.localeCompare(b.number, locale, { numeric: true });
+        }).forEach(function (m) {
+            var option = h('option', { value: String(m.id), text: m.number + ' · ' + m.name });
+            if (member && member.id === m.id) {
+                option.selected = true;
+            }
+            select.appendChild(option);
+        });
+        var time = h('input', { type: 'time', name: 'time', required: true, value: '07:00' });
+        var date = h('input', { type: 'date', name: 'date' });
+        var repeat = h('select', { name: 'repeat' });
+        var repeats = (rx.data && rx.data.wakeup.repeats) || { once: t('Einmalig') };
+        Object.keys(repeats).forEach(function (key) {
+            repeat.appendChild(h('option', { value: key, text: repeats[key] }));
+        });
+        var note = h('input', { type: 'text', name: 'note', maxlength: '255', placeholder: t('z. B. Zimmer 12, bitte zweimal klingeln') });
+        var snooze = rx.data ? rx.data.wakeup.snooze_minutes : 10;
+        var body = h('div', { class: 'wc-form' },
+            h('label', null, h('span', { text: t('Nebenstelle') }), select),
+            h('div', { class: 'wc-form__row' },
+                h('label', null, h('span', { text: t('Uhrzeit') }), time),
+                h('label', null, h('span', { text: t('Datum (leer: nächstes Mal)') }), date)),
+            h('label', null, h('span', { text: t('Wiederholung') }), repeat),
+            h('label', null, h('span', { text: t('Notiz') }), note),
+            h('p', { class: 'wc-form__hint', text: t('Die Nebenstelle klingelt auf allen Geräten. Taste 1 bestätigt, Taste 2 schlummert {minutes} Minuten. Ohne Bestätigung wird wiederholt, danach ist der Weckruf hier rot markiert.', { minutes: snooze }) }));
+        dialog(t('Weckruf stellen'), body, t('Weckruf stellen'), function () {
+            return api('wakeup/save', {
+                extension_id: select.value,
+                time: time.value,
+                date: date.value,
+                repeat: repeat.value,
+                note: note.value
+            }).then(function (result) {
+                toast(t('Weckruf gestellt: {when}.', { when: rxDay(result.due_at) + ' ' + result.due_at.slice(11, 16) }));
+                rx.selected = null;
+                rx.els && (rx.els.wakeupSig = '');
+                loadReception();
+            });
+        });
+        setTimeout(function () {
+            (member ? time : select).focus();
+        }, 50);
     }
 
     // Geparkte Anrufe: Leiste über jeder Ansicht, Abholen = Parkposition anrufen
@@ -2807,11 +3261,13 @@
             state.members = data.members;
             state.presence = data.presence;
             state.counters = data.counters;
+            state.parked = data.parked || [];
             renderParked(data.parked);
             renderEmergency(data.emergency);
             renderMe();
             renderBadges();
             renderTeam();
+            renderReception();
             updateChatPresence();
         }).catch(function () {}).then(function () {
             teamTimer = setTimeout(refreshTeam, document.hidden ? 20000 : 2500);
@@ -2897,6 +3353,9 @@
         state.search = searchInput.value.trim();
         if (state.view === 'team') {
             renderTeam();
+        }
+        if (state.view === 'reception') {
+            renderReception();
         }
         if (state.view === 'chat') {
             renderChatList();
@@ -4015,9 +4474,31 @@
             }
         }
 
+        // Empfang: gehaltenen Anrufer an das Rückfrage-Gespräch übergeben
+        function heldForConnect() {
+            var established = calls.filter(function (c) {
+                return c.established;
+            });
+            if (established.length < 2 || mixer) {
+                return null;
+            }
+            return established.filter(function (c) {
+                return c.held;
+            })[0] || null;
+        }
+
         return {
             start: start,
             call: call,
+            canConnect: function () {
+                return heldForConnect() !== null;
+            },
+            connect: function () {
+                var held = heldForConnect();
+                if (held) {
+                    attendedTransfer(held);
+                }
+            },
             resume: resume,
             notificationAction: notificationAction,
             applySpeaker: applySpeaker,
@@ -4037,7 +4518,7 @@
     function route() {
         var parts = window.location.hash.slice(1).split('/');
         chat.active = parts[0] === 'chat' && /^[0-9]+$/.test(parts[1] || '') ? Number(parts[1]) : null;
-        show(parts[0] || 'team');
+        show(parts[0] || startView);
     }
     window.addEventListener('hashchange', route);
 

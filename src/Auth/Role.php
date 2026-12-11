@@ -34,4 +34,16 @@ enum Role: string
             self::Reception, self::User => false,
         };
     }
+
+    /**
+     * Darf die Empfangsansicht im Webclient nutzen: Vermittlung mit allen
+     * Nebenstellen, Weiterverbinden, Parken und Weckrufe.
+     */
+    public function canUseReception(): bool
+    {
+        return match ($this) {
+            self::Reception, self::SystemAdmin, self::TelephonyAdmin => true,
+            self::Supervisor, self::User => false,
+        };
+    }
 }
