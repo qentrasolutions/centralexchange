@@ -57,6 +57,7 @@ final class AdminNavigation
             '/settings/branding' => 'Logo und Kopfleiste',
             '/settings/colors' => 'Farben',
             '/settings/feature-codes' => 'Funktionscodes',
+            '/settings/wakeup' => 'Weckrufe',
             '/settings/codecs' => 'Codecs',
             '/settings/network' => 'Netzwerk und Server-Firewall',
             '/settings/firewall-check' => 'Firewall-Prüfung',
