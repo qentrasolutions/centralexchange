@@ -157,29 +157,90 @@ final class AsteriskEngine implements PbxEngine
                 'longest_wait' => 0,
                 'completed' => 0,
                 'abandoned' => 0,
+                'holdtime' => 0,
+                'talktime' => 0,
                 'agents' => [],
+                'callers' => [],
             ];
             switch ($item['Event'] ?? '') {
                 case 'QueueParams':
                     $queues[$queue]['waiting'] = (int) ($item['Calls'] ?? 0);
                     $queues[$queue]['completed'] = (int) ($item['Completed'] ?? 0);
                     $queues[$queue]['abandoned'] = (int) ($item['Abandoned'] ?? 0);
+                    $queues[$queue]['holdtime'] = (int) ($item['Holdtime'] ?? 0);
+                    $queues[$queue]['talktime'] = (int) ($item['TalkTime'] ?? 0);
                     break;
                 case 'QueueMember':
                     $queues[$queue]['agents'][] = [
                         'name' => (string) ($item['Name'] ?? $item['Location'] ?? ''),
+                        'interface' => (string) ($item['Location'] ?? $item['Interface'] ?? ''),
                         'status' => (string) ($item['Status'] ?? ''),
                         'paused' => ($item['Paused'] ?? '0') === '1',
                         'calls' => (int) ($item['CallsTaken'] ?? 0),
+                        'in_call' => ($item['InCall'] ?? '0') === '1',
+                        'last_call' => (int) ($item['LastCall'] ?? 0),
+                        'dynamic' => ($item['Membership'] ?? '') === 'dynamic',
                     ];
                     break;
                 case 'QueueEntry':
-                    $queues[$queue]['longest_wait'] = max($queues[$queue]['longest_wait'], (int) ($item['Wait'] ?? 0));
+                    $wait = (int) ($item['Wait'] ?? 0);
+                    $queues[$queue]['longest_wait'] = max($queues[$queue]['longest_wait'], $wait);
+                    $number = (string) ($item['CallerIDNum'] ?? '');
+                    $name = (string) ($item['CallerIDName'] ?? '');
+                    $queues[$queue]['callers'][] = [
+                        'position' => (int) ($item['Position'] ?? 0),
+                        'number' => $number === '<unknown>' ? '' : $number,
+                        'name' => $name === '<unknown>' ? '' : $name,
+                        'wait' => $wait,
+                        'channel' => (string) ($item['Channel'] ?? ''),
+                    ];
                     break;
             }
         }
+        foreach ($queues as &$state) {
+            usort($state['callers'], static fn (array $a, array $b): int => $a['position'] <=> $b['position']);
+        }
+        unset($state);
 
         return $queues;
+    }
+
+    public function queuePause(string $queue, string $interface, bool $paused, string $reason = ''): void
+    {
+        $fields = ['Interface' => $interface, 'Paused' => $paused ? 'true' : 'false'];
+        if ($queue !== '') {
+            $fields['Queue'] = $queue;
+        }
+        if ($reason !== '') {
+            $fields['Reason'] = $reason;
+        }
+        $this->expectSuccess('QueuePause', $fields);
+    }
+
+    public function hangupChannels(string $prefix): int
+    {
+        if ($prefix === '') {
+            return 0;
+        }
+        try {
+            $this->ami->connect();
+            $items = $this->ami->listAction('CoreShowChannels');
+        } catch (Throwable) {
+            return 0;
+        }
+        $count = 0;
+        foreach ($items as $item) {
+            $channel = (string) ($item['Channel'] ?? '');
+            if (($item['Event'] ?? '') !== 'CoreShowChannel' || !str_starts_with($channel, $prefix)) {
+                continue;
+            }
+            $response = $this->ami->action('Hangup', ['Channel' => $channel]);
+            if (($response['Response'] ?? '') === 'Success') {
+                $count++;
+            }
+        }
+
+        return $count;
     }
 
     public function databaseGet(string $family, string $key): ?string

@@ -36,7 +36,14 @@ final class AsteriskConfigurator
         private readonly string $mailCommand = '',
         private readonly string $faxSpoolDirectory = FaxGenerator::DEFAULT_SPOOL_DIR,
         private readonly string $emergencySpool = '',
+        private readonly string $callbackSpoolDirectory = QueueCallbackGenerator::DEFAULT_SPOOL_DIR,
     ) {
+    }
+
+    /** Rückruf-Anforderungen und Ergebnisse zwischen Asterisk und TX9 */
+    public function callbackSpoolDirectory(): string
+    {
+        return $this->callbackSpoolDirectory;
     }
 
     /** Ein- und Ausgang der Faxe zwischen Asterisk und TX9 */
@@ -240,6 +247,7 @@ final class AsteriskConfigurator
         $settings['recordings_dir'] = $this->recordingsDirectory;
         $settings['prompt_inbox_dir'] = $this->promptInboxDirectory;
         $settings['fax_spool_dir'] = $this->faxSpoolDirectory;
+        $settings['queue_callback_dir'] = $this->callbackSpoolDirectory;
         // Sprachnachrichten per E-Mail nur mit eingerichtetem Versand (Einstellungen > E-Mail)
         try {
             $mail = MailSettings::fromSettings($settings);
@@ -276,6 +284,7 @@ final class AsteriskConfigurator
             $this->writeAtomic($this->directory . '/' . $name, $content);
         }
         $this->writeSounds($sounds);
+        $this->writeCallbackOffers();
 
         try {
             $this->engine->reload();
@@ -361,6 +370,43 @@ final class AsteriskConfigurator
                 @rmdir("{$dir}/{$entry}");
             } else {
                 @unlink("{$dir}/{$entry}");
+            }
+        }
+    }
+
+    /** Systemansagen von Asterisk (Debian/Ubuntu-Paket, Installation aus dem Quellcode) */
+    public const SYSTEM_SOUND_DIRS = ['/usr/share/asterisk/sounds', '/var/lib/asterisk/sounds'];
+
+    /**
+     * Rückruf-Angebot ohne eigene Ansage: aus Systemansagen zusammensetzen. Fehlt ein Teil,
+     * bleibt die Schlange ohne gesprochenes Angebot (die Taste wirkt trotzdem); das
+     * Ereignisprotokoll sagt Bescheid.
+     */
+    private function writeCallbackOffers(): void
+    {
+        $keys = $this->pdo->query(
+            'SELECT DISTINCT callback_key FROM queues WHERE callback_enabled = 1 AND callback_prompt_id IS NULL',
+        )->fetchAll(PDO::FETCH_COLUMN);
+        if ($keys === []) {
+            return;
+        }
+        $language = ConfigGenerator::promptLanguage($this->settings->all());
+        foreach ($keys as $key) {
+            $key = QueueCallbackGenerator::key(['callback_key' => (string) $key]);
+            $built = QueueCallbackGenerator::buildOfferSound(
+                self::SYSTEM_SOUND_DIRS,
+                $language,
+                $key,
+                $this->soundsDirectory,
+            );
+            if (!$built) {
+                $this->events->record(
+                    Severity::Warning,
+                    'Asterisk',
+                    'TX9-4010',
+                    "Rückruf-Angebot für Taste {$key} fehlt: Systemansagen nicht gefunden. "
+                        . 'Bitte unter Warteschlangen eine eigene Ansage auswählen.',
+                );
             }
         }
     }

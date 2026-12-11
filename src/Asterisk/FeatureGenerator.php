@@ -37,6 +37,8 @@ final class FeatureGenerator
 
     private readonly FeatureCodes $codes;
 
+    private ?QueueCallbackGenerator $callbacks = null;
+
     /**
      * @param array<int, array<string, mixed>> $extensionsById nur aktive Nebenstellen
      * @param array<string, string> $settings
@@ -63,6 +65,12 @@ final class FeatureGenerator
     }
 
     // ------------------------------------------------------------- Hilfen
+
+    /** Rückruf statt Warten (Warteschlangen) */
+    public function callbacks(): QueueCallbackGenerator
+    {
+        return $this->callbacks ??= new QueueCallbackGenerator($this, $this->settings);
+    }
 
     /**
      * @return list<string>
@@ -442,6 +450,7 @@ final class FeatureGenerator
         foreach ($this->data->queues as $queue) {
             $out .= $this->queueContext($queue);
         }
+        $out .= $this->callbacks()->contexts($this->data->queues);
         foreach ($this->data->ivrs as $ivr) {
             $out .= $this->ivr($ivr);
         }
@@ -798,7 +807,9 @@ final class FeatureGenerator
         if ($join !== null) {
             $out .= " same => n,Playback({$join})\n";
         }
-        $out .= " same => n,Queue(tx9-queue-{$id},t,,,{$wait})\n";
+        $out .= QueueCallbackGenerator::enabled($queue)
+            ? self::same($this->callbacks()->waitLines($queue, $wait))
+            : " same => n,Queue(tx9-queue-{$id},t,,,{$wait})\n";
         foreach ($this->destination(Destination::fromRow($queue, 'fallback')) as $line) {
             $out .= " same => n,{$line}\n";
         }
@@ -992,11 +1003,13 @@ final class FeatureGenerator
             $out .= 'announce-position=' . ((int) $queue['announce_position'] === 1 ? 'yes' : 'no') . "\n";
             $frequency = (int) $queue['announce_position'] === 1 ? max(15, (int) $queue['announce_frequency']) : 0;
             $out .= 'announce-frequency=' . $frequency . "\n";
-            $out .= "announce-holdtime=no\n";
+            $out .= 'announce-holdtime=' . ((int) ($queue['announce_holdtime'] ?? 0) === 1 ? 'yes' : 'no') . "\n";
             $periodic = $this->soundPath(
                 ($queue['periodic_prompt_id'] ?? null) === null ? null : (int) $queue['periodic_prompt_id'],
             );
-            if ($periodic !== null) {
+            if (QueueCallbackGenerator::enabled($queue)) {
+                $out .= $this->callbacks()->queuesConfLines($queue, $periodic);
+            } elseif ($periodic !== null) {
                 $out .= "periodic-announce={$periodic}\n";
                 $out .= 'periodic-announce-frequency=' . max(15, (int) ($queue['periodic_seconds'] ?? 60)) . "\n";
             }

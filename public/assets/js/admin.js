@@ -2072,3 +2072,47 @@
         updateToolbar();
     });
 }());
+
+/*
+ * Live-Ansicht der Warteschlangen: Inhalt alle 3 Sekunden als fertiges HTML
+ * nachladen (Werte dort serverseitig escaped). Pausiert, solange der Tab
+ * verdeckt ist oder ein Knopf darin den Fokus hat.
+ */
+(function () {
+    'use strict';
+
+    var box = document.querySelector('[data-queue-live]');
+    if (!box) {
+        return;
+    }
+    document.querySelectorAll('select[data-autosubmit]').forEach(function (select) {
+        select.addEventListener('change', function () {
+            select.form.submit();
+        });
+    });
+    var url = box.getAttribute('data-queue-live');
+    var last = '';
+
+    function poll() {
+        if (document.hidden || box.contains(document.activeElement)) {
+            return;
+        }
+        fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then(function (response) {
+                if (response.status === 401) {
+                    window.location.href = '/login';
+                    return null;
+                }
+                return response.ok ? response.json() : null;
+            })
+            .then(function (data) {
+                if (data && typeof data.html === 'string' && data.html !== last) {
+                    box.innerHTML = data.html;
+                    last = data.html;
+                }
+            })
+            .catch(function () { /* nächster Versuch beim nächsten Intervall */ });
+    }
+
+    window.setInterval(poll, 3000);
+}());

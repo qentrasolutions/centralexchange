@@ -616,6 +616,10 @@ final class WebclientController
         );
         $stmt->execute([(int) $ext['id']]);
         $live = $this->engine->queues();
+        $open = $this->pdo->query(
+            "SELECT queue_id, COUNT(*) FROM queue_callbacks WHERE status IN ('waiting', 'queued', 'calling', 'retry')"
+            . ' GROUP BY queue_id',
+        )->fetchAll(\PDO::FETCH_KEY_PAIR);
         $queues = [];
         foreach ($stmt->fetchAll() as $row) {
             $state = $live['tx9-queue-' . (int) $row['id']] ?? null;
@@ -635,6 +639,18 @@ final class WebclientController
                 'waiting' => (int) ($state['waiting'] ?? 0),
                 'longest_wait' => (int) ($state['longest_wait'] ?? 0),
                 'agents' => count($state['agents'] ?? []),
+                'free' => count(array_filter(
+                    $state['agents'] ?? [],
+                    static fn (array $a): bool => $a['status'] === '1' && !$a['paused'],
+                )),
+                'callbacks' => (int) ($open[(int) $row['id']] ?? 0),
+                'callers' => array_map(static fn (array $c): array => [
+                    'position' => $c['position'],
+                    'number' => preg_match('#^Local/\d+-\d+-(\d+)@tx9-qcb-wait-#', $c['channel'], $m) === 1
+                        ? $m[1] : $c['number'],
+                    'callback' => str_contains($c['channel'], '@tx9-qcb-wait-'),
+                    'wait' => $c['wait'],
+                ], $state['callers'] ?? []),
             ];
         }
 
@@ -669,6 +685,41 @@ final class WebclientController
             $login ? 'webclient.queue_login' : 'webclient.queue_logout',
             'queue',
             (string) $queue['id'],
+            ['extension' => $number],
+            $request->clientIp(),
+        );
+
+        return self::json(['ok' => true]);
+    }
+
+    /** Eigene Pause in einer Warteschlange (keine Anrufe, bleibt angemeldet). */
+    public function queuePause(Request $request, User $user): Response
+    {
+        $ext = $this->extension($user);
+        $stmt = $this->pdo->prepare('SELECT id FROM queues WHERE id = ?');
+        $stmt->execute([(int) $request->input('queue_id')]);
+        $queueId = $stmt->fetchColumn();
+        if ($ext === null || $queueId === false) {
+            return self::error(t('Warteschlange nicht gefunden.'), 404);
+        }
+        $number = (string) $ext['number'];
+        $paused = $request->input('paused') === '1';
+        try {
+            $this->engine->queuePause(
+                'tx9-queue-' . (int) $queueId,
+                "Local/{$number}@tx9-agent/n",
+                $paused,
+                $paused ? t('Pause') : '',
+            );
+        } catch (RuntimeException $e) {
+            return self::error($e->getMessage(), 502);
+        }
+        $this->audit->log(
+            $user->id,
+            $user->username,
+            $paused ? 'webclient.queue_pause' : 'webclient.queue_unpause',
+            'queue',
+            (string) $queueId,
             ['extension' => $number],
             $request->clientIp(),
         );

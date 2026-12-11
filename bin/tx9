@@ -39,6 +39,10 @@ declare(strict_types=1);
  *                                       (Aufruf durch den Mailserver, Empfänger <nummer>@<domain>)
  *   bin/tx9 fax:send <box-id> <nummer> <pdf>...
  *                                       Fax von der Kommandozeile in die Warteschlange stellen
+ *   bin/tx9 queue:callbacks [--seconds=57] [--once]
+ *                                       Rückrufe aus Warteschlangen: Anforderungen übernehmen,
+ *                                       Platzhalter einreihen, Ergebnisse und Wiederholungen
+ *                                       (minütlich per Cron, prüft alle 2 Sekunden)
  *   bin/tx9 import:3cx <datei.zip>       3CX-Sicherung (v18) einlesen; Vorschau und Übernahme
  *                                       danach im Webinterface unter Backup > Aus 3CX übernehmen
  */
@@ -292,6 +296,63 @@ switch ($command) {
         } while (true);
         exit(0);
 
+    case 'queue:callbacks':
+        try {
+            $pdo->query('SELECT 1 FROM queue_callbacks LIMIT 1');
+        } catch (PDOException) {
+            exit(0); // Schema noch nicht aktuell
+        }
+        $store = new \Tx9\Settings\SettingsRepository($pdo);
+        $translator = new \Tx9\I18n\Translator($root . '/lang');
+        $translator->setLocale($store->get('default_language', 'de'));
+        \Tx9\I18n\Translator::setCurrent($translator);
+        $callbacks = new \Tx9\Telephony\QueueCallbacks(
+            $pdo,
+            AsteriskFactory::engine($config),
+            AsteriskFactory::callbackSpool($config),
+        );
+        // Nur ein Lauf gleichzeitig: der Nachfolger aus dem nächsten Cron-Lauf wartet kurz
+        $varDir = (string) ($config['var_dir'] ?? $root . '/var');
+        $lock = is_dir($varDir) ? fopen($varDir . '/queue-callbacks.lock', 'c') : false;
+        $deadline = microtime(true) + 10;
+        while ($lock !== false && !flock($lock, LOCK_EX | LOCK_NB)) {
+            if (microtime(true) > $deadline) {
+                exit(0);
+            }
+            usleep(200_000);
+        }
+        $seconds = 57;
+        foreach ($argv as $arg) {
+            if (str_starts_with($arg, '--seconds=')) {
+                $seconds = max(1, (int) substr($arg, 10));
+            }
+        }
+        $once = in_array('--once', $argv, true);
+        $end = microtime(true) + $seconds;
+        do {
+            try {
+                $result = $callbacks->run();
+                if (array_sum($result) > 0) {
+                    printf(
+                        "%s Rückruf: %d angefordert, %d eingereiht, %d verbunden, %d zur Wiederholung, %d nicht erreicht.\n",
+                        date('Y-m-d H:i:s'),
+                        $result['imported'],
+                        $result['started'],
+                        $result['done'],
+                        $result['retry'],
+                        $result['failed'],
+                    );
+                }
+            } catch (Throwable $e) {
+                fwrite(STDERR, date('Y-m-d H:i:s') . ' Rückruf: ' . $e->getMessage() . "\n");
+            }
+            if ($once || microtime(true) + 2 >= $end) {
+                break; // der nächste Cron-Lauf übernimmt
+            }
+            sleep(2);
+        } while (true);
+        exit(0);
+
     case 'fax:run':
     case 'fax:mail':
     case 'fax:send':
@@ -519,6 +580,6 @@ switch ($command) {
             . " user:create <benutzername> <email> [rolle], backup:worker, backup:create [--no-upload],"
             . " backup:restore <archiv> [--yes], backup:list, mail:run, mail:test <adresse>,"
             . " mesh:run [--once], mesh:status, fax:run, fax:mail [empfänger], fax:send <box-id> <nummer> <pdf>...,"
-            . " import:3cx <datei>\n";
+            . " queue:callbacks [--once], import:3cx <datei>\n";
         exit($command === 'help' ? 0 : 1);
 }

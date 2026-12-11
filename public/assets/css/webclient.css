@@ -661,3 +661,12 @@ body[data-view="chat"] .wc-view { padding: 0; overflow: hidden; display: flex; }
     .wc-qr svg { width: 180px; height: 180px; }
     .wc-qr__body { gap: .75rem; }
 }
+
+/* Warteschlangen: Wartende unter der Schlange, Knöpfe nebeneinander */
+.wc-queue__actions { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.wc-queue__callers { margin: .35rem 0 0; padding-left: 1.2rem; font-size: .85rem; }
+.wc-queue__callers li { display: flex; gap: .5rem; align-items: baseline; padding: .1rem 0; border: 0; }
+@media (max-width: 600px) {
+    .wc-queues > li { flex-wrap: wrap; }
+    .wc-queue__actions { width: 100%; justify-content: flex-start; padding-left: 1.4rem; }
+}

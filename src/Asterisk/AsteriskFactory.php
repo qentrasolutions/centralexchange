@@ -57,7 +57,18 @@ final class AsteriskFactory
             self::mailCommand($config),
             self::faxSpool($config),
             self::mailSpool($config),
+            self::callbackSpool($config),
         );
+    }
+
+    /**
+     * Austausch mit Asterisk für Rückrufe aus Warteschlangen: Anforderungen und Ergebnisse.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function callbackSpool(array $config): string
+    {
+        return (string) ($config['queue_callbacks']['spool_dir'] ?? QueueCallbackGenerator::DEFAULT_SPOOL_DIR);
     }
 
     /** Faxarchiv: empfangene und gesendete Faxe als PDF */
