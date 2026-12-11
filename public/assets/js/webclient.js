@@ -2203,6 +2203,11 @@
                 h('h2', { text: t('Umleitungen für Nebenstelle {number}', { number: state.boot.extension.number }) }), form));            root.appendChild(followMeCard());
             root.appendChild(notificationsCard());
             root.appendChild(mobileCard());
+        } else {
+            // Ohne Nebenstelle keine Umleitungen und keine E-Mail-Benachrichtigungen; sagen, warum
+            root.appendChild(h('div', { class: 'wc-card', 'data-notifications-card': '' },
+                h('h2', { text: t('E-Mail-Benachrichtigungen') }),
+                h('p', { class: 'wc-hint', text: t('Diesem Konto ist keine Nebenstelle zugeordnet.') })));
         }
 
         var device = h('select', { onchange: function () {
@@ -2314,10 +2319,15 @@
 
     // E-Mail-Benachrichtigungen: Sprachnachrichten als Anhang, verpasste Anrufe
     function notificationsCard() {
-        var n = state.boot.extension.notifications;
+        var n = state.boot.extension.notifications || { reason: 'smtp' };
         var card = h('div', { class: 'wc-card', 'data-notifications-card': '' }, h('h2', { text: t('E-Mail-Benachrichtigungen') }));
         if (!n.voicemail_available && !n.missed_available) {
-            card.appendChild(h('p', { class: 'wc-hint', text: t('Der E-Mail-Versand ist auf dieser Anlage nicht eingerichtet. Bitte wenden Sie sich an Ihren Administrator.') }));
+            var reason = n.reason === 'disabled'
+                ? t('Der Administrator hat Sprachnachrichten und verpasste Anrufe per E-Mail unter Einstellungen > E-Mail abgeschaltet.')
+                : n.mailbox === false && n.reason !== 'smtp'
+                    ? t('Für diese Nebenstelle ist keine Mailbox eingerichtet.')
+                    : t('Der E-Mail-Versand ist auf dieser Anlage noch nicht eingerichtet. Der Administrator richtet ihn im Admin-Webinterface unter Einstellungen > E-Mail ein (SMTP-Server und Absender).');
+            card.appendChild(h('p', { class: 'wc-hint', 'data-notifications-reason': n.reason || '', text: reason }));
             return card;
         }
         if (!n.email) {
@@ -2345,6 +2355,9 @@
             form.appendChild(h('p', { class: 'wc-hint', text: t('Jede neue Sprachnachricht kommt als Audiodatei (WAV) im Anhang.') }));
             form.appendChild(h('label', { class: 'wc-switch' }, remove, h('span', { text: t('Nach dem Versand aus der Mailbox löschen') })));
             form.appendChild(h('p', { class: 'wc-hint', text: t('Die Nachricht ist dann nur noch in der E-Mail, nicht mehr am Telefon oder im Webclient.') }));
+        }
+        if (!n.voicemail_available && !n.mailbox) {
+            form.appendChild(h('p', { class: 'wc-hint', text: t('Für diese Nebenstelle ist keine Mailbox eingerichtet.') }));
         }
         if (n.missed_available) {
             form.appendChild(h('label', { class: 'wc-switch' }, missed, h('span', { text: t('Verpasste Anrufe per E-Mail melden') })));

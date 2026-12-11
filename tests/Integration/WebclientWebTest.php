@@ -449,12 +449,14 @@ final class WebclientWebTest extends DatabaseTestCase
         // Ohne eingerichteten E-Mail-Versand gibt es nichts einzuschalten
         $boot = $this->json($this->get('/app/api/bootstrap'));
         self::assertFalse($boot['extension']['notifications']['voicemail_available']);
+        self::assertSame('smtp', $boot['extension']['notifications']['reason']);
 
         foreach (['mail_enabled' => '1', 'mail_host' => 'smtp.example.at', 'mail_from' => 'pbx@example.at'] as $name => $value) {
             $this->pdo()->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([$value, $name]);
         }
         $n = $this->json($this->get('/app/api/bootstrap'))['extension']['notifications'];
         self::assertTrue($n['voicemail_available']);
+        self::assertSame('', $n['reason']);
         self::assertTrue($n['voicemail_email'], 'Bestehende Nebenstellen bleiben eingeschaltet');
         self::assertFalse($n['voicemail_email_delete']);
         self::assertSame('anna@example.at', $n['email']);

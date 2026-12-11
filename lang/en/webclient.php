@@ -253,10 +253,12 @@ return [
 
     // E-Mail-Benachrichtigungen (Sprachnachrichten, verpasste Anrufe)
     'E-Mail-Benachrichtigungen' => 'Email notifications',
-    'Der E-Mail-Versand ist auf dieser Anlage nicht eingerichtet. Bitte wenden Sie sich an Ihren Administrator.'
-        => 'Sending email is not set up on this system. Please contact your administrator.',
     'Für Ihre Nebenstelle ist keine E-Mail-Adresse hinterlegt. Bitte wenden Sie sich an Ihren Administrator.'
         => 'There is no email address for your extension. Please contact your administrator.',
+    'Der Administrator hat Sprachnachrichten und verpasste Anrufe per E-Mail unter Einstellungen > E-Mail abgeschaltet.'
+        => 'Your administrator has turned off voicemails and missed calls by email under Settings > Email.',
+    'Der E-Mail-Versand ist auf dieser Anlage noch nicht eingerichtet. Der Administrator richtet ihn im Admin-Webinterface unter Einstellungen > E-Mail ein (SMTP-Server und Absender).'
+        => 'Sending email is not set up on this system yet. Your administrator sets it up in the admin interface under Settings > Email (SMTP server and sender).',
     'Die E-Mails gehen an {email}.' => 'Emails are sent to {email}.',
     'Sprachnachrichten per E-Mail zusenden' => 'Send voicemails by email',
     'Jede neue Sprachnachricht kommt als Audiodatei (WAV) im Anhang.' => 'Each new voicemail arrives as an audio file (WAV) attachment.',
