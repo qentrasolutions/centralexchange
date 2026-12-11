@@ -44,6 +44,17 @@ final class ReceptionTest extends TestCase
         self::assertNull($s->promptId);
     }
 
+    public function testCronRunnerState(): void
+    {
+        $now = (int) strtotime('2026-12-11 12:00:00 UTC');
+        self::assertSame('never', WakeupSettings::runner([], $now)['state']);
+        self::assertSame('ok', WakeupSettings::runner(['wakeup_last_run' => '2026-12-11 11:59:00'], $now)['state']);
+        self::assertSame('stale', WakeupSettings::runner(['wakeup_last_run' => '2026-12-11 11:55:00'], $now)['state']);
+        self::assertStringContainsString('bin/tx9 wakeup:run', WakeupSettings::CRON_LINE);
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/deploy/cron/tx9-telephony.template');
+        self::assertStringContainsString('bin/tx9 wakeup:run', $template);
+    }
+
     public function testDialplanUsesOwnPromptAndIgnoresDoNotDisturb(): void
     {
         $data = new PbxData(prompts: [5 => ['id' => 5, 'name' => 'Weckruf', 'kind' => 'prompt']]);

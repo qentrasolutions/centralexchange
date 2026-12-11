@@ -51,7 +51,8 @@ final class ReceptionController
         if (($denied = $this->deny($user)) !== null) {
             return $denied;
         }
-        $settings = WakeupSettings::fromSettings($this->settings->all());
+        $all = $this->settings->all();
+        $settings = WakeupSettings::fromSettings($all);
         $now = $this->now();
 
         return self::json([
@@ -61,6 +62,7 @@ final class ReceptionController
                 'snooze_minutes' => $settings->snoozeMinutes,
                 'attempts' => $settings->attempts,
                 'repeats' => WakeupCalls::repeatLabels(),
+                'runner' => WakeupSettings::runner($all, $now->getTimestamp())['state'],
             ],
             'now' => $now->format('Y-m-d\TH:i'),
         ]);

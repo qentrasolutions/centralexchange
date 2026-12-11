@@ -98,7 +98,8 @@ final class ReceptionWebTest extends DatabaseTestCase
         $boot = json_decode($this->get('/app/api/bootstrap')->body, true);
         self::assertTrue($boot['user']['reception']);
         self::assertSame('**', $boot['extension']['pickup_code']);
-        self::assertSame(200, $this->get('/app/api/reception')->status);
+        $state = json_decode($this->get('/app/api/reception')->body, true);
+        self::assertSame('never', $state['wakeup']['runner']);
     }
 
     public function testSwitchboardTransfersParksAndHangsUpOwnCallsOnly(): void
@@ -230,7 +231,13 @@ final class ReceptionWebTest extends DatabaseTestCase
     public function testSettingsPageWritesDialplan(): void
     {
         $this->adminLogin();
-        self::assertSame(200, $this->get('/settings/wakeup')->status);
+        $page = $this->get('/settings/wakeup');
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('noch nie gelaufen', $page->body);
+        self::assertStringContainsString('wakeup:run &gt;&gt;/var/log/tx9-telephony.log', $page->body);
+        $this->pdo()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')
+            ->execute(['wakeup_last_run', gmdate('Y-m-d H:i:s')]);
+        self::assertStringNotContainsString('Der Dienst läuft nicht', $this->get('/settings/wakeup')->body);
         self::assertSame(422, $this->post('/settings/wakeup', [
             'attempts' => '0', 'retry_minutes' => '5', 'snooze_minutes' => '10', 'ring_seconds' => '45',
         ])->status);

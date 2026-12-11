@@ -30,6 +30,37 @@ final class WakeupSettings
 
     public const PREFIX = 'wakeup_';
 
+    /** Letzter Lauf von bin/tx9 wakeup:run (UTC), gesetzt vom Cron-Job. */
+    public const LAST_RUN = 'wakeup_last_run';
+
+    /** Länger ohne Lauf: der Cron-Job fehlt oder hängt. */
+    public const STALE_SECONDS = 180;
+
+    /** Zeile für /etc/cron.d/tx9-telephony, auch für den Hinweis im Webinterface. */
+    public const CRON_LINE = '* * * * * www-data /usr/bin/php /opt/tx9/bin/tx9 wakeup:run'
+        . ' >>/var/log/tx9-telephony.log 2>&1';
+
+    /**
+     * Zustand des Cron-Jobs: never (noch nie gelaufen), stale (zu lange her), ok.
+     *
+     * @param array<string, string> $settings
+     * @return array{state: string, last_run: ?string}
+     */
+    public static function runner(array $settings, ?int $now = null): array
+    {
+        $last = $settings[self::LAST_RUN] ?? '';
+        $time = $last === '' ? false : strtotime($last . ' UTC');
+        if ($time === false) {
+            return ['state' => 'never', 'last_run' => null];
+        }
+        $age = ($now ?? time()) - $time;
+
+        return [
+            'state' => $age > self::STALE_SECONDS ? 'stale' : 'ok',
+            'last_run' => gmdate(DATE_ATOM, $time),
+        ];
+    }
+
     private function __construct(
         public readonly int $attempts,
         public readonly int $retryMinutes,

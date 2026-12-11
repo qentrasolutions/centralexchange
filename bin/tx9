@@ -228,6 +228,8 @@ switch ($command) {
             new DateTimeImmutable('now', \Tx9\Backup\Schedule::serverTimezone()),
             \Tx9\Reception\WakeupSettings::fromSettings($store->all()),
         );
+        // Für den Hinweis im Webinterface: läuft der Cron-Job?
+        $store->set(\Tx9\Reception\WakeupSettings::LAST_RUN, gmdate('Y-m-d H:i:s'));
         if (array_sum($stats) > 0) {
             echo date('c') . ' Weckrufe: ' . json_encode($stats) . "\n";
         }

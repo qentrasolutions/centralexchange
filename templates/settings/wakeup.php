@@ -9,6 +9,8 @@
  * @var array<int, string> $prompts
  * @var bool $canEdit
  * @var int $pending
+ * @var array{state: string, last_run: ?string} $runner
+ * @var string $cronLine
  * @var string|null $error
  * @var string|null $notice
  * @var callable(): string $csrfToken
@@ -23,6 +25,35 @@
 <?php if ($error !== null) : ?>
     <p class="alert alert--error" role="alert"><?= e($error) ?></p>
 <?php endif; ?>
+
+<section class="card">
+    <div class="card__head">
+        <h2><?= e(t('Dienst für Weckrufe')) ?></h2>
+        <span class="pill pill--<?= $runner['state'] === 'ok' ? 'ok' : 'error' ?>">
+            <?= e(match ($runner['state']) {
+                'ok' => t('läuft'),
+                'stale' => t('steht'),
+                default => t('noch nie gelaufen'),
+            }) ?>
+        </span>
+    </div>
+    <?php if ($runner['last_run'] !== null) : ?>
+        <p><?= e(t('Zuletzt gelaufen: {time}', [
+            'time' => (new DateTimeImmutable($runner['last_run']))
+                ->setTimezone(\Tx9\Backup\Schedule::serverTimezone())->format('d.m.Y H:i:s'),
+        ])) ?></p>
+    <?php endif; ?>
+    <p class="muted">
+        <?= e(t('Weckrufe ruft der Befehl bin/tx9 wakeup:run an, den der Cron-Dienst jede Minute startet. install.sh richtet ihn in /etc/cron.d/tx9-telephony ein, auch beim Update. Läuft er nicht, klingelt kein Weckruf, und der Empfang sieht einen roten Hinweis.')) ?>
+    </p>
+    <?php if ($runner['state'] !== 'ok') : ?>
+        <div class="alert alert--error" role="alert">
+            <p><?= e(t('Der Dienst läuft nicht. Auf dem Server als root einmal install.sh aus dem aktuellen Stand ausführen oder diese Zeile in /etc/cron.d/tx9-telephony ergänzen (Benutzer und Pfad anpassen):')) ?></p>
+            <pre><code><?= e($cronLine) ?></code></pre>
+            <p><?= e(t('Zum Prüfen: sudo -u www-data php /opt/tx9/bin/tx9 wakeup:run, danach diese Seite neu laden. Protokoll: /var/log/tx9-telephony.log')) ?></p>
+        </div>
+    <?php endif; ?>
+</section>
 
 <form method="post" action="/settings/wakeup" class="form">
     <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">

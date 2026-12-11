@@ -86,4 +86,27 @@ return [
         => 'The extension rings on all devices. Key 1 confirms, key 2 snoozes for {minutes} minutes. Without '
         . 'confirmation it is repeated, after that the wake-up call is marked red here.',
     'Weckruf gestellt: {when}.' => 'Wake-up call set: {when}.',
+    'Dienst für Weckrufe' => 'Wake-up call service',
+    'läuft' => 'running',
+    'steht' => 'stopped',
+    'noch nie gelaufen' => 'never ran',
+    'Zuletzt gelaufen: {time}' => 'Last run: {time}',
+    'Weckrufe ruft der Befehl bin/tx9 wakeup:run an, den der Cron-Dienst jede Minute startet. install.sh richtet '
+        . 'ihn in /etc/cron.d/tx9-telephony ein, auch beim Update. Läuft er nicht, klingelt kein Weckruf, und der '
+        . 'Empfang sieht einen roten Hinweis.'
+        => 'Wake-up calls are placed by the command bin/tx9 wakeup:run, which cron starts every minute. install.sh '
+        . 'sets it up in /etc/cron.d/tx9-telephony, also on updates. If it does not run, no wake-up call rings and '
+        . 'reception sees a red notice.',
+    'Der Dienst läuft nicht. Auf dem Server als root einmal install.sh aus dem aktuellen Stand ausführen oder diese '
+        . 'Zeile in /etc/cron.d/tx9-telephony ergänzen (Benutzer und Pfad anpassen):'
+        => 'The service is not running. On the server, run install.sh from the current version once as root, or add '
+        . 'this line to /etc/cron.d/tx9-telephony (adjust user and path):',
+    'Zum Prüfen: sudo -u www-data php /opt/tx9/bin/tx9 wakeup:run, danach diese Seite neu laden. Protokoll: '
+        . '/var/log/tx9-telephony.log'
+        => 'To check: sudo -u www-data php /opt/tx9/bin/tx9 wakeup:run, then reload this page. Log: '
+        . '/var/log/tx9-telephony.log',
+    'Der Dienst für Weckrufe läuft nicht. Gestellte Weckrufe klingeln erst, wenn ein Administrator ihn einrichtet '
+        . '(Einstellungen > Weckrufe).'
+        => 'The wake-up call service is not running. Wake-up calls only ring once an administrator sets it up '
+        . '(Settings > Wake-up calls).',
 ];

@@ -342,6 +342,15 @@ Mehrere TX9-Anlagen arbeiten als Verbund (Lastenheft M-KNO, Ausfallsicherheit B-
 
 Grenzen: Gruppen, Nebenstellen und Trunks bleiben je Knoten. Als Zeitpunkt einer Änderung gilt der Moment, in dem der Dienst sie bemerkt. Linphone wählt ausgehend über das Standardkonto. Die Knoten brauchen verschiedene IP-Adressen und Uhren, die höchstens 5 Minuten auseinanderliegen.
 
+## Empfang und Weckrufe
+
+Ansicht **Empfang** im Webclient (Rolle „Empfang / Vermittlung“, dazu System- und Telefonie-Admins): Vermittlungsplatz mit allen Nebenstellen, Durchstellen, Rückfrage, Parken und Heranholen per Klick sowie Weckrufe. Anleitung und Ablauf in [docs/empfang-weckrufe.md](docs/empfang-weckrufe.md).
+
+| Teil | Umsetzung |
+| --- | --- |
+| Dienst | `bin/tx9 wakeup:run` startet minütlich per Cron (`/etc/cron.d/tx9-telephony`), ruft fällige Weckrufe an und wertet Bestätigung (Taste 1), Schlummern (Taste 2) und Wiederholungen aus; Protokoll `/var/log/tx9-telephony.log`. `install.sh` richtet den Job ein, auch beim Update. Von Hand: `* * * * * www-data /usr/bin/php /opt/tx9/bin/tx9 wakeup:run >>/var/log/tx9-telephony.log 2>&1` |
+| Prüfen | **Einstellungen > Weckrufe** zeigt, ob der Dienst läuft und wann zuletzt. Steht er länger als 3 Minuten, sieht auch der Empfang einen roten Hinweis. |
+
 ## Backup und Wiederherstellung
 
 Unter **Backup und Wiederherstellung** (nur Systemadministratoren) wird die ganze Anlage als ein Archiv gesichert, heruntergeladen, auf einen anderen Server übertragen und wieder eingespielt.

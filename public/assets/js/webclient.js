@@ -1589,7 +1589,7 @@
 
     function renderRxWakeups() {
         var list = rx.data ? rx.data.wakeups : null;
-        var sig = JSON.stringify(list);
+        var sig = JSON.stringify([list, rx.data && rx.data.wakeup.runner]);
         if (sig === rx.els.wakeupSig) {
             return;
         }
@@ -1598,6 +1598,9 @@
         body.textContent = '';
         if (!list) {
             return;
+        }
+        if (rx.data.wakeup.runner !== 'ok') {
+            body.appendChild(h('p', { class: 'wc-banner wc-banner--error', role: 'alert', text: t('Der Dienst für Weckrufe läuft nicht. Gestellte Weckrufe klingeln erst, wenn ein Administrator ihn einrichtet (Einstellungen > Weckrufe).') }));
         }
         if (list.length === 0) {
             body.appendChild(h('p', { class: 'wc-rx-side__empty', text: t('Keine Weckrufe. Eine Nebenstelle anklicken oder „Weckruf stellen“.') }));

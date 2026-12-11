@@ -42,7 +42,8 @@ final class WakeupSettingsController
         ?array $input = null,
         int $status = 200,
     ): Response {
-        $current = WakeupSettings::fromSettings($this->settings->all())->toArray();
+        $all = $this->settings->all();
+        $current = WakeupSettings::fromSettings($all)->toArray();
         $prompts = $this->pdo->query("SELECT id, name FROM prompts WHERE kind <> 'moh' ORDER BY name")
             ->fetchAll(PDO::FETCH_KEY_PAIR);
 
@@ -55,6 +56,8 @@ final class WakeupSettingsController
             'canEdit' => in_array($user->role, [Role::SystemAdmin, Role::TelephonyAdmin], true),
             'error' => $error,
             'notice' => $request->query('saved') === '1' ? t('Gespeichert.') : null,
+            'runner' => WakeupSettings::runner($all),
+            'cronLine' => WakeupSettings::CRON_LINE,
             'pending' => (int) $this->pdo->query(
                 "SELECT COUNT(*) FROM wakeup_calls WHERE status IN ('scheduled', 'calling')",
             )->fetchColumn(),
