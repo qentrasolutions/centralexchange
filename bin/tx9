@@ -16,8 +16,10 @@ declare(strict_types=1);
  *   bin/tx9 backup:worker                Backup-Dienst: geplante Sicherungen und Aufträge
  *                                       aus dem Webinterface (minütlich per Cron als root)
  *   bin/tx9 backup:create [--no-upload]  Sicherung sofort erstellen und an die Ziele übertragen
- *   bin/tx9 backup:restore <archiv>      Sicherung einspielen (Passphrase: Umgebungsvariable
- *                                       TX9_BACKUP_PASSPHRASE oder Abfrage)
+ *   bin/tx9 backup:restore <archiv> [--only=database,voicemail,recordings,fax] [--yes]
+ *                                       Sicherung einspielen (Passphrase: Umgebungsvariable
+ *                                       TX9_BACKUP_PASSPHRASE oder Abfrage), danach Bericht
+ *   bin/tx9 backup:verify <archiv>       Sicherung prüfen, ohne einzuspielen (Prüfbericht)
  *   bin/tx9 backup:list                  Sicherungen auf diesem Server anzeigen
  *   bin/tx9 prompts:import               Per Telefon (*77) aufgenommene Ansagen übernehmen und
  *                                       Asterisk neu laden (minütlich per Cron)
@@ -423,10 +425,13 @@ switch ($command) {
         echo 'Verzeichnis: ' . $backup->paths->archiveDir . "\n";
         exit(0);
 
+    case 'backup:verify':
     case 'backup:restore':
+        $verifyOnly = $command === 'backup:verify';
         $file = $argv[2] ?? '';
         if ($file === '' || !is_file($file)) {
-            fwrite(STDERR, "Aufruf: bin/tx9 backup:restore <archiv>\n");
+            fwrite(STDERR, $verifyOnly ? "Aufruf: bin/tx9 backup:verify <archiv>\n"
+                : "Aufruf: bin/tx9 backup:restore <archiv> [--only=database,voicemail,recordings,fax] [--yes]\n");
             exit(1);
         }
         // Auf einem frisch installierten Server fehlt das Schema noch.
@@ -450,7 +455,33 @@ switch ($command) {
                 exit(1);
             }
         }
-        echo "Achtung: Datenbank, Voicemails und Aufzeichnungen werden durch den Stand der Sicherung ersetzt.\n"
+        if ($verifyOnly) {
+            try {
+                $report = $service->verify($file, $passphrase);
+            } catch (\RuntimeException $e) {
+                fwrite(STDERR, 'Prüfung fehlgeschlagen: ' . $e->getMessage() . "\n");
+                exit(1);
+            }
+            echo $report->toText();
+            exit($report->ok() ? 0 : 1);
+        }
+        $parts = null;
+        foreach ($argv as $arg) {
+            if (str_starts_with($arg, '--only=')) {
+                $chosen = array_filter(array_map('trim', explode(',', substr($arg, 7))));
+                $unknown = array_diff($chosen, Tx9\Backup\BackupService::RESTORE_PARTS);
+                if ($unknown !== [] || $chosen === []) {
+                    fwrite(STDERR, '--only: erlaubt sind ' . implode(', ', Tx9\Backup\BackupService::RESTORE_PARTS) . "\n");
+                    exit(1);
+                }
+                $parts = array_fill_keys(Tx9\Backup\BackupService::RESTORE_PARTS, false);
+                foreach ($chosen as $part) {
+                    $parts[$part] = true;
+                }
+            }
+        }
+        echo 'Achtung: ' . ($parts === null ? 'Datenbank, Voicemails, Aufzeichnungen und Faxe werden'
+                : implode(', ', array_keys(array_filter($parts))) . ' wird') . " durch den Stand der Sicherung ersetzt.\n"
             . "Vorher wird automatisch eine Sicherheitskopie erstellt.\n";
         if (!in_array('--yes', $argv, true) && function_exists('posix_isatty') && posix_isatty(STDIN)) {
             echo 'Fortfahren? [j/N] ';
@@ -473,10 +504,14 @@ switch ($command) {
             false,
             $name,
             $passphrase === '' ? null : $backup->secrets->seal($passphrase),
+            $parts,
         );
         $job = $backup->worker(static function (string $line): void {
             echo $line . "\n";
         })->process((array) $backup->jobs->find($id));
+        if (($job['report'] ?? null) instanceof Tx9\Backup\BackupReport) {
+            echo "\n" . $job['report']->toText();
+        }
         exit($job['status'] === 'done' ? 0 : 1);
 
     case 'import:3cx':
@@ -517,7 +552,7 @@ switch ($command) {
     default:
         echo "Befehle: migrate, key:generate, asterisk:apply [--force], asterisk:show <datei>,"
             . " user:create <benutzername> <email> [rolle], backup:worker, backup:create [--no-upload],"
-            . " backup:restore <archiv> [--yes], backup:list, mail:run, mail:test <adresse>,"
+            . " backup:restore <archiv> [--only=…] [--yes], backup:verify <archiv>, backup:list, mail:run, mail:test <adresse>,"
             . " mesh:run [--once], mesh:status, fax:run, fax:mail [empfänger], fax:send <box-id> <nummer> <pdf>...,"
             . " import:3cx <datei>\n";
         exit($command === 'help' ? 0 : 1);

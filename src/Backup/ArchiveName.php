@@ -48,24 +48,15 @@ final class ArchiveName
 
     /**
      * Welche Sicherungen über die Aufbewahrung hinausgehen: alle außer den
-     * $keep neuesten. Fremde Dateien werden nie gewählt.
+     * $keep neuesten. Fremde Dateien werden nie gewählt. Regeln je Tag, Woche
+     * und Monat: siehe Retention.
      *
      * @param list<string> $names
      * @return list<string>
      */
     public static function expired(array $names, int $keep): array
     {
-        $backups = array_values(array_filter($names, self::isBackup(...)));
-        // Ohne Namensanfang (tx9-/cenx-) enthält der Rest Datum und Uhrzeit in fester
-        // Breite: absteigend sortiert = neueste zuerst.
-        usort($backups, static fn (string $a, string $b): int => strcmp(self::sortKey($b), self::sortKey($a)));
-
-        return array_slice($backups, max(0, $keep));
-    }
-
-    private static function sortKey(string $name): string
-    {
-        return (string) preg_replace('/^(?:tx9|cenx)-backup-/', '', $name);
+        return (new Retention(max(1, $keep)))->expired($names);
     }
 
     private static function build(string $prefix, DateTimeImmutable $now, bool $encrypted, int $suffix): string

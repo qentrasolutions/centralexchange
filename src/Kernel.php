@@ -843,6 +843,8 @@ final class Kernel
             static fn (Request $r, User $u): Response => $backup->confirmRestore($r, $u),
         ));
         $this->router->post('/backup/restore', $this->admin($backup->restore(...)));
+        $this->router->post('/backup/verify', $this->admin($backup->verify(...)));
+        $this->router->get('/backup/report', $this->admin($backup->report(...)));
         $this->router->post('/backup/upload', $this->admin($backup->upload(...)));
         $this->router->post('/backup/schedule', $this->admin($backup->saveSchedule(...)));
         $this->router->post('/backup/passphrase', $this->admin($backup->savePassphrase(...)));

@@ -28,9 +28,8 @@ return [
     'Speicherziele' => 'Storage targets',
     '{count} aktiv' => '{count} active',
     'Ablage auf dem Server' => 'Storage on the server',
-    '{dir}, die neuesten {count} Sicherungen' => '{dir}, the latest {count} backups',
-    'Eine Sicherung enthält die ganze Anlage: Datenbank (Benutzer, Nebenstellen, Trunks, Durchwahlen, Einstellungen, Anrufliste), Voicemails, Gesprächsaufzeichnungen und die Asterisk-Konfiguration. Sie eignet sich auch zum Umzug auf einen neuen Server: dort {installer} ausführen und die Sicherung einspielen.'
-        => 'A backup contains the whole system: database (users, extensions, trunks, direct dial numbers, settings, call log), voicemails, call recordings and the Asterisk configuration. It can also be used to move to a new server: run {installer} there and restore the backup.',
+    'Eine Sicherung enthält die ganze Anlage: Datenbank (Benutzer, Nebenstellen, Trunks, Durchwahlen, Einstellungen, Anrufliste), Voicemails, Gesprächsaufzeichnungen, Faxe und die Asterisk-Konfiguration. Sie eignet sich auch zum Umzug auf einen neuen Server: dort {installer} ausführen und die Sicherung einspielen.'
+        => 'A backup contains the whole system: database (users, extensions, trunks, direct dial numbers, settings, call log), voicemails, call recordings, faxes and the Asterisk configuration. It can also be used to move to a new server: run {installer} there and restore the backup.',
     'Aufträge' => 'Jobs',
     'Status' => 'Status',
     'Art' => 'Type',
@@ -55,7 +54,6 @@ return [
     'Zeitplan und Inhalt' => 'Schedule and content',
     'Uhrzeit ({timezone})' => 'Time ({timezone})',
     'Wochentag (bei wöchentlich)' => 'Weekday (for weekly)',
-    'Auf dem Server behalten (Anzahl)' => 'Keep on the server (count)',
     'Inhalt' => 'Content',
     'Datenbank und Einstellungen (immer)' => 'Database and settings (always)',
     'Anrufliste (CDR)' => 'Call log (CDR)',
@@ -72,8 +70,6 @@ return [
     'Verschlüsselung ausschalten' => 'Turn off encryption',
     'Zieltyp' => 'Target type',
     'Ziel hinzufügen' => 'Add target',
-    'Jede Sicherung wird an alle aktiven Ziele übertragen: in die Cloud (S3-kompatibel, WebDAV/Nextcloud) oder ins interne Netz (SFTP, Windows-Freigabe/NAS per SMB, eingehängtes NFS-Laufwerk). Pro Ziel werden nur die neuesten Sicherungen behalten; andere Dateien im Ziel bleiben unberührt.'
-        => 'Every backup is transferred to all active targets: to the cloud (S3-compatible, WebDAV/Nextcloud) or into the internal network (SFTP, Windows share/NAS via SMB, mounted NFS drive). Only the latest backups are kept per target; other files in the target are left untouched.',
     'Typ' => 'Type',
     'Ziel' => 'Target',
     'Behalten' => 'Keep',
@@ -85,8 +81,6 @@ return [
     'Bearbeiten' => 'Edit',
     'Entfernen' => 'Remove',
     'Sicherung hochladen und einspielen' => 'Upload and restore a backup',
-    'Ersetzt Datenbank, Voicemails und Aufzeichnungen durch den Stand der Sicherung. Vorher wird automatisch eine Sicherheitskopie des aktuellen Stands erstellt. Größte Datei: {limit}; größere Sicherungen auf den Server kopieren und mit {command} einspielen.'
-        => 'Replaces database, voicemails and recordings with the state of the backup. A safety copy of the current state is created automatically beforehand. Largest file: {limit}; copy larger backups to the server and restore them with {command}.',
     'datei' => 'file',
     'Sicherungsdatei (.tar.gz oder .tar.gz.enc)' => 'Backup file (.tar.gz or .tar.gz.enc)',
     'Passphrase (nur bei verschlüsselter Sicherung)' => 'Passphrase (only for encrypted backups)',
@@ -104,10 +98,6 @@ return [
     'Sonntag' => 'Sunday',
 
     // Sicherung einspielen
-    'Datenbank (Benutzer, Nebenstellen, Trunks, Einstellungen, Anrufliste), Voicemails und Aufzeichnungen werden durch den Stand dieser Sicherung ersetzt. Die Asterisk-Konfiguration wird danach neu erzeugt. Alle Anmeldungen werden beendet; danach mit einem Konto aus der Sicherung anmelden.'
-        => 'Database (users, extensions, trunks, settings, call log), voicemails and recordings are replaced with the state of this backup. The Asterisk configuration is regenerated afterwards. All sessions are ended; then sign in with an account from the backup.',
-    'Vorher erstellt der Backup-Dienst automatisch eine Sicherheitskopie des aktuellen Stands, die sich genauso wieder einspielen lässt. Laufende Gespräche bleiben bestehen; während der Wiederherstellung kann sich die Anlage kurz neu laden.'
-        => 'Beforehand the backup service automatically creates a safety copy of the current state, which can be restored the same way. Active calls continue; the system may reload briefly during the restore.',
     'Passphrase der Sicherung' => 'Passphrase of the backup',
     'Jetzt einspielen' => 'Restore now',
     'Abbrechen' => 'Cancel',
@@ -117,7 +107,6 @@ return [
         => 'First set a passphrase under {link}. Backups only leave the server encrypted.',
     'z. B. NAS Büro' => 'e.g. office NAS',
     'unverändert lassen' => 'leave unchanged',
-    'Aufbewahrung: so viele neueste Sicherungen behalten' => 'Retention: keep this many latest backups',
     'Aktiv' => 'Active',
     'S3-kompatibler Cloudspeicher' => 'S3-compatible cloud storage',
     'AWS S3, Hetzner Object Storage, Wasabi, IONOS, MinIO, Backblaze B2 …' => 'AWS S3, Hetzner Object Storage, Wasabi, IONOS, MinIO, Backblaze B2 …',
@@ -227,4 +216,87 @@ return [
     ': Freigabe nicht gefunden' => ': share not found',
     ': Verzeichnis nicht gefunden' => ': directory not found',
     ': Server nicht erreichbar' => ': server not reachable',
+    // Aufbewahrungsregeln, Prüfen, Wiederherstellungsbericht
+    'Bitte mindestens einen Bereich zum Einspielen wählen.' => 'Please choose at least one area to restore.',
+    'Bericht nicht gefunden' => 'Report not found',
+    'Prüfbericht' => 'Verification report',
+    'Wiederherstellungsbericht' => 'Restore report',
+    'Aufbewahrung je Tag, Woche und Monat: 0 (aus) bis {max}.' => 'Retention per day, week and month: 0 (off) to {max}.',
+    'Prüfung beauftragt. Der Backup-Dienst entschlüsselt und prüft die Sicherung innerhalb einer Minute; der Bericht erscheint unter „Aufträge“.'
+        => 'Verification queued. The backup service decrypts and checks the backup within a minute; the report appears under “Jobs”.',
+    'neueste {count}' => 'newest {count}',
+    '{count} Tage' => '{count} days',
+    '{count} Wochen' => '{count} weeks',
+    '{count} Monate' => '{count} months',
+    'Die gewählten Bereiche werden durch den Stand dieser Sicherung ersetzt, alle anderen bleiben, wie sie sind. Mit der Datenbank wird die Asterisk-Konfiguration neu erzeugt und alle Anmeldungen werden beendet; danach mit einem Konto aus der Sicherung anmelden.'
+        => 'The chosen areas are replaced by the state of this backup; everything else stays as it is. Restoring the database regenerates the Asterisk configuration and ends all sessions; afterwards sign in with an account from the backup.',
+    'Vorher erstellt der Backup-Dienst automatisch eine Sicherheitskopie des aktuellen Stands, die sich genauso wieder einspielen lässt. Laufende Gespräche bleiben bestehen; während der Wiederherstellung kann sich die Anlage kurz neu laden. Danach steht unter „Aufträge“ ein Wiederherstellungsbericht: was eingespielt wurde, wie viele Zeilen und Dateien, und was auffällt.'
+        => 'Beforehand the backup service automatically creates a safety copy of the current state, which can be restored the same way. Active calls continue; the system may reload briefly during the restore. Afterwards a restore report is available under “Jobs”: what was restored, how many rows and files, and anything unusual.',
+    'Einspielen' => 'Restore',
+    'Datenbank: Benutzer, Nebenstellen, Trunks, Regeln, Einstellungen, Anrufliste'
+        => 'Database: users, extensions, trunks, rules, settings, call log',
+    'Faxe (empfangene und gesendete)' => 'Faxes (received and sent)',
+    'Ich habe verstanden, dass der aktuelle Stand der gewählten Bereiche ersetzt wird.'
+        => 'I understand that the current state of the chosen areas will be replaced.',
+    'Datenbank und Einstellungen' => 'Database and settings',
+    'Faxe' => 'Faxes',
+    'Asterisk-Konfiguration' => 'Asterisk configuration',
+    'Entschlüsseln mit der Passphrase' => 'Decryption with the passphrase',
+    'Aufbau des Archivs' => 'Archive structure',
+    'TX9-Sicherung, unterstütztes Format' => 'TX9 backup, supported format',
+    'Prüfsumme der Datenbank' => 'Database checksum',
+    'Datenbankdatei vollständig' => 'Database file complete',
+    'eingespielt' => 'restored',
+    'enthalten' => 'included',
+    'nicht gewählt' => 'not chosen',
+    'nicht in der Sicherung' => 'not in backup',
+    'beibehalten' => 'kept',
+    'Drucken' => 'Print',
+    'Zurück' => 'Back',
+    'bestanden' => 'passed',
+    'erfolgreich' => 'successful',
+    'Die Sicherung lässt sich entschlüsseln, vollständig lesen und einspielen.'
+        => 'The backup can be decrypted, read completely and restored.',
+    'Die Sicherung wurde eingespielt.' => 'The backup was restored.',
+    'Mindestens eine Prüfung ist fehlgeschlagen.' => 'At least one check failed.',
+    'verschlüsselt' => 'encrypted',
+    'auf {host}' => 'on {host}',
+    'TX9-Version' => 'TX9 version',
+    'Schema {schema}' => 'schema {schema}',
+    'Geprüft' => 'Verified',
+    'Eingespielt' => 'Restored',
+    'von {who}' => 'by {who}',
+    'in {seconds} s' => 'in {seconds} s',
+    'Sicherheitskopie vorher' => 'Safety copy before',
+    'lässt sich einspielen, um den vorherigen Stand zurückzuholen' => 'can be restored to bring back the previous state',
+    'Prüfungen' => 'Checks',
+    'Keine Prüfung ausgeführt.' => 'No check was run.',
+    'Gesichert' => 'Backed up',
+    'Im Archiv' => 'In archive',
+    'Gesichert und eingespielt zählen Dateien (bei Voicemails gehören zu jeder Nachricht eine Text- und eine Audiodatei).'
+        => 'Backed up and restored count files (each voicemail message has a text file and an audio file).',
+    'Tabellen ({count})' => 'Tables ({count})',
+    '{count} mit Abweichung' => '{count} with differences',
+    'alle Zeilen vollständig' => 'all rows complete',
+    'Tabelle' => 'Table',
+    'Zeilen gesichert' => 'Rows backed up',
+    'Zeilen jetzt' => 'Rows now',
+    'Aufbewahrung in diesem Ziel' => 'Retention in this target',
+    'Neueste Sicherungen' => 'Newest backups',
+    'Tage (je Tag die jüngste)' => 'Days (newest per day)',
+    'Wochen (je Woche die jüngste)' => 'Weeks (newest per week)',
+    'Monate (je Monat die jüngste)' => 'Months (newest per month)',
+    'Gelöscht wird nur, was keine dieser Regeln behält. 0 schaltet eine Regel aus. Beispiel 7/14/8/12: die letzten 7 Sicherungen, dazu je eine pro Tag für 14 Tage, pro Woche für 8 Wochen und pro Monat für ein Jahr.'
+        => 'Only backups that no rule keeps are deleted. 0 turns a rule off. Example 7/14/8/12: the last 7 backups, plus one per day for 14 days, one per week for 8 weeks and one per month for a year.',
+    '{dir}, behalten: {rules}' => '{dir}, keeping: {rules}',
+    'jede Sicherung wird nach dem Erstellen entschlüsselt und vollständig gelesen'
+        => 'every backup is decrypted and read completely after it is created',
+    'Prüfen' => 'Verify',
+    'Aufbewahrung auf dem Server' => 'Retention on the server',
+    'Jede Sicherung nach dem Erstellen entschlüsseln und vollständig lesen; erst dann an Speicherziele übertragen'
+        => 'Decrypt and read every backup completely after creating it; only then transfer it to storage targets',
+    'Jede Sicherung wird an alle aktiven Ziele übertragen: in die Cloud (S3-kompatibel, WebDAV/Nextcloud) oder ins interne Netz (SFTP, Windows-Freigabe/NAS per SMB, eingehängtes NFS-Laufwerk). Pro Ziel gelten eigene Aufbewahrungsregeln (neueste, je Tag, Woche und Monat); andere Dateien im Ziel bleiben unberührt.'
+        => 'Every backup is transferred to all active targets: to the cloud (S3-compatible, WebDAV/Nextcloud) or to the internal network (SFTP, Windows share/NAS via SMB, mounted NFS drive). Each target has its own retention rules (newest, per day, week and month); other files in the target remain untouched.',
+    'Ersetzt Datenbank, Voicemails, Aufzeichnungen und Faxe durch den Stand der Sicherung. Vorher wird automatisch eine Sicherheitskopie des aktuellen Stands erstellt. Größte Datei: {limit}; größere Sicherungen auf den Server kopieren und mit {command} einspielen.'
+        => 'Replaces database, voicemails, recordings and faxes with the state of the backup. A safety copy of the current state is created automatically beforehand. Largest file: {limit}; copy larger backups to the server and restore them with {command}.',
 ];

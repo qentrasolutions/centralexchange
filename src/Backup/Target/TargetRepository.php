@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tx9\Backup\Target;
 
+use Tx9\Backup\Retention;
 use Tx9\Backup\SecretField;
 use InvalidArgumentException;
 use PDO;
@@ -69,7 +70,8 @@ final class TargetRepository
      *
      * @param array<string, string> $input
      * @param array<string, mixed>|null $existing
-     * @return array{name: string, type: string, enabled: bool, keep_count: int, config: array<string, string>}
+     * @return array{name: string, type: string, enabled: bool, keep_count: int, keep_daily: int,
+     *     keep_weekly: int, keep_monthly: int, config: array<string, string>}
      */
     public function validate(array $input, ?array $existing = null): array
     {
@@ -84,6 +86,20 @@ final class TargetRepository
         $keep = (int) ($input['keep_count'] ?? 14);
         if ($keep < 1 || $keep > 1000) {
             throw new InvalidArgumentException(t('Aufbewahrung: zwischen 1 und 1000 Sicherungen.'));
+        }
+        $rules = [];
+        foreach (
+            ['keep_daily' => Retention::MAX_DAILY, 'keep_weekly' => Retention::MAX_WEEKLY,
+            'keep_monthly' => Retention::MAX_MONTHLY] as $field => $max
+        ) {
+            $value = trim((string) ($input[$field] ?? '0'));
+            $value = $value === '' ? '0' : $value;
+            if (!ctype_digit($value) || (int) $value > $max) {
+                throw new InvalidArgumentException(
+                    t('Aufbewahrung je Tag, Woche und Monat: 0 (aus) bis {max}.', ['max' => $max]),
+                );
+            }
+            $rules[$field] = (int) $value;
         }
 
         $config = [];
@@ -140,8 +156,26 @@ final class TargetRepository
             'type' => $type,
             'enabled' => ($input['enabled'] ?? '') === '1',
             'keep_count' => $keep,
+            'keep_daily' => $rules['keep_daily'],
+            'keep_weekly' => $rules['keep_weekly'],
+            'keep_monthly' => $rules['keep_monthly'],
             'config' => $config,
         ];
+    }
+
+    /**
+     * Aufbewahrungsregeln eines Ziels.
+     *
+     * @param array<string, mixed> $target
+     */
+    public static function retention(array $target): Retention
+    {
+        return new Retention(
+            (int) ($target['keep_count'] ?? 14),
+            (int) ($target['keep_daily'] ?? 0),
+            (int) ($target['keep_weekly'] ?? 0),
+            (int) ($target['keep_monthly'] ?? 0),
+        );
     }
 
     /**
@@ -159,14 +193,22 @@ final class TargetRepository
         try {
             if ($id === null) {
                 $this->pdo->prepare(
-                    'INSERT INTO backup_targets (name, type, enabled, config, keep_count) VALUES (?, ?, ?, ?, ?)',
-                )->execute([$data['name'], $data['type'], (int) $data['enabled'], $json, $data['keep_count']]);
+                    'INSERT INTO backup_targets (name, type, enabled, config, keep_count, keep_daily, keep_weekly,'
+                    . ' keep_monthly) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                )->execute([
+                    $data['name'], $data['type'], (int) $data['enabled'], $json, $data['keep_count'],
+                    $data['keep_daily'] ?? 0, $data['keep_weekly'] ?? 0, $data['keep_monthly'] ?? 0,
+                ]);
 
                 return (int) $this->pdo->lastInsertId();
             }
             $this->pdo->prepare(
-                'UPDATE backup_targets SET name = ?, enabled = ?, config = ?, keep_count = ? WHERE id = ?',
-            )->execute([$data['name'], (int) $data['enabled'], $json, $data['keep_count'], $id]);
+                'UPDATE backup_targets SET name = ?, enabled = ?, config = ?, keep_count = ?, keep_daily = ?,'
+                . ' keep_weekly = ?, keep_monthly = ? WHERE id = ?',
+            )->execute([
+                $data['name'], (int) $data['enabled'], $json, $data['keep_count'],
+                $data['keep_daily'] ?? 0, $data['keep_weekly'] ?? 0, $data['keep_monthly'] ?? 0, $id,
+            ]);
         } catch (\PDOException $e) {
             if ($e->getCode() === '23000') {
                 throw new InvalidArgumentException(t('Ein Ziel mit diesem Namen gibt es schon.'));
@@ -287,6 +329,9 @@ final class TargetRepository
             'type' => (string) $row['type'],
             'enabled' => (bool) $row['enabled'],
             'keep_count' => (int) $row['keep_count'],
+            'keep_daily' => (int) ($row['keep_daily'] ?? 0),
+            'keep_weekly' => (int) ($row['keep_weekly'] ?? 0),
+            'keep_monthly' => (int) ($row['keep_monthly'] ?? 0),
             'config' => $config,
             'last_status' => $row['last_status'],
             'last_message' => $row['last_message'],
