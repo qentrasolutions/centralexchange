@@ -474,7 +474,7 @@ Dort führt der **Web-Installer** durch den Rest:
 
 ![Web-Installer](docs/installer.png)
 
-Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Das Installationsprotokoll liegt unter `/var/log/tx9-install.log`.
+Ohne gültiges Token ist der Installer nicht nutzbar, und nach dem Abschluss ist er gesperrt (`var/installed.lock`). Ein erneuter Aufruf von `install.sh` aktualisiert eine bestehende Installation, ohne Daten oder Zugangsdaten zu ändern. Dabei läuft auch die Datenbank-Migration; `bin/tx9` gehört ins installierte Verzeichnis, nicht in den Git-Checkout (von Hand: `sudo -u www-data php /opt/tx9/bin/tx9 migrate`). Das Installationsprotokoll liegt unter `/var/log/tx9-install.log`.
 
 ### Update von CENX auf TX9
 

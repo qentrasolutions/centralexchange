@@ -54,6 +54,19 @@ use Tx9\Event\Severity;
 use Tx9\Security\SecretBox;
 
 $root = dirname(__DIR__);
+if (!is_file($root . '/vendor/autoload.php')) {
+    // Typischer Fall: Aufruf im Git-Checkout statt im installierten Verzeichnis
+    $installed = getenv('TX9_DIR') ?: '/opt/tx9';
+    fwrite(STDERR, "tx9: {$root}/vendor/autoload.php fehlt.\n");
+    if (realpath($installed) !== realpath($root) && is_file($installed . '/bin/tx9')) {
+        fwrite(STDERR, "Dies ist offenbar der Quell-Checkout; tx9 ist in {$installed} installiert.\n"
+            . "install.sh führt die Migration bei jedem Update selbst aus. Von Hand:\n"
+            . "  sudo -u www-data php {$installed}/bin/tx9 " . implode(' ', array_slice($argv, 1)) . "\n");
+    } else {
+        fwrite(STDERR, "Zuerst 'composer install' ausführen oder ./install.sh verwenden.\n");
+    }
+    exit(1);
+}
 require $root . '/vendor/autoload.php';
 
 if (PHP_SAPI !== 'cli') {
