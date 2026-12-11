@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Backup und Wiederherstellung (F-ADM-05).
  *
@@ -15,6 +16,10 @@
  * @var \DateTimeImmutable|null $nextRun
  * @var string $timezone
  * @var int $keepLocal
+ * @var \Tx9\Backup\Retention $retention
+ * @var callable(array<string, mixed>): \Tx9\Backup\Retention $targetRetention
+ * @var bool $includeFax
+ * @var bool $verifyAfter
  * @var bool $includeVoicemail
  * @var bool $includeRecordings
  * @var bool $includeCdr
@@ -111,12 +116,14 @@ $triggers = [
         <dt><?= e(t('Speicherziele')) ?></dt>
         <dd><?= e(t('{count} aktiv', ['count' => count(array_filter($targets, static fn (array $t): bool => $t['enabled']))])) ?></dd>
         <dt><?= e(t('Ablage auf dem Server')) ?></dt>
-        <dd><?= t('{dir}, die neuesten {count} Sicherungen', ['dir' => '<code>' . e($archiveDir) . '</code>', 'count' => e($keepLocal)]) ?></dd>
+        <dd><?= t('{dir}, behalten: {rules}', ['dir' => '<code>' . e($archiveDir) . '</code>', 'rules' => e($retention->describe())]) ?></dd>
+        <dt><?= e(t('Prüfung')) ?></dt>
+        <dd><?= e($verifyAfter ? t('jede Sicherung wird nach dem Erstellen entschlüsselt und vollständig gelesen') : t('aus')) ?></dd>
     </dl>
     <p class="muted">
         <?= t(
             'Eine Sicherung enthält die ganze Anlage: Datenbank (Benutzer, Nebenstellen, Trunks, Durchwahlen, '
-            . 'Einstellungen, Anrufliste), Voicemails, Gesprächsaufzeichnungen und die Asterisk-Konfiguration. '
+            . 'Einstellungen, Anrufliste), Voicemails, Gesprächsaufzeichnungen, Faxe und die Asterisk-Konfiguration. '
             . 'Sie eignet sich auch zum Umzug auf einen neuen Server: dort {installer} ausführen und die Sicherung einspielen.',
             ['installer' => '<code>install.sh</code>'],
         ) ?>
@@ -138,12 +145,18 @@ $triggers = [
                 <?php [$state, $label] = $jobStates[$job['status']] ?? ['unknown', $job['status']]; ?>
                 <tr>
                     <td><span class="pill pill--<?= e($state) ?>"><?= e($label) ?></span></td>
-                    <td><?= e($job['type'] === 'restore' ? t('Wiederherstellung') : t('Sicherung')) ?></td>
+                    <td><?= e(match ($job['type']) {
+                        'restore' => t('Wiederherstellung'),
+                        'verify' => t('Prüfung'),
+                        default => t('Sicherung'),
+                        }) ?></td>
                     <td><?php $by = in_array($job['requested_by'], ['', 'Zeitplan', 'Kommandozeile'], true) ? '' : ', ' . $job['requested_by']; ?>
                         <?= e(($triggers[$job['trigger_source']] ?? $job['trigger_source']) . $by) ?></td>
                     <td><?= e($local((string) $job['created_at'])) ?></td>
                     <td><?= e($local($job['finished_at'] === null ? null : (string) $job['finished_at'])) ?></td>
-                    <td class="prewrap"><?= e($job['message'] ?? ($job['archive'] ?? '')) ?></td>
+                    <td class="prewrap"><?= e($job['message'] ?? ($job['archive'] ?? '')) ?><?php if (!empty($job['has_report']) && $canEdit) : ?>
+                        <div><a href="/backup/report?id=<?= e($job['id']) ?>"><?= e($job['type'] === 'restore' ? t('Wiederherstellungsbericht') : t('Prüfbericht')) ?></a></div>
+                                        <?php endif; ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -170,6 +183,11 @@ $triggers = [
                         <?php if ($canEdit) : ?>
                             <div class="row-actions">
                                 <a class="button" href="/backup/download?name=<?= e(rawurlencode($archive['name'])) ?>"><?= e(t('Herunterladen')) ?></a>
+                                <form method="post" action="/backup/verify">
+                                    <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
+                                    <input type="hidden" name="name" value="<?= e($archive['name']) ?>">
+                                    <button type="submit" class="button" <?= $pending ? 'disabled' : '' ?>><?= e(t('Prüfen')) ?></button>
+                                </form>
                                 <a class="button" href="/backup/restore?name=<?= e(rawurlencode($archive['name'])) ?>"><?= e(t('Einspielen …')) ?></a>
                                 <form method="post" action="/backup/delete">
                                     <input type="hidden" name="_csrf" value="<?= e($csrfToken()) ?>">
@@ -212,17 +230,40 @@ $triggers = [
                     <?php endforeach; ?>
                 </select>
             </label>
-            <label>
-                <span><?= e(t('Auf dem Server behalten (Anzahl)')) ?></span>
-                <input type="number" name="keep_local" min="1" max="365" value="<?= e($keepLocal) ?>" required>
-            </label>
         </div>
+        <fieldset class="retention">
+            <legend><?= e(t('Aufbewahrung auf dem Server')) ?></legend>
+            <div class="retention__grid">
+                <label>
+                    <span><?= e(t('Neueste Sicherungen')) ?></span>
+                    <input type="number" name="keep_local" min="1" max="365" value="<?= e($retention->last) ?>" required>
+                </label>
+                <label>
+                    <span><?= e(t('Tage (je Tag die jüngste)')) ?></span>
+                    <input type="number" name="keep_daily" min="0" max="365" value="<?= e($retention->daily) ?>">
+                </label>
+                <label>
+                    <span><?= e(t('Wochen (je Woche die jüngste)')) ?></span>
+                    <input type="number" name="keep_weekly" min="0" max="520" value="<?= e($retention->weekly) ?>">
+                </label>
+                <label>
+                    <span><?= e(t('Monate (je Monat die jüngste)')) ?></span>
+                    <input type="number" name="keep_monthly" min="0" max="240" value="<?= e($retention->monthly) ?>">
+                </label>
+            </div>
+            <p class="muted"><?= e(t('Gelöscht wird nur, was keine dieser Regeln behält. 0 schaltet eine Regel aus. Beispiel 7/14/8/12: die letzten 7 Sicherungen, dazu je eine pro Tag für 14 Tage, pro Woche für 8 Wochen und pro Monat für ein Jahr.')) ?></p>
+        </fieldset>
         <fieldset class="checks">
             <legend><?= e(t('Inhalt')) ?></legend>
             <label class="check"><input type="checkbox" checked disabled> <span><?= e(t('Datenbank und Einstellungen (immer)')) ?></span></label>
             <label class="check"><input type="checkbox" name="include_cdr" value="1" <?= $includeCdr ? 'checked' : '' ?>> <span><?= e(t('Anrufliste (CDR)')) ?></span></label>
             <label class="check"><input type="checkbox" name="include_voicemail" value="1" <?= $includeVoicemail ? 'checked' : '' ?>> <span><?= e(t('Voicemails und Mailbox-Ansagen')) ?></span></label>
             <label class="check"><input type="checkbox" name="include_recordings" value="1" <?= $includeRecordings ? 'checked' : '' ?>> <span><?= e(t('Gesprächsaufzeichnungen')) ?></span></label>
+            <label class="check"><input type="checkbox" name="include_fax" value="1" <?= $includeFax ? 'checked' : '' ?>> <span><?= e(t('Faxe (empfangene und gesendete)')) ?></span></label>
+        </fieldset>
+        <fieldset class="checks">
+            <legend><?= e(t('Prüfung')) ?></legend>
+            <label class="check"><input type="checkbox" name="verify" value="1" <?= $verifyAfter ? 'checked' : '' ?>> <span><?= e(t('Jede Sicherung nach dem Erstellen entschlüsseln und vollständig lesen; erst dann an Speicherziele übertragen')) ?></span></label>
         </fieldset>
         <div><button type="submit" class="button button--primary"><?= e(t('Speichern')) ?></button></div>
     </form>
@@ -270,7 +311,7 @@ $triggers = [
         </form>
     </div>
     <p class="muted">
-        <?= e(t('Jede Sicherung wird an alle aktiven Ziele übertragen: in die Cloud (S3-kompatibel, WebDAV/Nextcloud) oder ins interne Netz (SFTP, Windows-Freigabe/NAS per SMB, eingehängtes NFS-Laufwerk). Pro Ziel werden nur die neuesten Sicherungen behalten; andere Dateien im Ziel bleiben unberührt.')) ?>
+        <?= e(t('Jede Sicherung wird an alle aktiven Ziele übertragen: in die Cloud (S3-kompatibel, WebDAV/Nextcloud) oder ins interne Netz (SFTP, Windows-Freigabe/NAS per SMB, eingehängtes NFS-Laufwerk). Pro Ziel gelten eigene Aufbewahrungsregeln (neueste, je Tag, Woche und Monat); andere Dateien im Ziel bleiben unberührt.')) ?>
     </p>
     <div class="table-wrap">
         <table class="table">
@@ -284,7 +325,7 @@ $triggers = [
                     <td><?= e($target['name']) ?><?= $target['enabled'] ? '' : ' <span class="pill pill--unknown">' . e(t('inaktiv')) . '</span>' ?></td>
                     <td><?= e($targetTypes[$target['type']]['label'] ?? $target['type']) ?></td>
                     <td><code><?= e($describe($target)) ?></code></td>
-                    <td><?= e($target['keep_count']) ?></td>
+                    <td><?= e($targetRetention($target)->describe()) ?></td>
                     <td>
                         <?php if ($target['last_status'] === null) : ?>
                             <span class="pill pill--unknown"><?= e(t('noch nie')) ?></span>
@@ -319,7 +360,7 @@ $triggers = [
     <h2><?= e(t('Sicherung hochladen und einspielen')) ?></h2>
     <p class="muted">
         <?= t(
-            'Ersetzt Datenbank, Voicemails und Aufzeichnungen durch den Stand der Sicherung. Vorher wird automatisch '
+            'Ersetzt Datenbank, Voicemails, Aufzeichnungen und Faxe durch den Stand der Sicherung. Vorher wird automatisch '
             . 'eine Sicherheitskopie des aktuellen Stands erstellt. Größte Datei: {limit}; größere Sicherungen auf '
             . 'den Server kopieren und mit {command} einspielen.',
             ['limit' => e($uploadLimit), 'command' => '<code>sudo bin/tx9 backup:restore &lt;' . e(t('datei')) . '&gt;</code>'],

@@ -63,10 +63,28 @@
                 </label>
             <?php endif; ?>
         <?php endforeach; ?>
-        <label>
-            <span><?= e(t('Aufbewahrung: so viele neueste Sicherungen behalten')) ?></span>
-            <input type="number" name="keep_count" min="1" max="1000" required value="<?= e($values['keep_count'] ?? '14') ?>">
-        </label>
+        <fieldset class="retention">
+            <legend><?= e(t('Aufbewahrung in diesem Ziel')) ?></legend>
+            <div class="retention__grid">
+                <label>
+                    <span><?= e(t('Neueste Sicherungen')) ?></span>
+                    <input type="number" name="keep_count" min="1" max="1000" required value="<?= e($values['keep_count'] ?? '14') ?>">
+                </label>
+                <label>
+                    <span><?= e(t('Tage (je Tag die jüngste)')) ?></span>
+                    <input type="number" name="keep_daily" min="0" max="365" value="<?= e($values['keep_daily'] ?? '0') ?>">
+                </label>
+                <label>
+                    <span><?= e(t('Wochen (je Woche die jüngste)')) ?></span>
+                    <input type="number" name="keep_weekly" min="0" max="520" value="<?= e($values['keep_weekly'] ?? '0') ?>">
+                </label>
+                <label>
+                    <span><?= e(t('Monate (je Monat die jüngste)')) ?></span>
+                    <input type="number" name="keep_monthly" min="0" max="240" value="<?= e($values['keep_monthly'] ?? '0') ?>">
+                </label>
+            </div>
+            <p class="muted"><?= e(t('Gelöscht wird nur, was keine dieser Regeln behält. 0 schaltet eine Regel aus. Beispiel 7/14/8/12: die letzten 7 Sicherungen, dazu je eine pro Tag für 14 Tage, pro Woche für 8 Wochen und pro Monat für ein Jahr.')) ?></p>
+        </fieldset>
         <label class="check">
             <input type="checkbox" name="enabled" value="1" <?= ($values['enabled'] ?? '1') === '1' ? 'checked' : '' ?>>
             <span><?= e(t('Aktiv')) ?></span>
