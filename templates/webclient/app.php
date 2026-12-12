@@ -28,6 +28,12 @@ $nav = [
     ['meet', t('Meet'), 'video'],
     ['settings', t('Einstellungen'), 'settings'],
 ];
+// Empfang: eigene Ansicht als erster Punkt, für die Rolle Empfang auch die Startansicht
+$reception = $user->role->canUseReception();
+if ($reception) {
+    array_unshift($nav, ['reception', t('Empfang'), 'reception']);
+}
+$startView = $user->role === \Tx9\Auth\Role::Reception ? 'reception' : 'team';
 ?><!DOCTYPE html>
 <html lang="<?= e($translator->locale()) ?>"<?= $view->partial('partials/html-attrs', ['context' => 'webclient']) ?>>
 <head>
@@ -55,12 +61,12 @@ $nav = [
         ) ?></script>
     <?php endif; ?>
 </head>
-<body class="wc" data-view="team" data-voicemail-code="<?= e($voicemailCode ?? '*97') ?>">
+<body class="wc" data-view="<?= e($startView) ?>" data-start-view="<?= e($startView) ?>" data-voicemail-code="<?= e($voicemailCode ?? '*97') ?>">
 <header class="wc-top">
     <a class="wc-top__brand" href="/app" title="<?= e($appName) ?>">
         <?= $view->partial('partials/brand') ?>
         <span class="wc-top__title<?= ($branding['showTitle'] ?? true) ? '' : ' visually-hidden' ?>"><?= e($appName) ?></span>
-        <span class="wc-top__view" data-view-title><?= e(t('Team')) ?></span>
+        <span class="wc-top__view" data-view-title><?= e($startView === 'reception' ? t('Empfang') : t('Team')) ?></span>
     </a>
     <?php $topLinks = \Tx9\Branding\Branding::linksFor($branding ?? ['links' => []], 'webclient'); ?>
     <?php $buttons = $branding['buttons'] ?? []; ?>

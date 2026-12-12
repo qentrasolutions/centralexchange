@@ -95,7 +95,23 @@ final class NullEngine implements PbxEngine
         string $exten,
         string $callerId,
         int $timeoutSeconds = 30,
+        array $variables = [],
     ): void {
+        throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+    }
+
+    public function channels(): array
+    {
+        return [];
+    }
+
+    public function blindTransfer(string $channel, string $context, string $exten): void
+    {
+        throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
+    }
+
+    public function hangup(string $channel): void
+    {
         throw new \RuntimeException(t('Asterisk ist nicht verbunden.'));
     }
     public function parkedCalls(): array

@@ -128,7 +128,77 @@ final class BackupWebTest extends DatabaseTestCase
         self::assertSame('6', $settings['backup_weekday']);
         self::assertSame('10', $settings['backup_keep_local']);
         self::assertSame('0', $settings['backup_include_recordings']);
+        self::assertSame('0', $settings['backup_include_fax']);
+        self::assertSame('0', $settings['backup_verify']);
+        self::assertSame('0', $settings['backup_keep_monthly']);
         self::assertNotSame('', $settings['backup_last_scheduled']);
+
+        $bad = $this->post('/backup/schedule', [
+            'schedule' => 'daily', 'time' => '02:30', 'keep_local' => '7', 'keep_daily' => '999',
+        ]);
+        self::assertStringContainsString('Aufbewahrung je Tag, Woche und Monat', $bad->body);
+
+        $this->post('/backup/schedule', [
+            'schedule' => 'daily', 'time' => '02:30', 'keep_local' => '7', 'keep_daily' => '14', 'keep_weekly' => '8',
+            'keep_monthly' => '12', 'include_fax' => '1', 'verify' => '1',
+        ]);
+        $settings = $this->pdo()->query("SELECT name, value FROM settings WHERE name LIKE 'backup\\_%'")
+            ->fetchAll(\PDO::FETCH_KEY_PAIR);
+        self::assertSame(['7', '14', '8', '12', '1', '1'], [
+            $settings['backup_keep_local'], $settings['backup_keep_daily'], $settings['backup_keep_weekly'],
+            $settings['backup_keep_monthly'], $settings['backup_include_fax'], $settings['backup_verify'],
+        ]);
+        self::assertStringContainsString('neueste 7, 14 Tage, 8 Wochen, 12 Monate', $this->get('/backup')->body);
+    }
+
+    public function testRestoreWithChosenPartsVerifyAndReport(): void
+    {
+        file_put_contents($this->root . '/backups/tx9-backup-20261201-023000.tar.gz', gzencode('tar'));
+        $this->login('admin');
+
+        $page = $this->get('/backup/restore', [], ['name' => 'tx9-backup-20261201-023000.tar.gz'])->body;
+        self::assertStringContainsString('name="part_database"', $page);
+        self::assertStringContainsString('name="part_fax"', $page);
+
+        $none = $this->post('/backup/restore', ['name' => 'tx9-backup-20261201-023000.tar.gz', 'confirm' => '1', 'parts' => '1']);
+        self::assertStringContainsString('mindestens einen Bereich', $none->body);
+
+        $this->post('/backup/restore', [
+            'name' => 'tx9-backup-20261201-023000.tar.gz', 'confirm' => '1', 'parts' => '1',
+            'part_voicemail' => '1', 'part_fax' => '1',
+        ]);
+        $options = (string) $this->pdo()->query("SELECT options FROM backup_jobs WHERE type = 'restore'")->fetchColumn();
+        self::assertSame(
+            ['database' => false, 'voicemail' => true, 'recordings' => false, 'fax' => true],
+            json_decode($options, true),
+        );
+
+        $this->post('/backup/verify', ['name' => 'tx9-backup-20261201-023000.tar.gz']);
+        $verify = $this->pdo()->query("SELECT id, archive FROM backup_jobs WHERE type = 'verify'")->fetch();
+        self::assertSame('tx9-backup-20261201-023000.tar.gz', $verify['archive']);
+        self::assertStringContainsString('Prüfung beauftragt', $this->get('/backup', [], ['notice' => 'verify'])->body);
+
+        // Bericht, wie ihn der Backup-Dienst ablegt
+        $report = new \Tx9\Backup\BackupReport('restore', 'tx9-backup-20261201-023000.tar.gz', false);
+        $report->check('checksum', true, 'SHA-256 abc…');
+        $report->area('database', 'skipped', 'nicht gewählt');
+        $report->area('voicemail', 'restored', '3 Nachrichten, 6 Dateien, 1 KB', 6, 6, 1024);
+        $report->area('fax', 'restored', '1 Dateien', 2, 1, 10);
+        $report->warn('Faxe: 2 Dateien gesichert, 1 eingespielt.');
+        $report->setSafetyArchive('tx9-backup-20261211-120000.tar.gz');
+        $id = (int) $this->pdo()->query("SELECT id FROM backup_jobs WHERE type = 'restore'")->fetchColumn();
+        (new \Tx9\Backup\BackupJobs($this->pdo()))->finish($id, true, $report->summary(), null, null, $report);
+
+        self::assertStringContainsString('/backup/report?id=' . $id, $this->get('/backup')->body);
+        $html = $this->get('/backup/report', [], ['id' => (string) $id])->body;
+        self::assertStringContainsString('Wiederherstellungsbericht', $html);
+        self::assertStringContainsString('Faxe: 2 Dateien gesichert, 1 eingespielt.', $html);
+        self::assertStringContainsString('tx9-backup-20261211-120000.tar.gz', $html);
+        self::assertStringContainsString('is-mismatch', $html);
+        self::assertSame(404, $this->get('/backup/report', [], ['id' => (string) $verify['id']])->status);
+
+        $this->login('tel');
+        self::assertSame(403, $this->get('/backup/report', [], ['id' => (string) $id])->status);
     }
 
     public function testTargetsNeedPassphraseAndNeverEchoSecrets(): void

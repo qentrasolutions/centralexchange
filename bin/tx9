@@ -16,8 +16,10 @@ declare(strict_types=1);
  *   bin/tx9 backup:worker                Backup-Dienst: geplante Sicherungen und Aufträge
  *                                       aus dem Webinterface (minütlich per Cron als root)
  *   bin/tx9 backup:create [--no-upload]  Sicherung sofort erstellen und an die Ziele übertragen
- *   bin/tx9 backup:restore <archiv>      Sicherung einspielen (Passphrase: Umgebungsvariable
- *                                       TX9_BACKUP_PASSPHRASE oder Abfrage)
+ *   bin/tx9 backup:restore <archiv> [--only=database,voicemail,recordings,fax] [--yes]
+ *                                       Sicherung einspielen (Passphrase: Umgebungsvariable
+ *                                       TX9_BACKUP_PASSPHRASE oder Abfrage), danach Bericht
+ *   bin/tx9 backup:verify <archiv>       Sicherung prüfen, ohne einzuspielen (Prüfbericht)
  *   bin/tx9 backup:list                  Sicherungen auf diesem Server anzeigen
  *   bin/tx9 prompts:import               Per Telefon (*77) aufgenommene Ansagen übernehmen und
  *                                       Asterisk neu laden (minütlich per Cron)
@@ -31,6 +33,8 @@ declare(strict_types=1);
  *                                       Knotenverbund: Herzschlag, Wege in Asterisk, Abgleich der
  *                                       Stammdaten (minütlich per Cron, läuft knapp eine Minute)
  *   bin/tx9 mesh:status                  Bekannte Knoten und Wege anzeigen
+ *   bin/tx9 wakeup:run                   Weckrufe: fällige anrufen, Bestätigung (Taste 1), Schlummern
+ *                                       (Taste 2) und Wiederholungen auswerten (minütlich per Cron)
  *   bin/tx9 dashboard:sample             Erreichbarkeit der Telefone und Zustand der Knoten für den
  *                                       Verlauf im Dashboard messen (minütlich per Cron)
  *   bin/tx9 fax:run                      Fax: empfangene Faxe übernehmen und mailen, Sendungen
@@ -58,6 +62,19 @@ use Tx9\Event\Severity;
 use Tx9\Security\SecretBox;
 
 $root = dirname(__DIR__);
+if (!is_file($root . '/vendor/autoload.php')) {
+    // Typischer Fall: Aufruf im Git-Checkout statt im installierten Verzeichnis
+    $installed = getenv('TX9_DIR') ?: '/opt/tx9';
+    fwrite(STDERR, "tx9: {$root}/vendor/autoload.php fehlt.\n");
+    if (realpath($installed) !== realpath($root) && is_file($installed . '/bin/tx9')) {
+        fwrite(STDERR, "Dies ist offenbar der Quell-Checkout; tx9 ist in {$installed} installiert.\n"
+            . "install.sh führt die Migration bei jedem Update selbst aus. Von Hand:\n"
+            . "  sudo -u www-data php {$installed}/bin/tx9 " . implode(' ', array_slice($argv, 1)) . "\n");
+    } else {
+        fwrite(STDERR, "Zuerst 'composer install' ausführen oder ./install.sh verwenden.\n");
+    }
+    exit(1);
+}
 require $root . '/vendor/autoload.php';
 
 if (PHP_SAPI !== 'cli') {
@@ -214,6 +231,27 @@ switch ($command) {
         );
         // Kein Echo: läuft minütlich, das Protokoll bleibt ruhig
         unset($result);
+        exit(0);
+
+    case 'wakeup:run':
+        try {
+            $pdo->query('SELECT 1 FROM wakeup_calls LIMIT 1');
+        } catch (PDOException) {
+            exit(0); // Schema noch nicht aktuell
+        }
+        $store = new \Tx9\Settings\SettingsRepository($pdo);
+        $translator = new \Tx9\I18n\Translator($root . '/lang');
+        $translator->setLocale($store->get('default_language', 'de'));
+        \Tx9\I18n\Translator::setCurrent($translator);
+        $stats = (new \Tx9\Reception\WakeupCalls($pdo, AsteriskFactory::engine($config), new EventLog($pdo)))->run(
+            new DateTimeImmutable('now', \Tx9\Backup\Schedule::serverTimezone()),
+            \Tx9\Reception\WakeupSettings::fromSettings($store->all()),
+        );
+        // Für den Hinweis im Webinterface: läuft der Cron-Job?
+        $store->set(\Tx9\Reception\WakeupSettings::LAST_RUN, gmdate('Y-m-d H:i:s'));
+        if (array_sum($stats) > 0) {
+            echo date('c') . ' Weckrufe: ' . json_encode($stats) . "\n";
+        }
         exit(0);
 
     case 'mesh:run':
@@ -484,10 +522,13 @@ switch ($command) {
         echo 'Verzeichnis: ' . $backup->paths->archiveDir . "\n";
         exit(0);
 
+    case 'backup:verify':
     case 'backup:restore':
+        $verifyOnly = $command === 'backup:verify';
         $file = $argv[2] ?? '';
         if ($file === '' || !is_file($file)) {
-            fwrite(STDERR, "Aufruf: bin/tx9 backup:restore <archiv>\n");
+            fwrite(STDERR, $verifyOnly ? "Aufruf: bin/tx9 backup:verify <archiv>\n"
+                : "Aufruf: bin/tx9 backup:restore <archiv> [--only=database,voicemail,recordings,fax] [--yes]\n");
             exit(1);
         }
         // Auf einem frisch installierten Server fehlt das Schema noch.
@@ -511,7 +552,33 @@ switch ($command) {
                 exit(1);
             }
         }
-        echo "Achtung: Datenbank, Voicemails und Aufzeichnungen werden durch den Stand der Sicherung ersetzt.\n"
+        if ($verifyOnly) {
+            try {
+                $report = $service->verify($file, $passphrase);
+            } catch (\RuntimeException $e) {
+                fwrite(STDERR, 'Prüfung fehlgeschlagen: ' . $e->getMessage() . "\n");
+                exit(1);
+            }
+            echo $report->toText();
+            exit($report->ok() ? 0 : 1);
+        }
+        $parts = null;
+        foreach ($argv as $arg) {
+            if (str_starts_with($arg, '--only=')) {
+                $chosen = array_filter(array_map('trim', explode(',', substr($arg, 7))));
+                $unknown = array_diff($chosen, Tx9\Backup\BackupService::RESTORE_PARTS);
+                if ($unknown !== [] || $chosen === []) {
+                    fwrite(STDERR, '--only: erlaubt sind ' . implode(', ', Tx9\Backup\BackupService::RESTORE_PARTS) . "\n");
+                    exit(1);
+                }
+                $parts = array_fill_keys(Tx9\Backup\BackupService::RESTORE_PARTS, false);
+                foreach ($chosen as $part) {
+                    $parts[$part] = true;
+                }
+            }
+        }
+        echo 'Achtung: ' . ($parts === null ? 'Datenbank, Voicemails, Aufzeichnungen und Faxe werden'
+                : implode(', ', array_keys(array_filter($parts))) . ' wird') . " durch den Stand der Sicherung ersetzt.\n"
             . "Vorher wird automatisch eine Sicherheitskopie erstellt.\n";
         if (!in_array('--yes', $argv, true) && function_exists('posix_isatty') && posix_isatty(STDIN)) {
             echo 'Fortfahren? [j/N] ';
@@ -534,10 +601,14 @@ switch ($command) {
             false,
             $name,
             $passphrase === '' ? null : $backup->secrets->seal($passphrase),
+            $parts,
         );
         $job = $backup->worker(static function (string $line): void {
             echo $line . "\n";
         })->process((array) $backup->jobs->find($id));
+        if (($job['report'] ?? null) instanceof Tx9\Backup\BackupReport) {
+            echo "\n" . $job['report']->toText();
+        }
         exit($job['status'] === 'done' ? 0 : 1);
 
     case 'import:3cx':
@@ -578,7 +649,7 @@ switch ($command) {
     default:
         echo "Befehle: migrate, key:generate, asterisk:apply [--force], asterisk:show <datei>,"
             . " user:create <benutzername> <email> [rolle], backup:worker, backup:create [--no-upload],"
-            . " backup:restore <archiv> [--yes], backup:list, mail:run, mail:test <adresse>,"
+            . " backup:restore <archiv> [--only=…] [--yes], backup:verify <archiv>, backup:list, mail:run, mail:test <adresse>,"
             . " mesh:run [--once], mesh:status, fax:run, fax:mail [empfänger], fax:send <box-id> <nummer> <pdf>...,"
             . " queue:callbacks [--once], import:3cx <datei>\n";
         exit($command === 'help' ? 0 : 1);

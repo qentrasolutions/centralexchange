@@ -72,17 +72,61 @@ final class BackupSettings
         return $this->settings->get('backup_include_recordings', '1') === '1';
     }
 
+    /**
+     * Aufbewahrung auf dem Server: neueste n und je Tag/Woche/Monat die jüngste.
+     */
+    public function localRetention(): Retention
+    {
+        return new Retention(
+            $this->keepLocal(),
+            (int) $this->settings->get('backup_keep_daily', '0'),
+            (int) $this->settings->get('backup_keep_weekly', '0'),
+            (int) $this->settings->get('backup_keep_monthly', '0'),
+        );
+    }
+
+    public function saveRetention(Retention $retention): void
+    {
+        $this->settings->set('backup_keep_local', (string) min($retention->last, 365));
+        $this->settings->set('backup_keep_daily', (string) $retention->daily);
+        $this->settings->set('backup_keep_weekly', (string) $retention->weekly);
+        $this->settings->set('backup_keep_monthly', (string) $retention->monthly);
+    }
+
+    public function includeFax(): bool
+    {
+        return $this->settings->get('backup_include_fax', '1') === '1';
+    }
+
+    /** Jede neue Sicherung gleich nach dem Erstellen entschlüsseln und prüfen. */
+    public function verifyAfterBackup(): bool
+    {
+        return $this->settings->get('backup_verify', '1') === '1';
+    }
+
     public function includeCdr(): bool
     {
         return $this->settings->get('backup_include_cdr', '1') === '1';
     }
 
-    public function saveContents(int $keepLocal, bool $voicemail, bool $recordings, bool $cdr): void
-    {
+    public function saveContents(
+        int $keepLocal,
+        bool $voicemail,
+        bool $recordings,
+        bool $cdr,
+        ?bool $fax = null,
+        ?bool $verify = null,
+    ): void {
         $this->settings->set('backup_keep_local', (string) max(1, min($keepLocal, 365)));
         $this->settings->set('backup_include_voicemail', $voicemail ? '1' : '0');
         $this->settings->set('backup_include_recordings', $recordings ? '1' : '0');
         $this->settings->set('backup_include_cdr', $cdr ? '1' : '0');
+        if ($fax !== null) {
+            $this->settings->set('backup_include_fax', $fax ? '1' : '0');
+        }
+        if ($verify !== null) {
+            $this->settings->set('backup_verify', $verify ? '1' : '0');
+        }
     }
 
     public function hasPassphrase(): bool

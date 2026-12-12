@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tx9\Backup;
 
+use Tx9\Asterisk\AsteriskFactory;
+
 /**
  * Verzeichnisse für die Sicherung, aus config/config.php ('backup' => [...]);
  * die Vorgaben passen zu einer Installation mit install.sh auf Ubuntu.
@@ -23,6 +25,8 @@ final class BackupPaths
         public readonly string $varDir = '',
         /** Weitere Verzeichnisse, die nur zur Ansicht gesichert werden (Zertifikate, Systemhelfer). */
         public readonly array $extraDirs = ['/etc/tx9'],
+        /** Archiv der empfangenen und gesendeten Faxe (PDF); leer = keine Faxe sichern. */
+        public readonly string $faxArchive = '',
     ) {
     }
 
@@ -43,6 +47,7 @@ final class BackupPaths
             (string) ($backup['asterisk_user'] ?? 'asterisk'),
             $varDir,
             array_values(array_map('strval', (array) ($backup['extra_dirs'] ?? ['/etc/tx9']))),
+            AsteriskFactory::faxArchive($config),
         );
     }
 

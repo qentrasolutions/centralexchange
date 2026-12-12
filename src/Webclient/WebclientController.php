@@ -261,6 +261,7 @@ final class WebclientController
                 'department' => $profile?->fields['department'] ?? '',
                 'can_admin' => $user->role->canAccessAdmin(),
                 'can_edit_phonebook' => $this->contacts->canEditCompany($user),
+                'reception' => $user->role->canUseReception(),
             ],
             'presence' => [
                 'status' => $presence['status']->value,
@@ -284,6 +285,7 @@ final class WebclientController
                 'supervision' => $this->supervision($ext),
                 'park_code' => FeatureCodes::fromSettings($this->settings->all())->get(FeatureCodes::PARK),
                 'can_park' => (int) $this->pdo->query('SELECT COUNT(*) FROM parking_lots')->fetchColumn() > 0,
+                'pickup_code' => FeatureCodes::fromSettings($this->settings->all())->get(FeatureCodes::DIRECTED_PICKUP),
             ];
             $data['sip'] = [
                 'ws_url' => $this->wsUrl($request),
@@ -915,6 +917,10 @@ final class WebclientController
         $email = (string) ($ext['email'] ?? '');
 
         return [
+            // Warum sich nichts einstellen lässt: smtp = Versand nicht eingerichtet,
+            // disabled = beide Benachrichtigungen unter Einstellungen > E-Mail abgeschaltet
+            'reason' => !$mail->isUsable() ? 'smtp' : (!$mail->voicemail && !$mail->missedCalls ? 'disabled' : ''),
+            'mailbox' => (int) $ext['voicemail_enabled'] === 1,
             'email' => MailSettings::isAddress($email) ? $email : '',
             'voicemail_available' => $mail->sendsVoicemail() && (int) $ext['voicemail_enabled'] === 1,
             'missed_available' => $mail->sendsMissedCalls(),

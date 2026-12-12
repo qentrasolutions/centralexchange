@@ -25,18 +25,26 @@ use Throwable;
  *   tx9/            /etc/tx9 (Zertifikat, Systemhelfer) zur Ansicht
  *   voicemail/      Voicemails und Ansagen der Mailboxen
  *   monitor/, recording/  Gesprächsaufzeichnungen
+ *   fax/            Faxarchiv (empfangene und gesendete Faxe als PDF)
+ *
+ * Das Manifest zählt je Bereich Dateien und Bytes (files), damit Prüfung und
+ * Wiederherstellung im Bericht zeigen können, ob alles angekommen ist.
  */
 final class BackupService
 {
     public const FORMAT = 'tx9-backup';
     /** Kennung im Manifest von Sicherungen vor der Umbenennung (CENX) */
     public const LEGACY_FORMAT = 'cenx-backup';
-    public const FORMAT_VERSION = 1;
+    /** 2: Faxarchiv (fax/) und Dateizählung im Manifest */
+    public const FORMAT_VERSION = 2;
 
     /** Tabellen, die nicht gesichert und beim Einspielen nicht überschrieben werden. */
     public const LOCAL_TABLES = ['backup_jobs'];
 
     private const RECORDING_DIRS = ['monitor', 'recording'];
+
+    /** Bereiche, die sich einzeln einspielen lassen */
+    public const RESTORE_PARTS = ['database', 'voicemail', 'recordings', 'fax'];
 
     /** @var \Closure(): void|null */
     private ?\Closure $applyAsterisk;
@@ -57,7 +65,8 @@ final class BackupService
     }
 
     /**
-     * @return array{name: string, size: int, encrypted: bool}
+     * @return array{name: string, size: int, encrypted: bool,
+     *     files: array<string, array{files: int, bytes: int, messages: int}>}
      */
     public function create(?DateTimeImmutable $now = null): array
     {
@@ -96,6 +105,28 @@ final class BackupService
                     }
                 }
             }
+            if ($this->settings->includeFax() && $this->paths->faxArchive !== '' && is_dir($this->paths->faxArchive)) {
+                // Unter festem Namen fax/ ablegen, egal wo das Archiv liegt (tar folgt dem Verweis).
+                $members['fax'] = 'fax';
+                if (!@symlink(rtrim($this->paths->faxArchive, '/'), $staging . '/fax')) {
+                    throw new RuntimeException('Faxarchiv kann nicht gesichert werden.');
+                }
+                $sources[] = [$staging, 'fax'];
+            }
+
+            $files = [];
+            if (isset($members['voicemail'])) {
+                $files['voicemail'] = self::stats($this->paths->spool . '/voicemail');
+            }
+            if (isset($members['recordings'])) {
+                $files['recordings'] = self::sumStats(array_map(
+                    fn (string $dir): string => $this->paths->spool . '/' . $dir,
+                    $members['recordings'],
+                ));
+            }
+            if (isset($members['fax'])) {
+                $files['fax'] = self::stats($this->paths->faxArchive);
+            }
 
             $settings = new SettingsRepository($this->pdo);
             $manifest = [
@@ -110,6 +141,7 @@ final class BackupService
                 'table_rows' => $counts,
                 'cdr_included' => $this->settings->includeCdr(),
                 'members' => $members,
+                'files' => $files,
             ];
             $this->writeJson($staging . '/manifest.json', $manifest);
             $this->writeJson($staging . '/secrets.json', ['app_key' => $this->appKey]);
@@ -145,107 +177,513 @@ final class BackupService
 
         $this->pruneLocal();
 
-        return ['name' => $name, 'size' => (int) filesize($target), 'encrypted' => $passphrase !== ''];
+        return [
+            'name' => $name,
+            'size' => (int) filesize($target),
+            'encrypted' => $passphrase !== '',
+            'files' => $files,
+        ];
     }
 
     /**
-     * Spielt eine Sicherung ein: Datenbank, Voicemails, Aufzeichnungen. Die
-     * Asterisk-Dateien werden danach aus der Datenbank neu erzeugt; die
-     * Grundkonfiguration in /etc/asterisk bleibt die dieses Servers, weil sie
-     * dessen Zugangsdaten (AMI, ODBC) enthält.
-     *
-     * @return list<string> Hinweise für den Bericht
+     * Prüft eine Sicherung, ohne etwas zu verändern: entschlüsseln, Aufbau,
+     * Format, Prüfsumme der Datenbank, Vollständigkeit der Datenbankdatei und
+     * Anzahl der Dateien je Bereich gegenüber dem Manifest.
      */
-    public function restore(string $archive, string $passphrase = '', ?InstallState $install = null): array
+    public function verify(string $archive, string $passphrase = '', ?BackupReport $report = null): BackupReport
+    {
+        $report ??= new BackupReport(BackupReport::VERIFY, basename($archive), ArchiveCipher::isEncrypted($archive));
+        [$work, $extract, $manifest] = $this->open($archive, $passphrase, $report);
+
+        try {
+            $counts = is_array($manifest['table_rows'] ?? null) ? $manifest['table_rows'] : [];
+            $rows = array_sum(array_map('intval', $counts));
+            $report->area(
+                'database',
+                BackupReport::CONTAINED,
+                count($counts) . ' Tabellen, ' . $rows . ' Zeilen',
+                count($counts),
+                count($counts),
+                (int) filesize($extract . '/database.sql'),
+            );
+            foreach ($counts as $table => $count) {
+                $report->table((string) $table, (int) $count, null);
+            }
+            $cdrRows = isset($counts['cdr']) ? (int) $counts['cdr'] : null;
+            $this->reportCdr($report, $manifest, BackupReport::CONTAINED, $cdrRows);
+
+            $members = is_array($manifest['members'] ?? null) ? $manifest['members'] : [];
+            $files = is_array($manifest['files'] ?? null) ? $manifest['files'] : [];
+            foreach ($this->fileAreas($members) as $area => $dirs) {
+                if ($dirs === []) {
+                    $report->area($area, BackupReport::MISSING, self::missingText($area, false));
+                    continue;
+                }
+                $found = self::sumStats(array_map(static fn (string $d): string => $extract . '/' . $d, $dirs));
+                $expected = isset($files[$area]['files']) ? (int) $files[$area]['files'] : null;
+                $report->area(
+                    $area,
+                    BackupReport::CONTAINED,
+                    self::statsText($area, $found),
+                    $expected,
+                    $found['files'],
+                    $found['bytes'],
+                );
+                if ($expected !== null && $expected !== $found['files']) {
+                    $report->warn(sprintf(
+                        '%s: %d Dateien erwartet, %d im Archiv (Dateien haben sich beim Sichern geändert?).',
+                        self::areaLabel($area),
+                        $expected,
+                        $found['files'],
+                    ));
+                }
+            }
+            $report->area('config', BackupReport::CONTAINED, 'Asterisk-Konfiguration und /etc/tx9 zur Ansicht');
+            $this->compareWithServer($report, $manifest);
+        } finally {
+            $this->removeTree($work);
+        }
+        $report->finish();
+
+        return $report;
+    }
+
+    /**
+     * Spielt eine Sicherung ein: Datenbank, Voicemails, Aufzeichnungen, Faxe,
+     * auf Wunsch nur einzelne Bereiche ($parts). Die Asterisk-Dateien werden
+     * danach aus der Datenbank neu erzeugt; die Grundkonfiguration in
+     * /etc/asterisk bleibt die dieses Servers, weil sie dessen Zugangsdaten
+     * (AMI, ODBC) enthält.
+     *
+     * @param array<string, bool>|null $parts Bereiche aus RESTORE_PARTS; null = alle
+     */
+    public function restore(
+        string $archive,
+        string $passphrase = '',
+        ?InstallState $install = null,
+        ?array $parts = null,
+        ?BackupReport $report = null,
+    ): BackupReport {
+        if (!is_file($archive)) {
+            throw new RuntimeException('Archiv nicht gefunden: ' . basename($archive));
+        }
+        $parts = self::normalizeParts($parts);
+        if (!in_array(true, $parts, true)) {
+            throw new RuntimeException('Keinen Bereich zum Einspielen gewählt.');
+        }
+        $report ??= new BackupReport(BackupReport::RESTORE, basename($archive), ArchiveCipher::isEncrypted($archive));
+        [$work, $extract, $manifest] = $this->open($archive, $passphrase, $report);
+
+        try {
+            $secrets = is_file($extract . '/secrets.json') ? $this->readJson($extract . '/secrets.json') : [];
+            $counts = is_array($manifest['table_rows'] ?? null) ? $manifest['table_rows'] : [];
+
+            // Ab hier wird verändert.
+            if ($parts['database']) {
+                (new DatabaseDump($this->pdo))->restore($extract . '/database.sql', self::LOCAL_TABLES);
+                $ran = (new Migrator($this->pdo, $this->migrationsDir))->migrate();
+                $report->note('Datenbank eingespielt (Sicherung vom ' . ($manifest['created_at'] ?? '?') . ').');
+                if ($ran !== []) {
+                    $report->note('Datenbankschema aktualisiert: ' . implode(', ', $ran) . '.');
+                }
+
+                $oldKey = (string) ($secrets['app_key'] ?? '');
+                if ($oldKey !== '' && $oldKey !== $this->appKey) {
+                    $rotation = new KeyRotation($this->pdo, new SecretBox($oldKey), new SecretBox($this->appKey));
+                    foreach ($rotation->rotate() as $line) {
+                        $report->note($line);
+                    }
+                }
+
+                $rows = 0;
+                foreach ($counts as $table => $expected) {
+                    $actual = $this->countRows((string) $table);
+                    $report->table((string) $table, (int) $expected, $actual);
+                    $rows += (int) $actual;
+                }
+                $report->area(
+                    'database',
+                    BackupReport::RESTORED,
+                    count($counts) . ' Tabellen, ' . $rows . ' Zeilen' . ($ran !== [] ? ', Schema aktualisiert' : ''),
+                    count($counts),
+                    count($counts),
+                );
+                foreach ($report->tableMismatches() as $table => $t) {
+                    $report->warn("Tabelle {$table}: {$t['expected']} Zeilen gesichert, {$t['actual']} vorhanden.");
+                }
+                $this->reportCdr($report, $manifest, BackupReport::RESTORED, $this->countRows('cdr'));
+            } else {
+                $report->area(
+                    'database',
+                    BackupReport::SKIPPED,
+                    'nicht gewählt: Benutzer, Nebenstellen und Einstellungen bleiben unverändert',
+                );
+                $report->area('cdr', BackupReport::SKIPPED, 'nicht gewählt: Anrufliste bleibt unverändert');
+            }
+
+            $members = is_array($manifest['members'] ?? null) ? $manifest['members'] : [];
+            $files = is_array($manifest['files'] ?? null) ? $manifest['files'] : [];
+            foreach ($this->fileAreas($members) as $area => $dirs) {
+                if (!$parts[$area]) {
+                    $report->area($area, BackupReport::SKIPPED, 'nicht gewählt: vorhandene Dateien bleiben');
+                    continue;
+                }
+                if ($dirs === []) {
+                    $report->area($area, BackupReport::MISSING, self::missingText($area, true));
+                    continue;
+                }
+                $targets = [];
+                foreach ($dirs as $dir) {
+                    if (!is_dir($extract . '/' . $dir)) {
+                        continue;
+                    }
+                    $target = $this->areaTarget($area, $dir);
+                    $owner = $area === 'fax' ? $this->paths->webGroup : $this->paths->asteriskUser;
+                    $this->replaceTree($extract . '/' . $dir, $target, $owner);
+                    if ($area === 'recordings') {
+                        $this->adoptLegacyRecordings($target);
+                    }
+                    $targets[] = $target;
+                }
+                $found = self::sumStats($targets);
+                $expected = isset($files[$area]['files']) ? (int) $files[$area]['files'] : null;
+                $report->area(
+                    $area,
+                    BackupReport::RESTORED,
+                    self::statsText($area, $found),
+                    $expected,
+                    $found['files'],
+                    $found['bytes'],
+                );
+                $report->note(self::areaLabel($area) . ' eingespielt.');
+                if ($expected !== null && $expected !== $found['files']) {
+                    $report->warn(sprintf(
+                        '%s: %d Dateien gesichert, %d eingespielt.',
+                        self::areaLabel($area),
+                        $expected,
+                        $found['files'],
+                    ));
+                }
+            }
+            $report->area(
+                'config',
+                BackupReport::KEPT,
+                'Grundkonfiguration dieses Servers bleibt; die Asterisk-Dateien entstehen neu aus der Datenbank',
+            );
+            $this->compareWithServer($report, $manifest);
+            if ($parts['database'] || $parts['fax']) {
+                $this->checkFaxFiles($report);
+            }
+        } finally {
+            $this->removeTree($work);
+        }
+
+        if ($parts['database'] && $this->applyAsterisk !== null) {
+            try {
+                ($this->applyAsterisk)();
+                $report->note('Asterisk-Konfiguration neu erzeugt und geladen.');
+            } catch (Throwable $e) {
+                $report->warn('Asterisk-Konfiguration konnte nicht übernommen werden: ' . $e->getMessage());
+            }
+        }
+
+        if ($parts['database'] && $install !== null && $install->isPending()) {
+            $install->complete();
+            $report->note('Web-Installer abgeschlossen (Anlage aus Sicherung übernommen).');
+        }
+        $report->finish();
+
+        return $report;
+    }
+
+    /**
+     * @param array<string, mixed>|null $parts
+     * @return array<string, bool>
+     */
+    public static function normalizeParts(?array $parts): array
+    {
+        $normalized = [];
+        foreach (self::RESTORE_PARTS as $part) {
+            $normalized[$part] = $parts === null || (bool) ($parts[$part] ?? false);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Entschlüsselt, prüft und entpackt ein Archiv in ein Arbeitsverzeichnis.
+     * Jede Prüfung landet im Bericht; schlägt eine fehl, wird das
+     * Arbeitsverzeichnis entfernt und eine Ausnahme geworfen.
+     *
+     * @return array{0: string, 1: string, 2: array<string, mixed>} Arbeitsverzeichnis, Entpackt, Manifest
+     */
+    private function open(string $archive, string $passphrase, BackupReport $report): array
     {
         if (!is_file($archive)) {
             throw new RuntimeException('Archiv nicht gefunden: ' . basename($archive));
         }
         $this->ensureDirectories();
-        $work = $this->makeTempDir('restore');
-        $notes = [];
+        $work = $this->makeTempDir($report->kind);
 
         try {
             $tarball = $archive;
             if (ArchiveCipher::isEncrypted($archive)) {
                 if ($passphrase === '') {
+                    $report->check('decrypt', false, 'Passphrase fehlt');
                     throw new RuntimeException('Das Archiv ist verschlüsselt: Passphrase angeben.');
                 }
                 $tarball = $work . '/archive.tar.gz';
-                $this->cipher->decrypt($archive, $tarball, $passphrase);
+                try {
+                    $this->cipher->decrypt($archive, $tarball, $passphrase);
+                } catch (RuntimeException $e) {
+                    $report->check('decrypt', false, $e->getMessage());
+                    throw $e;
+                }
+                $report->check('decrypt', true, 'XChaCha20-Poly1305, jeder Block authentisiert');
             }
 
-            $this->assertSafeArchive($tarball);
+            try {
+                $this->assertSafeArchive($tarball);
+            } catch (RuntimeException $e) {
+                $report->check('structure', false, $e->getMessage());
+                throw $e;
+            }
+            $report->check('structure', true, 'nur Dateien und Verzeichnisse, keine Pfade außerhalb');
+
             $extract = $work . '/files';
             mkdir($extract, 0700);
             Process::mustRun([
                 'tar', '--extract', '--gzip', '--file', $tarball, '-C', $extract,
                 '--no-same-owner', '--no-overwrite-dir',
             ]);
+            if ($tarball !== $archive) {
+                @unlink($tarball);
+            }
 
             $manifest = $this->readJson($extract . '/manifest.json');
             $format = $manifest['format'] ?? '';
             $knownFormat = $format === self::FORMAT || $format === self::LEGACY_FORMAT;
             if (!$knownFormat || !is_int($manifest['format_version'] ?? null)) {
+                $report->check('format', false, 'kein TX9-Manifest');
                 throw new RuntimeException('Das Archiv ist keine TX9-Sicherung.');
             }
             if ($manifest['format_version'] > self::FORMAT_VERSION) {
+                $report->check(
+                    'format',
+                    false,
+                    'Format ' . $manifest['format_version'] . ', unterstützt bis ' . self::FORMAT_VERSION,
+                );
                 throw new RuntimeException(
                     'Die Sicherung stammt von einer neueren TX9-Version. Bitte zuerst aktualisieren.',
                 );
             }
+            $report->describeBackup($manifest);
+            $report->check('format', true, 'TX9-Sicherung, Format ' . $manifest['format_version']);
+
             $dump = $extract . '/database.sql';
             $expected = (string) ($manifest['database_sha256'] ?? '');
             if (!is_file($dump) || !hash_equals($expected, (string) hash_file('sha256', $dump))) {
+                $report->check('checksum', false, 'SHA-256 weicht ab');
                 throw new RuntimeException('Prüfsumme der Datenbank stimmt nicht: Archiv beschädigt.');
             }
-            $secrets = is_file($extract . '/secrets.json') ? $this->readJson($extract . '/secrets.json') : [];
-
-            // Ab hier wird verändert.
-            (new DatabaseDump($this->pdo))->restore($extract . '/database.sql', self::LOCAL_TABLES);
-            $ran = (new Migrator($this->pdo, $this->migrationsDir))->migrate();
-            $notes[] = 'Datenbank eingespielt (Sicherung vom ' . ($manifest['created_at'] ?? '?') . ').';
-            if ($ran !== []) {
-                $notes[] = 'Datenbankschema aktualisiert: ' . implode(', ', $ran) . '.';
+            $report->check('checksum', true, 'SHA-256 ' . substr($expected, 0, 16) . '…');
+            if (!self::dumpComplete($dump)) {
+                $report->check('complete', false, 'database.sql endet nicht mit der Schlusszeile');
+                throw new RuntimeException('database.sql ist unvollständig.');
             }
-
-            $oldKey = (string) ($secrets['app_key'] ?? '');
-            if ($oldKey !== '' && $oldKey !== $this->appKey) {
-                $rotation = new KeyRotation($this->pdo, new SecretBox($oldKey), new SecretBox($this->appKey));
-                $notes = [...$notes, ...$rotation->rotate()];
-            }
-
-            $members = is_array($manifest['members'] ?? null) ? $manifest['members'] : [];
-            if (($members['voicemail'] ?? null) === 'voicemail' && is_dir($extract . '/voicemail')) {
-                $this->replaceTree($extract . '/voicemail', $this->paths->spool . '/voicemail');
-                $notes[] = 'Voicemails eingespielt.';
-            }
-            foreach (self::RECORDING_DIRS as $dir) {
-                if (in_array($dir, (array) ($members['recordings'] ?? []), true) && is_dir($extract . '/' . $dir)) {
-                    $this->replaceTree($extract . '/' . $dir, $this->paths->spool . '/' . $dir);
-                    $this->adoptLegacyRecordings($this->paths->spool . '/' . $dir);
-                    $notes[] = "Aufzeichnungen ({$dir}) eingespielt.";
-                }
-            }
-        } finally {
+            $report->check('complete', true, 'Datenbankdatei vollständig');
+        } catch (Throwable $e) {
             $this->removeTree($work);
+            throw $e;
         }
 
-        if ($this->applyAsterisk !== null) {
-            try {
-                ($this->applyAsterisk)();
-                $notes[] = 'Asterisk-Konfiguration neu erzeugt und geladen.';
-            } catch (Throwable $e) {
-                $notes[] = 'Asterisk-Konfiguration konnte nicht übernommen werden: ' . $e->getMessage();
+        return [$work, $extract, $manifest];
+    }
+
+    /**
+     * Bereiche mit Dateien und ihren Verzeichnissen im Archiv.
+     *
+     * @param array<string, mixed> $members
+     * @return array<string, list<string>>
+     */
+    private function fileAreas(array $members): array
+    {
+        return [
+            'voicemail' => ($members['voicemail'] ?? null) === 'voicemail' ? ['voicemail'] : [],
+            'recordings' => array_values(array_intersect(self::RECORDING_DIRS, (array) ($members['recordings'] ?? []))),
+            'fax' => ($members['fax'] ?? null) === 'fax' ? ['fax'] : [],
+        ];
+    }
+
+    private function areaTarget(string $area, string $dir): string
+    {
+        return match ($area) {
+            'fax' => rtrim($this->paths->faxArchive, '/'),
+            default => $this->paths->spool . '/' . $dir,
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $manifest
+     */
+    private function reportCdr(BackupReport $report, array $manifest, string $status, ?int $rows): void
+    {
+        if (($manifest['cdr_included'] ?? true) === false) {
+            $report->area(
+                'cdr',
+                BackupReport::MISSING,
+                $status === BackupReport::RESTORED
+                    ? 'nicht in der Sicherung: die Anrufliste ist nach dem Einspielen leer'
+                    : 'nicht in der Sicherung (beim Sichern abgewählt)',
+            );
+
+            return;
+        }
+        $report->area('cdr', $status, ($rows ?? 0) . ' Anrufe', null, $rows);
+    }
+
+    /**
+     * Hinweise, wenn die Sicherung von einem anderen Server oder einer anderen Version stammt.
+     *
+     * @param array<string, mixed> $manifest
+     */
+    private function compareWithServer(BackupReport $report, array $manifest): void
+    {
+        $host = (string) ($manifest['hostname'] ?? '');
+        if ($host !== '' && $host !== (gethostname() ?: '')) {
+            $report->note("Die Sicherung stammt vom Server „{$host}“.");
+        }
+        $version = (string) ($manifest['software_version'] ?? '');
+        $current = (new SettingsRepository($this->pdo))->get('software_version');
+        if ($version !== '' && $current !== '' && $version !== $current) {
+            $report->note("Gesichert mit TX9 {$version}, dieser Server hat {$current}.");
+        }
+        $created = strtotime((string) ($manifest['created_at'] ?? ''));
+        if ($created !== false && time() - $created > 30 * 86400) {
+            $report->warn('Die Sicherung ist älter als 30 Tage (' . date('d.m.Y', $created) . ').');
+        }
+    }
+
+    /**
+     * Faxe im Faxjournal, deren Datei nach dem Einspielen fehlt.
+     */
+    private function checkFaxFiles(BackupReport $report): void
+    {
+        if ($this->paths->faxArchive === '') {
+            return;
+        }
+        try {
+            $files = $this->pdo->query("SELECT file FROM fax_jobs WHERE file IS NOT NULL AND file <> ''")
+                ->fetchAll(PDO::FETCH_COLUMN);
+        } catch (\PDOException) {
+            return;
+        }
+        $missing = 0;
+        foreach ($files as $file) {
+            if (!is_file(rtrim($this->paths->faxArchive, '/') . '/' . basename((string) $file))) {
+                $missing++;
+            }
+        }
+        if ($missing > 0) {
+            $report->warn("Faxjournal: zu {$missing} Fax(en) fehlt die Datei im Faxarchiv.");
+        }
+    }
+
+    private function countRows(string $table): ?int
+    {
+        try {
+            $sql = 'SELECT COUNT(*) FROM ' . DatabaseDump::quoteIdentifier($table);
+
+            return (int) $this->pdo->query($sql)->fetchColumn();
+        } catch (\PDOException) {
+            return null;
+        }
+    }
+
+    private static function dumpComplete(string $file): bool
+    {
+        $handle = @fopen($file, 'rb');
+        if ($handle === false) {
+            return false;
+        }
+        $size = (int) filesize($file);
+        fseek($handle, max(0, $size - 64));
+        $tail = (string) fread($handle, 64);
+        fclose($handle);
+
+        return str_ends_with(rtrim($tail), '-- Ende');
+    }
+
+    /**
+     * Dateien, Bytes und (bei Voicemail) Nachrichten unter einem Verzeichnis.
+     *
+     * @return array{files: int, bytes: int, messages: int}
+     */
+    public static function stats(string $dir): array
+    {
+        $stats = ['files' => 0, 'bytes' => 0, 'messages' => 0];
+        if (!is_dir($dir)) {
+            return $stats;
+        }
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator(
+                $dir,
+                \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS,
+            ),
+        );
+        foreach ($iterator as $file) {
+            if (!$file instanceof \SplFileInfo || !$file->isFile()) {
+                continue;
+            }
+            $stats['files']++;
+            $stats['bytes'] += (int) $file->getSize();
+            if (preg_match('/^msg\d{4}\.txt$/', $file->getFilename()) === 1) {
+                $stats['messages']++;
             }
         }
 
-        if ($install !== null && $install->isPending()) {
-            $install->complete();
-            $notes[] = 'Web-Installer abgeschlossen (Anlage aus Sicherung übernommen).';
+        return $stats;
+    }
+
+    /**
+     * @param list<string> $dirs
+     * @return array{files: int, bytes: int, messages: int}
+     */
+    private static function sumStats(array $dirs): array
+    {
+        $sum = ['files' => 0, 'bytes' => 0, 'messages' => 0];
+        foreach ($dirs as $dir) {
+            foreach (self::stats($dir) as $key => $value) {
+                $sum[$key] += $value;
+            }
         }
 
-        return $notes;
+        return $sum;
+    }
+
+    /**
+     * @param array{files: int, bytes: int, messages: int} $stats
+     */
+    private static function statsText(string $area, array $stats): string
+    {
+        $text = $stats['files'] . ' Dateien, ' . format_bytes($stats['bytes']);
+
+        return $area === 'voicemail' ? $stats['messages'] . ' Nachrichten, ' . $text : $text;
+    }
+
+    private static function missingText(string $area, bool $restore): string
+    {
+        return 'nicht in der Sicherung' . ($restore ? ': vorhandene Dateien bleiben unverändert' : '');
+    }
+
+    private static function areaLabel(string $area): string
+    {
+        return match ($area) {
+            'voicemail' => 'Voicemails',
+            'recordings' => 'Aufzeichnungen',
+            'fax' => 'Faxe',
+            default => $area,
+        };
     }
 
     /**
@@ -301,7 +739,7 @@ final class BackupService
     public function pruneLocal(): array
     {
         $names = array_map(static fn (array $a): string => $a['name'], $this->localArchives());
-        $expired = ArchiveName::expired($names, $this->settings->keepLocal());
+        $expired = $this->settings->localRetention()->expired($names);
         foreach ($expired as $name) {
             @unlink($this->paths->archive($name));
         }
@@ -325,7 +763,7 @@ final class BackupService
             }
         }
 
-        $allowedTop = ['manifest.json', 'secrets.json', 'database.sql', 'voicemail', ...self::RECORDING_DIRS];
+        $allowedTop = ['manifest.json', 'secrets.json', 'database.sql', 'voicemail', 'fax', ...self::RECORDING_DIRS];
         $allowedTop[] = basename($this->paths->asteriskEtc);
         $allowedTop[] = 'asterisk';
         foreach ($this->paths->extraDirs as $dir) {
@@ -414,8 +852,9 @@ final class BackupService
         @symlink('tx9', $legacy);
     }
 
-    private function replaceTree(string $source, string $target): void
+    private function replaceTree(string $source, string $target, ?string $owner = null): void
     {
+        $owner ??= $this->paths->asteriskUser;
         $old = $target . '.tx9-alt-' . bin2hex(random_bytes(4));
         if (file_exists($target)) {
             Process::mustRun(['mv', $target, $old]);
@@ -431,9 +870,8 @@ final class BackupService
         }
         $this->removeTree($old);
         $isRoot = function_exists('posix_geteuid') && posix_geteuid() === 0;
-        if ($isRoot && posix_getpwnam($this->paths->asteriskUser) !== false) {
-            $owner = $this->paths->asteriskUser . ':' . $this->paths->asteriskUser;
-            Process::mustRun(['chown', '-R', $owner, $target]);
+        if ($isRoot && posix_getpwnam($owner) !== false) {
+            Process::mustRun(['chown', '-R', $owner . ':' . $owner, $target]);
         }
     }
 

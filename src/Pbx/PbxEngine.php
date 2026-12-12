@@ -94,7 +94,10 @@ interface PbxEngine
     /**
      * Klick-zum-Wählen über ein anderes Gerät (F-WC-04): ruft zuerst $channel
      * an und verbindet nach dem Abheben mit $exten im Kontext $context.
-     * Auch für den Faxversand (Local-Kanal, Wartezeit länger).
+     * Auch für den Faxversand (Local-Kanal, Wartezeit länger) und Weckrufe
+     * ($variables setzt Kanalvariablen, z. B. TX9_WAKEUP).
+     *
+     * @param array<string, string> $variables
      */
     public function originate(
         string $channel,
@@ -102,7 +105,28 @@ interface PbxEngine
         string $exten,
         string $callerId,
         int $timeoutSeconds = 30,
+        array $variables = [],
     ): void;
+
+    /**
+     * Laufende Kanäle für die Empfangsansicht (Vermittlung).
+     *
+     * @return list<array{
+     *     channel: string, state: string, caller_number: string, caller_name: string,
+     *     connected_number: string, connected_name: string, duration: int, bridge: string,
+     *     context: string, exten: string, uniqueid: string
+     * }>
+     */
+    public function channels(): array;
+
+    /**
+     * Verbindet die Gegenseite von $channel blind weiter (AMI BlindTransfer):
+     * zu $exten im Kontext $context. Mit dem Park-Funktionscode wird geparkt.
+     */
+    public function blindTransfer(string $channel, string $context, string $exten): void;
+
+    /** Legt einen Kanal auf. */
+    public function hangup(string $channel): void;
 
     /**
      * Geparkte Anrufe aller Parkplätze.

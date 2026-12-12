@@ -11,6 +11,7 @@ use Tx9\Backup\ArchiveCipher;
 use Tx9\Backup\ArchiveName;
 use Tx9\Backup\BackupFactory;
 use Tx9\Backup\BackupService;
+use Tx9\Backup\Retention;
 use Tx9\Backup\Schedule;
 use Tx9\Backup\Target\TargetRepository;
 use Tx9\Backup\Target\TargetTypes;
@@ -65,6 +66,10 @@ final class BackupController
             'nextRun' => $schedule->nextSlot($now),
             'timezone' => Schedule::serverTimezone()->getName(),
             'keepLocal' => $this->backup->settings->keepLocal(),
+            'retention' => $this->backup->settings->localRetention(),
+            'targetRetention' => TargetRepository::retention(...),
+            'includeFax' => $this->backup->settings->includeFax(),
+            'verifyAfter' => $this->backup->settings->verifyAfterBackup(),
             'includeVoicemail' => $this->backup->settings->includeVoicemail(),
             'includeRecordings' => $this->backup->settings->includeRecordings(),
             'includeCdr' => $this->backup->settings->includeCdr(),
@@ -141,6 +146,7 @@ final class BackupController
             'name' => $name,
             'encrypted' => ArchiveName::isEncrypted($name),
             'error' => $error,
+            'parts' => $this->parts($request),
         ], 'layout'));
     }
 
@@ -160,10 +166,65 @@ final class BackupController
         if (ArchiveName::isEncrypted($name) && $passphrase === '') {
             return $this->confirmRestore($request, $user, t('Die Sicherung ist verschlüsselt: Passphrase angeben.'));
         }
+        $parts = $this->parts($request);
+        if (!in_array(true, $parts, true)) {
+            return $this->confirmRestore($request, $user, t('Bitte mindestens einen Bereich zum Einspielen wählen.'));
+        }
 
-        $this->queueRestore($name, $passphrase, $user, $request);
+        $this->queueRestore($name, $passphrase, $user, $request, null, $parts);
 
         return Response::redirect('/backup?notice=restore');
+    }
+
+    /**
+     * Sicherung prüfen lassen, ohne sie einzuspielen (Auftrag an den Backup-Dienst).
+     */
+    public function verify(Request $request, User $user): Response
+    {
+        if (($denied = $this->deny($user)) !== null) {
+            return $denied;
+        }
+        $name = $request->input('name');
+        if ($this->service->localPath($name) === null) {
+            return Response::redirect('/backup');
+        }
+        $passphrase = $request->input('passphrase');
+        $id = $this->backup->jobs->enqueue(
+            'verify',
+            'manual',
+            $user->username,
+            false,
+            $name,
+            $passphrase === '' ? null : $this->backup->secrets->seal($passphrase),
+        );
+        $this->audit->log($user->id, $user->username, 'backup.verify', 'backup_job', (string) $id, [
+            'archive' => $name,
+        ], $request->clientIp());
+
+        return Response::redirect('/backup?notice=verify');
+    }
+
+    /**
+     * Wiederherstellungs- oder Prüfbericht eines Auftrags.
+     */
+    public function report(Request $request, User $user): Response
+    {
+        if (($denied = $this->deny($user)) !== null) {
+            return $denied;
+        }
+        $id = (int) $request->query('id');
+        $job = $id > 0 ? $this->backup->jobs->find($id) : null;
+        $report = $job === null ? null : $this->backup->jobs->report($id);
+        if ($job === null || $report === null) {
+            return new Response(t('Bericht nicht gefunden'), 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+
+        return new Response($this->view->render('backup-report', [
+            'title' => $report->kind === 'verify' ? t('Prüfbericht') : t('Wiederherstellungsbericht'),
+            'job' => $job,
+            'report' => $report,
+            'timezone' => Schedule::serverTimezone()->getName(),
+        ], 'layout'));
     }
 
     public function upload(Request $request, User $user): Response
@@ -211,7 +272,7 @@ final class BackupController
             return $this->show($request, $user, error: $e->getMessage());
         }
 
-        $this->queueRestore($name, $passphrase, $user, $request, $file['name']);
+        $this->queueRestore($name, $passphrase, $user, $request, $file['name'], $this->parts($request));
 
         return Response::redirect('/backup?notice=restore');
     }
@@ -224,6 +285,22 @@ final class BackupController
         $keep = $request->input('keep_local');
         if (!ctype_digit($keep) || (int) $keep < 1 || (int) $keep > 365) {
             return $this->show($request, $user, error: t('Aufbewahrung auf dem Server: 1 bis 365 Sicherungen.'));
+        }
+        $rules = [];
+        foreach (
+            ['keep_daily' => Retention::MAX_DAILY, 'keep_weekly' => Retention::MAX_WEEKLY,
+            'keep_monthly' => Retention::MAX_MONTHLY] as $field => $max
+        ) {
+            $value = trim($request->input($field, '0'));
+            $value = $value === '' ? '0' : $value;
+            if (!ctype_digit($value) || (int) $value > $max) {
+                return $this->show(
+                    $request,
+                    $user,
+                    error: t('Aufbewahrung je Tag, Woche und Monat: 0 (aus) bis {max}.', ['max' => $max]),
+                );
+            }
+            $rules[$field] = (int) $value;
         }
         try {
             $schedule = new Schedule(
@@ -243,13 +320,18 @@ final class BackupController
             $request->input('include_voicemail') === '1',
             $request->input('include_recordings') === '1',
             $request->input('include_cdr') === '1',
+            $request->input('include_fax') === '1',
+            $request->input('verify') === '1',
+        );
+        $settings->saveRetention(
+            new Retention((int) $keep, $rules['keep_daily'], $rules['keep_weekly'], $rules['keep_monthly']),
         );
         $this->audit->log($user->id, $user->username, 'backup.schedule', 'settings', 'backup', [
             'schedule' => $schedule->frequency,
             'time' => $schedule->time,
             'weekday' => $schedule->weekday,
             'keep_local' => (int) $keep,
-        ], $request->clientIp());
+        ] + $rules, $request->clientIp());
 
         return Response::redirect('/backup?notice=saved');
     }
@@ -397,6 +479,7 @@ final class BackupController
         User $user,
         Request $request,
         ?string $original = null,
+        ?array $parts = null,
     ): void {
         $id = $this->backup->jobs->enqueue(
             'restore',
@@ -405,11 +488,28 @@ final class BackupController
             false,
             $name,
             $passphrase === '' ? null : $this->backup->secrets->seal($passphrase),
+            $parts,
         );
         $this->audit->log($user->id, $user->username, 'backup.restore', 'backup_job', (string) $id, array_filter([
             'archive' => $name,
             'uploaded_as' => $original,
+            'parts' => $parts === null ? null : array_keys(array_filter($parts)),
         ]), $request->clientIp());
+    }
+
+    /**
+     * Gewählte Bereiche zum Einspielen (Formularfelder part_database …).
+     *
+     * @return array<string, bool>
+     */
+    private function parts(Request $request): array
+    {
+        $parts = [];
+        foreach (BackupService::RESTORE_PARTS as $part) {
+            $parts[$part] = $request->input('part_' . $part) === '1';
+        }
+        // Formulare ohne Auswahl (ältere Seiten, Kommandozeile): alles einspielen.
+        return $request->input('parts') === '1' ? $parts : BackupService::normalizeParts(null);
     }
 
     private function deny(User $user): ?Response
@@ -430,6 +530,10 @@ final class BackupController
             'restore' => t(
                 'Wiederherstellung beauftragt. Der Backup-Dienst erstellt zuerst eine Sicherheitskopie und '
                 . 'spielt dann die Sicherung ein. Danach ist eine neue Anmeldung nötig.',
+            ),
+            'verify' => t(
+                'Prüfung beauftragt. Der Backup-Dienst entschlüsselt und prüft die Sicherung innerhalb einer '
+                . 'Minute; der Bericht erscheint unter „Aufträge“.',
             ),
             'deleted' => t('Sicherung gelöscht.'),
             'saved' => t('Gespeichert.'),
@@ -458,6 +562,9 @@ final class BackupController
             'name' => $request->input('name'),
             'enabled' => $request->input('enabled'),
             'keep_count' => $request->input('keep_count'),
+            'keep_daily' => $request->input('keep_daily'),
+            'keep_weekly' => $request->input('keep_weekly'),
+            'keep_monthly' => $request->input('keep_monthly'),
         ];
         foreach (TargetTypes::all()[$type]['fields'] ?? [] as $field => $spec) {
             $input[$field] = $request->input($field);
@@ -473,12 +580,16 @@ final class BackupController
     private function formValues(?array $target): array
     {
         if ($target === null) {
-            return ['name' => '', 'enabled' => '1', 'keep_count' => '14'];
+            return ['name' => '', 'enabled' => '1', 'keep_count' => '7', 'keep_daily' => '14', 'keep_weekly' => '8',
+                'keep_monthly' => '12'];
         }
         $values = [
             'name' => $target['name'],
             'enabled' => $target['enabled'] ? '1' : '0',
             'keep_count' => (string) $target['keep_count'],
+            'keep_daily' => (string) $target['keep_daily'],
+            'keep_weekly' => (string) $target['keep_weekly'],
+            'keep_monthly' => (string) $target['keep_monthly'],
         ];
         foreach (TargetTypes::all()[$target['type']]['fields'] as $field => $spec) {
             // Geheimnisse nie zurück in das Formular schreiben.

@@ -352,8 +352,9 @@ final class AsteriskEngine implements PbxEngine
         string $exten,
         string $callerId,
         int $timeoutSeconds = 30,
+        array $variables = [],
     ): void {
-        $this->expectSuccess('Originate', [
+        $fields = [
             'Channel' => $channel,
             'Context' => $context,
             'Exten' => $exten,
@@ -361,7 +362,61 @@ final class AsteriskEngine implements PbxEngine
             'CallerID' => $callerId,
             'Timeout' => (string) (max(5, $timeoutSeconds) * 1000),
             'Async' => 'true',
-        ]);
+        ];
+        if ($variables !== []) {
+            $pairs = [];
+            foreach ($variables as $name => $value) {
+                $pairs[] = $name . '=' . str_replace([',', "\r", "\n"], '', $value);
+            }
+            $fields['Variable'] = implode(',', $pairs);
+        }
+        $this->expectSuccess('Originate', $fields);
+    }
+
+    public function channels(): array
+    {
+        try {
+            $this->ami->connect();
+            $items = $this->ami->listAction('CoreShowChannels');
+        } catch (Throwable) {
+            return [];
+        }
+        $clean = static fn (mixed $value): string => ($value ?? '') === '<unknown>' ? '' : (string) ($value ?? '');
+        $channels = [];
+        foreach ($items as $item) {
+            if (($item['Event'] ?? '') !== 'CoreShowChannel') {
+                continue;
+            }
+            $duration = 0;
+            if (preg_match('/^(\d+):(\d{2}):(\d{2})$/', (string) ($item['Duration'] ?? ''), $m)) {
+                $duration = (int) $m[1] * 3600 + (int) $m[2] * 60 + (int) $m[3];
+            }
+            $channels[] = [
+                'channel' => (string) ($item['Channel'] ?? ''),
+                'state' => (string) ($item['ChannelStateDesc'] ?? ''),
+                'caller_number' => $clean($item['CallerIDNum'] ?? null),
+                'caller_name' => $clean($item['CallerIDName'] ?? null),
+                'connected_number' => $clean($item['ConnectedLineNum'] ?? null),
+                'connected_name' => $clean($item['ConnectedLineName'] ?? null),
+                'duration' => $duration,
+                'bridge' => (string) ($item['BridgeId'] ?? ''),
+                'context' => (string) ($item['Context'] ?? ''),
+                'exten' => (string) ($item['Exten'] ?? ''),
+                'uniqueid' => (string) ($item['Uniqueid'] ?? ''),
+            ];
+        }
+
+        return $channels;
+    }
+
+    public function blindTransfer(string $channel, string $context, string $exten): void
+    {
+        $this->expectSuccess('BlindTransfer', ['Channel' => $channel, 'Context' => $context, 'Exten' => $exten]);
+    }
+
+    public function hangup(string $channel): void
+    {
+        $this->expectSuccess('Hangup', ['Channel' => $channel]);
     }
 
     public function parkedCalls(): array

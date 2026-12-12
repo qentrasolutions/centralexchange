@@ -17,3 +17,25 @@ label.check input, .form label.check input { height: auto; }
 .form-spaced { margin-top: 1rem; }
 code { overflow-wrap: anywhere; }
 a.button { text-decoration: none; }
+.form fieldset.retention, fieldset.retention { border: 1px solid var(--tx9-border); border-radius: 6px; padding: 0.75rem 1rem 1rem; margin: 1rem 0; }
+.retention legend { font-weight: 600; font-size: 0.9rem; padding: 0 0.25rem; }
+.retention__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; align-items: end; }
+.report-tables summary { cursor: pointer; display: flex; align-items: center; gap: 0.75rem; }
+.report-tables summary h2 { margin: 0; }
+.retention .muted { margin: 0.5rem 0 0; font-size: 0.85rem; }
+
+/* Wiederherstellungs- und Prüfbericht */
+.report-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.report-verdict { display: flex; align-items: center; gap: 0.75rem; font-size: 1.05rem; font-weight: 600; }
+.report-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.report-list li { display: flex; gap: 0.5rem; align-items: baseline; }
+.report-list li::before { content: "•"; color: var(--tx9-muted, #888); }
+.report-mark { display: inline-block; min-width: 1.2rem; font-weight: 700; }
+.report-mark--ok { color: var(--tx9-ok, #2e7d32); }
+.report-mark--error { color: var(--tx9-error, #c62828); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.is-mismatch td { color: var(--tx9-error, #c62828); font-weight: 600; }
+@media print {
+    .no-print { display: none !important; }
+    .card { break-inside: avoid; box-shadow: none; }
+}

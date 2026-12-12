@@ -122,9 +122,28 @@ final class FakeEngine implements PbxEngine
         string $exten,
         string $callerId,
         int $timeoutSeconds = 30,
+        array $variables = [],
     ): void {
         $this->actions[] = ['action' => 'Originate', 'channel' => $channel, 'context' => $context,
-            'exten' => $exten, 'callerid' => $callerId];
+            'exten' => $exten, 'callerid' => $callerId] + ($variables === [] ? [] : ['variables' => $variables]);
+    }
+
+    /** @var list<array<string, mixed>> */
+    public array $channels = [];
+
+    public function channels(): array
+    {
+        return $this->channels;
+    }
+
+    public function blindTransfer(string $channel, string $context, string $exten): void
+    {
+        $this->actions[] = ['action' => 'BlindTransfer', 'channel' => $channel, 'context' => $context, 'exten' => $exten];
+    }
+
+    public function hangup(string $channel): void
+    {
+        $this->actions[] = ['action' => 'Hangup', 'channel' => $channel];
     }
 
     /** @var list<array{lot: string, space: string, number: string, name: string, duration: int, timeout: int}> */
