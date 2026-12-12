@@ -425,6 +425,9 @@ install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/tx9-fax
 install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/tx9-fax/in
 install -d -m 2770 -o "$WEB_USER" -g asterisk /var/spool/asterisk/tx9-fax/out
 install -d -m 0750 -o "$WEB_USER" -g "$WEB_USER" /var/lib/tx9/fax
+# Rückruf aus Warteschlangen: Asterisk legt Anforderungen und Ergebnisse ab,
+# bin/tx9 queue:callbacks übernimmt sie und löscht sie danach.
+install -d -m 2770 -o asterisk -g "$WEB_USER" /var/spool/asterisk/tx9-callback
 # Webclient: Sprachnachrichten liest das Webinterface direkt aus dem Spool von
 # Asterisk (Löschen und Verschieben laufen über AMI). Wirksam nach dem Neustart
 # des Webservers am Ende der Installation.

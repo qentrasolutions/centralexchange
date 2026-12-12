@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace TX9;
 
 use Tx9\Audit\AuditLogger;
+use Tx9\Controller\QueueLiveController;
+use Tx9\Telephony\QueueCallbacks;
 use Tx9\Auth\AuthService;
 use Tx9\Auth\LoginThrottle;
 use Tx9\Auth\TwoFactorService;
@@ -471,6 +473,7 @@ final class Kernel
         $this->router->post('/app/api/voicemail/heard', $api($app->voicemailHeard(...)));
         $this->router->get('/app/api/queues', $api($app->queues(...)));
         $this->router->post('/app/api/queues/login', $api($app->queueLogin(...)));
+        $this->router->post('/app/api/queues/pause', $api($app->queuePause(...)));
         $this->router->post('/app/api/forwarding', $api($app->saveForwarding(...)));
         $this->router->post('/app/api/followme', $api($app->saveFollowMe(...)));
         $this->router->post('/app/api/notifications', $api($app->saveNotifications(...)));
@@ -712,6 +715,20 @@ final class Kernel
             static fn (Request $r): Response => new Response('', 301, ['Location' => CardDavController::PATH . '/']),
         );
 
+        // Warteschlangen: Live-Ansicht mit Wartenden, Agenten und Rückrufen
+        $queuesModule = new QueuesModule($pdo);
+        $queueLive = new QueueLiveController(
+            $pdo,
+            $engine,
+            new QueueCallbacks($pdo, $engine, $configurator->callbackSpoolDirectory()),
+            $queuesModule,
+            $modules,
+            $audit,
+            $this->view,
+        );
+        $this->router->get('/queues/live', $this->admin($queueLive->show(...)));
+        $this->router->post('/queues/live/action', $this->admin($queueLive->action(...)));
+
         $faxBoxes = new FaxBoxesModule($pdo);
         $faxPages = new FaxController(
             $pdo,
@@ -748,7 +765,7 @@ final class Kernel
             new IvrModule($pdo),
             $prompts,
             new RingGroupsModule($pdo),
-            new QueuesModule($pdo),
+            $queuesModule,
             new ParkingLotsModule($pdo),
             new ConferenceRoomsModule($pdo),
             new PagingModule($pdo),

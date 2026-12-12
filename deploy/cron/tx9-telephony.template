@@ -6,6 +6,7 @@
 # - Fax: empfangene Faxe übernehmen und mailen, Sendungen starten und wiederholen (minütlich)
 # - Knotenverbund: Herzschlag und Wege zu anderen TX9-Knoten (läuft jeweils knapp eine Minute;
 #   ist der Verbund ausgeschaltet, endet der Aufruf sofort)
+# - Warteschlangen: Rückrufe übernehmen, einreihen und wiederholen (läuft jeweils knapp eine Minute)
 # - Weckrufe des Empfangs anrufen und Bestätigung auswerten (minütlich)
 # - Dashboard: Erreichbarkeit der Telefone und Zustand der Knoten für den 24-Stunden-Verlauf (minütlich)
 SHELL=/bin/sh
@@ -16,5 +17,6 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 * * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 mail:run >>/var/log/tx9-telephony.log 2>&1
 * * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 fax:run >>/var/log/tx9-telephony.log 2>&1
 * * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 mesh:run >>/var/log/tx9-mesh.log 2>&1
+* * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 queue:callbacks >>/var/log/tx9-telephony.log 2>&1
 * * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 dashboard:sample >>/var/log/tx9-telephony.log 2>&1
 * * * * * @@WEB_USER@@ /usr/bin/php @@APP_DIR@@/bin/tx9 wakeup:run >>/var/log/tx9-telephony.log 2>&1

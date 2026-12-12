@@ -40,9 +40,27 @@ final class FakeEngine implements PbxEngine
         return $this->contacts;
     }
 
+    /** @var array<string, array<string, mixed>> */
+    public array $queueState = [];
+
     public function queues(): array
     {
-        return [];
+        return $this->queueState;
+    }
+
+    public function queuePause(string $queue, string $interface, bool $paused, string $reason = ''): void
+    {
+        $this->actions[] = ['action' => 'QueuePause', 'queue' => $queue, 'interface' => $interface, 'paused' => $paused ? '1' : '0'];
+    }
+
+    /** @var list<string> */
+    public array $hungUp = [];
+
+    public function hangupChannels(string $prefix): int
+    {
+        $this->hungUp[] = $prefix;
+
+        return 1;
     }
 
     public function databaseGet(string $family, string $key): ?string

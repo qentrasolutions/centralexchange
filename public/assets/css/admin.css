@@ -826,3 +826,25 @@ a.topbar__user:hover { color: var(--tx9-topbar-strong, var(--tx9-brand)); }
 .mobile-qr__form label { flex: 1 1 14rem; max-width: 22rem; }
 .mobile-qr__result { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .mobile-qr__code svg { display: block; width: 200px; height: 200px; background: #fff; padding: 8px; border-radius: 6px; }
+
+/* Live-Ansicht der Warteschlangen */
+.queue-live__filter { margin-bottom: 1rem; align-items: center; }
+.queue-live__hint { font-size: 0.85rem; }
+.queue-live__stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; margin: 0.5rem 0 1rem; }
+.queue-live__stat { display: flex; flex-direction: column; padding: 0.6rem 0.75rem; border-radius: 6px; background: var(--tx9-bg); }
+.queue-live__stat--busy { background: var(--tx9-warning-bg); }
+.queue-live__stat--busy .queue-live__value { color: var(--tx9-warning); }
+.queue-live__value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.queue-live__label { font-size: 0.8rem; color: var(--tx9-muted); }
+.queue-live__columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.5rem; }
+.queue-live__columns h3 { font-size: 0.95rem; margin: 0 0 0.4rem; }
+.table--compact th, .table--compact td { padding: 0.35rem 0.5rem; }
+.table--compact td .muted { margin-left: 0.3rem; }
+@media (max-width: 1100px) {
+    .queue-live__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .queue-live__columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+    .queue-live__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .queue-live__value { font-size: 1.25rem; }
+}

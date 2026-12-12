@@ -43,6 +43,8 @@ return [
     // 'mail_spool_dir' => '/var/spool/tx9-mail',
     // Fax: Austausch mit Asterisk (in/, out/) und Archiv der PDFs; die Vorgaben passen zu install.sh.
     // 'fax' => ['spool_dir' => '/var/spool/asterisk/tx9-fax', 'archive_dir' => '/var/lib/tx9/fax'],
+    // Rückruf aus Warteschlangen: Anforderungen und Ergebnisse von Asterisk; die Vorgabe passt zu install.sh.
+    // 'queue_callbacks' => ['spool_dir' => '/var/spool/asterisk/tx9-callback'],
 
     'database' => [
         'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=tx9;charset=utf8mb4',

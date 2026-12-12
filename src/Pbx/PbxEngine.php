@@ -34,12 +34,30 @@ interface PbxEngine
     /**
      * Live-Zustand der Warteschlangen (F-CC-03).
      *
+     * Agenten: status ist der Gerätezustand von Asterisk (1 frei, 2 im Gespräch, 6 klingelt …),
+     * in_call, ob er gerade ein Gespräch dieser Schlange hat, last_call der Zeitpunkt (Unix) des
+     * letzten Gesprächs, dynamic, ob er sich selbst angemeldet hat. Wartende nach Position.
+     *
      * @return array<string, array{
-     *     waiting: int, longest_wait: int, completed: int, abandoned: int,
-     *     agents: list<array{name: string, status: string, paused: bool, calls: int}>
+     *     waiting: int, longest_wait: int, completed: int, abandoned: int, holdtime: int, talktime: int,
+     *     agents: list<array{
+     *         name: string, interface: string, status: string, paused: bool, calls: int,
+     *         in_call: bool, last_call: int, dynamic: bool
+     *     }>,
+     *     callers: list<array{position: int, number: string, name: string, wait: int, channel: string}>
      * }>
      */
     public function queues(): array;
+
+    /** Agent pausieren oder weitermachen lassen; $queue leer = in allen Schlangen. */
+    public function queuePause(string $queue, string $interface, bool $paused, string $reason = ''): void;
+
+    /**
+     * Kanäle auflegen, deren Name mit $prefix beginnt (z. B. ein Rückruf-Platzhalter).
+     *
+     * @return int Anzahl aufgelegter Kanäle
+     */
+    public function hangupChannels(string $prefix): int;
 
     /** Wert aus der Datenbank der Engine (Tag/Nacht-Umschaltung); null = nicht gesetzt. */
     public function databaseGet(string $family, string $key): ?string;

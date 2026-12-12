@@ -1101,47 +1101,98 @@
         });
     }
 
-    // Warteschlangen (F-WC-24)
+    // Warteschlangen (F-WC-24): anmelden, pausieren, Wartende und Rückrufe live
+    var queueTimer = null;
     views.queues = function () {
+        clearTimeout(queueTimer);
         if (!state.boot.extension) {
             root.appendChild(empty(t('Diesem Konto ist keine Nebenstelle zugeordnet.')));
             return;
         }
-        api('queues').then(function (data) {
-            if (state.view !== 'queues') {
-                return;
-            }
-            if (data.queues.length === 0) {
-                root.appendChild(empty(t('Es gibt keine Warteschlangen.')));
-                return;
-            }
-            var list = h('ul', { class: 'wc-list' });
-            data.queues.forEach(function (q) {
-                var control;
-                if (q.static) {
-                    control = h('span', { class: 'wc-tag', text: t('fest zugeordnet') });
-                } else {
-                    control = h('button', {
-                        type: 'button',
-                        class: 'wc-button' + (q.logged_in ? '' : ' wc-button--primary'),
-                        text: q.logged_in ? t('Abmelden') : t('Anmelden'),
-                        onclick: function () {
-                            api('queues/login', { queue_id: q.id, login: q.logged_in ? '0' : '1' }).then(function () {
-                                toast(q.logged_in ? t('Von {name} abgemeldet.', { name: q.name }) : t('Bei {name} angemeldet.', { name: q.name }));
-                                show('queues');
-                            }).catch(failed);
-                        }
-                    });
+        var box = h('div');
+        root.appendChild(box);
+        function reload() {
+            clearTimeout(queueTimer);
+            load();
+        }
+        function load() {
+            api('queues').then(function (data) {
+                if (state.view !== 'queues') {
+                    return;
                 }
-                list.appendChild(h('li', null,
-                    h('span', { class: 'wc-presence wc-presence--' + (q.logged_in ? 'available' : 'unavailable') }),
-                    h('div', { class: 'wc-list__main' },
-                        h('span', { class: 'wc-list__title', text: q.name + ' · ' + q.number }),
-                        h('span', { class: 'wc-list__sub', text: t('{waiting} wartend, längste Wartezeit {wait}, {agents} Agenten', { waiting: q.waiting, wait: duration(q.longest_wait), agents: q.agents }) })),
-                    control));
-            });
-            root.appendChild(list);
-        }).catch(failed);
+                box.textContent = '';
+                if (data.queues.length === 0) {
+                    box.appendChild(empty(t('Es gibt keine Warteschlangen.')));
+                    return;
+                }
+                var list = h('ul', { class: 'wc-list wc-queues' });
+                data.queues.forEach(function (q) {
+                    var controls = h('div', { class: 'wc-queue__actions' });
+                    if (q.logged_in) {
+                        controls.appendChild(h('button', {
+                            type: 'button',
+                            class: 'wc-button' + (q.paused ? ' wc-button--primary' : ''),
+                            text: q.paused ? t('Weiter') : t('Pause'),
+                            onclick: function () {
+                                api('queues/pause', { queue_id: q.id, paused: q.paused ? '0' : '1' }).then(function () {
+                                    toast(q.paused ? t('Sie bekommen wieder Anrufe aus {name}.', { name: q.name }) : t('Pause in {name}: keine Anrufe, Sie bleiben angemeldet.', { name: q.name }));
+                                    reload();
+                                }).catch(failed);
+                            }
+                        }));
+                    }
+                    if (q.static) {
+                        controls.appendChild(h('span', { class: 'wc-tag', text: t('fest zugeordnet') }));
+                    } else {
+                        controls.appendChild(h('button', {
+                            type: 'button',
+                            class: 'wc-button' + (q.logged_in ? '' : ' wc-button--primary'),
+                            text: q.logged_in ? t('Abmelden') : t('Anmelden'),
+                            onclick: function () {
+                                api('queues/login', { queue_id: q.id, login: q.logged_in ? '0' : '1' }).then(function () {
+                                    toast(q.logged_in ? t('Von {name} abgemeldet.', { name: q.name }) : t('Bei {name} angemeldet.', { name: q.name }));
+                                    reload();
+                                }).catch(failed);
+                            }
+                        }));
+                    }
+                    var presence = !q.logged_in ? 'unavailable' : (q.paused ? 'away' : 'available');
+                    var sub = t('{waiting} wartend, längste Wartezeit {wait}, {free} von {agents} Agenten frei', { waiting: q.waiting, wait: duration(q.longest_wait), free: q.free, agents: q.agents });
+                    if (q.callbacks > 0) {
+                        sub += ' · ' + t('{count} Rückrufe offen', { count: q.callbacks });
+                    }
+                    var main = h('div', { class: 'wc-list__main' },
+                        h('span', { class: 'wc-list__title', text: q.name + ' · ' + q.number + (q.paused ? ' · ' + t('Pause') : '') }),
+                        h('span', { class: 'wc-list__sub', text: sub }));
+                    if (q.callers.length > 0) {
+                        var callers = h('ol', { class: 'wc-queue__callers' });
+                        q.callers.slice(0, 5).forEach(function (c) {
+                            callers.appendChild(h('li', null,
+                                h('span', { text: c.number || t('unbekannt') }),
+                                c.callback ? h('span', { class: 'wc-tag', text: t('Rückruf') }) : null,
+                                h('span', { class: 'wc-list__sub', text: duration(c.wait) })));
+                        });
+                        main.appendChild(callers);
+                    }
+                    list.appendChild(h('li', null,
+                        h('span', { class: 'wc-presence wc-presence--' + presence }),
+                        main,
+                        controls));
+                });
+                box.appendChild(list);
+                queueTimer = setTimeout(function tick() {
+                    if (state.view !== 'queues') {
+                        return;
+                    }
+                    if (document.hidden) {
+                        queueTimer = setTimeout(tick, 5000);
+                        return;
+                    }
+                    load();
+                }, 5000);
+            }).catch(failed);
+        }
+        load();
     };
 
     // Audio-Konferenzräume: Beitreten per Anruf, Moderatoren steuern und laden ein
